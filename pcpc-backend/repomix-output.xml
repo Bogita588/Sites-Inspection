@@ -1,0 +1,700 @@
+This file is a merged representation of a subset of the codebase, containing specifically included files, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Only files matching these patterns are included: src/database/schema/users.ts, src/database/schema/access-control.ts, src/database/schema/projects.ts, src/database/schema/cross-cutting.ts, src/database/schema/organisations.ts, src/database/schema/disciplines.ts, src/database/schema/_helpers.ts, src/database/schema/index.ts
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+src/
+  database/
+    schema/
+      _helpers.ts
+      access-control.ts
+      cross-cutting.ts
+      disciplines.ts
+      index.ts
+      organisations.ts
+      projects.ts
+      users.ts
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="src/database/schema/_helpers.ts">
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  integer,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { newId } from '../../shared/utils/uuid.js';
+
+export function uuidPk() {
+  return uuid('id').primaryKey().$defaultFn(() => newId());
+}
+
+export function createdAt() {
+  return timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  })
+    .notNull()
+    .defaultNow();
+}
+
+export function updatedAt() {
+  return timestamp('updated_at', {
+    withTimezone: true,
+    mode: 'date',
+  })
+    .notNull()
+    .defaultNow();
+}
+
+export function deletedAt() {
+  return timestamp('deleted_at', {
+    withTimezone: true,
+    mode: 'date',
+  });
+}
+
+export function versionColumn() {
+  return integer('version').notNull().default(1);
+}
+
+export function activeColumn() {
+  return boolean('is_active').notNull().default(true);
+}
+
+export function utcNowSql() {
+  return sql`now()`;
+}
+</file>
+
+<file path="src/database/schema/access-control.ts">
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  boolean,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { ROLE_SCOPES } from '../../shared/constants/database.js';
+import { users } from './users.js';
+import { uuidPk, createdAt, updatedAt, deletedAt, versionColumn } from './_helpers.js';
+
+export const roles = pgTable(
+  'roles',
+  {
+    id: uuidPk(),
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    scope: text('scope').notNull(),
+    isSystemDefined: boolean('is_system_defined').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    uniqueIndex('roles_key_unique').on(table.key),
+    check(
+      'roles_scope_check',
+      sql`${table.scope} IN (${sql.join(
+        ROLE_SCOPES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    uniqueIndex('roles_id_scope_unique').on(table.id, table.scope),
+  ],
+);
+
+export const permissions = pgTable(
+  'permissions',
+  {
+    id: uuidPk(),
+    key: text('key').notNull(),
+    resource: text('resource').notNull(),
+    action: text('action').notNull(),
+    description: text('description'),
+  },
+  (table) => [
+    uniqueIndex('permissions_key_unique').on(table.key),
+    check(
+      'permissions_key_format_check',
+      sql`${table.key} = ${table.resource} || ':' || ${table.action}`,
+    ),
+  ],
+);
+
+export const rolePermissions = pgTable(
+  'role_permissions',
+  {
+    roleId: uuid('role_id').notNull(),
+  permissionId: uuid('permission_id').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'role_permissions_pk',
+      columns: [table.roleId, table.permissionId],
+    }),
+    foreignKey({
+      name: 'role_permissions_role_fk',
+      columns: [table.roleId],
+      foreignColumns: [roles.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'role_permissions_permission_fk',
+      columns: [table.permissionId],
+      foreignColumns: [permissions.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const userSystemRoles = pgTable(
+  'user_system_roles',
+  {
+  userId: uuid('user_id').notNull(),
+  roleId: uuid('role_id').notNull(),
+  grantedBy: uuid('granted_by'),
+  grantedAt: timestamp('granted_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).notNull().defaultNow(),
+},
+  (table) => [
+    primaryKey({
+      name: 'user_system_roles_pk',
+      columns: [table.userId, table.roleId],
+    }),
+    foreignKey({
+      name: 'user_system_roles_user_fk',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'user_system_roles_role_fk',
+      columns: [table.roleId],
+      foreignColumns: [roles.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'user_system_roles_granted_by_fk',
+      columns: [table.grantedBy],
+      foreignColumns: [users.id],
+    }).onDelete('restrict'),
+    index('user_system_roles_role_idx').on(table.roleId),
+  ],
+);
+</file>
+
+<file path="src/database/schema/cross-cutting.ts">
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { users } from './users.js';
+import { projects } from './projects.js';
+import { createdAt, uuidPk } from './_helpers.js';
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuidPk(),
+    occurredAt: timestamp('occurred_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull().defaultNow(),
+    actorUserId: uuid('actor_user_id'),
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    projectId: uuid('project_id'),
+    previousValue: jsonb('previous_value'),
+    newValue: jsonb('new_value'),
+    reason: text('reason'),
+    requestId: text('request_id'),
+    metadata: jsonb('metadata'),
+  },
+  (table) => [
+    foreignKey({
+      name: 'audit_logs_actor_user_fk',
+      columns: [table.actorUserId],
+      foreignColumns: [users.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'audit_logs_project_fk',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    }).onDelete('restrict'),
+    index('audit_logs_project_occurred_idx').on(
+      table.projectId,
+      table.occurredAt,
+    ),
+    index('audit_logs_entity_idx').on(table.entityType, table.entityId),
+    index('audit_logs_actor_occurred_idx').on(
+      table.actorUserId,
+      table.occurredAt,
+    ),
+  ],
+);
+
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    id: uuidPk(),
+    key: text('key').notNull(),
+    userId: uuid('user_id').notNull(),
+    requestHash: text('request_hash').notNull(),
+    responseStatus: integer('response_status'),
+    responseBody: jsonb('response_body'),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'idempotency_keys_user_fk',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    uniqueIndex('idempotency_keys_user_key_unique').on(
+      table.userId,
+      table.key,
+    ),
+    index('idempotency_keys_expires_at_idx').on(table.expiresAt),
+    check(
+      'idempotency_keys_request_hash_not_empty',
+      sql`length(${table.requestHash}) > 0`,
+    ),
+  ],
+);
+
+export const referenceCounters = pgTable(
+  'reference_counters',
+  {
+    projectId: uuid('project_id').notNull(),
+    recordType: text('record_type').notNull(),
+    lastNumber: integer('last_number').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      name: 'reference_counters_pk',
+      columns: [table.projectId, table.recordType],
+    }),
+    foreignKey({
+      name: 'reference_counters_project_fk',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    }).onDelete('restrict'),
+    check(
+      'reference_counters_last_number_check',
+      sql`${table.lastNumber} >= 0`,
+    ),
+    check(
+      'reference_counters_record_type_check',
+      sql`${table.recordType} IN ('site_visit', 'instruction', 'defect', 'observation')`,
+    ),
+  ],
+);
+</file>
+
+<file path="src/database/schema/disciplines.ts">
+import { uniqueIndex, pgTable, text, boolean } from 'drizzle-orm/pg-core';
+import { uuidPk } from './_helpers.js';
+
+export const disciplines = pgTable(
+  'disciplines',
+  {
+    id: uuidPk(),
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (table) => [
+    uniqueIndex('disciplines_key_unique').on(table.key),
+  ],
+);
+</file>
+
+<file path="src/database/schema/index.ts">
+export * from './organisations.js';
+export * from './disciplines.js';
+export * from './users.js';
+export * from './access-control.js';
+export * from './projects.js';
+export * from './cross-cutting.js';
+</file>
+
+<file path="src/database/schema/organisations.ts">
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  pgTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { ORGANISATION_TYPES } from '../../shared/constants/database.js';
+import {
+  createdAt,
+  deletedAt,
+  updatedAt,
+  uuidPk,
+  versionColumn,
+  activeColumn,
+} from './_helpers.js';
+
+export const organisations = pgTable(
+  'organisations',
+  {
+    id: uuidPk(),
+    name: text('name').notNull(),
+    type: text('type').notNull(),
+    registrationNumber: text('registration_number'),
+    contactEmail: text('contact_email'),
+    contactPhone: text('contact_phone'),
+    isActive: activeColumn(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    check(
+      'organisations_type_check',
+      sql`${table.type} IN (${sql.join(
+        ORGANISATION_TYPES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    uniqueIndex('organisations_name_active_unique')
+      .on(sql`lower(${table.name})`)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('organisations_type_idx').on(table.type),
+  ],
+);
+</file>
+
+<file path="src/database/schema/projects.ts">
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  date,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import {
+  PROJECT_LIFECYCLE_PHASES,
+  PROJECT_STATUSES,
+  PROJECT_ORGANISATION_ROLES,
+  PROJECT_MEMBER_STATUSES,
+} from '../../shared/constants/database.js';
+import { organisations } from './organisations.js';
+import { users } from './users.js';
+import { roles } from './access-control.js';
+import { disciplines } from './disciplines.js';
+import {
+  createdAt,
+  deletedAt,
+  updatedAt,
+  uuidPk,
+  versionColumn,
+} from './_helpers.js';
+
+export const projects = pgTable(
+  'projects',
+  {
+    id: uuidPk(),
+    reference: text('reference').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    locationText: text('location_text'),
+    lifecyclePhase: text('lifecycle_phase').notNull().default('scoping'),
+    status: text('status').notNull().default('active'),
+    plannedStartDate: date('planned_start_date', { mode: 'string' }),
+    plannedEndDate: date('planned_end_date', { mode: 'string' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    uniqueIndex('projects_reference_unique').on(table.reference),
+    check(
+      'projects_lifecycle_phase_check',
+      sql`${table.lifecyclePhase} IN (${sql.join(
+        PROJECT_LIFECYCLE_PHASES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    check(
+      'projects_status_check',
+      sql`${table.status} IN (${sql.join(
+        PROJECT_STATUSES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    check(
+      'projects_planned_dates_check',
+      sql`${table.plannedStartDate} IS NULL OR ${table.plannedEndDate} IS NULL OR ${table.plannedEndDate} >= ${table.plannedStartDate}`,
+    ),
+  ],
+);
+
+export const projectOrganisations = pgTable(
+  'project_organisations',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+organisationId: uuid('organisation_id').notNull(),
+    projectRole: text('project_role').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'project_organisations_project_fk',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'project_organisations_organisation_fk',
+      columns: [table.organisationId],
+      foreignColumns: [organisations.id],
+    }).onDelete('restrict'),
+    check(
+      'project_organisations_role_check',
+      sql`${table.projectRole} IN (${sql.join(
+        PROJECT_ORGANISATION_ROLES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    uniqueIndex('project_organisations_project_org_role_unique').on(
+      table.projectId,
+      table.organisationId,
+      table.projectRole,
+    ),
+    index('project_organisations_organisation_idx').on(table.organisationId),
+  ],
+);
+
+export const projectMembers = pgTable(
+  'project_members',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+userId: uuid('user_id').notNull(),
+roleId: uuid('role_id').notNull(),
+disciplineId: uuid('discipline_id'),
+projectOrganisationId: uuid('project_organisation_id').notNull(),
+    status: text('status').notNull().default('active'),
+    startedAt: timestamp('started_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'project_members_project_fk',
+      columns: [table.projectId],
+      foreignColumns: [projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'project_members_user_fk',
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'project_members_role_fk',
+      columns: [table.roleId],
+      foreignColumns: [roles.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'project_members_discipline_fk',
+      columns: [table.disciplineId],
+      foreignColumns: [disciplines.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'project_members_project_organisation_fk',
+      columns: [table.projectOrganisationId],
+      foreignColumns: [projectOrganisations.id],
+    }).onDelete('restrict'),
+    check(
+      'project_members_status_check',
+      sql`${table.status} IN (${sql.join(
+        PROJECT_MEMBER_STATUSES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    check(
+      'project_members_ended_at_check',
+      sql`(${table.status} = 'active' AND ${table.endedAt} IS NULL) OR (${table.status} = 'ended' AND ${table.endedAt} IS NOT NULL)`,
+    ),
+    uniqueIndex('project_members_project_user_role_unique').on(
+      table.projectId,
+      table.userId,
+      table.roleId,
+    ),
+    index('project_members_user_project_idx').on(
+      table.userId,
+      table.projectId,
+    ),
+    index('project_members_project_idx').on(table.projectId),
+  ],
+);
+</file>
+
+<file path="src/database/schema/users.ts">
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { USER_STATUSES } from '../../shared/constants/database.js';
+import { disciplines } from './disciplines.js';
+import { organisations } from './organisations.js';
+import {
+  createdAt,
+  deletedAt,
+  updatedAt,
+  uuidPk,
+  versionColumn,
+} from './_helpers.js';
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuidPk(),
+    organisationId: uuid('organisation_id').notNull(),
+    email: text('email').notNull(),
+    passwordHash: text('password_hash'),
+    fullName: text('full_name').notNull(),
+    phone: text('phone'),
+    primaryDisciplineId: uuid('primary_discipline_id'),
+    status: text('status').notNull().default('invited'),
+    lastLoginAt: timestamp('last_login_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    failedLoginCount: integer('failed_login_count')
+      .notNull()
+      .default(0),
+    lockedUntil: timestamp('locked_until', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'users_organisation_id_fk',
+      columns: [table.organisationId],
+      foreignColumns: [organisations.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'users_primary_discipline_id_fk',
+      columns: [table.primaryDisciplineId],
+      foreignColumns: [disciplines.id],
+    }).onDelete('restrict'),
+    check(
+      'users_status_check',
+      sql`${table.status} IN (${sql.join(
+        USER_STATUSES.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    ),
+    check(
+      'users_failed_login_count_check',
+      sql`${table.failedLoginCount} >= 0`,
+    ),
+    uniqueIndex('users_email_active_unique')
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('users_organisation_id_idx').on(table.organisationId),
+  ],
+);
+</file>
+
+</files>
