@@ -1,0 +1,302 @@
+/* ==========================================================================
+   PCPC THEME (Tailwind CSS v4, CSS-first configuration)
+   Pleng Construction Project Control - design tokens, fonts, drafting patterns.
+
+   Reusable: import AFTER tailwindcss in any app stylesheet.
+       @import "tailwindcss";
+       @import "./pcpc-theme.css";
+
+   Dark mode is class-based: add `class="dark"` to <html>.
+   Semantic tokens follow shadcn/ui naming (background, card, primary, muted,
+   accent, border, input, ring, destructive) so shadcn components work unchanged.
+   ========================================================================== */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* --------------------------------------------------------------------------
+   1. Static brand scale and shape tokens
+      `static` = always emitted as CSS variables, so plain CSS can use var().
+   -------------------------------------------------------------------------- */
+@theme static {
+  /* Deep Engineering Navy (primary 900 = #0e1438, hover 800 = #162054) */
+  --color-navy-50:  #eef0f8;
+  --color-navy-100: #dde1f1;
+  --color-navy-200: #bcc3e3;
+  --color-navy-300: #8f9acb;
+  --color-navy-400: #5f6dae;
+  --color-navy-500: #3d4b92;
+  --color-navy-600: #2c3a7a;
+  --color-navy-700: #212c66;
+  --color-navy-800: #162054;
+  --color-navy-900: #0e1438;
+  --color-navy-950: #080c24;
+
+  /* Industrial precision: tight radii, crisp low-blur shadows */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+
+  --shadow-xs: 0 1px 0 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.03);
+  --shadow-md: 0 2px 6px -1px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 8px 20px -4px rgb(15 23 42 / 0.12), 0 2px 4px rgb(15 23 42 / 0.06);
+
+  --ease-precision: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Small technical label size and a 44px touch target for site use */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --spacing-touch: 2.75rem;
+}
+
+/* --------------------------------------------------------------------------
+   2. Semantic runtime tokens (these change with light/dark mode)
+   -------------------------------------------------------------------------- */
+@layer base {
+  :root {
+    /* Surfaces */
+    --background: #f6f7f9;
+    --foreground: #0f172a;               /* slate-900 */
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --sunken: #eceef2;                   /* inset wells, table stripes */
+
+    /* Brand */
+    --primary: #0e1438;
+    --primary-hover: #162054;
+    --primary-foreground: #ffffff;
+    --secondary: #eef0f8;                /* navy-50 */
+    --secondary-foreground: #0e1438;
+
+    /* Neutrals */
+    --muted: #eceef2;
+    --muted-foreground: #475569;         /* slate-600, AA on background */
+    --accent: #eff6ff;                   /* hover wash */
+    --accent-foreground: #0e1438;
+    --border: #e2e8f0;
+    --input: #8592a6;                    /* >= 3:1 against white for form edges */
+    --ring: #2563eb;
+
+    /* Status (text colours are AA on their -soft backgrounds) */
+    --success: #166534;  --success-soft: #dcfce7;
+    --warning: #b45309;  --warning-soft: #fef3c7;
+    --danger:  #b91c1c;  --danger-soft:  #fee2e2;
+    --info:    #1d4ed8;  --info-soft:    #dbeafe;
+    --destructive: #b91c1c;
+    --destructive-foreground: #ffffff;
+
+    /* Charts / progress */
+    --chart-1: #2c3a7a;
+    --chart-2: #2563eb;
+    --chart-3: #0e7490;
+    --chart-4: #d97706;
+    --chart-5: #64748b;
+    --progress: #162054;
+
+    /* Sidebar (navy in the Internal and Contractor portals) */
+    --sidebar: #0e1438;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #162054;
+    --sidebar-border: rgb(255 255 255 / 0.08);
+
+    /* Engineering drafting ink */
+    --blueprint-minor: rgb(30 64 175 / 0.06);
+    --blueprint-major: rgb(30 64 175 / 0.14);
+    --dot-color: rgb(30 64 175 / 0.22);
+
+    /* Scrollbars and selection */
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: #b4bccb;
+    --scrollbar-thumb-hover: #8592a6;
+    --selection-bg: #dbeafe;
+    --selection-fg: #0f172a;
+
+    /* Density, overridden per portal in globals.css */
+    --control-h: 2.5rem;
+    --row-h: 2.5rem;
+    --portal-accent: #2c3a7a;
+  }
+
+  .dark {
+    --background: #020617;               /* slate-950 */
+    --foreground: #e2e8f0;
+    --card: #0b1325;
+    --card-foreground: #e2e8f0;
+    --popover: #0b1325;
+    --popover-foreground: #e2e8f0;
+    --sunken: #060d1f;
+
+    /* Navy on near-black is invisible, so the dark primary is a lighter navy */
+    --primary: #3d4b92;
+    --primary-hover: #5f6dae;
+    --primary-foreground: #ffffff;
+    --secondary: #111a3d;
+    --secondary-foreground: #dde1f1;
+
+    --muted: #0f172a;
+    --muted-foreground: #94a3b8;
+    --accent: #0f1b3d;
+    --accent-foreground: #e2e8f0;
+    --border: #1e293b;
+    --input: #64748b;
+    --ring: #60a5fa;
+
+    --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.14);
+    --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.14);
+    --danger:  #f87171;  --danger-soft:  rgb(248 113 113 / 0.14);
+    --info:    #60a5fa;  --info-soft:    rgb(96 165 250 / 0.14);
+    --destructive: #dc2626;
+
+    --chart-1: #8f9acb;
+    --chart-2: #60a5fa;
+    --chart-3: #22d3ee;
+    --chart-4: #fbbf24;
+    --chart-5: #94a3b8;
+    --progress: #60a5fa;
+
+    --sidebar: #080c24;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #121a45;
+    --sidebar-border: rgb(255 255 255 / 0.07);
+
+    --blueprint-minor: rgb(96 165 250 / 0.07);
+    --blueprint-major: rgb(96 165 250 / 0.16);
+    --dot-color: rgb(96 165 250 / 0.28);
+
+    --scrollbar-thumb: #334155;
+    --scrollbar-thumb-hover: #475569;
+    --selection-bg: #1e3a8a;
+    --selection-fg: #ffffff;
+
+    --portal-accent: #8f9acb;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Map runtime tokens to Tailwind utilities (bg-background, text-primary...)
+      `inline` makes utilities reference the variable directly.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  /* Typography: Manrope for UI, IBM Plex Mono for figures.
+     next/font exposes --font-manrope / --font-ibm-plex-mono; the literal name
+     is the fallback when fonts are loaded another way. */
+  --font-sans: var(--font-manrope, "Manrope"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono, "IBM Plex Mono"), ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-sunken: var(--sunken);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-portal: var(--portal-accent);
+}
+
+/* --------------------------------------------------------------------------
+   4. Engineering drafting patterns
+      Colour comes from --blueprint-* / --dot-color, so they adapt to dark mode.
+      Combine with any bg-* colour:  class="bg-card bg-blueprint-grid"
+      Tune density with arbitrary properties:  [--grid-major:48px]  [--dot-gap:14px]
+   -------------------------------------------------------------------------- */
+
+/* CAD sheet grid: 1px major lines every --grid-major (96px), minor lines at 1/8 of it (12px) */
+@utility bg-blueprint-grid {
+  background-image:
+    linear-gradient(to right,  var(--blueprint-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--blueprint-major) 1px, transparent 1px),
+    linear-gradient(to right,  var(--blueprint-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--blueprint-minor) 1px, transparent 1px);
+  background-size:
+    var(--grid-major, 96px) var(--grid-major, 96px),
+    var(--grid-major, 96px) var(--grid-major, 96px),
+    calc(var(--grid-major, 96px) / 8) calc(var(--grid-major, 96px) / 8),
+    calc(var(--grid-major, 96px) / 8) calc(var(--grid-major, 96px) / 8);
+}
+
+/* Survey dot matrix: subtle, good behind photo galleries and checklists */
+@utility bg-dot-grid {
+  background-image: radial-gradient(circle at center, var(--dot-color) 1px, transparent 1.5px);
+  background-size: var(--dot-gap, 20px) var(--dot-gap, 20px);
+}
+
+/* Light ink for grids drawn on solid navy panels (login hero, sidebars):
+   class="bg-navy-900 bg-blueprint-grid blueprint-inverse" */
+@utility blueprint-inverse {
+  --blueprint-minor: rgb(255 255 255 / 0.05);
+  --blueprint-major: rgb(255 255 255 / 0.11);
+  --dot-color: rgb(255 255 255 / 0.2);
+}
+
+/* Fades a pattern out toward the bottom edge */
+@utility blueprint-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   5. Figures: IBM Plex Mono with tabular numerals for money, quantities, metrics.
+      Use on every BOQ rate, valuation total, KPI, percentage and coordinate.
+   -------------------------------------------------------------------------- */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  letter-spacing: -0.01em;
+}
+
+/* --------------------------------------------------------------------------
+   6. Small utilities for the PWA and mobile site use
+   -------------------------------------------------------------------------- */
+@utility pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@utility pl-safe { padding-left: env(safe-area-inset-left, 0px); }
+@utility pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility no-print {
+  @media print { display: none !important; }
+}

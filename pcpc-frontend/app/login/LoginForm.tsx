@@ -1,262 +1,143 @@
-"use client";
+'use client';
 
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 
-const highlights = [
-  {
-    title: "Site inspections and defects",
-    description:
-      "Capture site visits, evidence and corrective actions in the field.",
-  },
-  {
-    title: "Contractor accountability",
-    description:
-      "Keep responsibilities, instructions and outstanding actions visible.",
-  },
-  {
-    title: "Progress and project records",
-    description:
-      "Bring project progress and essential records into one controlled system.",
-  },
-];
+import { BrandMark } from '@/components/ui/Brand';
+import { Spinner } from '@/components/ui/Spinner';
+import { isApiError } from '@/lib/api';
+import { safeNext } from '@/lib/safe-next';
+import { useSession } from '@/lib/session';
+
+const HIGHLIGHTS = [
+  { title: 'Site visits and instructions', text: 'Request, approve and record visits. Issue instructions and follow them through to verification.' },
+  { title: 'Defects and evidence', text: 'Capture photos on site and track every defect until it is verified closed.' },
+  { title: 'One controlled record', text: 'Drawings, meetings and decisions, with a full history of who did what and when.' },
+] as const;
+
+function messageFor(error: unknown): string {
+  if (!isApiError(error)) return 'Sign-in failed. Please try again.';
+  if (error.isNetworkError || error.code === 'SESSION_NOT_STARTED') return error.message;
+  if (error.status === 429) return 'Too many attempts. Wait a few minutes and try again.';
+  if (error.status === 401) return 'Incorrect email or password.';
+  if (error.status === 400) return 'Enter your email address and password.';
+  return error.message;
+}
 
 export default function LoginForm() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [message, setMessage] = useState("");
+  const { session, isLoading, login } = useSession();
+  const router = useRouter();
+  const search = useSearchParams();
+  const next = safeNext(search.get('next'));
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
+
+  // Already signed in (for example after tapping an old bookmark): go straight in.
+  useEffect(() => {
+    if (!isLoading && session) router.replace(next);
+  }, [isLoading, session, next, router]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(
-      "Authentication will be connected when the PCPC API is ready.",
-    );
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login(email, password);
+      router.replace(next);
+    } catch (caught) {
+      setError(messageFor(caught));
+      setSubmitting(false);
+    }
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-background text-foreground lg:flex-row">
-      {/* Engineering brand panel */}
-      <aside className="relative hidden overflow-hidden bg-[var(--primary)] text-white lg:flex lg:w-[46%] xl:w-1/2">
-        <div aria-hidden="true" className="login-blueprint absolute inset-0" />
-
-        {/* Subtle engineering drawing details */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <div className="absolute -right-28 top-1/4 size-96 rounded-full border border-white/[0.07]" />
-          <div className="absolute -right-16 top-[30%] size-72 rounded-full border border-white/[0.07]" />
-          <div className="absolute bottom-20 right-16 h-px w-48 bg-white/10" />
-          <div className="absolute bottom-[5.1rem] right-16 h-12 w-px bg-white/10" />
-        </div>
-
+    <div data-portal="internal" className="flex min-h-dvh bg-background">
+      {/* Wide screens only: the navy engineering panel from the design system */}
+      <aside className="relative hidden overflow-hidden bg-navy-900 text-white lg:flex lg:w-[46%] xl:w-1/2">
+        <div aria-hidden="true" className="bg-blueprint-grid blueprint-inverse blueprint-fade absolute inset-0" />
         <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
-          {/* Brand */}
           <div className="flex items-center gap-3">
-            <BrandMark />
-
+            <BrandMark className="size-10" />
             <div>
-              <p className="text-xl font-extrabold leading-none tracking-tight">
-                PLENG LIMITED
-              </p>
-              <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-200">
-                Site Project Control
-              </p>
+              <p className="text-xl leading-none font-extrabold tracking-tight">PLENG LIMITED</p>
+              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-navy-300 uppercase">Site Project Control</p>
             </div>
           </div>
-
-          {/* Product introduction */}
-          <div className="max-w-xl py-12">
-            <p className="mb-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-blue-200">
-              <span className="h-px w-8 bg-blue-300/70" />
-              Construction project management
-            </p>
-
-            <h1 className="text-[2.65rem] font-extrabold leading-[1.12] tracking-tight xl:text-5xl">
-              Every site, inspection and valuation in{" "}
-              <span className="text-blue-300">
-                one controlled record.
-              </span>
-            </h1>
-
-            <div className="mt-12 space-y-7">
-              {highlights.map((item, index) => (
-                <div key={item.title} className="flex gap-5">
-                  <span className="pt-0.5 font-mono text-xs tracking-wider text-blue-300">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-
+          <div className="max-w-lg">
+            <h2 className="text-4xl leading-[1.1] font-extrabold !text-white xl:text-5xl">
+              Every site, instruction and defect in <span className="text-blue-400">one controlled record.</span>
+            </h2>
+            <ol className="mt-10 space-y-6">
+              {HIGHLIGHTS.map((item, index) => (
+                <li key={item.title} className="flex gap-4">
+                  <span className="num pt-0.5 text-sm text-navy-300">{String(index + 1).padStart(2, '0')}</span>
                   <div>
-                    <h2 className="text-sm font-bold tracking-wide">
-                      {item.title}
-                    </h2>
-                    <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-slate-300/80">
-                      {item.description}
-                    </p>
+                    <p className="font-bold">{item.title}</p>
+                    <p className="mt-1 text-sm text-navy-200">{item.text}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
-
-          {/* Technical drawing title block */}
-          <div className="flex items-end justify-between gap-6">
-            <div className="grid w-full max-w-md grid-cols-3 border border-white/20 font-mono">
-              {[
-                ["SYSTEM", "PCPC"],
-                ["REVISION", "1.0"],
-                ["ACCESS", "AUTHORISED"],
-              ].map(([label, value], index) => (
-                <div
-                  key={label}
-                  className={`px-3 py-3 ${
-                    index > 0 ? "border-l border-white/20" : ""
-                  }`}
-                >
-                  <p className="text-[9px] tracking-[0.12em] text-blue-200">
-                    {label}
-                  </p>
-                  <p className="mt-1.5 text-xs font-medium text-white">
-                    {value}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <span className="hidden whitespace-nowrap font-mono text-[9px] tracking-widest text-white/35 xl:block">
-              PLENG / PCPC
-            </span>
-          </div>
+          <dl className="grid max-w-md grid-cols-3 border border-white/15 font-mono text-2xs">
+            {[['System', 'PCPC'], ['Revision', '1.0'], ['Access', 'Authorised']].map(([term, value], i) => (
+              <div key={term} className={`px-3 py-2 ${i > 0 ? 'border-l border-white/15' : ''}`}>
+                <dt className="tracking-[0.08em] text-navy-300 uppercase">{term}</dt>
+                <dd className="mt-0.5 text-sm text-white">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </aside>
 
-      {/* Compact brand header for smaller screens */}
-      <header className="bg-[var(--primary)] px-6 py-5 text-white lg:hidden">
-        <div className="flex items-center gap-3">
-          <BrandMark compact />
-
-          <div>
-            <p className="text-base font-extrabold leading-none tracking-tight">
-              PLENG LIMITED
-            </p>
-            <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-200">
-              Site Project Control
-            </p>
-          </div>
-        </div>
-      </header>
-
-      {/* Sign-in panel */}
-      <section className="flex flex-1 items-center justify-center px-6 py-12 sm:px-10 lg:px-12 xl:px-16">
-        <div className="w-full max-w-[390px]">
-          <div className="mb-9">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--foreground-muted)]">
-              Secure access
-            </p>
-
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight">
-              Sign in
-            </h2>
-
-            <p className="mt-2.5 text-sm leading-relaxed text-[var(--foreground-secondary)]">
-              Use your PCPC account to access your project portal.
-            </p>
+      <main className="pt-safe pb-safe pcpc-safe-x flex flex-1 items-center justify-center py-10">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <BrandMark className="size-11" />
+            <div>
+              <p className="text-lg leading-none font-extrabold tracking-tight">PLENG LIMITED</p>
+              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-muted-foreground uppercase">Site Project Control</p>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit}>
-            <div className="space-y-6">
+          <h1 className="text-2xl">Sign in</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Use the email address your administrator registered for you.</p>
+
+          <form onSubmit={onSubmit} noValidate className="mt-8">
+            {error && (
+              <p id={errorId} role="alert" className="mb-5 rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
+                {error}
+              </p>
+            )}
+            <div className="space-y-5">
               <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Email address
-                </label>
-
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="name@company.com"
-                  required
-                  className="login-input"
-                />
+                <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">Email</label>
+                <input id="email" name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="pcpc-input" />
               </div>
-
               <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-semibold"
-                >
-                  Password
-                </label>
-
+                <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">Password</label>
                 <div className="relative">
-                  <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    required
-                    className="login-input pr-16"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    aria-pressed={showPassword}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded px-1 py-1 text-xs font-bold text-[var(--foreground-muted)] transition-colors hover:text-[var(--foreground)]"
-                  >
-                    {showPassword ? "Hide" : "Show"}
+                  <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} className="pcpc-input pr-16" />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-1 flex min-h-10 -translate-y-1/2 items-center rounded-sm px-3 text-xs font-bold text-muted-foreground hover:text-foreground">
+                    {showPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
               </div>
             </div>
-
-            <button type="submit" className="login-submit">
-              Sign in
-              <span aria-hidden="true" className="text-base">
-                →
-              </span>
+            <button type="submit" disabled={submitting || !email || !password} className="pcpc-btn pcpc-btn-primary mt-7 w-full">
+              {submitting ? (<><Spinner className="size-4" />Signing in…</>) : 'Sign in'}
             </button>
           </form>
 
-          {message && (
-            <p
-              role="status"
-              className="mt-5 rounded-md border border-[var(--border)] bg-white px-4 py-3 text-sm leading-relaxed text-[var(--foreground-secondary)]"
-            >
-              {message}
-            </p>
-          )}
-
-          <div className="mt-10 border-t border-[var(--border)] pt-5">
-            <p className="text-center text-xs text-[var(--foreground-muted)]">
-              &copy; {new Date().getFullYear()} Pleng Limited
-            </p>
-          </div>
+          <p className="mt-6 text-center text-xs text-muted-foreground">Forgotten your password? Ask your administrator for a reset link.</p>
+          <p className="mt-10 text-center text-xs text-muted-foreground">&copy; Pleng Limited</p>
         </div>
-      </section>
-    </main>
-  );
-}
-
-/** Temporary drafting-style brand mark until the official logo is added. */
-function BrandMark({ compact = false }: { compact?: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`relative flex shrink-0 items-center justify-center border border-white/35 font-mono font-bold text-white ${
-        compact ? "size-9 text-lg" : "size-11 text-xl"
-      }`}
-    >
-      <span className="relative z-10">P</span>
-      <span className="absolute left-1/2 top-0 h-full border-l border-dashed border-white/20" />
-      <span className="absolute left-0 top-1/2 w-full border-t border-dashed border-white/20" />
+      </main>
     </div>
   );
 }
