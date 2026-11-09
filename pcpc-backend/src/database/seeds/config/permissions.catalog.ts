@@ -9,6 +9,7 @@ export const PERMISSION_CATALOG = {
   defect: ['view', 'create', 'assign', 'respond', 'verify'],
   progress: ['view', 'submit', 'review'],
   document: ['view', 'upload', 'manage'],
+  meeting: ['view', 'create', 'record'],
   user: ['view', 'manage'],
   audit: ['view'],
 } as const;

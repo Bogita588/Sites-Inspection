@@ -1,12 +1,13 @@
 import { env } from '../../config/env.js';
 import { withTransaction, type DbExecutor, type Tx } from '../../database/transaction.js';
 import { UnauthorizedError } from '../../shared/errors/unauthorized-error.js';
+import { ValidationError } from '../../shared/errors/validation-error.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { getAccessSummary } from '../authorization/index.js';
 import * as repo from './auth.repository.js';
-import { getDummyHash, verifyPassword } from './password.js';
-import { hashToken, newRefreshToken, signAccessToken, verifyAccessToken } from './tokens.js';
+import { getDummyHash, hashPassword, verifyPassword } from './password.js';
+import { hashToken, newOpaqueToken, newRefreshToken, signAccessToken, verifyAccessToken } from './tokens.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 
 const MAX_FAILED_LOGINS = 5;
@@ -183,4 +184,76 @@ export async function getProfile(userId: string) {
     user: toContext(user),
     access: await getAccessSummary(userId),
   };
+}
+
+// ---- invitations, password resets, password changes ----------------------------
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 24 * 60 * 60 * 1000;
+const invalidToken = () => new UnauthorizedError('This link is invalid or has expired');
+
+/**
+ * Creates a one-time token for an invitation or a password reset and cancels older open ones.
+ * The raw token is returned once. Until email delivery exists, an administrator passes it on.
+ */
+export async function issueUserToken(
+  userId: string,
+  purpose: 'invite' | 'password_reset',
+  createdBy: string | null,
+  tx: Tx,
+): Promise<{ token: string; expiresAt: Date }> {
+  const now = new Date();
+  const token = newOpaqueToken();
+  const expiresAt = new Date(now.getTime() + (purpose === 'invite' ? INVITE_TTL_MS : RESET_TTL_MS));
+  await repo.expireOpenTokens(userId, purpose, now, tx);
+  await repo.insertUserToken({ userId, purpose, tokenHash: token.hash, expiresAt, createdBy }, tx);
+  return { token: token.raw, expiresAt };
+}
+
+async function consumeToken(rawToken: string, purpose: 'invite' | 'password_reset', now: Date) {
+  const row = await repo.findUserToken(hashToken(rawToken));
+  if (!row || row.purpose !== purpose || row.usedAt || row.expiresAt <= now) throw invalidToken();
+  const user = await repo.findUserById(row.userId);
+  if (!user) throw invalidToken();
+  return { row, user };
+}
+
+export async function acceptInvite(rawToken: string, password: string, meta: RequestMeta): Promise<void> {
+  const now = new Date();
+  const { row, user } = await consumeToken(rawToken, 'invite', now);
+  if (user.status !== 'invited') throw invalidToken();
+  const passwordHash = await hashPassword(password);
+  await withTransaction(async (tx) => {
+    if (!(await repo.markUserTokenUsed(row.id, now, tx))) throw invalidToken();
+    await repo.setPassword(user.id, passwordHash, true, tx);
+    await audit(tx, { action: 'auth.invite_accepted', userId: user.id, actorUserId: user.id, requestId: meta.requestId });
+  });
+}
+
+/** Ends every session, so whoever held the old password is signed out. */
+export async function resetPassword(rawToken: string, password: string, meta: RequestMeta): Promise<void> {
+  const now = new Date();
+  const { row, user } = await consumeToken(rawToken, 'password_reset', now);
+  if (user.status !== 'active') throw invalidToken();
+  const passwordHash = await hashPassword(password);
+  await withTransaction(async (tx) => {
+    if (!(await repo.markUserTokenUsed(row.id, now, tx))) throw invalidToken();
+    await repo.setPassword(user.id, passwordHash, false, tx);
+    await repo.revokeAllForUser(user.id, now, tx);
+    await audit(tx, { action: 'auth.password_reset', userId: user.id, actorUserId: user.id, requestId: meta.requestId });
+  });
+}
+
+export async function changePassword(userId: string, currentPassword: string, newPassword: string, meta: RequestMeta): Promise<void> {
+  const credentials = await repo.findCredentials(userId);
+  if (!credentials?.passwordHash || !(await verifyPassword(currentPassword, credentials.passwordHash))) {
+    throw new ValidationError('The current password is incorrect');
+  }
+  if (currentPassword === newPassword) throw new ValidationError('Choose a password you have not used just now');
+  const passwordHash = await hashPassword(newPassword);
+  await withTransaction(async (tx) => {
+    await repo.setPassword(userId, passwordHash, false, tx);
+    await repo.revokeAllForUser(userId, new Date(), tx);
+    await audit(tx, { action: 'auth.password_changed', userId, actorUserId: userId, requestId: meta.requestId });
+  });
 }

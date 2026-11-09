@@ -11,7 +11,7 @@ import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
-import type { CreateInstructionInput, ListQuery, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
+import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
 import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
 
 export interface RequestMeta {
@@ -176,4 +176,40 @@ export async function getHistory(actor: AuthContext, projectId: string, id: stri
     to: (entry.newValue as { status?: string } | null)?.status ?? null,
     comment: entry.reason,
   }));
+}
+
+// Responses and clarifications sit beside the issued instruction. They never change it.
+const RESPONSE_PERMISSION = {
+  response: 'instruction:respond',
+  clarification_request: 'instruction:respond',
+  clarification_reply: 'instruction:create',
+} as const;
+const NO_RESPONSES: readonly InstructionStatus[] = ['draft', 'withdrawn', 'completed'];
+
+export async function addResponse(actor: AuthContext, projectId: string, id: string, input: ResponseInput, meta: RequestMeta) {
+  const current = await getVisibleOrThrow(actor, projectId, id);
+  if (NO_RESPONSES.includes(current.status as InstructionStatus)) {
+    throw new ConflictError(`Responses cannot be added while an instruction is ${current.status}`);
+  }
+  if (!(await can(actor.userId, RESPONSE_PERMISSION[input.kind], { projectId, visibility: current.visibility as Visibility }))) {
+    throw new ForbiddenError();
+  }
+  return withTransaction(async (tx) => {
+    const row = await repo.insertResponse({ instructionId: id, projectId, kind: input.kind, body: input.body, authorUserId: actor.userId }, tx);
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'instruction.response_added',
+      entityType: 'instruction',
+      entityId: id,
+      projectId,
+      newValue: { kind: input.kind },
+      requestId: meta.requestId,
+    });
+    return row;
+  });
+}
+
+export async function listResponses(actor: AuthContext, projectId: string, id: string) {
+  await getVisibleOrThrow(actor, projectId, id);
+  return repo.listResponses(id);
 }

@@ -35,7 +35,7 @@ async function requireVisibleParent(
   const parent = await repo.findParent(projectId, entityType, entityId);
   if (!parent) throw new NotFoundError('Record not found');
   const visibilities = await getVisibleVisibilities(actor.userId, permission, projectId);
-  const allowed = visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal'));
+  const allowed = visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal') || parent.ownerUserId === actor.userId);
   if (!allowed) throw new NotFoundError('Record not found');
 }
 

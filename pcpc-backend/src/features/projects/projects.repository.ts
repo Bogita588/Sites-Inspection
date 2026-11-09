@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { roles } from '../../database/schema/access-control.js';
@@ -143,4 +143,23 @@ export async function listMembers(projectId: string, executor: DbExecutor = db) 
     .innerJoin(projectOrganisations, eq(projectOrganisations.id, projectMembers.projectOrganisationId))
     .innerJoin(organisations, eq(organisations.id, projectOrganisations.organisationId))
     .where(and(eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)));
+}
+
+export async function findMember(projectId: string, memberId: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select()
+    .from(projectMembers)
+    .where(and(eq(projectMembers.id, memberId), eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Compare-and-set: only an active membership can be ended. The row is kept as history. */
+export async function endMember(projectId: string, memberId: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .update(projectMembers)
+    .set({ status: 'ended', endedAt: new Date(), updatedAt: new Date(), version: sql`${projectMembers.version} + 1` })
+    .where(and(eq(projectMembers.id, memberId), eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active')))
+    .returning();
+  return row ?? null;
 }

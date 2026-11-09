@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
+import { INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, RESPONSE_KINDS, VISIBILITIES } from '../../shared/constants/database.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
@@ -32,9 +32,15 @@ export const transitionBody = z.object({
   comment: z.string().trim().max(2000).optional(),
 });
 
+export const responseBody = z.object({
+  kind: z.enum(RESPONSE_KINDS),
+  body: z.string().trim().min(1).max(5000),
+});
+
 export const listQuery = paginationQuery.extend({ status: z.enum(INSTRUCTION_STATUSES).optional() });
 
 export type CreateInstructionInput = z.infer<typeof createInstructionBody>;
 export type UpdateDraftInput = z.infer<typeof updateDraftBody>;
 export type TransitionInput = z.infer<typeof transitionBody>;
 export type ListQuery = z.infer<typeof listQuery>;
+export type ResponseInput = z.infer<typeof responseBody>;

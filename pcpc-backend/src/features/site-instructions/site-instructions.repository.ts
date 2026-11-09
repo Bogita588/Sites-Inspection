@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
 import { projectOrganisations } from '../../database/schema/projects.js';
-import { instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
+import { instructionResponses, instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
 import type { InstructionStatus, Visibility } from '../../shared/constants/database.js';
 
 export type InstructionRow = typeof instructions.$inferSelect;
@@ -127,4 +127,21 @@ export async function projectOrganisationInProject(projectId: string, id: string
 export async function findDisciplineByKey(key: string, executor: DbExecutor = db) {
   const [row] = await executor.select({ id: disciplines.id }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
   return row ?? null;
+}
+
+export async function insertResponse(
+  values: typeof instructionResponses.$inferInsert,
+  executor: DbExecutor = db,
+) {
+  const [row] = await executor.insert(instructionResponses).values(values).returning();
+  if (!row) throw new Error('Response insert returned no row');
+  return row;
+}
+
+export async function listResponses(instructionId: string, executor: DbExecutor = db) {
+  return executor
+    .select()
+    .from(instructionResponses)
+    .where(eq(instructionResponses.instructionId, instructionId))
+    .orderBy(asc(instructionResponses.createdAt), asc(instructionResponses.id));
 }

@@ -18,7 +18,7 @@ export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant']
 
 export const PROJECT_MEMBER_STATUSES = ['active', 'ended'] as const;
 
-export const RECORD_TYPES = ['site_visit', 'instruction', 'defect', 'observation'] as const;
+export const RECORD_TYPES = ['site_visit', 'instruction', 'defect', 'observation', 'document', 'meeting'] as const;
 
 /** Human-readable reference prefixes (Engineering Rule 10), e.g. SV-0012. */
 export const RECORD_TYPE_PREFIXES = {
@@ -26,6 +26,8 @@ export const RECORD_TYPE_PREFIXES = {
   instruction: 'INS',
   defect: 'DEF',
   observation: 'OBS',
+  document: 'DOC',
+  meeting: 'MTG',
 } as const satisfies Record<(typeof RECORD_TYPES)[number], string>;
 
 // ---- Stage 3: site operations -------------------------------------------
@@ -77,9 +79,50 @@ export const DEFECT_STATUSES = [
 ] as const;
 
 /** Records that evidence (photos, documents) can be attached to. */
-export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect'] as const;
+export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision'] as const;
 
 export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
+
+// ---- Stage 4 and 5B: documents, meetings, responses, user tokens -------------
+
+export const DOCUMENT_CATEGORIES = [
+  'architectural_drawing',
+  'structural_drawing',
+  'services_drawing',
+  'specification',
+  'boq',
+  'contract',
+  'tender_document',
+  'test_certificate',
+  'laboratory_report',
+  'contractor_submission',
+  'cow_report',
+  'meeting_minutes',
+  'variation_document',
+  'valuation_document',
+  'completion_document',
+  'other',
+] as const;
+
+export const REVISION_STATUSES = ['for_review', 'approved', 'superseded', 'rejected'] as const;
+
+export const MEETING_TYPES = [
+  'site',
+  'progress',
+  'technical_coordination',
+  'client',
+  'contractor',
+  'design_review',
+  'handover',
+] as const;
+
+export const MEETING_STATUSES = ['scheduled', 'held', 'minutes_issued', 'cancelled'] as const;
+export const MEETING_ITEM_KINDS = ['decision', 'action'] as const;
+export const MEETING_ITEM_STATUSES = ['recorded', 'open', 'done', 'cancelled'] as const;
+
+export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
+
+export const USER_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];
 export type UserStatus = (typeof USER_STATUSES)[number];
@@ -99,3 +142,11 @@ export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];
 export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+export type RevisionStatus = (typeof REVISION_STATUSES)[number];
+export type MeetingType = (typeof MEETING_TYPES)[number];
+export type MeetingStatus = (typeof MEETING_STATUSES)[number];
+export type MeetingItemKind = (typeof MEETING_ITEM_KINDS)[number];
+export type MeetingItemStatus = (typeof MEETING_ITEM_STATUSES)[number];
+export type ResponseKind = (typeof RESPONSE_KINDS)[number];
+export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];

@@ -123,3 +123,25 @@ export async function addMember(actor: AuthContext, projectId: string, input: Ad
 export function listMembers(projectId: string) {
   return repo.listMembers(projectId);
 }
+
+/** Ends a membership. The person immediately loses access to the project; the record stays as history. */
+export async function endMember(actor: AuthContext, projectId: string, memberId: string, meta: RequestMeta) {
+  const member = await repo.findMember(projectId, memberId);
+  if (!member) throw new NotFoundError('Member not found');
+  if (member.status !== 'active') throw new ConflictError('This membership has already ended');
+  return withTransaction(async (tx) => {
+    const ended = await repo.endMember(projectId, memberId, tx);
+    if (!ended) throw new ConflictError('This membership has already ended');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'project.member_removed',
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      previousValue: { userId: member.userId, status: 'active' },
+      newValue: { userId: member.userId, status: 'ended' },
+      requestId: meta.requestId,
+    });
+    return publicRecord(ended);
+  });
+}

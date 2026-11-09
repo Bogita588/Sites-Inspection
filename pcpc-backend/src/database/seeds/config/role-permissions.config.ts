@@ -32,7 +32,8 @@ const consultant: readonly PermissionKey[] = [
   'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:verify',
   'defect:view', 'defect:create', 'defect:assign', 'defect:verify',
   'progress:view', 'progress:review',
-  'document:view', 'document:upload',
+  'document:view', 'document:upload', 'document:manage',
+  'meeting:view', 'meeting:create', 'meeting:record',
 ];
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
@@ -46,6 +47,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'defect:view', 'defect:create', 'defect:assign',
     'progress:view', 'progress:review',
     'document:view', 'document:upload', 'document:manage',
+    'meeting:view', 'meeting:create', 'meeting:record',
     'user:view', 'audit:view',
   ],
   consultant,
@@ -59,6 +61,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'defect:view', 'defect:create', 'defect:verify',
     'progress:view', 'progress:submit', 'progress:review',
     'document:view', 'document:upload',
+    'meeting:view', 'meeting:create', 'meeting:record',
   ],
   contractor_representative: [
     'project:view',
@@ -68,8 +71,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'defect:view', 'defect:create', 'defect:respond',
     'progress:view', 'progress:submit',
     'document:view', 'document:upload',
+    'meeting:view',
   ],
   client_representative: [
-    'project:view', 'site_visit:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view',
+    'project:view', 'site_visit:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view',
   ],
 };

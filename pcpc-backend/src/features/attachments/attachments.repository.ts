@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { attachments } from '../../database/schema/attachments.js';
+import { documentRevisions, documents } from '../../database/schema/documents.js';
 import { defects } from '../../database/schema/quality.js';
 import { instructions, observations } from '../../database/schema/site-operations.js';
 import type { AttachmentEntityType } from '../../shared/constants/database.js';
@@ -80,14 +81,14 @@ export async function findParent(
   entityType: AttachmentEntityType,
   entityId: string,
   executor: DbExecutor = db,
-): Promise<{ visibility: string; isDraft: boolean } | null> {
+): Promise<{ visibility: string; isDraft: boolean; ownerUserId: string | null } | null> {
   if (entityType === 'observation') {
     const [row] = await executor
       .select({ visibility: observations.visibility })
       .from(observations)
       .where(and(eq(observations.id, entityId), eq(observations.projectId, projectId), isNull(observations.deletedAt)))
       .limit(1);
-    return row ? { visibility: row.visibility, isDraft: false } : null;
+    return row ? { visibility: row.visibility, isDraft: false, ownerUserId: null } : null;
   }
   if (entityType === 'instruction') {
     const [row] = await executor
@@ -95,12 +96,22 @@ export async function findParent(
       .from(instructions)
       .where(and(eq(instructions.id, entityId), eq(instructions.projectId, projectId), isNull(instructions.deletedAt)))
       .limit(1);
-    return row ? { visibility: row.visibility, isDraft: row.status === 'draft' } : null;
+    return row ? { visibility: row.visibility, isDraft: row.status === 'draft', ownerUserId: null } : null;
+  }
+  if (entityType === 'document_revision') {
+    const [row] = await executor
+      .select({ visibility: documents.visibility, status: documentRevisions.status, createdBy: documentRevisions.createdBy })
+      .from(documentRevisions)
+      .innerJoin(documents, eq(documents.id, documentRevisions.documentId))
+      .where(and(eq(documentRevisions.id, entityId), eq(documentRevisions.projectId, projectId), isNull(documents.deletedAt)))
+      .limit(1);
+    // A revision still under review is a draft: only internal viewers and its creator may touch its files.
+    return row ? { visibility: row.visibility, isDraft: row.status === 'for_review', ownerUserId: row.createdBy } : null;
   }
   const [row] = await executor
     .select({ visibility: defects.visibility })
     .from(defects)
     .where(and(eq(defects.id, entityId), eq(defects.projectId, projectId), isNull(defects.deletedAt)))
     .limit(1);
-  return row ? { visibility: row.visibility, isDraft: false } : null;
+  return row ? { visibility: row.visibility, isDraft: false, ownerUserId: null } : null;
 }

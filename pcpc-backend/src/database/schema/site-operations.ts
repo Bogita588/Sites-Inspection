@@ -15,6 +15,7 @@ import {
   ATTENDANCE_STATUSES,
   INSTRUCTION_PRIORITIES,
   INSTRUCTION_STATUSES,
+  RESPONSE_KINDS,
   SITE_VISIT_STATUSES,
   SITE_VISIT_TYPES,
   VISIBILITIES,
@@ -156,5 +157,27 @@ export const instructions = pgTable(
     uniqueIndex('instructions_project_reference_unique').on(table.projectId, table.reference),
     index('instructions_project_status_idx').on(table.projectId, table.status),
     index('instructions_observation_idx').on(table.observationId),
+  ],
+);
+
+// Contractor responses, clarification requests and consultant replies. They never edit the
+// issued instruction; they sit beside it as an append-only conversation.
+export const instructionResponses = pgTable(
+  'instruction_responses',
+  {
+    id: uuidPk(),
+    instructionId: uuid('instruction_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    kind: text('kind').notNull(),
+    body: text('body').notNull(),
+    authorUserId: uuid('author_user_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({ name: 'instruction_responses_instruction_fk', columns: [table.instructionId], foreignColumns: [instructions.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_responses_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_responses_author_fk', columns: [table.authorUserId], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('instruction_responses_kind_check', sql`${table.kind} IN (${sqlValueList(RESPONSE_KINDS)})`),
+    index('instruction_responses_instruction_idx').on(table.instructionId, table.createdAt),
   ],
 );

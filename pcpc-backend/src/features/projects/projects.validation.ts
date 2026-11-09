@@ -3,6 +3,8 @@ import { PROJECT_LIFECYCLE_PHASES, PROJECT_ORGANISATION_ROLES } from '../../shar
 
 export const projectParams = z.object({ projectId: z.uuid() });
 
+export const memberParams = z.object({ projectId: z.uuid(), memberId: z.uuid() });
+
 export const createProjectBody = z.object({
   reference: z.string().trim().min(3).max(40),
   name: z.string().trim().min(2).max(200),

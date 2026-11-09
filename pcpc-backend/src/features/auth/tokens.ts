@@ -39,3 +39,8 @@ export function newRefreshToken(): { raw: string; hash: string } {
   const raw = randomBytes(32).toString('base64url');
   return { raw, hash: hashToken(raw) };
 }
+
+/** A random one-time token and its hash. Only the hash is ever stored. */
+export function newOpaqueToken(): { raw: string; hash: string } {
+  return newRefreshToken();
+}

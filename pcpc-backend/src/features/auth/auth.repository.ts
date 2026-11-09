@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
-import { refreshTokens } from '../../database/schema/auth.js';
+import { refreshTokens, userTokens } from '../../database/schema/auth.js';
 import { users } from '../../database/schema/users.js';
 
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
@@ -104,4 +104,64 @@ export async function revokeAllForUser(userId: string, now: Date, executor: DbEx
     .update(refreshTokens)
     .set({ revokedAt: now })
     .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+}
+
+export type UserTokenRow = typeof userTokens.$inferSelect;
+
+export async function insertUserToken(
+  values: { userId: string; purpose: string; tokenHash: string; expiresAt: Date; createdBy: string | null },
+  executor: DbExecutor = db,
+): Promise<void> {
+  await executor.insert(userTokens).values(values);
+}
+
+export async function findUserToken(tokenHash: string, executor: DbExecutor = db): Promise<UserTokenRow | null> {
+  const [row] = await executor.select().from(userTokens).where(eq(userTokens.tokenHash, tokenHash)).limit(1);
+  return row ?? null;
+}
+
+/** Single use: returns false when the token was already used. */
+export async function markUserTokenUsed(id: string, now: Date, executor: DbExecutor = db): Promise<boolean> {
+  const rows = await executor
+    .update(userTokens)
+    .set({ usedAt: now })
+    .where(and(eq(userTokens.id, id), isNull(userTokens.usedAt)))
+    .returning({ id: userTokens.id });
+  return rows.length > 0;
+}
+
+/** Cancels every unused token of one purpose, so only the newest one works. */
+export async function expireOpenTokens(userId: string, purpose: string, now: Date, executor: DbExecutor = db): Promise<void> {
+  await executor
+    .update(userTokens)
+    .set({ usedAt: now })
+    .where(and(eq(userTokens.userId, userId), eq(userTokens.purpose, purpose), isNull(userTokens.usedAt)));
+}
+
+export async function setPassword(
+  userId: string,
+  passwordHash: string,
+  activate: boolean,
+  executor: DbExecutor = db,
+): Promise<void> {
+  await executor
+    .update(users)
+    .set({
+      passwordHash,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      updatedAt: new Date(),
+      version: sql`${users.version} + 1`,
+      ...(activate ? { status: 'active' } : {}),
+    })
+    .where(eq(users.id, userId));
+}
+
+export async function findCredentials(userId: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select({ passwordHash: users.passwordHash, status: users.status })
+    .from(users)
+    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+    .limit(1);
+  return row ?? null;
 }

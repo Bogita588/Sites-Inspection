@@ -8,6 +8,7 @@ import {
   instructionParams,
   listQuery,
   projectParams,
+  responseBody,
   transitionBody,
   updateDraftBody,
 } from './site-instructions.validation.js';
@@ -26,6 +27,8 @@ export function createSiteInstructionsRouter(): Router {
   router.get(`${base}/:instructionId`, authenticate, onInstruction, canView, controller.get);
   router.patch(`${base}/:instructionId`, authenticate, onInstruction, requirePermission('instruction:create', projectIdFromParams), validateRequest({ body: updateDraftBody }), controller.updateDraft);
   router.post(`${base}/:instructionId/transitions`, authenticate, onInstruction, canView, validateRequest({ body: transitionBody }), controller.transition);
+  router.post(`${base}/:instructionId/responses`, authenticate, onInstruction, canView, validateRequest({ body: responseBody }), controller.addResponse);
+  router.get(`${base}/:instructionId/responses`, authenticate, onInstruction, canView, controller.listResponses);
   router.get(`${base}/:instructionId/history`, authenticate, onInstruction, canView, controller.history);
   return router;
 }

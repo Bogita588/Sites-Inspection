@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './site-instructions.service.js';
-import type { CreateInstructionInput, ListQuery, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
+import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -30,4 +30,12 @@ export const transition: RequestHandler = async (request, response) => {
 
 export const history: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.getHistory(getAuth(request), projectId(request), instructionId(request)));
+};
+
+export const addResponse: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.addResponse(getAuth(request), projectId(request), instructionId(request), request.body as ResponseInput, meta(request)), 201);
+};
+
+export const listResponses: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.listResponses(getAuth(request), projectId(request), instructionId(request)));
 };
