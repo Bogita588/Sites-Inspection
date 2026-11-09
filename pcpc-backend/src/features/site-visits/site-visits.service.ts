@@ -5,6 +5,7 @@ import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { publicRecord } from '../../shared/utils/response-shape.js';
 import { requiredPermission } from '../../shared/workflow/state-machine.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can } from '../authorization/index.js';
@@ -48,17 +49,18 @@ export async function requestVisit(actor: AuthContext, projectId: string, input:
       newValue: { reference, status: visit.status, visitType: visit.visitType },
       requestId: meta.requestId,
     });
-    return visit;
+    return publicRecord(visit);
   });
 }
 
-export function listVisits(projectId: string, query: ListQuery) {
-  return repo.listSiteVisits(projectId, { status: query.status }, { limit: query.limit, offset: query.offset });
+export async function listVisits(projectId: string, query: ListQuery) {
+  const rows = await repo.listSiteVisits(projectId, { status: query.status }, { limit: query.limit, offset: query.offset });
+  return rows.map(publicRecord);
 }
 
 export async function getVisit(projectId: string, id: string) {
   const visit = await getOrThrow(projectId, id);
-  return { ...visit, attendees: await repo.listAttendees(id) };
+  return { ...publicRecord(visit), attendees: await repo.listAttendees(id) };
 }
 
 /** One place that applies a workflow move: checks the rule, the permission, then does a compare-and-set. */
@@ -96,7 +98,7 @@ async function applyTransition(
       reason: options.reason ?? null,
       requestId: meta.requestId,
     });
-    return updated;
+    return publicRecord(updated);
   });
 }
 

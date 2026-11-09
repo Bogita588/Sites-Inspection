@@ -6,3 +6,5 @@ export * from './projects.js';
 export * from './cross-cutting.js';
 export * from './auth.js';
 export * from './site-operations.js';
+export * from './quality.js';
+export * from './attachments.js';

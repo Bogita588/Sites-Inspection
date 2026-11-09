@@ -4,6 +4,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can } from '../authorization/index.js';
 import * as repo from './projects.repository.js';
@@ -26,7 +27,7 @@ export async function createProject(actor: AuthContext, input: CreateProjectInpu
         newValue: { reference: project.reference, name: project.name },
         requestId: meta.requestId,
       });
-      return project;
+      return publicRecord(project);
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new ConflictError('A project with this reference already exists');
@@ -36,15 +37,17 @@ export async function createProject(actor: AuthContext, input: CreateProjectInpu
 
 /** Admins who can create projects see all of them; everyone else sees projects they belong to. */
 export async function listProjects(actor: AuthContext) {
-  if (await can(actor.userId, 'project:create')) return repo.listAllProjects();
-  return repo.listProjectsForMember(actor.userId);
+  const rows = (await can(actor.userId, 'project:create'))
+    ? await repo.listAllProjects()
+    : await repo.listProjectsForMember(actor.userId);
+  return rows.map(publicRecord);
 }
 
 export async function getProject(projectId: string) {
   const project = await repo.findProjectById(projectId);
   if (!project) throw new NotFoundError('Project not found');
   return {
-    ...project,
+    ...publicRecord(project),
     organisations: await repo.listProjectOrganisations(projectId),
   };
 }
@@ -70,7 +73,7 @@ export async function addOrganisation(
       newValue: { organisationId: input.organisationId, projectRole: input.projectRole },
       requestId: meta.requestId,
     });
-    return row;
+    return publicRecord(row);
   });
 }
 
@@ -113,7 +116,7 @@ export async function addMember(actor: AuthContext, projectId: string, input: Ad
       newValue: { userId: input.userId, role: input.roleKey },
       requestId: meta.requestId,
     });
-    return member;
+    return publicRecord(member);
   });
 }
 

@@ -1,0 +1,46 @@
+import { sql } from 'drizzle-orm';
+import { bigint, check, foreignKey, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { ATTACHMENT_ENTITY_TYPES, ATTACHMENT_STATUSES } from '../../shared/constants/database.js';
+import { projects } from './projects.js';
+import { users } from './users.js';
+import { createdAt, deletedAt, sqlValueList, updatedAt, uuidPk, versionColumn } from './_helpers.js';
+
+// Evidence files. Bytes live in object storage; this table holds the record.
+// entity_id points at a row in the table named by entity_type. That is a polymorphic
+// link, so the service verifies it exists in the same project before inserting.
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    storageKey: text('storage_key').notNull(),
+    originalFilename: text('original_filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+    checksumSha256: text('checksum_sha256'),
+    // Chosen by the device so a retried registration (or an offline one) never creates a duplicate.
+    clientId: text('client_id'),
+    status: text('status').notNull().default('pending'),
+    uploadedBy: uuid('uploaded_by').notNull(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    foreignKey({ name: 'attachments_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
+    foreignKey({ name: 'attachments_uploaded_by_fk', columns: [table.uploadedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('attachments_entity_type_check', sql`${table.entityType} IN (${sqlValueList(ATTACHMENT_ENTITY_TYPES)})`),
+    check('attachments_status_check', sql`${table.status} IN (${sqlValueList(ATTACHMENT_STATUSES)})`),
+    check('attachments_size_check', sql`${table.sizeBytes} > 0`),
+    uniqueIndex('attachments_storage_key_unique').on(table.storageKey),
+    uniqueIndex('attachments_uploader_client_id_unique')
+      .on(table.uploadedBy, table.clientId)
+      .where(sql`${table.clientId} IS NOT NULL`),
+    index('attachments_entity_idx').on(table.entityType, table.entityId),
+    index('attachments_project_idx').on(table.projectId),
+  ],
+);

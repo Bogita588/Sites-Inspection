@@ -5,6 +5,7 @@ import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { publicRecord } from '../../shared/utils/response-shape.js';
 import { requiredPermission } from '../../shared/workflow/state-machine.js';
 import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
@@ -24,7 +25,7 @@ function present(row: repo.InstructionRow) {
   const today = new Date().toISOString().slice(0, 10);
   const status = row.status as InstructionStatus;
   const isOverdue = row.dueDate !== null && row.dueDate < today && !CLOSED.includes(status) && status !== 'draft';
-  return { ...row, isOverdue };
+  return { ...publicRecord(row), isOverdue };
 }
 
 async function viewerScope(actor: AuthContext, projectId: string) {

@@ -1,0 +1,177 @@
+import { env } from '../../config/env.js';
+import { withTransaction } from '../../database/transaction.js';
+import { getStorage } from '../../infrastructure/storage/index.js';
+import type { AttachmentEntityType, Visibility } from '../../shared/constants/database.js';
+import { ConflictError } from '../../shared/errors/conflict-error.js';
+import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
+import { NotFoundError } from '../../shared/errors/not-found-error.js';
+import type { AuthContext } from '../../shared/types/express-auth.js';
+import { newId } from '../../shared/utils/uuid.js';
+import { recordAudit } from '../audit-logs/index.js';
+import { getVisibleVisibilities } from '../authorization/index.js';
+import { BYTES_PER_MB } from './attachments.constants.js';
+import * as repo from './attachments.repository.js';
+import type { ListQuery, RegisterInput } from './attachments.validation.js';
+
+/** Never reveals where the file lives in storage, and drops storage-only fields. */
+function publicAttachment(row: repo.AttachmentRow) {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key]) => key !== 'deletedAt' && key !== 'storageKey'),
+  ) as Omit<repo.AttachmentRow, 'deletedAt' | 'storageKey'>;
+}
+
+export interface RequestMeta {
+  requestId: string;
+}
+
+/** A parent the viewer may not see looks the same as one that does not exist. */
+async function requireVisibleParent(
+  actor: AuthContext,
+  projectId: string,
+  entityType: AttachmentEntityType,
+  entityId: string,
+  permission: 'document:view' | 'document:upload',
+): Promise<void> {
+  const parent = await repo.findParent(projectId, entityType, entityId);
+  if (!parent) throw new NotFoundError('Record not found');
+  const visibilities = await getVisibleVisibilities(actor.userId, permission, projectId);
+  const allowed = visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal'));
+  if (!allowed) throw new NotFoundError('Record not found');
+}
+
+function uploadInstructions(row: repo.AttachmentRow, url: string) {
+  return {
+    url,
+    method: 'PUT',
+    headers: { 'content-type': row.mimeType },
+    expiresInSeconds: env.UPLOAD_URL_TTL_SECONDS,
+  };
+}
+
+/**
+ * Step 1 of 2. Records the file and returns a short-lived upload URL. Safe to retry:
+ * the same clientId from the same user returns the same record.
+ */
+export async function register(actor: AuthContext, projectId: string, input: RegisterInput, meta: RequestMeta) {
+  const storage = getStorage();
+
+  if (input.clientId) {
+    const existing = await repo.findByClientId(actor.userId, input.clientId);
+    if (existing) {
+      if (existing.projectId !== projectId) throw new ConflictError('clientId was already used for another project');
+      const upload =
+        existing.status === 'pending'
+          ? uploadInstructions(
+              existing,
+              await storage.createUploadUrl({ key: existing.storageKey, contentType: existing.mimeType, expiresInSeconds: env.UPLOAD_URL_TTL_SECONDS }),
+            )
+          : null;
+      return { created: false, attachment: publicAttachment(existing), upload };
+    }
+  }
+
+  await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
+
+  const id = newId();
+  // The key never contains the user's filename, so nothing user-controlled reaches the storage path.
+  const storageKey = `projects/${projectId}/attachments/${id}`;
+  const row = await withTransaction(async (tx) => {
+    const inserted = await repo.insertAttachment(
+      {
+        id,
+        projectId,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        storageKey,
+        originalFilename: input.filename,
+        mimeType: input.mimeType,
+        sizeBytes: input.sizeBytes,
+        checksumSha256: input.checksumSha256?.toLowerCase() ?? null,
+        clientId: input.clientId ?? null,
+        uploadedBy: actor.userId,
+      },
+      tx,
+    );
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'attachment.registered',
+      entityType: 'attachment',
+      entityId: id,
+      projectId,
+      newValue: { entityType: input.entityType, entityId: input.entityId, filename: input.filename, sizeBytes: input.sizeBytes },
+      requestId: meta.requestId,
+    });
+    return inserted;
+  });
+
+  const url = await storage.createUploadUrl({ key: storageKey, contentType: row.mimeType, expiresInSeconds: env.UPLOAD_URL_TTL_SECONDS });
+  return { created: true, attachment: publicAttachment(row), upload: uploadInstructions(row, url) };
+}
+
+/**
+ * Step 2 of 2. Checks the bytes really arrived and match what was declared,
+ * then marks the file usable. A mismatch deletes the object and rejects the record.
+ */
+export async function confirm(actor: AuthContext, projectId: string, id: string, meta: RequestMeta) {
+  const row = await repo.findAttachment(projectId, id);
+  if (!row) throw new NotFoundError('Attachment not found');
+  if (row.uploadedBy !== actor.userId) throw new ForbiddenError('Only the uploader can confirm this file');
+  if (row.status === 'uploaded') return publicAttachment(row);
+  if (row.status === 'rejected') throw new ConflictError('This upload was rejected. Register the file again.');
+
+  const storage = getStorage();
+  const stat = await storage.statObject(row.storageKey);
+  if (!stat) throw new ConflictError('The file has not been uploaded yet');
+
+  const tooBig = stat.sizeBytes > env.MAX_UPLOAD_MB * BYTES_PER_MB;
+  if (tooBig || stat.sizeBytes !== row.sizeBytes) {
+    await storage.deleteObject(row.storageKey);
+    await withTransaction(async (tx) => {
+      await repo.markStatus(row.id, 'pending', 'rejected', tx);
+      await recordAudit(tx, {
+        actorUserId: actor.userId,
+        action: 'attachment.rejected',
+        entityType: 'attachment',
+        entityId: row.id,
+        projectId,
+        reason: tooBig ? 'File is larger than the allowed size' : 'Uploaded size does not match the declared size',
+        newValue: { declaredBytes: row.sizeBytes, actualBytes: stat.sizeBytes },
+        requestId: meta.requestId,
+      });
+    });
+    throw new ConflictError('The uploaded file does not match what was declared. It was rejected.');
+  }
+
+  return withTransaction(async (tx) => {
+    const updated = await repo.markStatus(row.id, 'pending', 'uploaded', tx);
+    if (!updated) return publicAttachment((await repo.findAttachment(projectId, id, tx)) ?? row);
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'attachment.uploaded',
+      entityType: 'attachment',
+      entityId: row.id,
+      projectId,
+      newValue: { filename: row.originalFilename, sizeBytes: row.sizeBytes },
+      requestId: meta.requestId,
+    });
+    return publicAttachment(updated);
+  });
+}
+
+export async function listForEntity(actor: AuthContext, projectId: string, query: ListQuery) {
+  await requireVisibleParent(actor, projectId, query.entityType, query.entityId, 'document:view');
+  const rows = await repo.listForEntity(projectId, query.entityType, query.entityId);
+  return rows.map(publicAttachment);
+}
+
+export async function getDownloadUrl(actor: AuthContext, projectId: string, id: string) {
+  const row = await repo.findAttachment(projectId, id);
+  if (row?.status !== 'uploaded') throw new NotFoundError('Attachment not found');
+  await requireVisibleParent(actor, projectId, row.entityType as AttachmentEntityType, row.entityId, 'document:view');
+  const url = await getStorage().createDownloadUrl({
+    key: row.storageKey,
+    filename: row.originalFilename,
+    expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS,
+  });
+  return { url, filename: row.originalFilename, mimeType: row.mimeType, expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS };
+}

@@ -63,6 +63,24 @@ export const INSTRUCTION_STATUSES = [
   'reopened',
 ] as const;
 
+// ---- Stage 4: defects and evidence ----------------------------------------
+
+export const DEFECT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
+
+export const DEFECT_STATUSES = [
+  'open',
+  'assigned',
+  'in_progress',
+  'submitted_for_verification',
+  'closed',
+  'reopened',
+] as const;
+
+/** Records that evidence (photos, documents) can be attached to. */
+export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect'] as const;
+
+export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
+
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];
 export type UserStatus = (typeof USER_STATUSES)[number];
 export type RoleScope = (typeof ROLE_SCOPES)[number];
@@ -77,3 +95,7 @@ export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type InstructionPriority = (typeof INSTRUCTION_PRIORITIES)[number];
 export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];
+export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];
+export type DefectStatus = (typeof DEFECT_STATUSES)[number];
+export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
+export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];

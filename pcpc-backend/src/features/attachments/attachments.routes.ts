@@ -1,0 +1,19 @@
+import { Router } from 'express';
+import { validateRequest } from '../../middleware/validate-request.js';
+import { authenticate } from '../auth/index.js';
+import { projectIdFromParams, requirePermission } from '../authorization/index.js';
+import * as controller from './attachments.controller.js';
+import { attachmentParams, listQuery, projectParams, registerBody } from './attachments.validation.js';
+
+export function createAttachmentsRouter(): Router {
+  const router = Router();
+  const base = '/projects/:projectId/attachments';
+  const inProject = validateRequest({ params: projectParams });
+  const onAttachment = validateRequest({ params: attachmentParams });
+
+  router.post(base, authenticate, inProject, requirePermission('document:upload', projectIdFromParams), validateRequest({ body: registerBody }), controller.register);
+  router.post(`${base}/:attachmentId/confirm`, authenticate, onAttachment, requirePermission('document:upload', projectIdFromParams), controller.confirm);
+  router.get(base, authenticate, inProject, requirePermission('document:view', projectIdFromParams), validateRequest({ query: listQuery }), controller.list);
+  router.get(`${base}/:attachmentId/download`, authenticate, onAttachment, requirePermission('document:view', projectIdFromParams), controller.download);
+  return router;
+}

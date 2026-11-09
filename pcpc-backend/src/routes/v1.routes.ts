@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { csrfGuard } from '../middleware/csrf-guard.js';
+import { createAttachmentsRouter } from '../features/attachments/index.js';
 import { createAuthRouter } from '../features/auth/index.js';
+import { createDefectsRouter } from '../features/defects/index.js';
 import { createHealthRouter } from '../features/health/index.js';
 import type { HealthRepository } from '../features/health/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
@@ -17,5 +19,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createSiteVisitsRouter());
   router.use(createObservationsRouter());
   router.use(createSiteInstructionsRouter());
+  router.use(createDefectsRouter());
+  router.use(createAttachmentsRouter());
   return router;
 }

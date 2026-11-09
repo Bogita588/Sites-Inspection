@@ -28,6 +28,10 @@ const httpLogger = pinoHttp({
       method: request.method,
       url: request.url,
     }),
+    // Status only. The full header dump was noise and buried real problems.
+    res: (response) => ({
+      statusCode: response.statusCode,
+    }),
   },
 });
 

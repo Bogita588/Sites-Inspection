@@ -2,6 +2,7 @@ import { withTransaction } from '../../database/transaction.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { nextReference } from '../reference-counters/index.js';
@@ -43,13 +44,14 @@ export async function createObservation(actor: AuthContext, projectId: string, i
       newValue: { reference, visibility: row.visibility, siteVisitId: row.siteVisitId },
       requestId: meta.requestId,
     });
-    return row;
+    return publicRecord(row);
   });
 }
 
 export async function listObservations(actor: AuthContext, projectId: string, query: ListQuery) {
   const visibilities = await getVisibleVisibilities(actor.userId, 'site_visit:view', projectId);
-  return repo.listObservations(projectId, visibilities, { siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listObservations(projectId, visibilities, { siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
+  return rows.map(publicRecord);
 }
 
 export async function getObservation(actor: AuthContext, projectId: string, id: string) {
@@ -58,5 +60,5 @@ export async function getObservation(actor: AuthContext, projectId: string, id: 
   if (!row || !(await can(actor.userId, 'site_visit:view', { projectId, visibility: row.visibility as 'internal' }))) {
     throw new NotFoundError('Observation not found');
   }
-  return row;
+  return publicRecord(row);
 }
