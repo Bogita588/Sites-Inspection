@@ -1,0 +1,3553 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+app/
+  (app)/
+    projects/
+      [projectId]/
+        team/
+          page.tsx
+        page.tsx
+      page.tsx
+    layout.tsx
+  accept-invite/
+    page.tsx
+  login/
+    LoginForm.tsx
+    page.tsx
+  offline/
+    page.tsx
+  reset-password/
+    page.tsx
+  globals.css
+  layout.tsx
+  manifest.ts
+  page.tsx
+  pcpc-theme.css
+components/
+  shell/
+    AppShell.tsx
+  ui/
+    Badge.tsx
+    Brand.tsx
+    EmptyState.tsx
+    Icon.tsx
+    ResponsiveList.tsx
+    Spinner.tsx
+  providers.tsx
+  SetPasswordForm.tsx
+lib/
+  api.ts
+  format.ts
+  portal.ts
+  queries.ts
+  safe-next.ts
+  session.tsx
+public/
+  icons/
+    apple-touch-icon.png
+    icon-192.png
+    icon-512-maskable.png
+    icon-512.png
+  images/
+    brand-mark.svg
+    Pleng-logo.jpeg
+scripts/
+  generate-pwa-icons.py
+tests/
+  api.test.ts
+  home-redirect.test.tsx
+  login-form.test.tsx
+  portal.test.ts
+  responsive-list.test.tsx
+  safe-next.test.ts
+  session.test.tsx
+  setup.ts
+types/
+  api.ts
+.env.example
+.gitignore
+eslint.config.mjs
+next.config.ts
+package.json
+PCPC_Design_System_Guide.md
+pnpm-workspace.yaml
+postcss.config.mjs
+README.md
+tsconfig.json
+vitest.config.mts
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="app/(app)/projects/[projectId]/team/page.tsx">
+'use client';
+
+import { useParams } from 'next/navigation';
+
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
+import { LoadingBlock } from '@/components/ui/Spinner';
+import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
+import { useMembers } from '@/lib/queries';
+import type { ProjectMember } from '@/types/api';
+
+export default function TeamPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const { data, isPending, isError } = useMembers(projectId);
+
+  const columns: Column<ProjectMember>[] = [
+    { header: 'Name', cell: (m) => m.fullName },
+    { header: 'Role', cell: (m) => roleLabel(m.role) },
+    { header: 'Organisation', cell: (m) => m.organisationName },
+    { header: 'Email', cell: (m) => m.email },
+    { header: 'Status', cell: (m) => <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge> },
+  ];
+
+  return (
+    <>
+      <h1 className="text-xl md:text-2xl">Team</h1>
+      <p className="mt-1 mb-5 text-sm text-muted-foreground">People working on this project.</p>
+      {isPending ? (
+        <LoadingBlock label="Loading team" />
+      ) : isError ? (
+        <EmptyState title="Could not load the team">You may not have access to this list.</EmptyState>
+      ) : data.length === 0 ? (
+        <EmptyState title="No members yet">Ask an administrator to add people to this project.</EmptyState>
+      ) : (
+        <ResponsiveList
+          label="Team"
+          rows={data}
+          rowKey={(m) => m.id}
+          columns={columns}
+          renderCard={(m) => (
+            <div className="space-y-1">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-bold">{m.fullName}</p>
+                <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge>
+              </div>
+              <p className="text-sm">{roleLabel(m.role)} &middot; {ORG_ROLE_LABEL[m.organisationRole]}</p>
+              <p className="truncate text-sm text-muted-foreground">{m.organisationName}</p>
+              <a href={`mailto:${m.email}`} className="inline-block text-sm text-info underline-offset-2 hover:underline">{m.email}</a>
+            </div>
+          )}
+        />
+      )}
+    </>
+  );
+}
+</file>
+
+<file path="app/(app)/projects/[projectId]/page.tsx">
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Icon } from '@/components/ui/Icon';
+import { LoadingBlock } from '@/components/ui/Spinner';
+import { ORG_ROLE_LABEL, PHASE_LABEL, STATUS_LABEL, STATUS_TONE, formatDate, roleLabel } from '@/lib/format';
+import { membershipsFor, sectionHref, sectionsFor } from '@/lib/portal';
+import { useProject } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+
+export default function ProjectOverviewPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const { session } = useSession();
+  const { data: project, isPending, isError } = useProject(projectId);
+
+  if (isPending) return <LoadingBlock label="Loading project" />;
+  if (isError) {
+    return (
+      <EmptyState title="Project not available" action={<Link href="/projects" className="pcpc-btn pcpc-btn-secondary">Back to projects</Link>}>
+        It may not exist, or you may not have access to it.
+      </EmptyState>
+    );
+  }
+
+  const membership = membershipsFor(session, projectId)[0];
+  const sections = sectionsFor(session, projectId).filter((section) => section.key !== 'overview');
+  const dates = [project.plannedStartDate && `Starts ${formatDate(project.plannedStartDate)}`, project.plannedEndDate && `Planned finish ${formatDate(project.plannedEndDate)}`].filter(Boolean);
+
+  return (
+    <>
+      <section className="pcpc-card relative overflow-hidden">
+        <div aria-hidden="true" className="bg-blueprint-grid blueprint-fade absolute inset-0 opacity-70 [--grid-major:48px]" />
+        <div className="relative p-4 md:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="pcpc-code">{project.reference}</span>
+            <Badge tone={STATUS_TONE[project.status]}>{STATUS_LABEL[project.status]}</Badge>
+            <Badge tone="brand">{PHASE_LABEL[project.lifecyclePhase]}</Badge>
+          </div>
+          <h1 className="mt-3 text-xl md:text-3xl">{project.name}</h1>
+          {project.locationText && <p className="mt-1 text-muted-foreground">{project.locationText}</p>}
+          {project.description && <p className="mt-3 max-w-2xl text-sm">{project.description}</p>}
+          <p className="mt-3 text-sm text-muted-foreground">
+            {dates.join(' · ')}
+            {membership && <>{dates.length > 0 && ' · '}You are: <strong className="text-foreground">{roleLabel(membership.role)}</strong></>}
+          </p>
+        </div>
+      </section>
+
+      <h2 className="pcpc-eyebrow mt-6 mb-3">Work areas</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {sections.map((section) => {
+          const body = (
+            <>
+              <span className="flex size-10 items-center justify-center rounded-md bg-secondary text-primary"><Icon name={section.icon} /></span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-2 font-bold">
+                  {section.label}
+                  {!section.ready && <span className="pcpc-badge">Soon</span>}
+                </span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{section.summary}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={section.key}>
+              {section.ready ? (
+                <Link href={sectionHref(projectId, section)} className="pcpc-list-card flex min-h-20 items-center gap-3">{body}</Link>
+              ) : (
+                <div aria-disabled="true" className="pcpc-list-card flex min-h-20 items-center gap-3 opacity-60">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h2 className="pcpc-eyebrow mt-6 mb-3">Organisations</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {project.organisations.map((organisation) => (
+          <li key={organisation.id} className="pcpc-list-card">
+            <p className="font-bold">{organisation.organisationName}</p>
+            <p className="text-sm text-muted-foreground">{ORG_ROLE_LABEL[organisation.projectRole]}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+</file>
+
+<file path="app/(app)/projects/page.tsx">
+'use client';
+
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
+import { LoadingBlock } from '@/components/ui/Spinner';
+import { PHASE_LABEL, STATUS_LABEL, STATUS_TONE, roleLabel } from '@/lib/format';
+import { isAdmin, membershipsFor } from '@/lib/portal';
+import { useProjects } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+import type { Project } from '@/types/api';
+
+export default function ProjectsPage() {
+  const { session } = useSession();
+  const { data, isPending, isError, refetch } = useProjects();
+
+  const roleOn = (project: Project): string => {
+    const membership = membershipsFor(session, project.id)[0];
+    return membership ? roleLabel(membership.role) : isAdmin(session) ? 'Administrator' : '';
+  };
+
+  const columns: Column<Project>[] = [
+    { header: 'Project', cell: (p) => p.name },
+    { header: 'Reference', cell: (p) => <span className="pcpc-code">{p.reference}</span> },
+    { header: 'Location', cell: (p) => p.locationText ?? '' },
+    { header: 'Phase', cell: (p) => PHASE_LABEL[p.lifecyclePhase] },
+    { header: 'Status', cell: (p) => <Badge tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</Badge> },
+    { header: 'Your role', cell: roleOn },
+  ];
+
+  return (
+    <>
+      <h1 className="text-xl md:text-2xl">Projects</h1>
+      <p className="mt-1 mb-5 text-sm text-muted-foreground">The projects you can work on.</p>
+
+      {isPending ? (
+        <LoadingBlock label="Loading projects" />
+      ) : isError ? (
+        <EmptyState title="Could not load projects" action={<button type="button" className="pcpc-btn pcpc-btn-secondary" onClick={() => void refetch()}>Try again</button>}>
+          Check your connection and try again.
+        </EmptyState>
+      ) : data.length === 0 ? (
+        <EmptyState title="No projects yet">You have not been added to a project. Ask an administrator to add you.</EmptyState>
+      ) : (
+        <ResponsiveList
+          label="Projects"
+          rows={data}
+          rowKey={(p) => p.id}
+          href={(p) => `/projects/${p.id}`}
+          columns={columns}
+          renderCard={(p) => (
+            <div className="space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-bold">{p.name}</p>
+                <Badge tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</Badge>
+              </div>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <span className="pcpc-code">{p.reference}</span>
+                {p.locationText && <span>{p.locationText}</span>}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {PHASE_LABEL[p.lifecyclePhase]}
+                {roleOn(p) && <> &middot; {roleOn(p)}</>}
+              </p>
+            </div>
+          )}
+        />
+      )}
+    </>
+  );
+}
+</file>
+
+<file path="app/(app)/layout.tsx">
+'use client';
+
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+
+import { AppShell } from '@/components/shell/AppShell';
+import { LoadingBlock } from '@/components/ui/Spinner';
+import { useSession } from '@/lib/session';
+
+/** Everything inside (app) needs a signed-in user. Anyone else is sent to sign in, then brought back. */
+export default function AppLayout({ children }: { children: ReactNode }) {
+  const { session, isLoading } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (isLoading || session) return;
+    router.replace(pathname === '/projects' ? '/login' : `/login?next=${encodeURIComponent(pathname)}`);
+  }, [isLoading, session, pathname, router]);
+
+  if (isLoading || !session) return <LoadingBlock label="Checking your session" />;
+  return <AppShell>{children}</AppShell>;
+}
+</file>
+
+<file path="app/accept-invite/page.tsx">
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+
+import SetPasswordForm from '@/components/SetPasswordForm';
+
+export const metadata: Metadata = { title: 'Accept invitation' };
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <SetPasswordForm mode="invite" />
+    </Suspense>
+  );
+}
+</file>
+
+<file path="app/login/LoginForm.tsx">
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+
+import { BrandMark } from '@/components/ui/Brand';
+import { Spinner } from '@/components/ui/Spinner';
+import { isApiError } from '@/lib/api';
+import { safeNext } from '@/lib/safe-next';
+import { useSession } from '@/lib/session';
+
+const HIGHLIGHTS = [
+  { title: 'Site visits and instructions', text: 'Request, approve and record visits. Issue instructions and follow them through to verification.' },
+  { title: 'Defects and evidence', text: 'Capture photos on site and track every defect until it is verified closed.' },
+  { title: 'One controlled record', text: 'Drawings, meetings and decisions, with a full history of who did what and when.' },
+] as const;
+
+function messageFor(error: unknown): string {
+  if (!isApiError(error)) return 'Sign-in failed. Please try again.';
+  if (error.isNetworkError || error.code === 'SESSION_NOT_STARTED') return error.message;
+  if (error.status === 429) return 'Too many attempts. Wait a few minutes and try again.';
+  if (error.status === 401) return 'Incorrect email or password.';
+  if (error.status === 400) return 'Enter your email address and password.';
+  return error.message;
+}
+
+export default function LoginForm() {
+  const { session, isLoading, login } = useSession();
+  const router = useRouter();
+  const search = useSearchParams();
+  const next = safeNext(search.get('next'));
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
+
+  // Already signed in (for example after tapping an old bookmark): go straight in.
+  useEffect(() => {
+    if (!isLoading && session) router.replace(next);
+  }, [isLoading, session, next, router]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login(email, password);
+      router.replace(next);
+    } catch (caught) {
+      setError(messageFor(caught));
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div data-portal="internal" className="flex min-h-dvh bg-background">
+      {/* Wide screens only: the navy engineering panel from the design system */}
+      <aside className="relative hidden overflow-hidden bg-navy-900 text-white lg:flex lg:w-[46%] xl:w-1/2">
+        <div aria-hidden="true" className="bg-blueprint-grid blueprint-inverse blueprint-fade absolute inset-0" />
+        <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
+          <div className="flex items-center gap-3">
+            <BrandMark className="size-10" />
+            <div>
+              <p className="text-xl leading-none font-extrabold tracking-tight">PLENG LIMITED</p>
+              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-navy-300 uppercase">Site Project Control</p>
+            </div>
+          </div>
+          <div className="max-w-lg">
+            <h2 className="text-4xl leading-[1.1] font-extrabold !text-white xl:text-5xl">
+              Every site, instruction and defect in <span className="text-blue-400">one controlled record.</span>
+            </h2>
+            <ol className="mt-10 space-y-6">
+              {HIGHLIGHTS.map((item, index) => (
+                <li key={item.title} className="flex gap-4">
+                  <span className="num pt-0.5 text-sm text-navy-300">{String(index + 1).padStart(2, '0')}</span>
+                  <div>
+                    <p className="font-bold">{item.title}</p>
+                    <p className="mt-1 text-sm text-navy-200">{item.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <dl className="grid max-w-md grid-cols-3 border border-white/15 font-mono text-2xs">
+            {[['System', 'PCPC'], ['Revision', '1.0'], ['Access', 'Authorised']].map(([term, value], i) => (
+              <div key={term} className={`px-3 py-2 ${i > 0 ? 'border-l border-white/15' : ''}`}>
+                <dt className="tracking-[0.08em] text-navy-300 uppercase">{term}</dt>
+                <dd className="mt-0.5 text-sm text-white">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </aside>
+
+      <main className="pt-safe pb-safe pcpc-safe-x flex flex-1 items-center justify-center py-10">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <BrandMark className="size-11" />
+            <div>
+              <p className="text-lg leading-none font-extrabold tracking-tight">PLENG LIMITED</p>
+              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-muted-foreground uppercase">Site Project Control</p>
+            </div>
+          </div>
+
+          <h1 className="text-2xl">Sign in</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Use the email address your administrator registered for you.</p>
+
+          <form onSubmit={onSubmit} noValidate className="mt-8">
+            {error && (
+              <p id={errorId} role="alert" className="mb-5 rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
+                {error}
+              </p>
+            )}
+            <div className="space-y-5">
+              <div>
+                <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">Email</label>
+                <input id="email" name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="pcpc-input" />
+              </div>
+              <div>
+                <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">Password</label>
+                <div className="relative">
+                  <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} className="pcpc-input pr-16" />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-1 flex min-h-10 -translate-y-1/2 items-center rounded-sm px-3 text-xs font-bold text-muted-foreground hover:text-foreground">
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <button type="submit" disabled={submitting || !email || !password} className="pcpc-btn pcpc-btn-primary mt-7 w-full">
+              {submitting ? (<><Spinner className="size-4" />Signing in…</>) : 'Sign in'}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-xs text-muted-foreground">Forgotten your password? Ask your administrator for a reset link.</p>
+          <p className="mt-10 text-center text-xs text-muted-foreground">&copy; Pleng Limited</p>
+        </div>
+      </main>
+    </div>
+  );
+}
+</file>
+
+<file path="app/login/page.tsx">
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+
+import LoginForm from './LoginForm';
+
+export const metadata: Metadata = { title: 'Sign in' };
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+</file>
+
+<file path="app/offline/page.tsx">
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Offline' };
+
+export default function OfflinePage() {
+  return (
+    <main className="pcpc-safe-x flex min-h-dvh flex-col items-center justify-center text-center">
+      <h1 className="text-2xl">You are offline</h1>
+      <p className="mt-2 max-w-sm text-muted-foreground">Check your connection. Work saved on this device is kept and will sync when you are back online.</p>
+      <Link href="/projects" className="pcpc-btn pcpc-btn-primary mt-6">
+        Try again
+      </Link>
+    </main>
+  );
+}
+</file>
+
+<file path="app/reset-password/page.tsx">
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+
+import SetPasswordForm from '@/components/SetPasswordForm';
+
+export const metadata: Metadata = { title: 'Reset password' };
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <SetPasswordForm mode="reset" />
+    </Suspense>
+  );
+}
+</file>
+
+<file path="app/globals.css">
+/* ==========================================================================
+   PCPC globals.css (Tailwind CSS v4)
+   Place at app/globals.css and import once in app/layout.tsx.
+   Order matters: tailwindcss first, then the theme.
+   ========================================================================== */
+@import "tailwindcss";
+@import "./pcpc-theme.css";
+
+/* --------------------------------------------------------------------------
+   BASE
+   -------------------------------------------------------------------------- */
+@layer base {
+  :root { color-scheme: light; }
+  .dark { color-scheme: dark; }
+
+  /* Tailwind v4 defaults borders to currentColor; use the design token instead */
+  *, ::before, ::after { border-color: var(--border); }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3, h4 { font-weight: 700; letter-spacing: -0.015em; color: var(--foreground); }
+
+  /* Figures are always tabular, even when only font-mono is applied */
+  .font-mono, code, kbd, samp, pre, [data-numeric] {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* Clean selection */
+  ::selection { background: var(--selection-bg); color: var(--selection-fg); }
+
+  /* Visible, consistent keyboard focus */
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* High-precision scrollbars: square 8px track, inset 1px-radius thumb.
+     Chromium/Safari use the pseudo-elements; Firefox gets the standard properties.
+     (Chromium ignores ::-webkit-scrollbar when scrollbar-width is set, hence @supports.) */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 2px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Valuations, certificates and reports print cleanly */
+  @media print {
+    body { background: #fff; color: #000; }
+    .bg-blueprint-grid, .bg-dot-grid { background-image: none !important; }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PORTALS
+   Set data-portal on the portal's layout root (see guide). Each portal adjusts
+   density, touch target size, sidebar treatment and its accent colour.
+   -------------------------------------------------------------------------- */
+@layer base {
+  /* Internal: dense, desk-based, navy sidebar */
+  :root { --sidebar-indicator: #8f9acb; }   /* readable on the navy sidebar */
+
+  [data-portal="internal"] {
+    --control-h: 2.25rem;
+    --row-h: 2.25rem;
+    --portal-accent: #2c3a7a;
+  }
+  .dark [data-portal="internal"] { --portal-accent: #8f9acb; }
+
+  /* Contractor: used on site and on phones. 44px targets, safety-amber accent */
+  [data-portal="contractor"] {
+    --control-h: 2.75rem;
+    --row-h: 3rem;
+    --portal-accent: #d97706;
+    --sidebar-indicator: #fbbf24;
+  }
+  .dark [data-portal="contractor"] { --portal-accent: #fbbf24; }
+
+  /* Client: calm, read-mostly, light sidebar */
+  [data-portal="client"] {
+    --control-h: 2.5rem;
+    --row-h: 2.75rem;
+    --portal-accent: #2563eb;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #334155;
+    --sidebar-accent: #f1f5f9;
+    --sidebar-border: #e2e8f0;
+    --sidebar-indicator: #2563eb;
+  }
+  .dark [data-portal="client"] {
+    --portal-accent: #60a5fa;
+    --sidebar: #080c24;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #121a45;
+    --sidebar-border: rgb(255 255 255 / 0.07);
+    --sidebar-indicator: #60a5fa;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   COMPONENTS
+   Thin, token-driven building blocks. Compose with utilities as needed.
+   -------------------------------------------------------------------------- */
+@layer components {
+  /* Technical micro-label: "BOQ SECTION", "OPEN DEFECTS" */
+  .pcpc-eyebrow {
+    font-size: var(--text-2xs);
+    line-height: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  /* Project / certificate code chip: PCPC-WLT-001 */
+  .pcpc-code {
+    display: inline-block;
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--sunken);
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums slashed-zero;
+    letter-spacing: 0.02em;
+  }
+
+  /* Surface */
+  .pcpc-card {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+  }
+
+  /* Drafting frame: corner registration ticks for inspection and photo views */
+  .pcpc-drafting-frame { position: relative; }
+  .pcpc-drafting-frame::before,
+  .pcpc-drafting-frame::after {
+    content: "";
+    position: absolute;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-color: var(--portal-accent);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .pcpc-drafting-frame::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .pcpc-drafting-frame::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+  /* Buttons */
+  .pcpc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--control-h);
+    padding-inline: 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 150ms var(--ease-precision), border-color 150ms var(--ease-precision), color 150ms var(--ease-precision);
+  }
+  .pcpc-btn:disabled,
+  .pcpc-btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+
+  .pcpc-btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .pcpc-btn-primary:hover { background: var(--primary-hover); }
+
+  .pcpc-btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--input); }
+  .pcpc-btn-secondary:hover { background: var(--accent); }
+
+  .pcpc-btn-ghost { background: transparent; color: var(--foreground); }
+  .pcpc-btn-ghost:hover { background: var(--accent); }
+
+  .pcpc-btn-danger { background: var(--destructive); color: var(--destructive-foreground); }
+  .pcpc-btn-danger:hover { background: color-mix(in srgb, var(--destructive) 88%, black); }
+
+  /* Form controls */
+  .pcpc-input {
+    width: 100%;
+    min-height: var(--control-h);
+    padding-inline: 0.75rem;
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+  }
+  .pcpc-input::placeholder { color: var(--muted-foreground); opacity: 0.8; }
+  .pcpc-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; border-color: var(--ring); }
+  .pcpc-input[aria-invalid="true"] { border-color: var(--destructive); }
+  .pcpc-input:disabled { background: var(--sunken); opacity: 0.7; cursor: not-allowed; }
+
+  /* Status badges. Severity mapping: LOW=neutral, MEDIUM=info, HIGH=warning, CRITICAL=danger */
+  .pcpc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    line-height: 1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pcpc-badge[data-tone="brand"]   { background: var(--secondary); color: var(--secondary-foreground); }
+  .pcpc-badge[data-tone="info"]    { background: var(--info-soft);    color: var(--info); }
+  .pcpc-badge[data-tone="success"] { background: var(--success-soft); color: var(--success); }
+  .pcpc-badge[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
+  .pcpc-badge[data-tone="danger"]  { background: var(--danger-soft);  color: var(--danger); }
+
+  /* Data tables, including BOQ trees.
+     Numeric cells: add data-numeric (right-aligned, Plex Mono, tabular).
+     BOQ hierarchy: add data-level="1|2|3" and style="--level:N" on <tr>. */
+  .pcpc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+  .pcpc-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.5rem 0.75rem;
+    background: var(--secondary);
+    color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pcpc-table td {
+    height: var(--row-h);
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .pcpc-table tbody tr:hover td { background: var(--accent); }
+  .pcpc-table :is(th, td)[data-numeric] {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    white-space: nowrap;
+  }
+  .pcpc-table td:first-child { padding-inline-start: calc(0.75rem + (var(--level, 1) - 1) * 1.25rem); }
+  .pcpc-table tr[data-level="1"] td { background: var(--secondary); font-weight: 700; }
+  .pcpc-table tr[data-level="2"] td { font-weight: 600; }
+  .pcpc-table tfoot td { background: var(--secondary); font-weight: 700; border-top: 2px solid var(--foreground); }
+
+  /* KPI tile */
+  .pcpc-kpi { padding: 1rem; }
+  .pcpc-kpi-value {
+    margin-top: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* Progress bar: <div class="pcpc-progress" style="--value:31.7%"><span></span></div> */
+  .pcpc-progress { height: 0.5rem; background: var(--muted); border-radius: var(--radius-xs); overflow: hidden; }
+  .pcpc-progress > span { display: block; width: var(--value, 0%); height: 100%; background: var(--progress); }
+
+  /* Sidebar and navigation */
+  .pcpc-sidebar {
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    border-right: 1px solid var(--sidebar-border);
+  }
+  .pcpc-nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--control-h);
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-md);
+    color: color-mix(in srgb, var(--sidebar-foreground) 78%, transparent);
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: background-color 150ms var(--ease-precision), color 150ms var(--ease-precision);
+  }
+  .pcpc-nav-item:hover,
+  .pcpc-nav-item[aria-current="page"] { background: var(--sidebar-accent); color: var(--sidebar-foreground); }
+  .pcpc-nav-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 2px;
+    background: var(--sidebar-indicator);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   RESPONSIVE AND TOUCH LAYER (added for the new frontend)
+   Architects and engineers use tablets on site and everyone has a phone, so
+   touch comfort is not limited to the contractor portal. Any device whose
+   main pointer is a finger gets 44px controls in every portal. Desktop users
+   with a mouse keep the denser internal layout.
+   -------------------------------------------------------------------------- */
+@layer base {
+  @media (pointer: coarse) {
+    [data-portal] { --control-h: 2.75rem; --row-h: 3rem; }
+  }
+
+  /* iOS Safari zooms the page when an input is smaller than 16px */
+  @media (max-width: 767px) {
+    .pcpc-input, select, textarea { font-size: 1rem; }
+    body { font-size: 0.9375rem; }
+  }
+
+  /* No sideways scroll on small screens, and respect device notches */
+  html, body { overflow-x: clip; }
+  .pcpc-safe-x { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
+
+  /* Stops pull-to-refresh and rubber-banding from fighting the app shell */
+  body { overscroll-behavior-y: none; }
+}
+
+@layer components {
+  /* Card list used instead of a table on phones (see components/ui/ResponsiveList) */
+  .pcpc-list-card {
+    display: block;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: var(--shadow-xs);
+    transition: background-color 150ms var(--ease-precision);
+  }
+  a.pcpc-list-card:active { background: var(--accent); }
+}
+</file>
+
+<file path="app/layout.tsx">
+import type { Metadata, Viewport } from 'next';
+import { IBM_Plex_Mono, Manrope } from 'next/font/google';
+
+import { Providers } from '@/components/providers';
+
+import './globals.css';
+
+const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' });
+const ibmPlexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-ibm-plex-mono', display: 'swap' });
+
+export const metadata: Metadata = {
+  applicationName: 'PCPC',
+  title: { default: 'PCPC | Pleng Construction Project Control', template: '%s | PCPC' },
+  description: 'Pleng Construction Project Control: site visits, instructions, defects and project records.',
+  robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: 'PCPC', statusBarStyle: 'default' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0e1438',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${manrope.variable} ${ibmPlexMono.variable}`} suppressHydrationWarning>
+      <body className="font-sans" suppressHydrationWarning>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}
+</file>
+
+<file path="app/manifest.ts">
+import type { MetadataRoute } from 'next';
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: '/',
+    name: 'Pleng Construction Project Control',
+    short_name: 'PCPC',
+    description: 'Site visits, instructions, defects and project records for PLENG projects.',
+    start_url: '/projects',
+    scope: '/',
+    display: 'standalone',
+    // Not "portrait": engineers hold tablets in landscape, and the app is built for both.
+    orientation: 'any',
+    background_color: '#f6f7f9',
+    theme_color: '#0e1438',
+    categories: ['business', 'productivity'],
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  };
+}
+</file>
+
+<file path="app/page.tsx">
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+
+import { LoadingBlock } from '@/components/ui/Spinner';
+import { useSession } from '@/lib/session';
+
+/** The root has no content of its own: send people to their projects, or to sign in. */
+export default function Home() {
+  const { session, isLoading } = useSession();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading) router.replace(session ? '/projects' : '/login');
+  }, [isLoading, session, router]);
+
+  return <LoadingBlock />;
+}
+</file>
+
+<file path="app/pcpc-theme.css">
+/* ==========================================================================
+   PCPC THEME (Tailwind CSS v4, CSS-first configuration)
+   Pleng Construction Project Control - design tokens, fonts, drafting patterns.
+
+   Reusable: import AFTER tailwindcss in any app stylesheet.
+       @import "tailwindcss";
+       @import "./pcpc-theme.css";
+
+   Dark mode is class-based: add `class="dark"` to <html>.
+   Semantic tokens follow shadcn/ui naming (background, card, primary, muted,
+   accent, border, input, ring, destructive) so shadcn components work unchanged.
+   ========================================================================== */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* --------------------------------------------------------------------------
+   1. Static brand scale and shape tokens
+      `static` = always emitted as CSS variables, so plain CSS can use var().
+   -------------------------------------------------------------------------- */
+@theme static {
+  /* Deep Engineering Navy (primary 900 = #0e1438, hover 800 = #162054) */
+  --color-navy-50:  #eef0f8;
+  --color-navy-100: #dde1f1;
+  --color-navy-200: #bcc3e3;
+  --color-navy-300: #8f9acb;
+  --color-navy-400: #5f6dae;
+  --color-navy-500: #3d4b92;
+  --color-navy-600: #2c3a7a;
+  --color-navy-700: #212c66;
+  --color-navy-800: #162054;
+  --color-navy-900: #0e1438;
+  --color-navy-950: #080c24;
+
+  /* Industrial precision: tight radii, crisp low-blur shadows */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+
+  --shadow-xs: 0 1px 0 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.03);
+  --shadow-md: 0 2px 6px -1px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 8px 20px -4px rgb(15 23 42 / 0.12), 0 2px 4px rgb(15 23 42 / 0.06);
+
+  --ease-precision: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Small technical label size and a 44px touch target for site use */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --spacing-touch: 2.75rem;
+}
+
+/* --------------------------------------------------------------------------
+   2. Semantic runtime tokens (these change with light/dark mode)
+   -------------------------------------------------------------------------- */
+@layer base {
+  :root {
+    /* Surfaces */
+    --background: #f6f7f9;
+    --foreground: #0f172a;               /* slate-900 */
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --sunken: #eceef2;                   /* inset wells, table stripes */
+
+    /* Brand */
+    --primary: #0e1438;
+    --primary-hover: #162054;
+    --primary-foreground: #ffffff;
+    --secondary: #eef0f8;                /* navy-50 */
+    --secondary-foreground: #0e1438;
+
+    /* Neutrals */
+    --muted: #eceef2;
+    --muted-foreground: #475569;         /* slate-600, AA on background */
+    --accent: #eff6ff;                   /* hover wash */
+    --accent-foreground: #0e1438;
+    --border: #e2e8f0;
+    --input: #8592a6;                    /* >= 3:1 against white for form edges */
+    --ring: #2563eb;
+
+    /* Status (text colours are AA on their -soft backgrounds) */
+    --success: #166534;  --success-soft: #dcfce7;
+    --warning: #b45309;  --warning-soft: #fef3c7;
+    --danger:  #b91c1c;  --danger-soft:  #fee2e2;
+    --info:    #1d4ed8;  --info-soft:    #dbeafe;
+    --destructive: #b91c1c;
+    --destructive-foreground: #ffffff;
+
+    /* Charts / progress */
+    --chart-1: #2c3a7a;
+    --chart-2: #2563eb;
+    --chart-3: #0e7490;
+    --chart-4: #d97706;
+    --chart-5: #64748b;
+    --progress: #162054;
+
+    /* Sidebar (navy in the Internal and Contractor portals) */
+    --sidebar: #0e1438;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #162054;
+    --sidebar-border: rgb(255 255 255 / 0.08);
+
+    /* Engineering drafting ink */
+    --blueprint-minor: rgb(30 64 175 / 0.06);
+    --blueprint-major: rgb(30 64 175 / 0.14);
+    --dot-color: rgb(30 64 175 / 0.22);
+
+    /* Scrollbars and selection */
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: #b4bccb;
+    --scrollbar-thumb-hover: #8592a6;
+    --selection-bg: #dbeafe;
+    --selection-fg: #0f172a;
+
+    /* Density, overridden per portal in globals.css */
+    --control-h: 2.5rem;
+    --row-h: 2.5rem;
+    --portal-accent: #2c3a7a;
+  }
+
+  .dark {
+    --background: #020617;               /* slate-950 */
+    --foreground: #e2e8f0;
+    --card: #0b1325;
+    --card-foreground: #e2e8f0;
+    --popover: #0b1325;
+    --popover-foreground: #e2e8f0;
+    --sunken: #060d1f;
+
+    /* Navy on near-black is invisible, so the dark primary is a lighter navy */
+    --primary: #3d4b92;
+    --primary-hover: #5f6dae;
+    --primary-foreground: #ffffff;
+    --secondary: #111a3d;
+    --secondary-foreground: #dde1f1;
+
+    --muted: #0f172a;
+    --muted-foreground: #94a3b8;
+    --accent: #0f1b3d;
+    --accent-foreground: #e2e8f0;
+    --border: #1e293b;
+    --input: #64748b;
+    --ring: #60a5fa;
+
+    --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.14);
+    --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.14);
+    --danger:  #f87171;  --danger-soft:  rgb(248 113 113 / 0.14);
+    --info:    #60a5fa;  --info-soft:    rgb(96 165 250 / 0.14);
+    --destructive: #dc2626;
+
+    --chart-1: #8f9acb;
+    --chart-2: #60a5fa;
+    --chart-3: #22d3ee;
+    --chart-4: #fbbf24;
+    --chart-5: #94a3b8;
+    --progress: #60a5fa;
+
+    --sidebar: #080c24;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #121a45;
+    --sidebar-border: rgb(255 255 255 / 0.07);
+
+    --blueprint-minor: rgb(96 165 250 / 0.07);
+    --blueprint-major: rgb(96 165 250 / 0.16);
+    --dot-color: rgb(96 165 250 / 0.28);
+
+    --scrollbar-thumb: #334155;
+    --scrollbar-thumb-hover: #475569;
+    --selection-bg: #1e3a8a;
+    --selection-fg: #ffffff;
+
+    --portal-accent: #8f9acb;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Map runtime tokens to Tailwind utilities (bg-background, text-primary...)
+      `inline` makes utilities reference the variable directly.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  /* Typography: Manrope for UI, IBM Plex Mono for figures.
+     next/font exposes --font-manrope / --font-ibm-plex-mono; the literal name
+     is the fallback when fonts are loaded another way. */
+  --font-sans: var(--font-manrope, "Manrope"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono, "IBM Plex Mono"), ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-sunken: var(--sunken);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-portal: var(--portal-accent);
+}
+
+/* --------------------------------------------------------------------------
+   4. Engineering drafting patterns
+      Colour comes from --blueprint-* / --dot-color, so they adapt to dark mode.
+      Combine with any bg-* colour:  class="bg-card bg-blueprint-grid"
+      Tune density with arbitrary properties:  [--grid-major:48px]  [--dot-gap:14px]
+   -------------------------------------------------------------------------- */
+
+/* CAD sheet grid: 1px major lines every --grid-major (96px), minor lines at 1/8 of it (12px) */
+@utility bg-blueprint-grid {
+  background-image:
+    linear-gradient(to right,  var(--blueprint-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--blueprint-major) 1px, transparent 1px),
+    linear-gradient(to right,  var(--blueprint-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--blueprint-minor) 1px, transparent 1px);
+  background-size:
+    var(--grid-major, 96px) var(--grid-major, 96px),
+    var(--grid-major, 96px) var(--grid-major, 96px),
+    calc(var(--grid-major, 96px) / 8) calc(var(--grid-major, 96px) / 8),
+    calc(var(--grid-major, 96px) / 8) calc(var(--grid-major, 96px) / 8);
+}
+
+/* Survey dot matrix: subtle, good behind photo galleries and checklists */
+@utility bg-dot-grid {
+  background-image: radial-gradient(circle at center, var(--dot-color) 1px, transparent 1.5px);
+  background-size: var(--dot-gap, 20px) var(--dot-gap, 20px);
+}
+
+/* Light ink for grids drawn on solid navy panels (login hero, sidebars):
+   class="bg-navy-900 bg-blueprint-grid blueprint-inverse" */
+@utility blueprint-inverse {
+  --blueprint-minor: rgb(255 255 255 / 0.05);
+  --blueprint-major: rgb(255 255 255 / 0.11);
+  --dot-color: rgb(255 255 255 / 0.2);
+}
+
+/* Fades a pattern out toward the bottom edge */
+@utility blueprint-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   5. Figures: IBM Plex Mono with tabular numerals for money, quantities, metrics.
+      Use on every BOQ rate, valuation total, KPI, percentage and coordinate.
+   -------------------------------------------------------------------------- */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  letter-spacing: -0.01em;
+}
+
+/* --------------------------------------------------------------------------
+   6. Small utilities for the PWA and mobile site use
+   -------------------------------------------------------------------------- */
+@utility pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@utility pl-safe { padding-left: env(safe-area-inset-left, 0px); }
+@utility pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility no-print {
+  @media print { display: none !important; }
+}
+</file>
+
+<file path="components/shell/AppShell.tsx">
+'use client';
+
+/**
+ * components/shell/AppShell.tsx
+ *
+ * One shell, three layouts, chosen by screen size (not by user type):
+ *
+ *   phone   (< 768px)     top bar + thumb-reach bottom tab bar (first four sections + "More")
+ *   tablet  (768-1023px)  top bar + slim icon rail on the left (portrait iPad / Android tablet)
+ *   wide    (>= 1024px)   top bar + full labelled sidebar (tablet landscape and desktop)
+ *
+ * `data-portal` (internal / contractor / client) is worked out per project from the person's
+ * role there, and switches the accent colour and sidebar treatment in globals.css.
+ */
+
+import Link from 'next/link';
+import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { BrandMark } from '@/components/ui/Brand';
+import { Icon } from '@/components/ui/Icon';
+import { initials, roleLabel } from '@/lib/format';
+import { isAdmin, membershipsFor, portalForProject, sectionHref, sectionsFor, type IconName } from '@/lib/portal';
+import { useProject } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+
+interface NavItem {
+  key: string;
+  label: string;
+  icon: IconName;
+  href: string;
+  ready: boolean;
+  tab: boolean;
+  /** Match only this exact path (the overview), not everything beneath it. */
+  exact: boolean;
+}
+
+function isActive(pathname: string, item: NavItem): boolean {
+  return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
+  const content = (
+    <>
+      <Icon name={item.icon} />
+      <span className="md:sr-only lg:not-sr-only">{item.label}</span>
+      {!item.ready && <span className="ml-auto text-2xs font-bold tracking-wide uppercase md:hidden lg:inline">Soon</span>}
+    </>
+  );
+  return item.ready ? (
+    <Link href={item.href} aria-current={isActive(pathname, item) ? 'page' : undefined} title={item.label} onClick={onNavigate} className="pcpc-nav-item md:justify-center lg:justify-start">
+      {content}
+    </Link>
+  ) : (
+    <span aria-disabled="true" title={`${item.label} (coming soon)`} className="pcpc-nav-item cursor-not-allowed opacity-50 md:justify-center lg:justify-start">
+      {content}
+    </span>
+  );
+}
+
+function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => void }) {
+  const { session } = useSession();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!session) return null;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+        onClick={() => setOpen((value) => !value)}
+        className="flex size-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary-hover md:size-10"
+      >
+        {initials(session.user.fullName)}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-40 mt-2 w-64 rounded-lg border border-border bg-popover p-2 shadow-lg">
+          <div className="border-b border-border px-3 pt-2 pb-3">
+            <p className="truncate font-bold">{session.user.fullName}</p>
+            <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
+            <p className="pcpc-eyebrow mt-2">{roleText}</p>
+          </div>
+          <button type="button" role="menuitem" onClick={onSignOut} className="pcpc-nav-item mt-1 w-full text-foreground hover:bg-accent">
+            <Icon name="logout" />
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Slides up from the bottom on phones. Holds the sections that do not fit in the tab bar. */
+function MoreSheet({ items, pathname, onClose, onSignOut }: { items: NavItem[]; pathname: string; onClose: () => void; onSignOut: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="More sections">
+      <button type="button" aria-label="Close menu" onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <div className="pb-safe absolute inset-x-0 bottom-0 rounded-t-xl border-t border-border bg-card p-3 shadow-lg">
+        <div className="flex items-center justify-between px-2 pb-2">
+          <p className="pcpc-eyebrow">More</p>
+          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md hover:bg-accent">
+            <Icon name="close" />
+          </button>
+        </div>
+        <ul className="space-y-1">
+          {items.map((item) => (
+            <li key={item.key}>
+              {item.ready ? (
+                <Link href={item.href} onClick={onClose} aria-current={isActive(pathname, item) ? 'page' : undefined} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent aria-[current=page]:bg-accent">
+                  <Icon name={item.icon} />
+                  {item.label}
+                </Link>
+              ) : (
+                <span aria-disabled="true" className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold opacity-50">
+                  <Icon name={item.icon} />
+                  {item.label}
+                  <span className="ml-auto text-2xs font-bold tracking-wide uppercase">Soon</span>
+                </span>
+              )}
+            </li>
+          ))}
+          <li className="mt-1 border-t border-border pt-1">
+            <Link href="/projects" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
+              <Icon name="folder" />
+              All projects
+            </Link>
+          </li>
+          <li>
+            <button type="button" onClick={onSignOut} className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
+              <Icon name="logout" />
+              Sign out
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const { session, logout } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useParams<{ projectId?: string }>();
+  const projectId = params.projectId;
+  const { data: project } = useProject(projectId);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const portal = portalForProject(session, projectId);
+
+  const items: NavItem[] = projectId
+    ? sectionsFor(session, projectId).map((section) => ({
+        key: section.key,
+        label: section.label,
+        icon: section.icon,
+        href: sectionHref(projectId, section),
+        ready: section.ready,
+        tab: Boolean(section.tab),
+        exact: section.path === '',
+      }))
+    : [
+        { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, exact: false },
+        ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: false, tab: false, exact: false }] : []),
+      ];
+
+  const tabItems = items.filter((item) => item.tab).slice(0, 4);
+  const moreItems = items.filter((item) => !tabItems.includes(item));
+  const showTabBar = Boolean(projectId) && items.length > 1;
+
+  const roleText =
+    membershipsFor(session, projectId)[0]?.role !== undefined
+      ? roleLabel(membershipsFor(session, projectId)[0]!.role)
+      : isAdmin(session)
+        ? 'Administrator'
+        : '';
+
+  const signOut = async () => {
+    setMoreOpen(false);
+    await logout();
+    router.replace('/login');
+  };
+
+  return (
+    <div data-portal={portal} className="flex min-h-dvh">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:font-bold">
+        Skip to content
+      </a>
+
+      {/* Tablet rail and wide sidebar */}
+      <aside className="pcpc-sidebar sticky top-0 hidden h-dvh w-16 shrink-0 flex-col md:flex lg:w-60">
+        <Link href="/projects" className="flex items-center justify-center gap-3 px-3 py-4 lg:justify-start" aria-label="PCPC home">
+          <BrandMark className="size-9" />
+          <span className="hidden lg:block">
+            <span className="block text-base leading-none font-extrabold tracking-tight">PCPC</span>
+            <span className="mt-1 block text-2xs leading-none font-bold tracking-[0.08em] uppercase opacity-60">Project control</span>
+          </span>
+        </Link>
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 pb-4 lg:px-3">
+          <ul className="space-y-0.5">
+            {items.map((item) => (
+              <li key={item.key}>
+                <NavLink item={item} pathname={pathname} />
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {projectId && (
+          <div className="border-t border-sidebar-border p-2 lg:p-3">
+            <Link href="/projects" title="All projects" className="pcpc-nav-item md:justify-center lg:justify-start">
+              <Icon name="folder" />
+              <span className="md:sr-only lg:not-sr-only">All projects</span>
+            </Link>
+          </div>
+        )}
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="pt-safe sticky top-0 z-20 border-b border-border bg-card">
+          <div className="pcpc-safe-x flex min-h-14 items-center gap-3">
+            {projectId ? (
+              <Link href="/projects" aria-label="Back to projects" className="-ml-2 flex size-11 items-center justify-center rounded-md hover:bg-accent md:hidden">
+                <Icon name="back" />
+              </Link>
+            ) : (
+              <Link href="/projects" aria-label="PCPC home" className="flex items-center gap-2 md:hidden">
+                <BrandMark className="size-8" />
+                <span className="font-extrabold tracking-tight">PCPC</span>
+              </Link>
+            )}
+            <div className="min-w-0 flex-1">
+              {project ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="pcpc-code hidden shrink-0 sm:inline-block">{project.reference}</span>
+                  <p className="truncate font-bold">{project.name}</p>
+                </div>
+              ) : (
+                <p className="hidden truncate font-bold md:block">{projectId ? 'Project' : 'Your projects'}</p>
+              )}
+            </div>
+            <UserMenu roleText={roleText} onSignOut={signOut} />
+          </div>
+        </header>
+
+        <main id="main" className={`pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 md:pt-6 md:pb-8 ${showTabBar ? 'pb-28' : 'pb-8'}`}>
+          {children}
+        </main>
+      </div>
+
+      {/* Phone bottom tab bar */}
+      {showTabBar && (
+        <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card md:hidden">
+          <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabItems.length + (moreItems.length > 0 ? 1 : 0)}, minmax(0, 1fr))` }}>
+            {tabItems.map((item) => {
+              const active = isActive(pathname, item);
+              const cell = 'flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 text-2xs font-bold';
+              return (
+                <li key={item.key}>
+                  {item.ready ? (
+                    <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
+                      <Icon name={item.icon} className="size-6" />
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span aria-disabled="true" className={`${cell} border-transparent text-muted-foreground opacity-50`}>
+                      <Icon name={item.icon} className="size-6" />
+                      {item.label}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+            {moreItems.length > 0 && (
+              <li>
+                <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 w-full flex-col items-center justify-center gap-1 border-t-2 border-transparent text-2xs font-bold text-muted-foreground">
+                  <Icon name="more" className="size-6" />
+                  More
+                </button>
+              </li>
+            )}
+          </ul>
+        </nav>
+      )}
+
+      {moreOpen && <MoreSheet items={moreItems} pathname={pathname} onClose={() => setMoreOpen(false)} onSignOut={signOut} />}
+    </div>
+  );
+}
+</file>
+
+<file path="components/ui/Badge.tsx">
+import type { ReactNode } from 'react';
+
+import type { Tone } from '@/lib/format';
+
+/** Status chip. The label always carries the meaning, so colour is never the only signal. */
+export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className="pcpc-badge" data-tone={tone === 'neutral' ? undefined : tone}>
+      {children}
+    </span>
+  );
+}
+</file>
+
+<file path="components/ui/Brand.tsx">
+import Image from 'next/image';
+
+/**
+ * To use the real PLENG logo, copy `Pleng-logo.jpeg` into `public/images/` and change this
+ * constant to '/images/Pleng-logo.jpeg'. Until then a simple drafting-style mark is shown.
+ */
+export const BRAND_LOGO_SRC = '/images/brand-mark.svg';
+
+export function BrandMark({ className = 'size-9' }: { className?: string }) {
+  return (
+    <span className={`relative inline-flex shrink-0 ${className}`}>
+      <Image src={BRAND_LOGO_SRC} alt="PLENG" width={40} height={40} priority className="h-full w-full object-contain" />
+    </span>
+  );
+}
+</file>
+
+<file path="components/ui/EmptyState.tsx">
+import type { ReactNode } from 'react';
+
+export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="pcpc-card bg-dot-grid [--dot-gap:16px] flex flex-col items-center px-6 py-12 text-center">
+      <div className="rounded-lg bg-card px-4 py-3">
+        <h2 className="text-base">{title}</h2>
+        {children && <p className="mt-1 max-w-md text-sm text-muted-foreground">{children}</p>}
+      </div>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+</file>
+
+<file path="components/ui/Icon.tsx">
+import type { IconName } from '@/lib/portal';
+
+const PATHS: Record<IconName, string> = {
+  home: 'M3 11 12 3l9 8M5 9.5V21h14V9.5',
+  folder: 'M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  clipboard: 'M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M9 14l2 2 4-4',
+  alert: 'M12 3 22 20H2zM12 10v4.5M12 17.5v.01',
+  chart: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6',
+  list: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+  check: 'M5 12.5 10 17.5 19 7',
+  logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9',
+  users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  back: 'M15 18l-6-6 6-6',
+  close: 'M6 6l12 12M18 6 6 18',
+};
+
+export function Icon({ name, className = 'size-5' }: { name: IconName; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+</file>
+
+<file path="components/ui/ResponsiveList.tsx">
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+
+export interface Column<T> {
+  header: string;
+  cell: (row: T) => ReactNode;
+  /** Right-aligned monospace figures. */
+  numeric?: boolean;
+}
+
+interface Props<T> {
+  rows: T[];
+  columns: Column<T>[];
+  rowKey: (row: T) => string;
+  /** Where a row leads. Omit for rows that are not links. */
+  href?: (row: T) => string;
+  /** How a row looks as a card on phones. */
+  renderCard: (row: T) => ReactNode;
+  label: string;
+}
+
+/**
+ * A table from 768px up, and a list of tappable cards below that. Wide tables are miserable
+ * on a phone, so phones never get one. Both views render the same rows.
+ */
+export function ResponsiveList<T>({ rows, columns, rowKey, href, renderCard, label }: Props<T>) {
+  return (
+    <>
+      <ul aria-label={label} className="space-y-2 md:hidden">
+        {rows.map((row) => (
+          <li key={rowKey(row)}>
+            {href ? (
+              <Link href={href(row)} className="pcpc-list-card">
+                {renderCard(row)}
+              </Link>
+            ) : (
+              <div className="pcpc-list-card">{renderCard(row)}</div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div className="pcpc-card hidden overflow-x-auto md:block">
+        <table className="pcpc-table" aria-label={label}>
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column.header} data-numeric={column.numeric ? '' : undefined}>
+                  {column.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={rowKey(row)}>
+                {columns.map((column, index) => (
+                  <td key={column.header} data-numeric={column.numeric ? '' : undefined}>
+                    {index === 0 && href ? (
+                      <Link href={href(row)} className="font-semibold text-primary underline-offset-2 hover:underline">
+                        {column.cell(row)}
+                      </Link>
+                    ) : (
+                      column.cell(row)
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+</file>
+
+<file path="components/ui/Spinner.tsx">
+export function Spinner({ className = 'size-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={`animate-spin ${className}`}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Full-area loading state with an accessible label. */
+export function LoadingBlock({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div role="status" className="flex min-h-40 items-center justify-center gap-3 text-sm text-muted-foreground">
+      <Spinner />
+      <span>{label}…</span>
+    </div>
+  );
+}
+</file>
+
+<file path="components/providers.tsx">
+'use client';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+
+import { ApiError } from '@/lib/api';
+import { SessionProvider } from '@/lib/session';
+
+export function Providers({ children }: { children: ReactNode }) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            // A 4xx answer will not change by asking again. Network trouble gets two quick retries.
+            retry: (failureCount, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
+          },
+        },
+      }),
+  );
+
+  return (
+    <QueryClientProvider client={client}>
+      <SessionProvider>{children}</SessionProvider>
+    </QueryClientProvider>
+  );
+}
+</file>
+
+<file path="components/SetPasswordForm.tsx">
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+
+import { BrandMark } from '@/components/ui/Brand';
+import { Spinner } from '@/components/ui/Spinner';
+import { api, isApiError } from '@/lib/api';
+
+const COPY = {
+  invite: {
+    path: '/auth/accept-invite',
+    title: 'Welcome to PCPC',
+    lead: 'Choose a password to finish setting up your account.',
+    button: 'Set password',
+    done: 'Your account is ready.',
+  },
+  reset: {
+    path: '/auth/reset-password',
+    title: 'Reset your password',
+    lead: 'Choose a new password. You will be signed out of every device.',
+    button: 'Save new password',
+    done: 'Your password has been changed.',
+  },
+} as const;
+
+export const MIN_PASSWORD_LENGTH = 12;
+
+/** Checked on the device so people get instant feedback. The server checks again. */
+export function passwordProblem(password: string, confirm: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (password !== confirm) return 'The two passwords do not match.';
+  return null;
+}
+
+export default function SetPasswordForm({ mode }: { mode: 'invite' | 'reset' }) {
+  const copy = COPY[mode];
+  const token = useSearchParams().get('token') ?? '';
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const problem = passwordProblem(password, confirm);
+    if (problem) return setError(problem);
+    setError(null);
+    setSubmitting(true);
+    try {
+      await api(copy.path, { method: 'POST', body: { token, password } });
+      setDone(true);
+    } catch (caught) {
+      setError(isApiError(caught) ? caught.message : 'Something went wrong. Please try again.');
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main data-portal="internal" className="pt-safe pb-safe pcpc-safe-x flex min-h-dvh items-center justify-center bg-background py-10">
+      <div className="w-full max-w-sm">
+        <BrandMark className="mb-6 size-11" />
+        {!token ? (
+          <>
+            <h1 className="text-2xl">Link not valid</h1>
+            <p className="mt-2 text-sm text-muted-foreground">This link is missing its code. Ask your administrator to send it again.</p>
+          </>
+        ) : done ? (
+          <>
+            <h1 className="text-2xl">{copy.done}</h1>
+            <Link href="/login" className="pcpc-btn pcpc-btn-primary mt-6 w-full">Go to sign in</Link>
+          </>
+        ) : (
+          <>
+            <h1 className="text-2xl">{copy.title}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{copy.lead}</p>
+            <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
+              {error && <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">{error}</p>}
+              <div>
+                <label htmlFor="new-password" className="mb-1.5 block text-sm font-semibold">New password</label>
+                <input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="pcpc-input" />
+                <p className="mt-1.5 text-xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters. A short sentence is easy to remember and hard to guess.</p>
+              </div>
+              <div>
+                <label htmlFor="confirm-password" className="mb-1.5 block text-sm font-semibold">Confirm password</label>
+                <input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="pcpc-input" />
+              </div>
+              <button type="submit" disabled={submitting} className="pcpc-btn pcpc-btn-primary w-full">
+                {submitting ? (<><Spinner className="size-4" />Saving…</>) : copy.button}
+              </button>
+            </form>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="lib/api.ts">
+/**
+ * lib/api.ts
+ *
+ * The only place that talks to the PCPC API.
+ *
+ *  - Same origin: `/api/v1/*` is proxied to the backend by next.config.ts, so the backend's
+ *    HttpOnly cookies are first-party. No token ever touches JavaScript or localStorage.
+ *  - Every write sends `x-csrf-protection: 1`, which the backend requires.
+ *  - A 401 triggers ONE silent session refresh (shared by parallel calls), then a retry.
+ *    If the refresh fails the session is over and the registered handler signs the user out.
+ *  - Every failure becomes a typed `ApiError`.
+ */
+
+import type { ApiErrorDetail } from '@/types/api';
+
+export const API_BASE = '/api/v1';
+const TIMEOUT_MS = 30_000;
+const CSRF_HEADER = 'x-csrf-protection';
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * The "who am I?" probe. A 401 here only means nobody is signed in, so it must never raise the
+ * "session lost" alarm (that alarm clears cached data and would orphan the probe itself).
+ */
+const SESSION_PROBE_PATHS = new Set(['/auth/me']);
+
+/** Auth endpoints where a 401 means "wrong credentials or token", not "session expired". */
+const NO_REFRESH_PATHS = new Set(['/auth/login', '/auth/refresh', '/auth/logout', '/auth/accept-invite', '/auth/reset-password']);
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: ApiErrorDetail[];
+  readonly requestId: string | undefined;
+
+  constructor(init: { status: number; code: string; message: string; details?: ApiErrorDetail[]; requestId?: string }) {
+    super(init.message);
+    this.name = 'ApiError';
+    this.status = init.status;
+    this.code = init.code;
+    this.details = init.details ?? [];
+    this.requestId = init.requestId;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+
+  /** No response arrived: offline, DNS, or timeout. */
+  get isNetworkError(): boolean {
+    return this.status === 0;
+  }
+
+  /** Field-level problems keyed by field name, ready to show under inputs. */
+  get fieldErrors(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const detail of this.details) {
+      if (detail.field && detail.message && !(detail.field in out)) out[detail.field] = detail.message;
+    }
+    return out;
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Session handling                                                           */
+/* -------------------------------------------------------------------------- */
+
+let sessionLostHandler: (() => void) | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
+
+/** Called when the session cannot be recovered (refresh failed). The session provider sets this. */
+export function setSessionLostHandler(handler: (() => void) | null): void {
+  sessionLostHandler = handler;
+}
+
+/** Asks the backend for fresh cookies. One request is shared by every caller that needs it. */
+function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= fetch(`${API_BASE}/auth/refresh`, {
+    method: 'POST',
+    headers: { [CSRF_HEADER]: '1', accept: 'application/json' },
+    credentials: 'same-origin',
+  })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Requests                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined>;
+  signal?: AbortSignal;
+  /** Safe-retry key for writes that may be repeated on a bad connection. */
+  idempotencyKey?: string;
+}
+
+function buildUrl(path: string, query?: RequestOptions['query']): string {
+  const url = `${API_BASE}${path}`;
+  if (!query) return url;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `${url}?${text}` : url;
+}
+
+async function send(path: string, options: RequestOptions): Promise<Response> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (WRITE_METHODS.has(method)) headers[CSRF_HEADER] = '1';
+  if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
+  if (options.body !== undefined) headers['content-type'] = 'application/json';
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  options.signal?.addEventListener('abort', () => controller.abort(), { once: true });
+
+  try {
+    return await fetch(buildUrl(path, options.query), {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      credentials: 'same-origin',
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError({
+      status: 0,
+      code: controller.signal.aborted && !options.signal?.aborted ? 'TIMEOUT' : 'NETWORK_ERROR',
+      message: 'Cannot reach the server. Check your connection and try again.',
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function toApiError(status: number, body: unknown): ApiError {
+  const envelope = (body ?? {}) as { error?: { code?: string; message?: string; details?: ApiErrorDetail[] }; requestId?: string };
+  return new ApiError({
+    status,
+    code: envelope.error?.code ?? 'UNKNOWN_ERROR',
+    message: envelope.error?.message ?? 'Something went wrong. Please try again.',
+    details: envelope.error?.details,
+    requestId: envelope.requestId,
+  });
+}
+
+/** Calls the API and returns the `data` field of the success envelope. */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  let response = await send(path, options);
+
+  if (response.status === 401 && !NO_REFRESH_PATHS.has(path)) {
+    if (await refreshSession()) {
+      response = await send(path, options);
+    } else if (!SESSION_PROBE_PATHS.has(path)) {
+      sessionLostHandler?.();
+    }
+  }
+
+  const body = await readBody(response);
+  if (!response.ok) throw toApiError(response.status, body);
+  return (body as { data: T }).data;
+}
+</file>
+
+<file path="lib/format.ts">
+import type { OrganisationRole, ProjectPhase, ProjectStatus } from '@/types/api';
+
+export type Tone = 'neutral' | 'brand' | 'info' | 'success' | 'warning' | 'danger';
+
+const dateFormat = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** `2026-11-09` or a full ISO timestamp -> `9 Nov 2026`. Empty for missing values. */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+  return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
+}
+
+export const PHASE_LABEL: Record<ProjectPhase, string> = {
+  scoping: 'Scoping',
+  design: 'Design',
+  tendering: 'Tendering',
+  implementation: 'Implementation',
+  completion: 'Completion',
+};
+
+export const STATUS_LABEL: Record<ProjectStatus, string> = {
+  active: 'Active',
+  on_hold: 'On hold',
+  completed: 'Completed',
+  archived: 'Archived',
+};
+
+export const STATUS_TONE: Record<ProjectStatus, Tone> = {
+  active: 'success',
+  on_hold: 'warning',
+  completed: 'info',
+  archived: 'neutral',
+};
+
+export const ROLE_LABEL: Record<string, string> = {
+  project_manager: 'Project Manager',
+  consultant: 'Consultant',
+  main_consultant_engineer: 'Main Consultant Engineer',
+  clerk_of_works: 'Clerk of Works',
+  contractor_representative: 'Contractor',
+  client_representative: 'Client',
+  ict_admin: 'Administrator',
+};
+
+export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
+  consultant: 'Consultant',
+  contractor: 'Contractor',
+  client: 'Client',
+};
+
+/** `site_visit` -> `Site visit`. Fallback for keys without a hand-written label. */
+export function humanise(key: string): string {
+  const text = key.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function roleLabel(key: string): string {
+  return ROLE_LABEL[key] ?? humanise(key);
+}
+
+export function initials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase() || '?';
+}
+</file>
+
+<file path="lib/portal.ts">
+/**
+ * lib/portal.ts
+ *
+ * The backend has no fixed "portal" per user: access comes from the person's role on each
+ * project. The three PCPC looks (internal / contractor / client) are therefore worked out
+ * per project from the organisation role. Everything here is a UI hint only; the backend
+ * enforces every permission.
+ */
+
+import type { Membership, Session } from '@/types/api';
+
+export type Portal = 'internal' | 'contractor' | 'client';
+export type IconName =
+  | 'home' | 'folder' | 'pin' | 'clipboard' | 'alert' | 'chart' | 'file' | 'list' | 'calendar'
+  | 'settings' | 'check' | 'logout' | 'users' | 'eye' | 'more' | 'back' | 'close';
+
+export function membershipsFor(session: Session | null, projectId: string | undefined): Membership[] {
+  if (!session || !projectId) return [];
+  return session.access.memberships.filter((membership) => membership.projectId === projectId);
+}
+
+/** consultant > contractor > client when someone holds several roles on one project. */
+export function portalForProject(session: Session | null, projectId: string | undefined): Portal {
+  const memberships = membershipsFor(session, projectId);
+  if (memberships.some((m) => m.organisationRole === 'consultant')) return 'internal';
+  if (memberships.some((m) => m.organisationRole === 'contractor')) return 'contractor';
+  if (memberships.some((m) => m.organisationRole === 'client')) return 'client';
+  return 'internal';
+}
+
+/** Does the user hold this permission, globally or on the given project? */
+export function canDo(session: Session | null, permission: string, projectId?: string): boolean {
+  if (!session) return false;
+  if (session.access.systemPermissions.includes(permission)) return true;
+  return membershipsFor(session, projectId).some((membership) => membership.permissions.includes(permission));
+}
+
+export function isAdmin(session: Session | null): boolean {
+  return Boolean(session && session.access.systemRoles.length > 0);
+}
+
+export interface SectionDef {
+  key: string;
+  label: string;
+  icon: IconName;
+  /** Path under `/projects/:id`. Empty for the overview. */
+  path: string;
+  /** Permission needed to see the section. Omitted means every member sees it. */
+  permission?: string;
+  /** The page exists. Others show as "Soon" instead of a dead link. */
+  ready: boolean;
+  /** Eligible for the phone bottom bar (the first four allowed items are shown). */
+  tab?: boolean;
+  summary: string;
+}
+
+/** Order matters: it is the order of the menu and of the phone bottom bar. */
+export const PROJECT_SECTIONS: SectionDef[] = [
+  { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, tab: true, summary: 'Project details and your role.' },
+  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: false, tab: true, summary: 'Request, approve and record visits.' },
+  { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: false, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
+  { key: 'defects', label: 'Defects', icon: 'alert', path: '/defects', permission: 'defect:view', ready: false, tab: true, summary: 'Track defects through to verified closure.' },
+  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: false, summary: 'Findings recorded on site.' },
+  { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: false, summary: 'Drawings and specifications, with revisions.' },
+  { key: 'meetings', label: 'Meetings', icon: 'calendar', path: '/meetings', permission: 'meeting:view', ready: false, summary: 'Minutes, decisions and actions.' },
+  { key: 'team', label: 'Team', icon: 'users', path: '/team', permission: 'project:view', ready: true, summary: 'People and organisations on this project.' },
+];
+
+export function sectionHref(projectId: string, section: SectionDef): string {
+  return `/projects/${projectId}${section.path}`;
+}
+
+/** The sections this user is allowed to see on a project. */
+export function sectionsFor(session: Session | null, projectId: string): SectionDef[] {
+  return PROJECT_SECTIONS.filter((section) => !section.permission || canDo(session, section.permission, projectId));
+}
+</file>
+
+<file path="lib/queries.ts">
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+
+import { api } from '@/lib/api';
+import type { Project, ProjectDetail, ProjectMember } from '@/types/api';
+
+export function useProjects() {
+  return useQuery({ queryKey: ['projects'], queryFn: () => api<Project[]>('/projects') });
+}
+
+export function useProject(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId],
+    queryFn: () => api<ProjectDetail>(`/projects/${projectId}`),
+    enabled: Boolean(projectId),
+  });
+}
+
+export function useMembers(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'members'],
+    queryFn: () => api<ProjectMember[]>(`/projects/${projectId}/members`),
+    enabled: Boolean(projectId),
+  });
+}
+</file>
+
+<file path="lib/safe-next.ts">
+/**
+ * Where to go after signing in. Only same-site paths are allowed, so a crafted
+ * `/login?next=https://evil.example` link can never send someone off-site.
+ */
+export function safeNext(value: string | null | undefined, fallback = '/projects'): string {
+  if (!value) return fallback;
+  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
+  if (value === '/login' || value.startsWith('/login?')) return fallback;
+  return value;
+}
+</file>
+
+<file path="lib/session.tsx">
+'use client';
+
+/**
+ * lib/session.tsx
+ *
+ * Who is signed in. The session lives in the backend's HttpOnly cookies; this provider just
+ * asks `GET /auth/me` who that is and exposes login / logout.
+ *
+ *   const { session, isLoading, login, logout } = useSession();
+ *
+ * Logging out (or losing the session) wipes every cached query, so one person's data is never
+ * shown to the next person using the same phone.
+ */
+
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { ApiError, api, setSessionLostHandler } from '@/lib/api';
+import type { Session } from '@/types/api';
+
+export const SESSION_KEY = ['session'] as const;
+
+/** `null` means "nobody is signed in" (not an error). */
+export async function fetchSession(): Promise<Session | null> {
+  try {
+    return await api<Session>('/auth/me');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+interface SessionContextValue {
+  session: Session | null;
+  /** True only while the very first "who am I?" check is running. */
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<Session>;
+  logout: () => Promise<void>;
+}
+
+const SessionContext = createContext<SessionContextValue | undefined>(undefined);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: SESSION_KEY, queryFn: fetchSession, staleTime: 5 * 60_000, retry: false });
+
+  // Wipes every cached query EXCEPT the session itself. Removing the session query while it is
+  // still loading would leave the screen waiting for an answer that can never arrive.
+  const clearEverything = useCallback(() => {
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
+    queryClient.setQueryData(SESSION_KEY, null);
+  }, [queryClient]);
+
+  // The API client calls this when a silent refresh fails: the session is really over.
+  useEffect(() => {
+    setSessionLostHandler(clearEverything);
+    return () => setSessionLostHandler(null);
+  }, [clearEverything]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      await api('/auth/login', { method: 'POST', body: { email: email.trim(), password } });
+      const session = await fetchSession();
+      // The server accepted the password but the follow-up "who am I?" saw no session: the browser
+      // did not keep the cookies. Say so, instead of blaming the password.
+      if (!session) {
+        throw new ApiError({
+          status: 401,
+          code: 'SESSION_NOT_STARTED',
+          message: 'You signed in, but this browser did not keep the session. Check that cookies are allowed for this site, then try again.',
+        });
+      }
+      queryClient.setQueryData(SESSION_KEY, session);
+      return session;
+    },
+    [queryClient],
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } catch {
+      // Offline or already signed out: clear the screen anyway.
+    }
+    clearEverything();
+  }, [clearEverything]);
+
+  const value = useMemo<SessionContextValue>(
+    () => ({ session: query.data ?? null, isLoading: query.isPending, login, logout }),
+    [query.data, query.isPending, login, logout],
+  );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionContextValue {
+  const context = useContext(SessionContext);
+  if (!context) throw new Error('useSession must be used inside <SessionProvider>.');
+  return context;
+}
+</file>
+
+<file path="public/images/brand-mark.svg">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="PLENG">
+  <rect width="40" height="40" rx="4" fill="#0e1438"/>
+  <path d="M0 20h40M20 0v40" stroke="#8f9acb" stroke-width="0.6" stroke-dasharray="2 2" opacity="0.6"/>
+  <path d="M13 29V11h8.5a5 5 0 0 1 0 10H13" fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
+</file>
+
+<file path="scripts/generate-pwa-icons.py">
+from pathlib import Path
+from PIL import Image, ImageOps
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / "brand-assets" / "Pleng-logo.jpeg"
+OUTPUT = ROOT / "public" / "icons"
+SIZES = [192, 512]
+BACKGROUND = (255, 255, 255, 255)
+
+def generate_icon(size: int):
+    if not SOURCE.exists():
+        raise FileNotFoundError(
+            f"Logo not found: {SOURCE}\n"
+            "Place Pleng-logo.jpeg inside brand-assets."
+        )
+    
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    
+    with Image.open(SOURCE) as original:
+        image = ImageOps.exif_transpose(original).convert("RGBA")
+        
+    # Keep the complete logo visible with safe space around it.
+    padding = int(size * 0.18)
+    available_size = size - (padding * 2)
+    
+    image.thumbnail(
+        (available_size, available_size),
+        Image.Resampling.LANCZOS
+    )
+    
+    canvas = Image.new("RGBA", (size, size), BACKGROUND)
+    x = (size - image.width) // 2
+    y = (size - image.height) // 2
+    canvas.alpha_composite(image, (x, y))
+    
+    output_file = OUTPUT / f"icon-{size}.png"
+    canvas.convert("RGB").save(output_file, "PNG", optimize=True)
+    print(f"Created: {output_file}")
+
+if __name__ == "__main__":
+    for size in SIZES:
+        generate_icon(size)
+    print("PLENG PWA icons generated successfully.")
+</file>
+
+<file path="tests/api.test.ts">
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError, api, setSessionLostHandler } from '@/lib/api';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const ok = (data: unknown) => json({ success: true, data, meta: {} });
+const fail = (status: number, code: string, message: string, extra: object = {}) =>
+  json({ success: false, error: { code, message, details: [], ...extra }, requestId: 'req-1' }, status);
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+  setSessionLostHandler(null);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('api client', () => {
+  it('returns the data field and sends cookies without the CSRF header on reads', async () => {
+    fetchMock.mockResolvedValueOnce(ok([{ id: 'p1' }]));
+    expect(await api('/projects')).toEqual([{ id: 'p1' }]);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    expect(url).toBe('/api/v1/projects');
+    expect(init.credentials).toBe('same-origin');
+    expect(init.headers['x-csrf-protection']).toBeUndefined();
+  });
+
+  it('sends the CSRF header and a JSON body on writes', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ id: 'x' }));
+    await api('/projects/p1/defects', { method: 'POST', body: { title: 'Crack' } });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    expect(init.headers['x-csrf-protection']).toBe('1');
+    expect(init.headers['content-type']).toBe('application/json');
+    expect(init.body).toBe('{"title":"Crack"}');
+  });
+
+  it('adds only the query values that are set', async () => {
+    fetchMock.mockResolvedValueOnce(ok([]));
+    await api('/projects/p1/defects', { query: { status: 'open', limit: 20, category: undefined } });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/projects/p1/defects?status=open&limit=20');
+  });
+
+  it('turns an error envelope into a typed ApiError', async () => {
+    fetchMock.mockResolvedValueOnce(
+      fail(400, 'VALIDATION_ERROR', 'Request validation failed', { details: [{ field: 'title', message: 'Too short' }] }),
+    );
+    const error = await api('/x', { method: 'POST', body: {} }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    const apiError = error as ApiError;
+    expect(apiError).toMatchObject({ status: 400, code: 'VALIDATION_ERROR', requestId: 'req-1' });
+    expect(apiError.fieldErrors).toEqual({ title: 'Too short' });
+  });
+
+  it('reports a lost connection as a network error', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const error = (await api('/projects').catch((caught: unknown) => caught)) as ApiError;
+    expect(error.isNetworkError).toBe(true);
+    expect(error.code).toBe('NETWORK_ERROR');
+  });
+
+  it('refreshes once on a 401 and then retries the request', async () => {
+    const lost = vi.fn();
+    setSessionLostHandler(lost);
+    fetchMock
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED', 'Authentication is required'))
+      .mockResolvedValueOnce(ok({ refreshed: true }))
+      .mockResolvedValueOnce(ok([{ id: 'p1' }]));
+
+    expect(await api('/projects')).toEqual([{ id: 'p1' }]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/auth/refresh');
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it('ends the session when the refresh also fails', async () => {
+    const lost = vi.fn();
+    setSessionLostHandler(lost);
+    fetchMock
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED', 'Authentication is required'))
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED', 'Session is invalid or has expired'));
+
+    const error = (await api('/projects').catch((caught: unknown) => caught)) as ApiError;
+    expect(error.status).toBe(401);
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares one refresh between requests that fail together', async () => {
+    let refreshCalls = 0;
+    fetchMock.mockImplementation((url: string) => {
+      if (url === '/api/v1/auth/refresh') {
+        refreshCalls += 1;
+        return Promise.resolve(ok({}));
+      }
+      // First attempt of each path fails, the retry succeeds.
+      const seen = (fetchMock.mock.calls as [string][]).filter(([u]) => u === url).length;
+      return Promise.resolve(seen <= 1 ? fail(401, 'UNAUTHORIZED', 'Authentication is required') : ok({ url }));
+    });
+
+    const results = await Promise.all([api('/projects'), api('/auth/me')]);
+    expect(results).toHaveLength(2);
+    expect(refreshCalls).toBe(1);
+  });
+
+  it('does not try to refresh when the sign-in itself is refused', async () => {
+    fetchMock.mockResolvedValueOnce(fail(401, 'UNAUTHORIZED', 'Invalid email or password'));
+    const error = (await api('/auth/login', { method: 'POST', body: { email: 'a', password: 'b' } }).catch((caught: unknown) => caught)) as ApiError;
+    expect(error.status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('api client: the sign-in probe', () => {
+  it('treats a 401 on /auth/me as "signed out", not as a lost session', async () => {
+    const lost = vi.fn();
+    setSessionLostHandler(lost);
+    fetchMock
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED', 'Authentication is required'))
+      .mockResolvedValueOnce(fail(401, 'UNAUTHORIZED', 'Session is invalid or has expired'));
+    const error = (await api('/auth/me').catch((caught: unknown) => caught)) as ApiError;
+    expect(error.status).toBe(401);
+    expect(lost).not.toHaveBeenCalled();
+  });
+});
+</file>
+
+<file path="tests/home-redirect.test.tsx">
+import { render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import Home from '@/app/page';
+import { Providers } from '@/components/providers';
+
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const SESSION = { user: { userId: 'u1', organisationId: 'o1', email: 'a@b.test', fullName: 'Demo' }, access: { systemRoles: [], systemPermissions: [], memberships: [] } };
+
+const fetchMock = vi.fn();
+beforeEach(() => {
+  replace.mockReset();
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the root page', () => {
+  it('sends a signed-out visitor to the sign-in page instead of loading forever', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({ success: false, error: { code: 'UNAUTHORIZED', message: 'x', details: [] } }, 401)));
+    render(<Providers><Home /></Providers>);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'), { timeout: 3000 });
+  });
+
+  it('sends a signed-in user to their projects', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({ success: true, data: SESSION, meta: {} })));
+    render(<Providers><Home /></Providers>);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/projects'), { timeout: 3000 });
+  });
+});
+</file>
+
+<file path="tests/login-form.test.tsx">
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import LoginForm from '@/app/login/LoginForm';
+import { passwordProblem } from '@/components/SetPasswordForm';
+import { ApiError } from '@/lib/api';
+
+const replace = vi.fn();
+let nextParam: string | null = null;
+const login = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace }),
+  useSearchParams: () => ({ get: (key: string) => (key === 'next' ? nextParam : null) }),
+}));
+vi.mock('@/lib/session', () => ({
+  useSession: () => ({ session: null, isLoading: false, login, logout: vi.fn() }),
+}));
+vi.mock('next/image', () => ({
+  // eslint-disable-next-line @next/next/no-img-element
+  default: (props: { alt: string; src: string }) => <img alt={props.alt} src={props.src} />,
+}));
+
+async function fillAndSubmit() {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Email'), 'pm@demo.test');
+  await user.type(screen.getByLabelText('Password'), 'a-long-password');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+beforeEach(() => {
+  replace.mockReset();
+  login.mockReset();
+  nextParam = null;
+});
+
+describe('LoginForm', () => {
+  it('keeps the button off until both fields are filled', async () => {
+    render(<LoginForm />);
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    await userEvent.setup().type(screen.getByLabelText('Email'), 'a@b.test');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+  });
+
+  it('signs in and goes to the projects list', async () => {
+    login.mockResolvedValueOnce({});
+    render(<LoginForm />);
+    await fillAndSubmit();
+    expect(login).toHaveBeenCalledWith('pm@demo.test', 'a-long-password');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/projects'));
+  });
+
+  it('returns people to the page they were on, but never off-site', async () => {
+    login.mockResolvedValue({});
+    nextParam = '/projects/abc/team';
+    const first = render(<LoginForm />);
+    await fillAndSubmit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/projects/abc/team'));
+    first.unmount();
+
+    replace.mockReset();
+    nextParam = 'https://evil.example';
+    render(<LoginForm />);
+    await fillAndSubmit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/projects'));
+  });
+
+  it('explains a wrong password plainly, and lets people try again', async () => {
+    login.mockRejectedValueOnce(new ApiError({ status: 401, code: 'UNAUTHORIZED', message: 'Invalid email or password' }));
+    render(<LoginForm />);
+    await fillAndSubmit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('does not blame the password when the browser failed to keep the session', async () => {
+    login.mockRejectedValueOnce(new ApiError({ status: 401, code: 'SESSION_NOT_STARTED', message: 'You signed in, but this browser did not keep the session. Check that cookies are allowed for this site, then try again.' }));
+    render(<LoginForm />);
+    await fillAndSubmit();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('did not keep the session');
+    expect(alert).not.toHaveTextContent('Incorrect email or password');
+  });
+
+  it('says so when the server cannot be reached', async () => {
+    login.mockRejectedValueOnce(new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'Cannot reach the server. Check your connection and try again.' }));
+    render(<LoginForm />);
+    await fillAndSubmit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server');
+  });
+});
+
+describe('passwordProblem', () => {
+  it('requires 12 characters and a matching confirmation', () => {
+    expect(passwordProblem('short', 'short')).toMatch(/at least 12/);
+    expect(passwordProblem('a-long-enough-password', 'different-password-here')).toMatch(/do not match/);
+    expect(passwordProblem('a-long-enough-password', 'a-long-enough-password')).toBeNull();
+  });
+});
+</file>
+
+<file path="tests/portal.test.ts">
+import { describe, expect, it } from 'vitest';
+
+import { canDo, isAdmin, portalForProject, sectionsFor } from '@/lib/portal';
+import type { Membership, Session } from '@/types/api';
+
+const ALL = ['project:view', 'site_visit:view', 'instruction:view', 'defect:view', 'document:view', 'meeting:view'];
+const member = (over: Partial<Membership>): Membership => ({ projectId: 'A', role: 'consultant', organisationRole: 'consultant', permissions: ALL, ...over });
+const session = (memberships: Membership[], systemRoles: string[] = [], systemPermissions: string[] = []): Session => ({
+  user: { userId: 'u1', organisationId: 'o1', email: 'a@b.test', fullName: 'Test User' },
+  access: { systemRoles, systemPermissions, memberships },
+});
+
+describe('portalForProject', () => {
+  it('picks the look from the organisation role on that project', () => {
+    expect(portalForProject(session([member({ organisationRole: 'consultant' })]), 'A')).toBe('internal');
+    expect(portalForProject(session([member({ organisationRole: 'contractor' })]), 'A')).toBe('contractor');
+    expect(portalForProject(session([member({ organisationRole: 'client' })]), 'A')).toBe('client');
+  });
+
+  it('uses the role on the project being viewed, not on another one', () => {
+    const s = session([member({ projectId: 'A', organisationRole: 'contractor' }), member({ projectId: 'B', organisationRole: 'client' })]);
+    expect(portalForProject(s, 'A')).toBe('contractor');
+    expect(portalForProject(s, 'B')).toBe('client');
+  });
+
+  it('prefers consultant when someone holds several roles on one project', () => {
+    const s = session([member({ organisationRole: 'client' }), member({ organisationRole: 'consultant' })]);
+    expect(portalForProject(s, 'A')).toBe('internal');
+  });
+
+  it('falls back to the internal look for administrators and signed-out users', () => {
+    expect(portalForProject(session([], ['ict_admin']), 'A')).toBe('internal');
+    expect(portalForProject(null, undefined)).toBe('internal');
+  });
+});
+
+describe('canDo', () => {
+  it('checks the permissions of the right project', () => {
+    const s = session([member({ projectId: 'A', permissions: ['instruction:issue'] })]);
+    expect(canDo(s, 'instruction:issue', 'A')).toBe(true);
+    expect(canDo(s, 'instruction:issue', 'B')).toBe(false);
+    expect(canDo(s, 'instruction:issue')).toBe(false);
+  });
+
+  it('honours system permissions everywhere', () => {
+    const s = session([], ['ict_admin'], ['user:manage']);
+    expect(canDo(s, 'user:manage')).toBe(true);
+    expect(canDo(s, 'user:manage', 'A')).toBe(true);
+    expect(isAdmin(s)).toBe(true);
+    expect(canDo(null, 'user:manage')).toBe(false);
+  });
+});
+
+describe('sectionsFor', () => {
+  it('shows every section to a member who can see everything', () => {
+    const keys = sectionsFor(session([member({})]), 'A').map((section) => section.key);
+    expect(keys).toEqual(['overview', 'site-visits', 'instructions', 'defects', 'observations', 'documents', 'meetings', 'team']);
+  });
+
+  it('hides sections the person has no permission for', () => {
+    const keys = sectionsFor(session([member({ permissions: ['project:view', 'defect:view'] })]), 'A').map((section) => section.key);
+    expect(keys).toEqual(['overview', 'defects', 'team']);
+  });
+
+  it('keeps the first four tab-bar sections in a fixed, useful order', () => {
+    const tabs = sectionsFor(session([member({})]), 'A').filter((section) => section.tab).map((section) => section.key);
+    expect(tabs).toEqual(['overview', 'site-visits', 'instructions', 'defects']);
+  });
+});
+</file>
+
+<file path="tests/responsive-list.test.tsx">
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
+
+interface Row {
+  id: string;
+  name: string;
+  amount: string;
+}
+const rows: Row[] = [
+  { id: 'a', name: 'Alpha', amount: '1,000' },
+  { id: 'b', name: 'Beta', amount: '2,500' },
+];
+const columns: Column<Row>[] = [
+  { header: 'Name', cell: (r) => r.name },
+  { header: 'Amount', cell: (r) => r.amount, numeric: true },
+];
+
+function setup(withLinks: boolean) {
+  return render(
+    <ResponsiveList
+      label="Things"
+      rows={rows}
+      rowKey={(r) => r.id}
+      columns={columns}
+      href={withLinks ? (r) => `/things/${r.id}` : undefined}
+      renderCard={(r) => <span>{r.name} card</span>}
+    />,
+  );
+}
+
+describe('ResponsiveList', () => {
+  it('renders the same rows as a phone card list and as a table', () => {
+    setup(true);
+    const cards = screen.getByRole('list', { name: 'Things' });
+    expect(within(cards).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(cards).getByText('Alpha card')).toBeInTheDocument();
+
+    const table = screen.getByRole('table', { name: 'Things' });
+    expect(within(table).getAllByRole('row')).toHaveLength(3); // header + 2 rows
+    expect(within(table).getByText('2,500')).toBeInTheDocument();
+  });
+
+  it('shows the tablet-and-up table only from the md breakpoint, and the phone list only below it', () => {
+    setup(false);
+    expect(screen.getByRole('list', { name: 'Things' })).toHaveClass('md:hidden');
+    expect(screen.getByRole('table', { name: 'Things' }).parentElement).toHaveClass('hidden', 'md:block');
+  });
+
+  it('turns rows into links to the right place in both views', () => {
+    setup(true);
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual(['/things/a', '/things/b', '/things/a', '/things/b']);
+  });
+
+  it('right-aligns numeric columns', () => {
+    setup(false);
+    const table = screen.getByRole('table', { name: 'Things' });
+    expect(within(table).getByRole('columnheader', { name: 'Amount' })).toHaveAttribute('data-numeric');
+  });
+});
+</file>
+
+<file path="tests/safe-next.test.ts">
+import { describe, expect, it } from 'vitest';
+
+import { safeNext } from '@/lib/safe-next';
+
+describe('safeNext', () => {
+  it('allows paths inside the app', () => {
+    expect(safeNext('/projects/abc/team')).toBe('/projects/abc/team');
+    expect(safeNext('/projects?x=1')).toBe('/projects?x=1');
+  });
+
+  it('refuses anything that could leave the site', () => {
+    for (const bad of ['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)', 'projects']) {
+      expect(safeNext(bad), bad).toBe('/projects');
+    }
+  });
+
+  it('never bounces back to the sign-in page', () => {
+    expect(safeNext('/login')).toBe('/projects');
+    expect(safeNext('/login?next=/x')).toBe('/projects');
+    expect(safeNext(null)).toBe('/projects');
+  });
+});
+</file>
+
+<file path="tests/session.test.tsx">
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Providers } from '@/components/providers';
+import { useSession } from '@/lib/session';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const fail = (status: number, message: string) => json({ success: false, error: { code: 'UNAUTHORIZED', message, details: [] }, requestId: 'r' }, status);
+const SESSION = { user: { userId: 'u1', organisationId: 'o1', email: 'a@b.test', fullName: 'Demo User' }, access: { systemRoles: [], systemPermissions: [], memberships: [] } };
+
+const fetchMock = vi.fn();
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function Probe() {
+  const { session, isLoading, login, logout } = useSession();
+  const client = useQueryClient();
+  const other = useQuery({ queryKey: ['projects'], queryFn: () => Promise.resolve(['p1']), enabled: Boolean(session) });
+  return (
+    <div>
+      <p data-testid="state">{isLoading ? 'loading' : session ? `signed-in:${session.user.fullName}` : 'signed-out'}</p>
+      <p data-testid="projects">{other.data?.join(',') ?? 'none'}</p>
+      <p data-testid="cached">{client.getQueryData(['projects']) ? 'cached' : 'empty'}</p>
+      <button onClick={() => void login('a@b.test', 'pw').catch(() => undefined)}>login</button>
+      <button onClick={() => void logout()}>logout</button>
+    </div>
+  );
+}
+
+describe('SessionProvider', () => {
+  it('finishes loading as signed out when nobody is signed in (me 401, refresh 401)', async () => {
+    fetchMock.mockImplementation((url: string) => Promise.resolve(url.endsWith('/auth/refresh') ? fail(401, 'Session is invalid or has expired') : fail(401, 'Authentication is required')));
+    render(<Providers><Probe /></Providers>);
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('signed-out'), { timeout: 3000 });
+  });
+
+  it('loads a signed-in session, and recovers silently when only the access cookie expired', async () => {
+    let meCalls = 0;
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/auth/refresh')) return Promise.resolve(json({ success: true, data: { user: SESSION.user }, meta: {} }));
+      meCalls += 1;
+      return Promise.resolve(meCalls === 1 ? fail(401, 'Authentication is required') : json({ success: true, data: SESSION, meta: {} }));
+    });
+    render(<Providers><Probe /></Providers>);
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('signed-in:Demo User'), { timeout: 3000 });
+  });
+
+  it('signs in, and sign-out wipes cached data so the next person never sees it', async () => {
+    let signedIn = false;
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/auth/login')) { signedIn = true; return Promise.resolve(json({ success: true, data: { user: SESSION.user }, meta: {} })); }
+      if (url.endsWith('/auth/logout')) { signedIn = false; return Promise.resolve(json({ success: true, data: { loggedOut: true }, meta: {} })); }
+      if (url.endsWith('/auth/refresh')) return Promise.resolve(fail(401, 'Session is invalid or has expired'));
+      return Promise.resolve(signedIn ? json({ success: true, data: SESSION, meta: {} }) : fail(401, 'Authentication is required'));
+    });
+    const user = userEvent.setup();
+    render(<Providers><Probe /></Providers>);
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('signed-out'), { timeout: 3000 });
+
+    await user.click(screen.getByText('login'));
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('signed-in:Demo User'));
+    await waitFor(() => expect(screen.getByTestId('projects')).toHaveTextContent('p1'));
+
+    await act(async () => { await user.click(screen.getByText('logout')); });
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('signed-out'));
+    expect(screen.getByTestId('cached')).toHaveTextContent('empty');
+  });
+});
+
+describe('SessionProvider: sign-in that does not stick', () => {
+  it('reports a session problem, not a wrong password, when the login works but no session follows', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/auth/login')) return Promise.resolve(json({ success: true, data: { user: SESSION.user }, meta: {} }));
+      if (url.endsWith('/auth/refresh')) return Promise.resolve(fail(401, 'Session is invalid or has expired'));
+      return Promise.resolve(fail(401, 'Authentication is required'));
+    });
+    let caught: unknown;
+    function Trigger() {
+      const { login, isLoading } = useSession();
+      return <button disabled={isLoading} onClick={() => void login('a@b.test', 'pw').catch((e: unknown) => { caught = e; })}>go</button>;
+    }
+    const user = userEvent.setup();
+    render(<Providers><Trigger /></Providers>);
+    await waitFor(() => expect(screen.getByText('go')).toBeEnabled());
+    await user.click(screen.getByText('go'));
+    await waitFor(() => expect(caught).toBeDefined());
+    expect((caught as { code: string }).code).toBe('SESSION_NOT_STARTED');
+  });
+});
+</file>
+
+<file path="tests/setup.ts">
+import '@testing-library/jest-dom/vitest';
+import { cleanup } from '@testing-library/react';
+import { afterEach } from 'vitest';
+
+// Vitest does not do this for us: without it every render stays in the page for the next test.
+afterEach(() => cleanup());
+</file>
+
+<file path="types/api.ts">
+/** Shapes returned by the PCPC API (`/api/v1`). Kept in step with the backend by hand. */
+
+export interface ApiErrorDetail {
+  field?: string;
+  message?: string;
+}
+
+export interface SessionUser {
+  userId: string;
+  organisationId: string;
+  email: string;
+  fullName: string;
+}
+
+export type OrganisationRole = 'consultant' | 'contractor' | 'client';
+
+export interface Membership {
+  projectId: string;
+  /** Role key, for example `consultant` or `clerk_of_works`. */
+  role: string;
+  organisationRole: OrganisationRole;
+  permissions: string[];
+}
+
+export interface AccessSummary {
+  systemRoles: string[];
+  systemPermissions: string[];
+  memberships: Membership[];
+}
+
+/** `GET /auth/me` */
+export interface Session {
+  user: SessionUser;
+  access: AccessSummary;
+}
+
+export type ProjectPhase = 'scoping' | 'design' | 'tendering' | 'implementation' | 'completion';
+export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
+
+export interface Project {
+  id: string;
+  reference: string;
+  name: string;
+  description: string | null;
+  locationText: string | null;
+  lifecyclePhase: ProjectPhase;
+  status: ProjectStatus;
+  plannedStartDate: string | null;
+  plannedEndDate: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface ProjectOrganisation {
+  id: string;
+  organisationId: string;
+  organisationName: string;
+  projectRole: OrganisationRole;
+}
+
+export interface ProjectDetail extends Project {
+  organisations: ProjectOrganisation[];
+}
+
+export interface ProjectMember {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  role: string;
+  organisationName: string;
+  organisationRole: OrganisationRole;
+  status: 'active' | 'ended';
+}
+</file>
+
+<file path=".env.example">
+# Where the PCPC API runs. The browser never calls it directly: Next.js proxies /api/v1/* to it.
+BACKEND_URL=http://localhost:5000
+
+# To open the dev server from a phone or tablet on your Wi-Fi, list the computer's address:
+# DEV_ORIGINS=192.168.1.20
+</file>
+
+<file path=".gitignore">
+node_modules/
+.next/
+out/
+coverage/
+next-env.d.ts
+.env
+.env.local
+*.tsbuildinfo
+</file>
+
+<file path="eslint.config.mjs">
+import { defineConfig, globalIgnores } from 'eslint/config';
+import nextVitals from 'eslint-config-next/core-web-vitals';
+import nextTs from 'eslint-config-next/typescript';
+
+export default defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'coverage/**']),
+]);
+</file>
+
+<file path="next.config.ts">
+import type { NextConfig } from 'next';
+
+/**
+ * The browser only ever talks to this app. `/api/v1/*` is proxied to the backend, so the
+ * backend's HttpOnly cookies are first-party and no CORS setup is needed (Engineering Rule 6).
+ *
+ * BACKEND_URL     where the API runs (default: local development).
+ * DEV_ORIGINS     comma-separated hostnames allowed to load the dev server, for testing on a
+ *                 phone or tablet over Wi-Fi, e.g. DEV_ORIGINS=192.168.1.20
+ */
+const backendUrl = (process.env.BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
+const devOrigins = (process.env.DEV_ORIGINS ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const nextConfig: NextConfig = {
+  allowedDevOrigins: devOrigins,
+  async rewrites() {
+    return [{ source: '/api/v1/:path*', destination: `${backendUrl}/api/v1/:path*` }];
+  },
+};
+
+export default nextConfig;
+</file>
+
+<file path="package.json">
+{
+  "name": "pcpc-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.3.4",
+    "@tanstack/react-query": "^5.90.0",
+    "next": "16.4.3",
+    "postcss": "^8.5.32",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwindcss": "^4.3.4"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.0",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.3",
+    "jsdom": "^26.0.0",
+    "typescript": "^5",
+    "vitest": "^3.2.0"
+  }
+}
+</file>
+
+<file path="PCPC_Design_System_Guide.md">
+# PCPC Design System: Quick Guide
+
+Files: `pcpc-theme.css` (tokens, fonts, drafting patterns, figure utility) and `globals.css` (base styles, portals, components). Tailwind CSS v4 is CSS-first, so there is **no `tailwind.config.ts`**; the theme lives in `@theme` blocks inside `pcpc-theme.css`. If a tool insists on a JS config, load it with `@config "./tailwind.config.ts"` in `globals.css`.
+
+---
+
+## 1. Setup (Next.js App Router)
+
+```bash
+npm i tailwindcss@4 @tailwindcss/postcss postcss
+```
+
+```js
+// postcss.config.mjs
+export default { plugins: { "@tailwindcss/postcss": {} } };
+```
+
+```tsx
+// app/layout.tsx
+import { Manrope, IBM_Plex_Mono } from "next/font/google";
+import "./globals.css";
+
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"], weight: ["400", "500", "600"],
+  variable: "--font-ibm-plex-mono", display: "swap",
+});
+
+export const viewport = { themeColor: "#0e1438" };   // matches the PWA manifest theme_color
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${manrope.variable} ${plexMono.variable}`} suppressHydrationWarning>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+* **Dark mode:** toggle `class="dark"` on `<html>` (for example with `next-themes`: `attribute="class"`).
+* The same hex values go in `manifest.webmanifest`: `theme_color: "#0e1438"`, `background_color: "#f6f7f9"`.
+
+---
+
+## 2. Token cheat sheet
+
+| Role | Light | Dark | Utility |
+| :--- | :--- | :--- | :--- |
+| Page background | `#f6f7f9` | `#020617` | `bg-background` |
+| Container / card | `#ffffff` | `#0b1325` | `bg-card` |
+| Text | `#0f172a` | `#e2e8f0` | `text-foreground` |
+| Secondary text | `#475569` | `#94a3b8` | `text-muted-foreground` |
+| Primary | `#0e1438` | `#3d4b92` | `bg-primary` |
+| Primary hover | `#162054` | `#5f6dae` | `hover:bg-primary-hover` |
+| Border / form edge | `#e2e8f0` / `#8592a6` | `#1e293b` / `#64748b` | `border-border` / `border-input` |
+| Focus ring | `#2563eb` | `#60a5fa` | `ring-ring` |
+| Status | success, warning, danger, info, each with `-soft` | adapted | `text-danger bg-danger-soft` |
+| Portal accent | per portal | per portal | `text-portal`, `bg-portal` |
+
+The raw brand scale is also available: `navy-50` to `navy-950` (`bg-navy-900` = `#0e1438`, `bg-navy-800` = `#162054`).
+
+Why the dark primary differs: navy `#0e1438` is almost invisible on `#020617`, so in dark mode buttons and fills switch to a lighter navy (white text stays above 4.5:1).
+
+**Type:** `font-sans` (Manrope) is the default everywhere. Use `num` (or `font-mono`) for **every figure**: BOQ quantities, rates, valuation totals, retention, percentages, GPS coordinates. Both enable tabular, slashed-zero numerals so columns align.
+
+```tsx
+const kes = new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", maximumFractionDigits: 0 });
+<span className="num">{kes.format(1299190000)}</span>
+```
+
+**Shape:** radii are small and square-ish (`rounded-sm` 3px to `rounded-xl` 8px). Shadows are crisp and low-blur. Prefer borders over heavy shadows.
+
+---
+
+## 3. Drafting patterns
+
+```tsx
+{/* CAD sheet grid behind an inspection view */}
+<section className="bg-card bg-blueprint-grid">…</section>
+
+{/* Finer grid */}
+<section className="bg-blueprint-grid [--grid-major:48px]">…</section>
+
+{/* Survey dots behind photo galleries and checklists */}
+<div className="bg-dot-grid [--dot-gap:16px]">…</div>
+
+{/* Grid on a solid navy panel (login hero, empty states) */}
+<div className="bg-navy-900 bg-blueprint-grid blueprint-inverse blueprint-fade">…</div>
+
+{/* Registration ticks on a photo or drawing frame */}
+<figure className="pcpc-drafting-frame">…</figure>
+```
+
+Rules of thumb: patterns are **backgrounds only**. Keep content on a `bg-card` surface above them, never put body text directly on a grid, and don't use more than one pattern per screen.
+
+---
+
+## 4. Applying it across the three portals
+
+Set `data-portal` on the portal's layout root. That one attribute switches control height, row height, the accent colour and the sidebar treatment; all components read those variables.
+
+```tsx
+// app/(internal)/app/layout.tsx
+<div data-portal="internal" className="flex min-h-dvh">
+  <aside className="pcpc-sidebar w-60 shrink-0">…</aside>
+  <main className="flex-1 p-6">{children}</main>
+</div>
+
+// app/(contractor)/contractor/layout.tsx   (mobile-first, bottom tab bar on phones)
+<div data-portal="contractor" className="min-h-dvh pt-safe pb-safe">…</div>
+
+// app/(client)/client/layout.tsx
+<div data-portal="client" className="flex min-h-dvh">…</div>
+```
+
+| | **Internal** `/app/*` | **Contractor** `/contractor/*` | **Client** `/client/*` |
+| :--- | :--- | :--- | :--- |
+| Who and where | PMs at a desk, dense data | Site teams on phones | Clients, read-mostly |
+| Control / row height | 36px / 36px | **44px** / 48px | 40px / 44px |
+| Sidebar | Navy | Navy (bottom tab bar on mobile) | **White** |
+| Portal accent | Navy-blue | **Safety amber** | Blue |
+| Blueprint grid | Inspection and site-visit views | Defect detail and evidence capture | Hero banner only |
+| Mono figures | BOQ, valuations, KPIs, payments | Defect due dates, valuation status | Financial summary |
+| Tone | Dense tables, many filters | Large buttons, one primary action per screen | Whitespace, summaries, no admin controls |
+
+### Internal workspace
+* Dashboards use `pcpc-card` + `pcpc-kpi` tiles (label with `pcpc-eyebrow`, value in `pcpc-kpi-value`).
+* Registers (projects, defects, valuations) use `pcpc-table` with sticky headers; mark money and quantity cells `data-numeric`.
+* Verification queues use `pcpc-badge` tones to show status at a glance.
+
+### Contractor portal
+* Use `pcpc-btn pcpc-btn-primary` full-width on phones; the 44px minimum is automatic from `data-portal="contractor"`.
+* Put the evidence-capture area on `bg-dot-grid` with `pcpc-drafting-frame` around photo previews.
+* Show offline/sync state with badges: `pending` → `data-tone="warning"`, `synced` → `success`, `failed` → `danger`, `offline` → neutral.
+
+### Client portal
+* Show only approved content; keep chrome minimal. Use `pcpc-card` panels with generous padding (`p-6`).
+* Progress is shown with `pcpc-progress` plus an `num` percentage; financial summary figures all use `num`.
+* A single `bg-blueprint-grid blueprint-fade` band behind the project header is the only decorative pattern.
+
+---
+
+## 5. Component recipes
+
+```tsx
+{/* KPI tile */}
+<div className="pcpc-card pcpc-kpi">
+  <div className="pcpc-eyebrow">Open defects</div>
+  <div className="pcpc-kpi-value">3</div>
+</div>
+
+{/* Defect severity: LOW=neutral, MEDIUM=info, HIGH=warning, CRITICAL=danger */}
+<span className="pcpc-badge" data-tone="danger">Critical</span>
+
+{/* Project progress */}
+<div className="pcpc-progress" style={{ "--value": "31.7%" } as React.CSSProperties}><span /></div>
+
+{/* BOQ tree row: --level indents the first cell */}
+<table className="pcpc-table">
+  <thead><tr><th>Code / description</th><th data-numeric>Qty</th><th data-numeric>Rate</th><th data-numeric>Amount</th></tr></thead>
+  <tbody>
+    <tr data-level="1" style={{ "--level": 1 } as React.CSSProperties}>
+      <td><span className="pcpc-code">3</span> Superstructure</td><td /><td /><td data-numeric>386,160,000</td>
+    </tr>
+    <tr style={{ "--level": 3 } as React.CSSProperties}>
+      <td>Columns concrete C40</td><td data-numeric>1,150</td><td data-numeric>26,000</td><td data-numeric>29,900,000</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+Buttons: `pcpc-btn` with `pcpc-btn-primary | -secondary | -ghost | -danger`. Inputs: `pcpc-input` (set `aria-invalid="true"` for the error state). Sidebar items: `pcpc-nav-item` with `aria-current="page"` on the active link.
+
+---
+
+## 6. Do and don't
+
+* **Do** use semantic tokens (`bg-card`, `text-muted-foreground`), never raw hex in components. That is what makes dark mode and portal theming work.
+* **Do** put figures in `num`, right-aligned, with a currency or unit label in the column header rather than in every cell.
+* **Do** keep the form-edge colour (`border-input`): it is darker than `border-border` on purpose, to meet 3:1 contrast for form fields.
+* **Don't** use navy as a text-on-dark colour; use `text-foreground` or `navy-200/300`.
+* **Don't** stack patterns or place body text directly on a grid.
+* **Don't** rely on colour alone for status; pair badge tones with a label (and an icon where space allows).
+* Selection (`#dbeafe` in light mode, deep blue in dark), thin scrollbars and the focus ring are global, so don't restyle them per component.
+</file>
+
+<file path="pnpm-workspace.yaml">
+allowBuilds:
+  esbuild: true
+</file>
+
+<file path="postcss.config.mjs">
+const config = { plugins: { '@tailwindcss/postcss': {} } };
+
+export default config;
+</file>
+
+<file path="README.md">
+# PCPC Frontend
+
+Pleng Construction Project Control: the installable web app for site visits, instructions,
+defects and project records. Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4,
+TanStack Query. Talks to `pcpc-backend` only through `/api/v1`.
+
+## Run it
+
+```bash
+pnpm install            # or npm install
+cp .env.example .env    # BACKEND_URL defaults to http://localhost:5000
+pnpm dev                # http://localhost:3000   (start the backend first)
+```
+
+Check everything before committing: `pnpm verify` (typecheck, lint, tests, production build).
+
+## How it talks to the backend
+
+The browser only ever calls this app. `next.config.ts` proxies `/api/v1/*` to `BACKEND_URL`, so the
+backend's HttpOnly cookies are first-party: no CORS setup, no tokens in JavaScript, nothing in
+`localStorage`. `lib/api.ts` adds the `x-csrf-protection` header to every write, refreshes the session
+once on a 401, and turns every failure into a typed `ApiError`.
+
+## Phones and tablets
+
+Built for phones and tablets first; desktop is for the office.
+
+| Screen | Layout |
+| --- | --- |
+| Phone (under 768px) | Top bar, thumb-reach bottom tab bar (first four sections plus "More"), cards instead of tables |
+| Tablet portrait (768-1023px) | Top bar and a slim icon rail on the left, tables |
+| Tablet landscape and desktop (1024px and up) | Full labelled sidebar |
+
+Any device whose main pointer is a finger gets 44px controls in every portal (not only contractors),
+inputs are 16px on phones so iOS does not zoom, and safe areas are respected. The manifest allows any
+orientation, because engineers hold tablets in landscape.
+
+### Testing on a real phone or tablet
+
+1. Put the phone on the same Wi-Fi as your computer and find the computer's address (for example `192.168.1.20`).
+2. Add `DEV_ORIGINS=192.168.1.20` to `.env` and restart `pnpm dev`.
+3. Open `http://192.168.1.20:3000` on the phone. Allow the port through the Windows firewall if asked.
+
+The backend only needs to be reachable from this computer; the phone never calls it directly.
+
+## Look and feel
+
+`app/pcpc-theme.css` and `app/globals.css` are the design system (see `PCPC_Design_System_Guide.md`).
+The three looks (internal / contractor / client) are now worked out **per project** from the person's
+organisation role on it (`lib/portal.ts`), because the backend has no fixed portal per user. Use the
+semantic tokens (`bg-card`, `text-muted-foreground`), never raw colours.
+
+**Logo:** copy `Pleng-logo.jpeg` into `public/images/` and set `BRAND_LOGO_SRC` in
+`components/ui/Brand.tsx` to `/images/Pleng-logo.jpeg`. To rebuild the app icons from it, copy the logo
+into `brand-assets/` and run `python scripts/generate-pwa-icons.py` (needs Pillow). The icons shipped now are placeholders.
+
+## Layout
+
+```
+app/                 pages (login, accept-invite, reset-password, (app)/projects/...)
+components/shell/    AppShell: the responsive navigation
+components/ui/       Badge, Icon, ResponsiveList (cards on phones, table on tablets), ...
+lib/api.ts           the only code that calls the API
+lib/session.tsx      who is signed in (cookie-based)
+lib/portal.ts        per-project role, permissions and navigation
+tests/               Vitest + Testing Library
+```
+
+## Phases
+
+| Phase | Scope | State |
+| --- | --- | --- |
+| F1 | Scaffold, design system, sign-in, invitations, responsive shell, projects, team | Done |
+| F2 | Site visits and observations | Next |
+| F3 | Instructions: lifecycle, responses, history | |
+| F4 | Defects and evidence (camera, upload) | |
+| F5 | Documents, meetings and actions, administration | |
+| F6 | PWA install, offline drafts and sync | |
+
+Sections not built yet show as "Soon" in the navigation instead of a dead link.
+</file>
+
+<file path="tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./*"] }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
+</file>
+
+<file path="vitest.config.mts">
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./', import.meta.url)) } },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
+    css: false,
+  },
+});
+</file>
+
+</files>
