@@ -1,72 +1,43 @@
-import pg from 'pg';
-import { afterAll, describe, expect, inject, it } from 'vitest';
-import { runMigrations } from '../../src/database/migrate.js';
+import { readFileSync } from 'node:fs';
+import { getTableName, is, sql } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { describe, expect, it } from 'vitest';
+import { db } from '../../src/database/index.js';
+import * as schema from '../../src/database/schema/index.js';
 
-const EXPECTED_TABLES = [
-  'audit_logs',
-  'disciplines',
-  'idempotency_keys',
-  'organisations',
-  'permissions',
-  'project_members',
-  'project_organisations',
-  'projects',
-  'reference_counters',
-  'refresh_tokens',
-  'role_permissions',
-  'roles',
-  'user_system_roles',
-  'users',
-];
-
-const FRESH_DB = 'migrations_fresh_check';
-const baseUrl = inject('databaseUrl');
-
-async function adminQuery(text: string): Promise<void> {
-  const client = new pg.Client({ connectionString: baseUrl });
-  await client.connect();
-  try {
-    await client.query(text);
-  } finally {
-    await client.end();
-  }
-}
-
+// The global setup has already applied every migration to an empty database.
+// This test checks the result against the schema files, so it never needs editing
+// when a table or migration is added.
 describe('migrations', () => {
-  afterAll(async () => {
-    await adminQuery(`DROP DATABASE IF EXISTS ${FRESH_DB}`);
+  it('create exactly the tables the schema defines', async () => {
+    const expected = Object.values(schema)
+      .filter((value) => is(value, PgTable))
+      .map((table) => getTableName(table as PgTable))
+      .sort();
+
+    const result = await db.execute<{ table_name: string }>(sql`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    `);
+    const actual = result.rows.map((row) => row.table_name).sort();
+    expect(actual).toEqual(expected);
   });
 
-  it('apply cleanly to an empty database and create all tables and audit triggers', async () => {
-    await adminQuery(`DROP DATABASE IF EXISTS ${FRESH_DB}`);
-    await adminQuery(`CREATE DATABASE ${FRESH_DB}`);
-    const freshUrl = new URL(baseUrl);
-    freshUrl.pathname = `/${FRESH_DB}`;
+  it('record every migration in the journal as applied', async () => {
+    const journal = JSON.parse(readFileSync('drizzle/migrations/meta/_journal.json', 'utf8')) as {
+      entries: unknown[];
+    };
+    const applied = await db.execute(sql`SELECT 1 FROM drizzle.__drizzle_migrations`);
+    expect(applied.rows).toHaveLength(journal.entries.length);
+  });
 
-    await expect(runMigrations(freshUrl.toString())).resolves.toBeUndefined();
-
-    const client = new pg.Client({ connectionString: freshUrl.toString() });
-    await client.connect();
-    try {
-      const tables = await client.query<{ table_name: string }>(
-        `SELECT table_name FROM information_schema.tables
-          WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name`,
-      );
-      expect(tables.rows.map((row) => row.table_name)).toEqual(EXPECTED_TABLES);
-
-      const triggers = await client.query<{ tgname: string }>(
-        `SELECT tgname FROM pg_trigger
-          WHERE tgrelid = 'audit_logs'::regclass AND NOT tgisinternal ORDER BY tgname`,
-      );
-      expect(triggers.rows.map((row) => row.tgname)).toEqual([
-        'audit_logs_no_truncate',
-        'audit_logs_no_update_delete',
-      ]);
-
-      const applied = await client.query('SELECT 1 FROM drizzle.__drizzle_migrations');
-      expect(applied.rowCount).toBe(3);
-    } finally {
-      await client.end();
-    }
+  it('keep audit_logs append-only with its triggers in place', async () => {
+    const triggers = await db.execute<{ tgname: string }>(sql`
+      SELECT tgname FROM pg_trigger WHERE tgrelid = 'audit_logs'::regclass AND NOT tgisinternal
+    `);
+    expect(triggers.rows.map((row) => row.tgname).sort()).toEqual([
+      'audit_logs_no_truncate',
+      'audit_logs_no_update_delete',
+    ]);
   });
 });

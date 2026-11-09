@@ -36,7 +36,8 @@ const consultant: readonly PermissionKey[] = [
 ];
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
-  ict_admin: ['user:view', 'user:manage', 'audit:view'],
+  // Administrative only: creates projects and assigns people. Never technical authority.
+  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:manage_members'],
   project_manager: [
     'project:view', 'project:edit', 'project:manage_members',
     'site_visit:request', 'site_visit:view', 'site_visit:record',

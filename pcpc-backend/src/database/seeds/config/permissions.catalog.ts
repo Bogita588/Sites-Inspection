@@ -2,7 +2,7 @@
 // The only place permissions are defined. Keys are `resource:action`.
 
 export const PERMISSION_CATALOG = {
-  project: ['view', 'edit', 'manage_members'],
+  project: ['view', 'create', 'edit', 'manage_members'],
   site_visit: ['request', 'approve', 'view', 'record'],
   sim_page: ['upload', 'view'],
   instruction: ['view', 'create', 'issue', 'acknowledge', 'respond', 'verify'],

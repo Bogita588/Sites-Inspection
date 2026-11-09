@@ -28,6 +28,41 @@ export const RECORD_TYPE_PREFIXES = {
   observation: 'OBS',
 } as const satisfies Record<(typeof RECORD_TYPES)[number], string>;
 
+// ---- Stage 3: site operations -------------------------------------------
+
+/** Who may see a record. Checked against the viewer's organisation role on the project. */
+export const VISIBILITIES = ['internal', 'contractor', 'client'] as const;
+
+export const SITE_VISIT_TYPES = [
+  'scheduled',
+  'routine',
+  'random',
+  'emergency',
+  'contractor_requested',
+  'cow_requested',
+  'stage_inspection',
+  'follow_up',
+  'final_inspection',
+] as const;
+
+export const SITE_VISIT_STATUSES = ['requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+
+export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
+
+export const INSTRUCTION_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
+
+export const INSTRUCTION_STATUSES = [
+  'draft',
+  'issued',
+  'acknowledged',
+  'in_progress',
+  'submitted_for_verification',
+  'completed',
+  'on_hold',
+  'withdrawn',
+  'reopened',
+] as const;
+
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];
 export type UserStatus = (typeof USER_STATUSES)[number];
 export type RoleScope = (typeof ROLE_SCOPES)[number];
@@ -36,3 +71,9 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type ProjectOrganisationRole = (typeof PROJECT_ORGANISATION_ROLES)[number];
 export type ProjectMemberStatus = (typeof PROJECT_MEMBER_STATUSES)[number];
 export type RecordType = (typeof RECORD_TYPES)[number];
+export type Visibility = (typeof VISIBILITIES)[number];
+export type SiteVisitType = (typeof SITE_VISIT_TYPES)[number];
+export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+export type InstructionPriority = (typeof INSTRUCTION_PRIORITIES)[number];
+export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];

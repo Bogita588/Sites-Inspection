@@ -14,7 +14,14 @@ describe('role permission config', () => {
   });
 
   it('keeps ICT admin free of engineering authority', () => {
-    const allowed = new Set(['user:view', 'user:manage', 'audit:view']);
+    const allowed = new Set([
+      'user:view',
+      'user:manage',
+      'audit:view',
+      'project:view',
+      'project:create',
+      'project:manage_members',
+    ]);
     for (const key of ROLE_PERMISSIONS.ict_admin) expect(allowed.has(key), key).toBe(true);
   });
 

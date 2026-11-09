@@ -24,7 +24,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/database/migrate.ts",
     "db:seed": "tsx src/database/seeds/run.ts",
-    "user:create": "tsx src/database/scripts/create-user.ts"
+    "user:create": "tsx src/database/scripts/create-user.ts",
+    "demo:seed": "tsx src/database/scripts/seed-demo.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

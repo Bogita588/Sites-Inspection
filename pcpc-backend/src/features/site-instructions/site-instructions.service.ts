@@ -1,0 +1,178 @@
+import { withTransaction } from '../../database/transaction.js';
+import type { InstructionStatus, Visibility } from '../../shared/constants/database.js';
+import { ConflictError } from '../../shared/errors/conflict-error.js';
+import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
+import { NotFoundError } from '../../shared/errors/not-found-error.js';
+import { ValidationError } from '../../shared/errors/validation-error.js';
+import type { AuthContext } from '../../shared/types/express-auth.js';
+import { requiredPermission } from '../../shared/workflow/state-machine.js';
+import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
+import { can, getVisibleVisibilities } from '../authorization/index.js';
+import { nextReference } from '../reference-counters/index.js';
+import * as repo from './site-instructions.repository.js';
+import type { CreateInstructionInput, ListQuery, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
+import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
+
+export interface RequestMeta {
+  requestId: string;
+}
+
+const CLOSED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
+
+/** Overdue is computed, never stored (Engineering Rule 1). */
+function present(row: repo.InstructionRow) {
+  const today = new Date().toISOString().slice(0, 10);
+  const status = row.status as InstructionStatus;
+  const isOverdue = row.dueDate !== null && row.dueDate < today && !CLOSED.includes(status) && status !== 'draft';
+  return { ...row, isOverdue };
+}
+
+async function viewerScope(actor: AuthContext, projectId: string) {
+  const visibilities = await getVisibleVisibilities(actor.userId, 'instruction:view', projectId);
+  // Drafts are the consultants' working copy. Only organisations that see internal records see them.
+  return { visibilities, includeDrafts: visibilities.includes('internal') };
+}
+
+/** A record the viewer may not see looks the same as one that does not exist. */
+async function getVisibleOrThrow(actor: AuthContext, projectId: string, id: string) {
+  const row = await repo.findInstruction(projectId, id);
+  if (!row) throw new NotFoundError('Instruction not found');
+  const scope = await viewerScope(actor, projectId);
+  const allowed =
+    scope.visibilities.includes(row.visibility as Visibility) && (row.status !== 'draft' || scope.includeDrafts);
+  if (!allowed) throw new NotFoundError('Instruction not found');
+  return row;
+}
+
+async function checkLinks(projectId: string, input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'assignedProjectOrganisationId'>) {
+  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId))) {
+    throw new ValidationError('siteVisitId does not belong to this project');
+  }
+  if (input.observationId && !(await repo.observationExists(projectId, input.observationId))) {
+    throw new ValidationError('observationId does not belong to this project');
+  }
+  if (input.assignedProjectOrganisationId && !(await repo.projectOrganisationInProject(projectId, input.assignedProjectOrganisationId))) {
+    throw new ValidationError('assignedProjectOrganisationId does not belong to this project');
+  }
+}
+
+export async function createInstruction(actor: AuthContext, projectId: string, input: CreateInstructionInput, meta: RequestMeta) {
+  await checkLinks(projectId, input);
+  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey) : null;
+  if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
+
+  return withTransaction(async (tx) => {
+    const reference = await nextReference(tx, projectId, 'instruction');
+    const row = await repo.insertInstruction(
+      {
+        projectId,
+        reference,
+        siteVisitId: input.siteVisitId ?? null,
+        observationId: input.observationId ?? null,
+        title: input.title,
+        body: input.body,
+        priority: input.priority,
+        dueDate: input.dueDate ?? null,
+        disciplineId: discipline?.id ?? null,
+        assignedProjectOrganisationId: input.assignedProjectOrganisationId ?? null,
+        visibility: input.visibility,
+        createdBy: actor.userId,
+      },
+      tx,
+    );
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'instruction.created',
+      entityType: 'instruction',
+      entityId: row.id,
+      projectId,
+      newValue: { reference, status: row.status, priority: row.priority },
+      requestId: meta.requestId,
+    });
+    return present(row);
+  });
+}
+
+export async function updateDraft(actor: AuthContext, projectId: string, id: string, input: UpdateDraftInput, meta: RequestMeta) {
+  const current = await getVisibleOrThrow(actor, projectId, id);
+  if (current.status !== 'draft') throw new ConflictError('Only a draft instruction can be edited');
+  if (input.assignedProjectOrganisationId) await checkLinks(projectId, { assignedProjectOrganisationId: input.assignedProjectOrganisationId });
+
+  const { expectedVersion, ...fields } = input;
+  const changes = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+
+  return withTransaction(async (tx) => {
+    const row = await repo.updateDraft(projectId, id, expectedVersion, changes, tx);
+    if (!row) throw new ConflictError('The draft was changed by someone else. Reload and try again.');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'instruction.draft_updated',
+      entityType: 'instruction',
+      entityId: id,
+      projectId,
+      previousValue: { version: expectedVersion },
+      newValue: { version: row.version, fields: Object.keys(changes) },
+      requestId: meta.requestId,
+    });
+    return present(row);
+  });
+}
+
+export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
+  const scope = await viewerScope(actor, projectId);
+  const rows = await repo.listInstructions(projectId, scope, { status: query.status }, { limit: query.limit, offset: query.offset });
+  return rows.map(present);
+}
+
+export async function getInstruction(actor: AuthContext, projectId: string, id: string) {
+  return present(await getVisibleOrThrow(actor, projectId, id));
+}
+
+export async function transition(actor: AuthContext, projectId: string, id: string, input: TransitionInput, meta: RequestMeta) {
+  const current = await getVisibleOrThrow(actor, projectId, id);
+  const from = current.status as InstructionStatus;
+  const permission = requiredPermission(INSTRUCTION_WORKFLOW, from, input.to);
+  if (!permission) throw new ConflictError(`An instruction cannot move from ${from} to ${input.to}`);
+  if (!(await can(actor.userId, permission, { projectId, visibility: current.visibility as Visibility }))) {
+    throw new ForbiddenError();
+  }
+
+  return withTransaction(async (tx) => {
+    const issuing = input.to === 'issued';
+    const row = await repo.transitionInstruction(
+      projectId,
+      id,
+      from,
+      input.to,
+      issuing ? { issuedBy: actor.userId, issuedAt: new Date() } : {},
+      tx,
+    );
+    if (!row) throw new ConflictError('The instruction was changed by someone else. Reload and try again.');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: `instruction.${input.to}`,
+      entityType: 'instruction',
+      entityId: id,
+      projectId,
+      previousValue: { status: from },
+      newValue: { status: input.to },
+      reason: input.comment ?? null,
+      requestId: meta.requestId,
+    });
+    return present(row);
+  });
+}
+
+/** Full history for one instruction, oldest first. Same visibility rule as the instruction itself. */
+export async function getHistory(actor: AuthContext, projectId: string, id: string) {
+  await getVisibleOrThrow(actor, projectId, id);
+  const page = await listAuditEntries({ projectId, entity: { type: 'instruction', id } }, { limit: 200, offset: 0 });
+  return [...page.items].reverse().map((entry) => ({
+    at: entry.occurredAt,
+    action: entry.action,
+    actorUserId: entry.actorUserId,
+    from: (entry.previousValue as { status?: string } | null)?.status ?? null,
+    to: (entry.newValue as { status?: string } | null)?.status ?? null,
+    comment: entry.reason,
+  }));
+}

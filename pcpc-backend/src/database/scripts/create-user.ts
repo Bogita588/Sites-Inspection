@@ -68,7 +68,7 @@ async function main(): Promise<void> {
       if (!role) throw new Error(`System role "${systemRole}" not found (did you run db:seed?)`);
       await tx.insert(userSystemRoles).values({ userId: user.id, roleId: role.id });
     }
-    logger.info({ userId: user.id, email }, 'User created');
+    logger.info({ userId: user.id, organisationId: organisation.id, email }, 'User created');
   });
 }
 

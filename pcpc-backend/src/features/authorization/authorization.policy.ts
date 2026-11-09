@@ -50,3 +50,23 @@ export function evaluateAccess(
       (visibility === undefined || VISIBLE_TO[membership.orgRole].includes(visibility)),
   );
 }
+
+const ALL_VISIBILITIES: readonly Visibility[] = ['internal', 'contractor', 'client'];
+
+/**
+ * Which record visibilities the user may see on a project for a permission.
+ * Lists filter with this. Drafts are an extra rule applied by the feature.
+ */
+export function visibleVisibilities(
+  profile: AccessProfile,
+  permission: string,
+  projectId: string,
+): Visibility[] {
+  if (profile.systemPermissions.has(permission)) return [...ALL_VISIBILITIES];
+  const result = new Set<Visibility>();
+  for (const membership of profile.memberships) {
+    if (membership.projectId !== projectId || !membership.permissions.has(permission)) continue;
+    for (const visibility of VISIBLE_TO[membership.orgRole]) result.add(visibility);
+  }
+  return [...result];
+}

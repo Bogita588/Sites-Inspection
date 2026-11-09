@@ -1,5 +1,10 @@
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
-import { evaluateAccess, type ResourceContext } from './authorization.policy.js';
+import {
+  evaluateAccess,
+  visibleVisibilities,
+  type ResourceContext,
+  type Visibility,
+} from './authorization.policy.js';
 import { loadAccessProfile } from './authorization.repository.js';
 
 /** The single entry point for permission decisions (Engineering Rule 2). */
@@ -38,4 +43,13 @@ export async function getAccessSummary(userId: string): Promise<AccessSummary> {
       permissions: [...membership.permissions].sort(),
     })),
   };
+}
+
+export async function getVisibleVisibilities(
+  userId: string,
+  permission: string,
+  projectId: string,
+): Promise<Visibility[]> {
+  const profile = await loadAccessProfile(userId);
+  return visibleVisibilities(profile, permission, projectId);
 }

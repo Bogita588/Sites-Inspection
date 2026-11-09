@@ -1,0 +1,146 @@
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { db } from '../../database/index.js';
+import type { DbExecutor } from '../../database/transaction.js';
+import { roles } from '../../database/schema/access-control.js';
+import { disciplines } from '../../database/schema/disciplines.js';
+import { organisations } from '../../database/schema/organisations.js';
+import { projectMembers, projectOrganisations, projects } from '../../database/schema/projects.js';
+import { users } from '../../database/schema/users.js';
+
+export type ProjectRow = typeof projects.$inferSelect;
+export type NewProject = typeof projects.$inferInsert;
+
+export async function insertProject(values: NewProject, executor: DbExecutor = db): Promise<ProjectRow> {
+  const [row] = await executor.insert(projects).values(values).returning();
+  if (!row) throw new Error('Project insert returned no row');
+  return row;
+}
+
+export async function findProjectById(id: string, executor: DbExecutor = db): Promise<ProjectRow | null> {
+  const [row] = await executor
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function listAllProjects(executor: DbExecutor = db): Promise<ProjectRow[]> {
+  return executor.select().from(projects).where(isNull(projects.deletedAt)).orderBy(desc(projects.createdAt));
+}
+
+export async function listProjectsForMember(userId: string, executor: DbExecutor = db): Promise<ProjectRow[]> {
+  const memberships = await executor
+    .selectDistinct({ projectId: projectMembers.projectId })
+    .from(projectMembers)
+    .where(
+      and(
+        eq(projectMembers.userId, userId),
+        eq(projectMembers.status, 'active'),
+        isNull(projectMembers.deletedAt),
+      ),
+    );
+  const ids = memberships.map((row) => row.projectId);
+  if (ids.length === 0) return [];
+  return executor
+    .select()
+    .from(projects)
+    .where(and(inArray(projects.id, ids), isNull(projects.deletedAt)))
+    .orderBy(desc(projects.createdAt));
+}
+
+export async function findOrganisation(id: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select({ id: organisations.id, name: organisations.name })
+    .from(organisations)
+    .where(and(eq(organisations.id, id), isNull(organisations.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function insertProjectOrganisation(
+  values: { projectId: string; organisationId: string; projectRole: string },
+  executor: DbExecutor = db,
+) {
+  const [row] = await executor.insert(projectOrganisations).values(values).onConflictDoNothing().returning();
+  return row ?? null;
+}
+
+export async function findProjectOrganisation(id: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select()
+    .from(projectOrganisations)
+    .where(and(eq(projectOrganisations.id, id), isNull(projectOrganisations.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function listProjectOrganisations(projectId: string, executor: DbExecutor = db) {
+  return executor
+    .select({
+      id: projectOrganisations.id,
+      organisationId: projectOrganisations.organisationId,
+      organisationName: organisations.name,
+      projectRole: projectOrganisations.projectRole,
+    })
+    .from(projectOrganisations)
+    .innerJoin(organisations, eq(organisations.id, projectOrganisations.organisationId))
+    .where(and(eq(projectOrganisations.projectId, projectId), isNull(projectOrganisations.deletedAt)));
+}
+
+export async function findUserOrganisation(userId: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select({ id: users.id, organisationId: users.organisationId })
+    .from(users)
+    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findProjectRoleByKey(key: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select({ id: roles.id })
+    .from(roles)
+    .where(and(eq(roles.key, key), eq(roles.scope, 'project'), isNull(roles.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findDisciplineByKey(key: string, executor: DbExecutor = db) {
+  const [row] = await executor.select({ id: disciplines.id }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
+  return row ?? null;
+}
+
+export async function insertMember(
+  values: {
+    projectId: string;
+    userId: string;
+    roleId: string;
+    projectOrganisationId: string;
+    disciplineId: string | null;
+  },
+  executor: DbExecutor = db,
+) {
+  const [row] = await executor.insert(projectMembers).values(values).onConflictDoNothing().returning();
+  return row ?? null;
+}
+
+export async function listMembers(projectId: string, executor: DbExecutor = db) {
+  return executor
+    .select({
+      id: projectMembers.id,
+      userId: projectMembers.userId,
+      fullName: users.fullName,
+      email: users.email,
+      role: roles.key,
+      organisationName: organisations.name,
+      organisationRole: projectOrganisations.projectRole,
+      status: projectMembers.status,
+    })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .innerJoin(projectOrganisations, eq(projectOrganisations.id, projectMembers.projectOrganisationId))
+    .innerJoin(organisations, eq(organisations.id, projectOrganisations.organisationId))
+    .where(and(eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)));
+}
