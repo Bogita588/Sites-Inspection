@@ -1,0 +1,371 @@
+/* ==========================================================================
+   PCPC globals.css (Tailwind CSS v4)
+   Place at app/globals.css and import once in app/layout.tsx.
+   Order matters: tailwindcss first, then the theme.
+   ========================================================================== */
+@import "tailwindcss";
+@import "./pcpc-theme.css";
+
+/* --------------------------------------------------------------------------
+   BASE
+   -------------------------------------------------------------------------- */
+@layer base {
+  :root { color-scheme: light; }
+  .dark { color-scheme: dark; }
+
+  /* Tailwind v4 defaults borders to currentColor; use the design token instead */
+  *, ::before, ::after { border-color: var(--border); }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3, h4 { font-weight: 700; letter-spacing: -0.015em; color: var(--foreground); }
+
+  /* Figures are always tabular, even when only font-mono is applied */
+  .font-mono, code, kbd, samp, pre, [data-numeric] {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* Clean selection */
+  ::selection { background: var(--selection-bg); color: var(--selection-fg); }
+
+  /* Visible, consistent keyboard focus */
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* High-precision scrollbars: square 8px track, inset 1px-radius thumb.
+     Chromium/Safari use the pseudo-elements; Firefox gets the standard properties.
+     (Chromium ignores ::-webkit-scrollbar when scrollbar-width is set, hence @supports.) */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 2px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Valuations, certificates and reports print cleanly */
+  @media print {
+    body { background: #fff; color: #000; }
+    .bg-blueprint-grid, .bg-dot-grid { background-image: none !important; }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PORTALS
+   Set data-portal on the portal's layout root (see guide). Each portal adjusts
+   density, touch target size, sidebar treatment and its accent colour.
+   -------------------------------------------------------------------------- */
+@layer base {
+  /* Internal: dense, desk-based, navy sidebar */
+  :root { --sidebar-indicator: #8f9acb; }   /* readable on the navy sidebar */
+
+  [data-portal="internal"] {
+    --control-h: 2.25rem;
+    --row-h: 2.25rem;
+    --portal-accent: #2c3a7a;
+  }
+  .dark [data-portal="internal"] { --portal-accent: #8f9acb; }
+
+  /* Contractor: used on site and on phones. 44px targets, safety-amber accent */
+  [data-portal="contractor"] {
+    --control-h: 2.75rem;
+    --row-h: 3rem;
+    --portal-accent: #d97706;
+    --sidebar-indicator: #fbbf24;
+  }
+  .dark [data-portal="contractor"] { --portal-accent: #fbbf24; }
+
+  /* Client: calm, read-mostly, light sidebar */
+  [data-portal="client"] {
+    --control-h: 2.5rem;
+    --row-h: 2.75rem;
+    --portal-accent: #2563eb;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #334155;
+    --sidebar-accent: #f1f5f9;
+    --sidebar-border: #e2e8f0;
+    --sidebar-indicator: #2563eb;
+  }
+  .dark [data-portal="client"] {
+    --portal-accent: #60a5fa;
+    --sidebar: #080c24;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #121a45;
+    --sidebar-border: rgb(255 255 255 / 0.07);
+    --sidebar-indicator: #60a5fa;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   COMPONENTS
+   Thin, token-driven building blocks. Compose with utilities as needed.
+   -------------------------------------------------------------------------- */
+@layer components {
+  /* Technical micro-label: "BOQ SECTION", "OPEN DEFECTS" */
+  .pcpc-eyebrow {
+    font-size: var(--text-2xs);
+    line-height: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  /* Project / certificate code chip: PCPC-WLT-001 */
+  .pcpc-code {
+    display: inline-block;
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--sunken);
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums slashed-zero;
+    letter-spacing: 0.02em;
+  }
+
+  /* Surface */
+  .pcpc-card {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+  }
+
+  /* Drafting frame: corner registration ticks for inspection and photo views */
+  .pcpc-drafting-frame { position: relative; }
+  .pcpc-drafting-frame::before,
+  .pcpc-drafting-frame::after {
+    content: "";
+    position: absolute;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-color: var(--portal-accent);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .pcpc-drafting-frame::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .pcpc-drafting-frame::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+  /* Buttons */
+  .pcpc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--control-h);
+    padding-inline: 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 150ms var(--ease-precision), border-color 150ms var(--ease-precision), color 150ms var(--ease-precision);
+  }
+  .pcpc-btn:disabled,
+  .pcpc-btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+
+  .pcpc-btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .pcpc-btn-primary:hover { background: var(--primary-hover); }
+
+  .pcpc-btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--input); }
+  .pcpc-btn-secondary:hover { background: var(--accent); }
+
+  .pcpc-btn-ghost { background: transparent; color: var(--foreground); }
+  .pcpc-btn-ghost:hover { background: var(--accent); }
+
+  .pcpc-btn-danger { background: var(--destructive); color: var(--destructive-foreground); }
+  .pcpc-btn-danger:hover { background: color-mix(in srgb, var(--destructive) 88%, black); }
+
+  /* Form controls */
+  .pcpc-input {
+    width: 100%;
+    min-height: var(--control-h);
+    padding-inline: 0.75rem;
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+  }
+  .pcpc-input::placeholder { color: var(--muted-foreground); opacity: 0.8; }
+  .pcpc-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; border-color: var(--ring); }
+  .pcpc-input[aria-invalid="true"] { border-color: var(--destructive); }
+  .pcpc-input:disabled { background: var(--sunken); opacity: 0.7; cursor: not-allowed; }
+
+  /* Status badges. Severity mapping: LOW=neutral, MEDIUM=info, HIGH=warning, CRITICAL=danger */
+  .pcpc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    line-height: 1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pcpc-badge[data-tone="brand"]   { background: var(--secondary); color: var(--secondary-foreground); }
+  .pcpc-badge[data-tone="info"]    { background: var(--info-soft);    color: var(--info); }
+  .pcpc-badge[data-tone="success"] { background: var(--success-soft); color: var(--success); }
+  .pcpc-badge[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); }
+  .pcpc-badge[data-tone="danger"]  { background: var(--danger-soft);  color: var(--danger); }
+
+  /* Data tables, including BOQ trees.
+     Numeric cells: add data-numeric (right-aligned, Plex Mono, tabular).
+     BOQ hierarchy: add data-level="1|2|3" and style="--level:N" on <tr>. */
+  .pcpc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+  .pcpc-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.5rem 0.75rem;
+    background: var(--secondary);
+    color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pcpc-table td {
+    height: var(--row-h);
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .pcpc-table tbody tr:hover td { background: var(--accent); }
+  .pcpc-table :is(th, td)[data-numeric] {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    white-space: nowrap;
+  }
+  .pcpc-table td:first-child { padding-inline-start: calc(0.75rem + (var(--level, 1) - 1) * 1.25rem); }
+  .pcpc-table tr[data-level="1"] td { background: var(--secondary); font-weight: 700; }
+  .pcpc-table tr[data-level="2"] td { font-weight: 600; }
+  .pcpc-table tfoot td { background: var(--secondary); font-weight: 700; border-top: 2px solid var(--foreground); }
+
+  /* KPI tile */
+  .pcpc-kpi { padding: 1rem; }
+  .pcpc-kpi-value {
+    margin-top: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  /* Progress bar: <div class="pcpc-progress" style="--value:31.7%"><span></span></div> */
+  .pcpc-progress { height: 0.5rem; background: var(--muted); border-radius: var(--radius-xs); overflow: hidden; }
+  .pcpc-progress > span { display: block; width: var(--value, 0%); height: 100%; background: var(--progress); }
+
+  /* Sidebar and navigation */
+  .pcpc-sidebar {
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    border-right: 1px solid var(--sidebar-border);
+  }
+  .pcpc-nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--control-h);
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-md);
+    color: color-mix(in srgb, var(--sidebar-foreground) 78%, transparent);
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: background-color 150ms var(--ease-precision), color 150ms var(--ease-precision);
+  }
+  .pcpc-nav-item:hover,
+  .pcpc-nav-item[aria-current="page"] { background: var(--sidebar-accent); color: var(--sidebar-foreground); }
+  .pcpc-nav-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 2px;
+    background: var(--sidebar-indicator);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   RESPONSIVE AND TOUCH LAYER (added for the new frontend)
+   Architects and engineers use tablets on site and everyone has a phone, so
+   touch comfort is not limited to the contractor portal. Any device whose
+   main pointer is a finger gets 44px controls in every portal. Desktop users
+   with a mouse keep the denser internal layout.
+   -------------------------------------------------------------------------- */
+@layer base {
+  @media (pointer: coarse) {
+    [data-portal] { --control-h: 2.75rem; --row-h: 3rem; }
+  }
+
+  /* iOS Safari zooms the page when an input is smaller than 16px */
+  @media (max-width: 767px) {
+    .pcpc-input, select, textarea { font-size: 1rem; }
+    body { font-size: 0.9375rem; }
+  }
+
+  /* No sideways scroll on small screens, and respect device notches */
+  html, body { overflow-x: clip; }
+  .pcpc-safe-x { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
+
+  /* Stops pull-to-refresh and rubber-banding from fighting the app shell */
+  body { overscroll-behavior-y: none; }
+}
+
+@layer components {
+  /* Card list used instead of a table on phones (see components/ui/ResponsiveList) */
+  .pcpc-list-card {
+    display: block;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: var(--shadow-xs);
+    transition: background-color 150ms var(--ease-precision);
+  }
+  a.pcpc-list-card:active { background: var(--accent); }
+}

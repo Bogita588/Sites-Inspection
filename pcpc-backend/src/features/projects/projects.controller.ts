@@ -1,0 +1,39 @@
+import type { Request, RequestHandler } from 'express';
+import { getAuth } from '../../shared/utils/request-auth.js';
+import { sendSuccess } from '../../shared/utils/api-response.js';
+import * as service from './projects.service.js';
+import type { AddMemberInput, AddOrganisationInput, CreateProjectInput } from './projects.validation.js';
+
+const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
+const projectId = (request: Request): string => String(request.params['projectId']);
+
+export const create: RequestHandler = async (request, response) => {
+  const project = await service.createProject(getAuth(request), request.body as CreateProjectInput, meta(request));
+  sendSuccess(response, project, 201);
+};
+
+export const list: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.listProjects(getAuth(request)));
+};
+
+export const get: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.getProject(projectId(request)));
+};
+
+export const addOrganisation: RequestHandler = async (request, response) => {
+  const row = await service.addOrganisation(getAuth(request), projectId(request), request.body as AddOrganisationInput, meta(request));
+  sendSuccess(response, row, 201);
+};
+
+export const addMember: RequestHandler = async (request, response) => {
+  const row = await service.addMember(getAuth(request), projectId(request), request.body as AddMemberInput, meta(request));
+  sendSuccess(response, row, 201);
+};
+
+export const listMembers: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.listMembers(projectId(request)));
+};
+
+export const endMember: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.endMember(getAuth(request), projectId(request), String(request.params['memberId']), meta(request)));
+};

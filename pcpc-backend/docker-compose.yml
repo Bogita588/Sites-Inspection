@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: pcpc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pcpc
+      POSTGRES_PASSWORD: pcpc_dev_password
+      POSTGRES_DB: pcpc
+    ports:
+      - "5433:5432"
+    volumes:
+      - pcpc_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pcpc -d pcpc"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pcpc_postgres_data:

@@ -1,0 +1,139 @@
+import { withTransaction, type Tx } from '../../database/transaction.js';
+import type { SiteVisitStatus } from '../../shared/constants/database.js';
+import { ConflictError } from '../../shared/errors/conflict-error.js';
+import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
+import { NotFoundError } from '../../shared/errors/not-found-error.js';
+import { ValidationError } from '../../shared/errors/validation-error.js';
+import type { AuthContext } from '../../shared/types/express-auth.js';
+import { publicRecord } from '../../shared/utils/response-shape.js';
+import { requiredPermission } from '../../shared/workflow/state-machine.js';
+import { recordAudit } from '../audit-logs/index.js';
+import { can } from '../authorization/index.js';
+import { nextReference } from '../reference-counters/index.js';
+import * as repo from './site-visits.repository.js';
+import type { CancelInput, CompleteInput, CreateSiteVisitInput, DecisionInput, ListQuery } from './site-visits.validation.js';
+import { SITE_VISIT_WORKFLOW } from './site-visits.workflow.js';
+
+export interface RequestMeta {
+  requestId: string;
+}
+
+async function getOrThrow(projectId: string, id: string) {
+  const visit = await repo.findSiteVisit(projectId, id);
+  if (!visit) throw new NotFoundError('Site visit not found');
+  return visit;
+}
+
+export async function requestVisit(actor: AuthContext, projectId: string, input: CreateSiteVisitInput, meta: RequestMeta) {
+  return withTransaction(async (tx) => {
+    const reference = await nextReference(tx, projectId, 'site_visit');
+    const visit = await repo.insertSiteVisit(
+      {
+        projectId,
+        reference,
+        visitType: input.visitType,
+        purpose: input.purpose,
+        locationText: input.locationText ?? null,
+        constructionStage: input.constructionStage ?? null,
+        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+        requestedBy: actor.userId,
+      },
+      tx,
+    );
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'site_visit.requested',
+      entityType: 'site_visit',
+      entityId: visit.id,
+      projectId,
+      newValue: { reference, status: visit.status, visitType: visit.visitType },
+      requestId: meta.requestId,
+    });
+    return publicRecord(visit);
+  });
+}
+
+export async function listVisits(projectId: string, query: ListQuery) {
+  const rows = await repo.listSiteVisits(projectId, { status: query.status }, { limit: query.limit, offset: query.offset });
+  return rows.map(publicRecord);
+}
+
+export async function getVisit(projectId: string, id: string) {
+  const visit = await getOrThrow(projectId, id);
+  return { ...publicRecord(visit), attendees: await repo.listAttendees(id) };
+}
+
+/** One place that applies a workflow move: checks the rule, the permission, then does a compare-and-set. */
+async function applyTransition(
+  actor: AuthContext,
+  projectId: string,
+  id: string,
+  to: SiteVisitStatus,
+  meta: RequestMeta,
+  options: {
+    reason?: string | undefined;
+    changes?: Parameters<typeof repo.transitionSiteVisit>[4];
+    afterMove?: (tx: Tx) => Promise<void>;
+    action: string;
+  },
+) {
+  const current = await getOrThrow(projectId, id);
+  const from = current.status as SiteVisitStatus;
+  const permission = requiredPermission(SITE_VISIT_WORKFLOW, from, to);
+  if (!permission) throw new ConflictError(`A site visit cannot move from ${from} to ${to}`);
+  if (!(await can(actor.userId, permission, { projectId }))) throw new ForbiddenError();
+
+  return withTransaction(async (tx) => {
+    const updated = await repo.transitionSiteVisit(projectId, id, from, to, options.changes ?? {}, tx);
+    if (!updated) throw new ConflictError('The site visit was changed by someone else. Reload and try again.');
+    if (options.afterMove) await options.afterMove(tx);
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: options.action,
+      entityType: 'site_visit',
+      entityId: id,
+      projectId,
+      previousValue: { status: from },
+      newValue: { status: to },
+      reason: options.reason ?? null,
+      requestId: meta.requestId,
+    });
+    return publicRecord(updated);
+  });
+}
+
+export async function decide(actor: AuthContext, projectId: string, id: string, input: DecisionInput, meta: RequestMeta) {
+  const approving = input.decision === 'approve';
+  if (approving) {
+    const members = await repo.findActiveMemberIds(projectId, input.attendeeUserIds);
+    const outsiders = input.attendeeUserIds.filter((userId) => !members.has(userId));
+    if (outsiders.length > 0) throw new ValidationError('Every attendee must be an active member of the project', outsiders);
+  }
+  return applyTransition(actor, projectId, id, approving ? 'approved' : 'rejected', meta, {
+    reason: input.reason,
+    action: approving ? 'site_visit.approved' : 'site_visit.rejected',
+    changes: {
+      decidedBy: actor.userId,
+      decidedAt: new Date(),
+      decisionReason: input.reason ?? null,
+      ...(input.scheduledAt ? { scheduledAt: new Date(input.scheduledAt) } : {}),
+    },
+    afterMove: approving ? (tx) => repo.insertAttendees(id, input.attendeeUserIds, tx) : undefined,
+  });
+}
+
+export async function complete(actor: AuthContext, projectId: string, id: string, input: CompleteInput, meta: RequestMeta) {
+  const members = await repo.findActiveMemberIds(projectId, input.attendedUserIds);
+  const outsiders = input.attendedUserIds.filter((userId) => !members.has(userId));
+  if (outsiders.length > 0) throw new ValidationError('Every attendee must be an active member of the project', outsiders);
+
+  return applyTransition(actor, projectId, id, 'completed', meta, {
+    action: 'site_visit.completed',
+    changes: { completedAt: new Date() },
+    afterMove: (tx) => repo.recordAttendance(id, input.attendedUserIds, tx),
+  });
+}
+
+export function cancel(actor: AuthContext, projectId: string, id: string, input: CancelInput, meta: RequestMeta) {
+  return applyTransition(actor, projectId, id, 'cancelled', meta, { reason: input.reason, action: 'site_visit.cancelled' });
+}
