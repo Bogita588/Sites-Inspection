@@ -17,6 +17,7 @@ import {
   createdAt,
   deletedAt,
   updatedAt,
+  sqlValueList,
   uuidPk,
   versionColumn,
 } from './_helpers.js';
@@ -36,9 +37,7 @@ export const users = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
-    failedLoginCount: integer('failed_login_count')
-      .notNull()
-      .default(0),
+    failedLoginCount: integer('failed_login_count').notNull().default(0),
     lockedUntil: timestamp('locked_until', {
       withTimezone: true,
       mode: 'date',
@@ -59,17 +58,8 @@ export const users = pgTable(
       columns: [table.primaryDisciplineId],
       foreignColumns: [disciplines.id],
     }).onDelete('restrict'),
-    check(
-      'users_status_check',
-      sql`${table.status} IN (${sql.join(
-        USER_STATUSES.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    ),
-    check(
-      'users_failed_login_count_check',
-      sql`${table.failedLoginCount} >= 0`,
-    ),
+    check('users_status_check', sql`${table.status} IN (${sqlValueList(USER_STATUSES)})`),
+    check('users_failed_login_count_check', sql`${table.failedLoginCount} >= 0`),
     uniqueIndex('users_email_active_unique')
       .on(sql`lower(${table.email})`)
       .where(sql`${table.deletedAt} IS NULL`),

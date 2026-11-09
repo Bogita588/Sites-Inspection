@@ -20,7 +20,14 @@ import { organisations } from './organisations.js';
 import { users } from './users.js';
 import { roles } from './access-control.js';
 import { disciplines } from './disciplines.js';
-import { createdAt, deletedAt, updatedAt, uuidPk, versionColumn } from './_helpers.js';
+import {
+  createdAt,
+  deletedAt,
+  updatedAt,
+  sqlValueList,
+  uuidPk,
+  versionColumn,
+} from './_helpers.js';
 
 export const projects = pgTable(
   'projects',
@@ -43,18 +50,9 @@ export const projects = pgTable(
     uniqueIndex('projects_reference_unique').on(table.reference),
     check(
       'projects_lifecycle_phase_check',
-      sql`${table.lifecyclePhase} IN (${sql.join(
-        PROJECT_LIFECYCLE_PHASES.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
+      sql`${table.lifecyclePhase} IN (${sqlValueList(PROJECT_LIFECYCLE_PHASES)})`,
     ),
-    check(
-      'projects_status_check',
-      sql`${table.status} IN (${sql.join(
-        PROJECT_STATUSES.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    ),
+    check('projects_status_check', sql`${table.status} IN (${sqlValueList(PROJECT_STATUSES)})`),
     check(
       'projects_planned_dates_check',
       sql`${table.plannedStartDate} IS NULL OR ${table.plannedEndDate} IS NULL OR ${table.plannedEndDate} >= ${table.plannedStartDate}`,
@@ -87,10 +85,7 @@ export const projectOrganisations = pgTable(
     }).onDelete('restrict'),
     check(
       'project_organisations_role_check',
-      sql`${table.projectRole} IN (${sql.join(
-        PROJECT_ORGANISATION_ROLES.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
+      sql`${table.projectRole} IN (${sqlValueList(PROJECT_ORGANISATION_ROLES)})`,
     ),
     uniqueIndex('project_organisations_project_org_role_unique').on(
       table.projectId,
@@ -101,6 +96,12 @@ export const projectOrganisations = pgTable(
   ],
 );
 
+// Project membership is NOT site visit attendance. Attendance will be modelled
+// separately with site visits.
+//
+// Invariant enforced in the service layer later (not by the database): the
+// member user's organisation_id must equal the organisation_id of the
+// referenced project_organisations row.
 export const projectMembers = pgTable(
   'project_members',
   {
@@ -108,6 +109,10 @@ export const projectMembers = pgTable(
     projectId: uuid('project_id').notNull(),
     userId: uuid('user_id').notNull(),
     roleId: uuid('role_id').notNull(),
+    // Fixed to 'project'. Used with role_id in a composite FK so a
+    // system-scoped role cannot be assigned on a project.
+    roleScope: text('role_scope').notNull().default('project'),
+    // Discipline the member acts in ON THIS PROJECT.
     disciplineId: uuid('discipline_id'),
     projectOrganisationId: uuid('project_organisation_id').notNull(),
     status: text('status').notNull().default('active'),
@@ -138,10 +143,11 @@ export const projectMembers = pgTable(
       foreignColumns: [users.id],
     }).onDelete('restrict'),
     foreignKey({
-      name: 'project_members_role_fk',
-      columns: [table.roleId],
-      foreignColumns: [roles.id],
+      name: 'project_members_role_scope_fk',
+      columns: [table.roleId, table.roleScope],
+      foreignColumns: [roles.id, roles.scope],
     }).onDelete('restrict'),
+    check('project_members_role_scope_check', sql`${table.roleScope} = 'project'`),
     foreignKey({
       name: 'project_members_discipline_fk',
       columns: [table.disciplineId],
@@ -154,10 +160,7 @@ export const projectMembers = pgTable(
     }).onDelete('restrict'),
     check(
       'project_members_status_check',
-      sql`${table.status} IN (${sql.join(
-        PROJECT_MEMBER_STATUSES.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
+      sql`${table.status} IN (${sqlValueList(PROJECT_MEMBER_STATUSES)})`,
     ),
     check(
       'project_members_ended_at_check',

@@ -12,9 +12,10 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { RECORD_TYPES } from '../../shared/constants/database.js';
 import { users } from './users.js';
 import { projects } from './projects.js';
-import { createdAt, uuidPk } from './_helpers.js';
+import { createdAt, sqlValueList, uuidPk } from './_helpers.js';
 
 export const auditLogs = pgTable(
   'audit_logs',
@@ -23,7 +24,9 @@ export const auditLogs = pgTable(
     occurredAt: timestamp('occurred_at', {
       withTimezone: true,
       mode: 'date',
-    }).notNull().defaultNow(),
+    })
+      .notNull()
+      .defaultNow(),
     actorUserId: uuid('actor_user_id'),
     action: text('action').notNull(),
     entityType: text('entity_type').notNull(),
@@ -46,15 +49,9 @@ export const auditLogs = pgTable(
       columns: [table.projectId],
       foreignColumns: [projects.id],
     }).onDelete('restrict'),
-    index('audit_logs_project_occurred_idx').on(
-      table.projectId,
-      table.occurredAt,
-    ),
+    index('audit_logs_project_occurred_idx').on(table.projectId, table.occurredAt),
     index('audit_logs_entity_idx').on(table.entityType, table.entityId),
-    index('audit_logs_actor_occurred_idx').on(
-      table.actorUserId,
-      table.occurredAt,
-    ),
+    index('audit_logs_actor_occurred_idx').on(table.actorUserId, table.occurredAt),
   ],
 );
 
@@ -78,16 +75,10 @@ export const idempotencyKeys = pgTable(
       name: 'idempotency_keys_user_fk',
       columns: [table.userId],
       foreignColumns: [users.id],
-    }).onDelete('cascade'),
-    uniqueIndex('idempotency_keys_user_key_unique').on(
-      table.userId,
-      table.key,
-    ),
+    }).onDelete('restrict'),
+    uniqueIndex('idempotency_keys_user_key_unique').on(table.userId, table.key),
     index('idempotency_keys_expires_at_idx').on(table.expiresAt),
-    check(
-      'idempotency_keys_request_hash_not_empty',
-      sql`length(${table.requestHash}) > 0`,
-    ),
+    check('idempotency_keys_request_hash_not_empty', sql`length(${table.requestHash}) > 0`),
   ],
 );
 
@@ -108,13 +99,10 @@ export const referenceCounters = pgTable(
       columns: [table.projectId],
       foreignColumns: [projects.id],
     }).onDelete('restrict'),
-    check(
-      'reference_counters_last_number_check',
-      sql`${table.lastNumber} >= 0`,
-    ),
+    check('reference_counters_last_number_check', sql`${table.lastNumber} >= 0`),
     check(
       'reference_counters_record_type_check',
-      sql`${table.recordType} IN ('site_visit', 'instruction', 'defect', 'observation')`,
+      sql`${table.recordType} IN (${sqlValueList(RECORD_TYPES)})`,
     ),
   ],
 );

@@ -1,16 +1,11 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  pgTable,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { ORGANISATION_TYPES } from '../../shared/constants/database.js';
 import {
   createdAt,
   deletedAt,
   updatedAt,
+  sqlValueList,
   uuidPk,
   versionColumn,
   activeColumn,
@@ -32,13 +27,7 @@ export const organisations = pgTable(
     version: versionColumn(),
   },
   (table) => [
-    check(
-      'organisations_type_check',
-      sql`${table.type} IN (${sql.join(
-        ORGANISATION_TYPES.map((value) => sql`${value}`),
-        sql`, `,
-      )})`,
-    ),
+    check('organisations_type_check', sql`${table.type} IN (${sqlValueList(ORGANISATION_TYPES)})`),
     uniqueIndex('organisations_name_active_unique')
       .on(sql`lower(${table.name})`)
       .where(sql`${table.deletedAt} IS NULL`),
