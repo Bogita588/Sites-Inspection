@@ -21,6 +21,7 @@ export async function resetDatabase(): Promise<void> {
     await tx.execute(sql`
       TRUNCATE TABLE
         audit_logs,
+        refresh_tokens,
         idempotency_keys,
         reference_counters,
         project_members,

@@ -15,6 +15,13 @@
       "when": 1794209928888,
       "tag": "0001_audit_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794211640147,
+      "tag": "0002_young_random",
+      "breakpoints": true
     }
   ]
 }

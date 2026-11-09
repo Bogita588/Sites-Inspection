@@ -4,3 +4,4 @@ export * from './users.js';
 export * from './access-control.js';
 export * from './projects.js';
 export * from './cross-cutting.js';
+export * from './auth.js';

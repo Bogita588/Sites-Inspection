@@ -12,6 +12,7 @@ const EXPECTED_TABLES = [
   'project_organisations',
   'projects',
   'reference_counters',
+  'refresh_tokens',
   'role_permissions',
   'roles',
   'user_system_roles',
@@ -63,7 +64,7 @@ describe('migrations', () => {
       ]);
 
       const applied = await client.query('SELECT 1 FROM drizzle.__drizzle_migrations');
-      expect(applied.rowCount).toBe(2);
+      expect(applied.rowCount).toBe(3);
     } finally {
       await client.end();
     }

@@ -23,7 +23,8 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:boundaries",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/database/migrate.ts",
-    "db:seed": "tsx src/database/seeds/run.ts"
+    "db:seed": "tsx src/database/seeds/run.ts",
+    "user:create": "tsx src/database/scripts/create-user.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
@@ -33,6 +34,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.2.1",
     "helmet": "^8.1.0",
+    "jose": "^6.2.15",
     "pg": "^8.16.3",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
