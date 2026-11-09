@@ -24,7 +24,7 @@ pnpm dev
 |---|---|---|
 | `NODE_ENV` | Runtime environment | `development` |
 | `PORT` | HTTP port | `5000` |
-| `DATABASE_URL` | PostgreSQL connection URL | `postgresql://pcpc:...@localhost:5432/pcpc` |
+| `DATABASE_URL` | PostgreSQL connection URL | `postgresql://pcpc:...@localhost:5433/pcpc` |
 | `CORS_ORIGINS` | Comma-separated allowed origins | `http://localhost:3000` |
 | `LOG_LEVEL` | Pino log level | `debug` |
 | `COOKIE_DOMAIN` | Optional cookie domain | blank for local development |

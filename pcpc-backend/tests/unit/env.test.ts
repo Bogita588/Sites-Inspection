@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../../src/config/env.js';
 
 const validEnv = {
-  NODE_ENV: 'test', PORT: '5000', DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+  NODE_ENV: 'test', PORT: '5000', DATABASE_URL: 'postgresql://user:pass@localhost:5433/db',
   CORS_ORIGINS: 'http://localhost:3000, https://example.com', LOG_LEVEL: 'silent', COOKIE_SECURE: 'false',
 };
 
