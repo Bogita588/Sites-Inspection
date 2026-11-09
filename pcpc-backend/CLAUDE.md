@@ -63,3 +63,4 @@ CI (`.github/workflows/ci.yml`) runs lint → typecheck → test → check:bound
 - Record notable decisions as short ADRs in `docs/decisions/`.
 - When something is ambiguous or conflicts with the docs, stop and ask instead of guessing.
 - At the end of a stage, report: what changed, deviations/assumptions, and verification results.
+- When I say to stop and show something before an action (migrations, SQL, destructive commands), stop. Never apply, run or commit that action until I explicitly approve.
