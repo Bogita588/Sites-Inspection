@@ -72,3 +72,182 @@ export interface ProjectMember {
   organisationRole: OrganisationRole;
   status: 'active' | 'ended';
 }
+
+/* -------------------------------------------------------------------------- */
+/* Shared value lists. These mirror the backend's own constants.               */
+/* -------------------------------------------------------------------------- */
+
+export type Visibility = 'internal' | 'contractor' | 'client';
+
+export type SiteVisitType =
+  | 'scheduled' | 'routine' | 'random' | 'emergency' | 'contractor_requested'
+  | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection';
+export type SiteVisitStatus = 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
+export type AttendanceStatus = 'invited' | 'attended' | 'absent';
+
+export type InstructionPriority = 'low' | 'medium' | 'high' | 'critical';
+export type InstructionStatus =
+  | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification'
+  | 'completed' | 'on_hold' | 'withdrawn' | 'reopened';
+export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
+
+export type DefectSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type DefectStatus =
+  | 'open' | 'assigned' | 'in_progress' | 'submitted_for_verification' | 'closed' | 'reopened';
+
+export type AttachmentEntityType = 'observation' | 'instruction' | 'defect' | 'document_revision';
+
+/* -------------------------------------------------------------------------- */
+/* What the API actually returns (records hold IDs; names come from lookups).  */
+/* Do not add fields here that the backend does not send.                      */
+/* -------------------------------------------------------------------------- */
+
+export interface ApiDiscipline {
+  id: string;
+  key: string;
+  name: string;
+}
+
+export interface ApiSiteVisitAttendee {
+  userId: string;
+  attendance: AttendanceStatus;
+}
+
+export interface ApiSiteVisit {
+  id: string;
+  projectId: string;
+  reference: string;
+  visitType: SiteVisitType;
+  status: SiteVisitStatus;
+  purpose: string;
+  locationText: string | null;
+  constructionStage: string | null;
+  scheduledAt: string | null;
+  requestedBy: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  attendees: ApiSiteVisitAttendee[];
+}
+
+export interface ApiObservation {
+  id: string;
+  projectId: string;
+  reference: string;
+  siteVisitId: string | null;
+  description: string;
+  locationText: string | null;
+  disciplineId: string | null;
+  visibility: Visibility;
+  recordedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export interface ApiInstruction {
+  id: string;
+  projectId: string;
+  reference: string;
+  siteVisitId: string | null;
+  observationId: string | null;
+  title: string;
+  body: string;
+  priority: InstructionPriority;
+  dueDate: string | null;
+  status: InstructionStatus;
+  disciplineId: string | null;
+  assignedProjectOrganisationId: string | null;
+  visibility: Visibility;
+  createdBy: string;
+  issuedBy: string | null;
+  issuedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  isOverdue: boolean;
+}
+
+export interface ApiInstructionResponse {
+  id: string;
+  instructionId: string;
+  projectId: string;
+  kind: ResponseKind;
+  body: string;
+  authorUserId: string;
+  createdAt: string;
+}
+
+export interface ApiLinkedInstruction {
+  id: string;
+  reference: string;
+  title: string;
+  status: InstructionStatus;
+}
+
+export interface ApiDefect {
+  id: string;
+  projectId: string;
+  reference: string;
+  title: string;
+  description: string;
+  locationText: string | null;
+  disciplineId: string | null;
+  severity: DefectSeverity;
+  status: DefectStatus;
+  visibility: Visibility;
+  siteVisitId: string | null;
+  observationId: string | null;
+  assignedProjectOrganisationId: string | null;
+  assignedToUserId: string | null;
+  dueDate: string | null;
+  identifiedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  isOverdue: boolean;
+  /** Only on the single-defect response. */
+  linkedInstructions?: ApiLinkedInstruction[];
+}
+
+/** One line of a record's audit history (`/history` endpoints). */
+export interface ApiHistoryEntry {
+  at: string;
+  action: string;
+  actorUserId: string | null;
+  from: string | null;
+  to: string | null;
+  comment: string | null;
+}
+
+export interface ApiAttachment {
+  id: string;
+  projectId: string;
+  entityType: AttachmentEntityType;
+  entityId: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: 'pending' | 'uploaded' | 'rejected';
+  uploadedBy: string;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export interface UploadTicket {
+  url: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  expiresInSeconds: number;
+}
+
+export interface DownloadTicket {
+  url: string;
+  filename: string;
+  mimeType: string;
+  expiresInSeconds: number;
+}

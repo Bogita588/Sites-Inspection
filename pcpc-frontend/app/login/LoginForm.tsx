@@ -7,6 +7,7 @@ import { BrandMark } from '@/components/ui/Brand';
 import { Spinner } from '@/components/ui/Spinner';
 import { isApiError } from '@/lib/api';
 import { safeNext } from '@/lib/safe-next';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useSession } from '@/lib/session';
 
 const HIGHLIGHTS = [
@@ -36,6 +37,7 @@ export default function LoginForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
+  const hydrated = useHydrated();
 
   // Already signed in (for example after tapping an old bookmark): go straight in.
   useEffect(() => {
@@ -114,6 +116,7 @@ export default function LoginForm() {
                 {error}
               </p>
             )}
+            <fieldset disabled={!hydrated} aria-busy={!hydrated} className="contents">
             <div className="space-y-5">
               <div>
                 <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">Email</label>
@@ -132,6 +135,7 @@ export default function LoginForm() {
             <button type="submit" disabled={submitting || !email || !password} className="pcpc-btn pcpc-btn-primary mt-7 w-full">
               {submitting ? (<><Spinner className="size-4" />Signing in…</>) : 'Sign in'}
             </button>
+            </fieldset>
           </form>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">Forgotten your password? Ask your administrator for a reset link.</p>

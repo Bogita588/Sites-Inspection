@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LoginForm from '@/app/login/LoginForm';
@@ -89,6 +90,14 @@ describe('LoginForm', () => {
     render(<LoginForm />);
     await fillAndSubmit();
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server');
+  });
+});
+
+describe('LoginForm before the page has finished loading', () => {
+  it('is rendered disabled by the server, so nothing can be typed or submitted too early', () => {
+    const html = renderToString(<LoginForm />);
+    expect(html).toMatch(/<fieldset[^>]*disabled/);
+    expect(html).toMatch(/aria-busy="true"/);
   });
 });
 

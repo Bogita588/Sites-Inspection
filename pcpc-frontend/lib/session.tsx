@@ -12,7 +12,7 @@
  * shown to the next person using the same phone.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, api, setSessionLostHandler } from '@/lib/api';
@@ -34,6 +34,8 @@ interface SessionContextValue {
   session: Session | null;
   /** True only while the very first "who am I?" check is running. */
   isLoading: boolean;
+  /** True after the person pressed Sign out (reset by the next sign-in). */
+  signedOut: boolean;
   login: (email: string, password: string) => Promise<Session>;
   logout: () => Promise<void>;
 }
@@ -42,6 +44,7 @@ const SessionContext = createContext<SessionContextValue | undefined>(undefined)
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [signedOut, setSignedOut] = useState(false);
   const query = useQuery({ queryKey: SESSION_KEY, queryFn: fetchSession, staleTime: 5 * 60_000, retry: false });
 
   // Wipes every cached query EXCEPT the session itself. Removing the session query while it is
@@ -71,6 +74,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         });
       }
       queryClient.setQueryData(SESSION_KEY, session);
+      setSignedOut(false);
       return session;
     },
     [queryClient],
@@ -82,12 +86,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {
       // Offline or already signed out: clear the screen anyway.
     }
+    setSignedOut(true);
     clearEverything();
   }, [clearEverything]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ session: query.data ?? null, isLoading: query.isPending, login, logout }),
-    [query.data, query.isPending, login, logout],
+    () => ({ session: query.data ?? null, isLoading: query.isPending, signedOut, login, logout }),
+    [query.data, query.isPending, signedOut, login, logout],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

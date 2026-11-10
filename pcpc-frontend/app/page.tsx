@@ -1,19 +1,16 @@
-'use client';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { ACCESS_COOKIE_NAME } from '@/lib/cookies';
 
-import { LoadingBlock } from '@/components/ui/Spinner';
-import { useSession } from '@/lib/session';
+export const dynamic = 'force-dynamic';
 
-/** The root has no content of its own: send people to their projects, or to sign in. */
-export default function Home() {
-  const { session, isLoading } = useSession();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isLoading) router.replace(session ? '/projects' : '/login');
-  }, [isLoading, session, router]);
-
-  return <LoadingBlock />;
+/**
+ * The root has no content. The server decides where to send you, so there is no "loading" screen
+ * to get stuck on: with a session cookie you go to your projects, otherwise to sign in.
+ * (If only the long-lived refresh cookie is left, the sign-in page recovers the session by itself.)
+ */
+export default async function Home() {
+  const store = await cookies();
+  redirect(store.has(ACCESS_COOKIE_NAME) ? '/projects' : '/login');
 }

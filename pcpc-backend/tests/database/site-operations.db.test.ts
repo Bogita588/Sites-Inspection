@@ -165,6 +165,17 @@ describe('site visits', () => {
     expect(response.status).toBe(400);
   });
 
+  it('shows each visit with its attendees in the list, in one request', async () => {
+    const list = await get(jar['consultant']!, `/projects/${projectId}/site-visits`);
+    expect(list.status).toBe(200);
+    const visit = (list.body.data as { id: string; attendees: { userId: string; attendance: string }[] }[]).find((v) => v.id === visitId);
+    expect(visit?.attendees.map((a) => a.userId).sort()).toEqual([ids['consultant']!, ids['cow']!].sort());
+    expect(visit?.attendees.every((a) => a.attendance === 'invited')).toBe(true);
+    // Visits nobody was invited to still carry an empty list, never a missing field.
+    const other = (list.body.data as { attendees: unknown[] }[]).find((v) => v.attendees.length === 0);
+    expect(other).toBeDefined();
+  });
+
   it('records attendance separately from membership', async () => {
     const path = `/projects/${projectId}/site-visits/${visitId}`;
     expect((await post(jar['contractor']!, `${path}/complete`, {})).status).toBe(403);

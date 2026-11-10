@@ -118,3 +118,16 @@ export async function recordAttendance(siteVisitId: string, attendedUserIds: str
       set: { attendance: 'attended', updatedAt: new Date() },
     });
 }
+
+/** Attendees for many visits in ONE query, so a list never costs one request per visit. */
+export async function listAttendeesForVisits(siteVisitIds: string[], executor: DbExecutor = db) {
+  if (siteVisitIds.length === 0) return [];
+  return executor
+    .select({
+      siteVisitId: siteVisitAttendees.siteVisitId,
+      userId: siteVisitAttendees.userId,
+      attendance: siteVisitAttendees.attendance,
+    })
+    .from(siteVisitAttendees)
+    .where(inArray(siteVisitAttendees.siteVisitId, siteVisitIds));
+}
