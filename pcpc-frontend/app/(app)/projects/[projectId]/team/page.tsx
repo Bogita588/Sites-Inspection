@@ -1,18 +1,36 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 
+import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
+import { AddProjectOrganisationDialog } from '@/components/admin/AddProjectOrganisationDialog';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
-import { useMembers } from '@/lib/queries';
+import { canDo, hasSystemPermission } from '@/lib/portal';
+import { useEndMember, useMembers, useProject } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+import { useSave } from '@/lib/use-save';
 import type { ProjectMember } from '@/types/api';
 
 export default function TeamPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { session } = useSession();
   const { data, isPending, isError } = useMembers(projectId);
+  const project = useProject(projectId);
+  const save = useSave();
+  const endMember = useEndMember(projectId);
+
+  const mayManage = canDo(session, 'project:manage_members', projectId);
+  // Choosing people and organisations needs the platform-wide list, which only administrators can load.
+  const mayAdd = mayManage && hasSystemPermission(session, 'user:view');
+  const [addingPerson, setAddingPerson] = useState(false);
+  const [addingOrg, setAddingOrg] = useState(false);
+  const [toEnd, setToEnd] = useState<ProjectMember | null>(null);
 
   const columns: Column<ProjectMember>[] = [
     { header: 'Name', cell: (m) => m.fullName },
@@ -20,18 +38,50 @@ export default function TeamPage() {
     { header: 'Organisation', cell: (m) => m.organisationName },
     { header: 'Email', cell: (m) => m.email },
     { header: 'Status', cell: (m) => <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge> },
+    ...(mayManage ? [{ header: '', cell: (m: ProjectMember) => endButton(m) }] : []),
   ];
+
+  function endButton(member: ProjectMember) {
+    if (member.status !== 'active' || member.userId === session?.user.userId) return null;
+    return (
+      <button type="button" onClick={() => setToEnd(member)} className="pcpc-btn pcpc-btn-secondary text-xs text-danger">
+        End membership
+      </button>
+    );
+  }
 
   return (
     <>
-      <h1 className="text-xl md:text-2xl">Team</h1>
-      <p className="mt-1 mb-5 text-sm text-muted-foreground">People working on this project.</p>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl md:text-2xl">Team</h1>
+          <p className="mt-1 text-sm text-muted-foreground">People and organisations on this project.</p>
+        </div>
+        {mayAdd && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setAddingOrg(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add organisation</button>
+            <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add person</button>
+          </div>
+        )}
+      </div>
+
+      {project.data && project.data.organisations.length > 0 && (
+        <ul className="mb-5 flex flex-wrap gap-2" aria-label="Organisations on this project">
+          {project.data.organisations.map((o) => (
+            <li key={o.id} className="pcpc-card flex items-center gap-2 px-3 py-2 text-sm">
+              <span className="font-semibold">{o.organisationName}</span>
+              <Badge>{ORG_ROLE_LABEL[o.projectRole]}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {isPending ? (
         <LoadingBlock label="Loading team" />
       ) : isError ? (
         <EmptyState title="Could not load the team">You may not have access to this list.</EmptyState>
       ) : data.length === 0 ? (
-        <EmptyState title="No members yet">Ask an administrator to add people to this project.</EmptyState>
+        <EmptyState title="No members yet">{mayAdd ? 'Add the first organisation, then the people on it.' : 'Ask an administrator to add people to this project.'}</EmptyState>
       ) : (
         <ResponsiveList
           label="Team"
@@ -47,9 +97,34 @@ export default function TeamPage() {
               <p className="text-sm">{roleLabel(m.role)} &middot; {ORG_ROLE_LABEL[m.organisationRole]}</p>
               <p className="truncate text-sm text-muted-foreground">{m.organisationName}</p>
               <a href={`mailto:${m.email}`} className="inline-block text-sm text-info underline-offset-2 hover:underline">{m.email}</a>
+              {mayManage && <div className="pt-1">{endButton(m)}</div>}
             </div>
           )}
         />
+      )}
+
+      {addingPerson && project.data && <AddMemberDialog project={project.data} members={data ?? []} onClose={() => setAddingPerson(false)} />}
+      {addingOrg && project.data && (
+        <AddProjectOrganisationDialog projectId={projectId} attachedOrganisationIds={project.data.organisations.map((o) => o.organisationId)} onClose={() => setAddingOrg(false)} />
+      )}
+
+      {toEnd && (
+        <Modal title={`End ${toEnd.fullName}\u2019s membership?`} onClose={() => setToEnd(null)}>
+          <p className="text-sm">They lose access to this project straight away. Everything they recorded stays, with their name on it.</p>
+          <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+            <button type="button" onClick={() => setToEnd(null)} className="pcpc-btn pcpc-btn-secondary min-h-11">Keep them</button>
+            <button
+              type="button"
+              onClick={() => {
+                const member = toEnd;
+                void save(async () => void (await endMember.mutateAsync({ memberId: member.id })), `${member.fullName} has left the project.`).then(() => setToEnd(null)).catch(() => undefined);
+              }}
+              className="pcpc-btn pcpc-btn-danger min-h-11"
+            >
+              End membership
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   );

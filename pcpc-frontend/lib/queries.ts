@@ -18,6 +18,16 @@ import type {
   ApiAttachment,
   ApiDefect,
   ApiDiscipline,
+  ApiDocument,
+  ApiDocumentRevision,
+  ApiOrganisation,
+  ApiUser,
+  DocumentCategory,
+  DownloadTicket,
+  InviteResult,
+  OneTimeLink,
+  OrganisationType,
+  ProjectPhase,
   ApiHistoryEntry,
   ApiInstruction,
   ApiInstructionResponse,
@@ -34,6 +44,7 @@ import type {
   ResponseKind,
   SiteVisitType,
   UploadTicket,
+  UserStatus,
   Visibility,
 } from '@/types/api';
 
@@ -297,4 +308,152 @@ export function useUploadEvidence(projectId: string) {
       uploadEvidence(projectId, entityType, entityId, file),
     onSuccess: (_data, vars) => refresh('attachments', vars.entityType, vars.entityId),
   });
+}
+
+/* ------------------------- administration: organisations ------------------------- */
+
+export function useOrganisations({ enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: ['organisations'],
+    queryFn: () => api<ApiOrganisation[]>('/organisations', { query: LIST }),
+    enabled,
+  });
+}
+
+export function useCreateOrganisation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; type: OrganisationType; registrationNumber?: string; contactEmail?: string; contactPhone?: string }) =>
+      api<ApiOrganisation>('/organisations', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['organisations'] }),
+  });
+}
+
+/* ----------------------------- administration: users ----------------------------- */
+
+export function useUsers({ enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: ['users'],
+    queryFn: () => api<ApiUser[]>('/users', { query: LIST }),
+    enabled,
+  });
+}
+
+export function useInviteUser() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string }) =>
+      api<InviteResult>('/users', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useSetUserStatus() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, status }: { userId: string; status: Extract<UserStatus, 'active' | 'disabled'> }) =>
+      api<ApiUser>(`/users/${userId}/status`, { method: 'PATCH', body: { status } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+/** The reset link is returned once. The caller shows it to the administrator. */
+export function useIssuePasswordReset() {
+  return useMutation({
+    mutationFn: ({ userId }: { userId: string }) => api<OneTimeLink>(`/users/${userId}/password-reset`, { method: 'POST' }),
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: { currentPassword: string; newPassword: string }) =>
+      api<unknown>('/auth/change-password', { method: 'POST', body }),
+  });
+}
+
+/* ---------------------- administration: projects and members ---------------------- */
+
+export function useCreateProject() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reference: string; name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
+      api<Project>('/projects', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['projects'] }),
+  });
+}
+
+export function useAddProjectOrganisation(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { organisationId: string; projectRole: 'client' | 'contractor' | 'consultant' }) =>
+      api<{ id: string }>(`/projects/${projectId}/organisations`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+export function useAddMember(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string }) =>
+      api<{ id: string }>(`/projects/${projectId}/members`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+export function useEndMember(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId }: { memberId: string }) => api<{ id: string }>(`/projects/${projectId}/members/${memberId}/end`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+/* -------------------------------- documents --------------------------------- */
+
+export function useDocuments(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'documents'],
+    queryFn: () => api<ApiDocument[]>(`/projects/${projectId}/documents`, { query: LIST }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useDocument(projectId: string | undefined, documentId: string | null) {
+  return useQuery({
+    queryKey: [...base(projectId), 'document', documentId],
+    queryFn: () => api<ApiDocument>(`/projects/${projectId}/documents/${documentId}`),
+    enabled: Boolean(projectId && documentId),
+  });
+}
+
+export function useCreateDocument(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { category: DocumentCategory; title: string; disciplineKey?: string; visibility?: Visibility; revisionLabel?: string }) =>
+      api<ApiDocument>(`/projects/${projectId}/documents`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: [...base(projectId), 'documents'] }),
+  });
+}
+
+export function useAddRevision(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, revisionLabel }: { documentId: string; revisionLabel?: string }) =>
+      api<ApiDocumentRevision>(`/projects/${projectId}/documents/${documentId}/revisions`, { method: 'POST', body: { revisionLabel } }),
+    onSuccess: (_data, vars) => Promise.all([client.invalidateQueries({ queryKey: [...base(projectId), 'documents'] }), client.invalidateQueries({ queryKey: [...base(projectId), 'document', vars.documentId] })]),
+  });
+}
+
+export function useDecideRevision(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, revisionId, decision, comment }: { documentId: string; revisionId: string; decision: 'approve' | 'reject'; comment?: string }) =>
+      api<ApiDocumentRevision>(`/projects/${projectId}/documents/${documentId}/revisions/${revisionId}/decision`, { method: 'POST', body: { decision, comment } }),
+    onSuccess: (_data, vars) => Promise.all([client.invalidateQueries({ queryKey: [...base(projectId), 'documents'] }), client.invalidateQueries({ queryKey: [...base(projectId), 'document', vars.documentId] })]),
+  });
+}
+
+/** A short-lived link to download a stored file. Ask each time; never keep it. */
+export function fetchDownloadLink(projectId: string, attachmentId: string) {
+  return api<DownloadTicket>(`/projects/${projectId}/attachments/${attachmentId}/download`);
 }

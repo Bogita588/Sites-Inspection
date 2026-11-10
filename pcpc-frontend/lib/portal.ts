@@ -36,6 +36,15 @@ export function canDo(session: Session | null, permission: string, projectId?: s
   return membershipsFor(session, projectId).some((membership) => membership.permissions.includes(permission));
 }
 
+/**
+ * A permission held platform-wide, not just on one project. Listing people and organisations
+ * needs this (a project manager holds 'user:view' on their project, but the server only lets a
+ * platform administrator list everyone).
+ */
+export function hasSystemPermission(session: Session | null, permission: string): boolean {
+  return Boolean(session && session.access.systemPermissions.includes(permission));
+}
+
 export function isAdmin(session: Session | null): boolean {
   return Boolean(session && session.access.systemRoles.length > 0);
 }
@@ -62,7 +71,7 @@ export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, tab: true, summary: 'Findings recorded on site.' },
   { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: true, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
   { key: 'defects', label: 'Defects', icon: 'alert', path: '/defects', permission: 'defect:view', ready: true, tab: true, summary: 'Track defects through to verified closure.' },
-  { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: false, summary: 'Drawings and specifications, with revisions.' },
+  { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: true, summary: 'Drawings and specifications, with revisions.' },
   { key: 'meetings', label: 'Meetings', icon: 'calendar', path: '/meetings', permission: 'meeting:view', ready: false, summary: 'Minutes, decisions and actions.' },
   { key: 'team', label: 'Team', icon: 'users', path: '/team', permission: 'project:view', ready: true, summary: 'People and organisations on this project.' },
 ];

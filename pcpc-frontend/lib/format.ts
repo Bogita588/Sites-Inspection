@@ -1,5 +1,9 @@
 import type {
   AttendanceStatus,
+  DocumentCategory,
+  OrganisationType,
+  RevisionStatus,
+  UserStatus,
   DefectSeverity,
   DefectStatus,
   InstructionPriority,
@@ -254,3 +258,57 @@ export function initials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase() || '?';
 }
+
+/* ----------------------- administration and documents ----------------------- */
+
+export const ORG_TYPE_LABEL: Record<OrganisationType, string> = {
+  pleng: 'PLENG',
+  client: 'Client',
+  contractor: 'Contractor',
+  other: 'Other',
+};
+
+export const USER_STATUS_LABEL: Record<UserStatus, string> = { invited: 'Invited', active: 'Active', disabled: 'Disabled' };
+export const USER_STATUS_TONE: Record<UserStatus, Tone> = { invited: 'warning', active: 'success', disabled: 'neutral' };
+
+/** Roles a person can hold on a project. (Administrator is a system role, not a project one.) */
+export const ASSIGNABLE_ROLES: { key: string; label: string }[] = [
+  { key: 'project_manager', label: 'Project Manager' },
+  { key: 'consultant', label: 'Consultant' },
+  { key: 'main_consultant_engineer', label: 'Main Consultant Engineer' },
+  { key: 'clerk_of_works', label: 'Clerk of Works' },
+  { key: 'contractor_representative', label: 'Contractor Representative' },
+  { key: 'client_representative', label: 'Client Representative' },
+];
+
+export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = {
+  architectural_drawing: 'Architectural drawing',
+  structural_drawing: 'Structural drawing',
+  services_drawing: 'Services drawing',
+  specification: 'Specification',
+  boq: 'Bill of quantities',
+  contract: 'Contract',
+  tender_document: 'Tender document',
+  test_certificate: 'Test certificate',
+  laboratory_report: 'Laboratory report',
+  contractor_submission: 'Contractor submission',
+  cow_report: 'Clerk of Works report',
+  meeting_minutes: 'Meeting minutes',
+  variation_document: 'Variation document',
+  valuation_document: 'Valuation document',
+  completion_document: 'Completion document',
+  other: 'Other',
+};
+
+export const REVISION_STATUS_LABEL: Record<RevisionStatus, string> = {
+  for_review: 'For review',
+  approved: 'Approved',
+  superseded: 'Superseded',
+  rejected: 'Rejected',
+};
+export const REVISION_STATUS_TONE: Record<RevisionStatus, Tone> = {
+  for_review: 'warning',
+  approved: 'success',
+  superseded: 'neutral',
+  rejected: 'danger',
+};
