@@ -29,6 +29,6 @@ mv "$file.partial" "$file"
 find "$BACKUP_DIR" -name 'pcpc-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
 
 # 4. Off-server copy (and removal of old ones there).
-docker compose run --rm -T -v "$BACKUP_DIR:/backups:ro" api node scripts/backup-upload.mjs "/backups/$(basename "$file")"
+docker compose run --rm -T -v "$BACKUP_DIR:/backups:ro" tools node scripts/backup-upload.mjs "/backups/$(basename "$file")"
 
 echo "backup ok: $file ($(du -h "$file" | cut -f1))"
