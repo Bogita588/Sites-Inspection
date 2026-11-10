@@ -114,6 +114,27 @@ describe('auth', () => {
     expect((await login()).status).toBe(401);
   });
 
+  it('does not let signed-out page loads use up the sign-in budget', async () => {
+    // Every visit to the sign-in page makes a refresh call that fails by design.
+    for (let i = 0; i < 40; i += 1) {
+      const response = await request(app).post('/api/v1/auth/refresh').set(CSRF);
+      expect(response.status).toBe(401);
+    }
+    expect((await login()).status).toBe(200);
+  });
+
+  it('still limits repeated failed sign-ins from one address', async () => {
+    // Its own app, so exhausting this limiter cannot leak into the other tests.
+    const isolated = createApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 32; i += 1) {
+      const response = await request(isolated).post('/api/v1/auth/login').set(CSRF).send({ email: EMAIL, password: 'wrong-password-123' });
+      statuses.push(response.status);
+    }
+    expect(statuses.slice(0, 5).every((status) => status === 401)).toBe(true);
+    expect(statuses).toContain(429);
+  });
+
   it('stores only a hash of the refresh token', async () => {
     const cookies = cookiesFrom(await login());
     const raw = (cookies.find((c) => c.startsWith('pcpc_rt=')) ?? '').split('=')[1] ?? '';

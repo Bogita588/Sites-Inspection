@@ -1,14 +1,54 @@
-import type { OrganisationRole, ProjectPhase, ProjectStatus } from '@/types/api';
+import type {
+  AttendanceStatus,
+  DefectSeverity,
+  DefectStatus,
+  InstructionPriority,
+  InstructionStatus,
+  OrganisationRole,
+  ProjectPhase,
+  ProjectStatus,
+  ResponseKind,
+  SiteVisitStatus,
+  SiteVisitType,
+  Visibility,
+} from '@/types/api';
 
 export type Tone = 'neutral' | 'brand' | 'info' | 'success' | 'warning' | 'danger';
 
 const dateFormat = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateTimeFormat = new Intl.DateTimeFormat('en-KE', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const timeFormat = new Intl.DateTimeFormat('en-KE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 
-/** `2026-11-09` or a full ISO timestamp -> `9 Nov 2026`. Empty for missing values. */
+/** `2026-11-09` or a full ISO timestamp -> `9 Nov 2026`. */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return '';
   const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
   return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
+}
+
+/** `2026-11-09T14:30:00Z` -> `9 Nov 2026, 14:30`. */
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : dateTimeFormat.format(date);
+}
+
+/** `2026-11-09T14:30:00Z` -> `14:30`. */
+export function formatTime(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : timeFormat.format(date);
 }
 
 export const PHASE_LABEL: Record<ProjectPhase, string> = {
@@ -38,8 +78,8 @@ export const ROLE_LABEL: Record<string, string> = {
   consultant: 'Consultant',
   main_consultant_engineer: 'Main Consultant Engineer',
   clerk_of_works: 'Clerk of Works',
-  contractor_representative: 'Contractor',
-  client_representative: 'Client',
+  contractor_representative: 'Contractor Rep',
+  client_representative: 'Client Rep',
   ict_admin: 'Administrator',
 };
 
@@ -49,7 +89,158 @@ export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
   client: 'Client',
 };
 
-/** `site_visit` -> `Site visit`. Fallback for keys without a hand-written label. */
+export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
+  routine: 'Routine Inspection',
+  scheduled: 'Scheduled Visit',
+  random: 'Random / Unannounced',
+  emergency: 'Emergency Inspection',
+  stage_inspection: 'Stage Inspection',
+  cow_requested: 'Clerk of Works Requested',
+  contractor_requested: 'Contractor Requested',
+  follow_up: 'Follow-up Verification',
+  final_inspection: 'Final Practical Completion',
+};
+
+export const VISIT_STATUS_LABEL: Record<SiteVisitStatus, string> = {
+  requested: 'Requested',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+
+export const VISIT_STATUS_TONE: Record<SiteVisitStatus, Tone> = {
+  requested: 'warning',
+  approved: 'info',
+  rejected: 'danger',
+  completed: 'success',
+  cancelled: 'neutral',
+};
+
+export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
+  invited: 'Invited',
+  attended: 'Attended',
+  absent: 'Absent',
+};
+
+export const ATTENDANCE_TONE: Record<AttendanceStatus, Tone> = {
+  invited: 'neutral',
+  attended: 'success',
+  absent: 'danger',
+};
+
+export const VISIBILITY_LABEL: Record<Visibility, string> = {
+  internal: 'PLENG Internal Only',
+  contractor: 'Contractor & PLENG',
+  client: 'Client, Contractor & PLENG',
+};
+
+export const VISIBILITY_TONE: Record<Visibility, Tone> = {
+  internal: 'brand',
+  contractor: 'warning',
+  client: 'info',
+};
+
+// ---------------------------------------------------------------------------
+// INSTRUCTION FORMATTERS (Phase F3)
+// ---------------------------------------------------------------------------
+
+export const INSTRUCTION_PRIORITY_LABEL: Record<InstructionPriority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
+};
+
+export const INSTRUCTION_PRIORITY_TONE: Record<InstructionPriority, Tone> = {
+  low: 'neutral',
+  medium: 'info',
+  high: 'warning',
+  critical: 'danger',
+};
+
+export const INSTRUCTION_STATUS_LABEL: Record<InstructionStatus, string> = {
+  draft: 'Draft',
+  issued: 'Issued',
+  acknowledged: 'Acknowledged',
+  in_progress: 'In Progress',
+  submitted_for_verification: 'Under Verification',
+  completed: 'Verified & Completed',
+  on_hold: 'On Hold',
+  withdrawn: 'Withdrawn',
+  reopened: 'Reopened',
+};
+
+export const INSTRUCTION_STATUS_TONE: Record<InstructionStatus, Tone> = {
+  draft: 'neutral',
+  issued: 'brand',
+  acknowledged: 'info',
+  in_progress: 'warning',
+  submitted_for_verification: 'info',
+  completed: 'success',
+  on_hold: 'neutral',
+  withdrawn: 'danger',
+  reopened: 'warning',
+};
+
+export const RESPONSE_KIND_LABEL: Record<ResponseKind, string> = {
+  response: 'Progress Update',
+  clarification_request: 'Clarification Request',
+  clarification_reply: 'Consultant Reply',
+};
+
+/** PLENG Engineering Rule: Overdue is NOT a status; it is computed from the due date. */
+export function isInstructionOverdue(dueDate: string | undefined | null, status: InstructionStatus): boolean {
+  if (!dueDate) return false;
+  if (status === 'completed' || status === 'withdrawn') return false;
+  const today = new Date().toISOString().slice(0, 10);
+  return dueDate < today;
+}
+
+// ---------------------------------------------------------------------------
+// DEFECT FORMATTERS (Phase F4)
+// ---------------------------------------------------------------------------
+
+export const DEFECT_SEVERITY_LABEL: Record<DefectSeverity, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
+};
+
+export const DEFECT_SEVERITY_TONE: Record<DefectSeverity, Tone> = {
+  low: 'neutral',
+  medium: 'info',
+  high: 'warning',
+  critical: 'danger',
+};
+
+export const DEFECT_STATUS_LABEL: Record<DefectStatus, string> = {
+  open: 'Open (Unassigned)',
+  assigned: 'Assigned',
+  in_progress: 'In Rectification',
+  submitted_for_verification: 'Under Verification',
+  closed: 'Closed & Verified',
+  reopened: 'Reopened',
+};
+
+export const DEFECT_STATUS_TONE: Record<DefectStatus, Tone> = {
+  open: 'neutral',
+  assigned: 'brand',
+  in_progress: 'warning',
+  submitted_for_verification: 'info',
+  closed: 'success',
+  reopened: 'danger',
+};
+
+/** PLENG Engineering Rule: Overdue is NOT a status; it is computed from the due date. */
+export function isDefectOverdue(dueDate: string | undefined | null, status: DefectStatus): boolean {
+  if (!dueDate) return false;
+  if (status === 'closed') return false;
+  const today = new Date().toISOString().slice(0, 10);
+  return dueDate < today;
+}
+
 export function humanise(key: string): string {
   const text = key.replaceAll('_', ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

@@ -340,6 +340,10 @@
 @layer base {
   @media (pointer: coarse) {
     [data-portal] { --control-h: 2.75rem; --row-h: 3rem; }
+    /* Everything tappable is at least 44px on a touch screen, including the inspection forms */
+    main button, main select, main textarea, main [role='button'],
+    main input:not([type='checkbox']):not([type='radio']):not([type='file']) { min-height: 2.75rem; }
+    main input[type='checkbox'], main input[type='radio'] { min-width: 1.25rem; min-height: 1.25rem; }
   }
 
   /* iOS Safari zooms the page when an input is smaller than 16px */

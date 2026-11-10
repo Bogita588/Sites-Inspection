@@ -19,13 +19,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function Probe() {
-  const { session, isLoading, login, logout } = useSession();
+  const { session, isLoading, signedOut, login, logout } = useSession();
   const client = useQueryClient();
   const other = useQuery({ queryKey: ['projects'], queryFn: () => Promise.resolve(['p1']), enabled: Boolean(session) });
   return (
     <div>
       <p data-testid="state">{isLoading ? 'loading' : session ? `signed-in:${session.user.fullName}` : 'signed-out'}</p>
       <p data-testid="projects">{other.data?.join(',') ?? 'none'}</p>
+      <p data-testid="signedOut">{String(signedOut)}</p>
       <p data-testid="cached">{client.getQueryData(['projects']) ? 'cached' : 'empty'}</p>
       <button onClick={() => void login('a@b.test', 'pw').catch(() => undefined)}>login</button>
       <button onClick={() => void logout()}>logout</button>
@@ -70,6 +71,10 @@ describe('SessionProvider', () => {
     await act(async () => { await user.click(screen.getByText('logout')); });
     await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('signed-out'));
     expect(screen.getByTestId('cached')).toHaveTextContent('empty');
+    // The app knows this was on purpose, so it can send the person to a clean sign-in page.
+    expect(screen.getByTestId('signedOut')).toHaveTextContent('true');
+    await user.click(screen.getByText('login'));
+    await waitFor(() => expect(screen.getByTestId('signedOut')).toHaveTextContent('false'));
   });
 });
 

@@ -1,0 +1,1062 @@
+import { useState, useEffect } from 'react';
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Icon } from '@/components/ui/Icon';
+import { Column, ResponsiveList } from '@/components/ui/ResponsiveList';
+import {
+  formatDate,
+  formatDateTime,
+  INSTRUCTION_PRIORITY_LABEL,
+  INSTRUCTION_PRIORITY_TONE,
+  INSTRUCTION_STATUS_LABEL,
+  INSTRUCTION_STATUS_TONE,
+  RESPONSE_KIND_LABEL,
+  isInstructionOverdue,
+  roleLabel,
+} from '@/lib/format';
+import { canDo } from '@/lib/portal';
+import { useToast } from '@/lib/toast';
+import type { Persona } from '@/lib/persona';
+import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
+import type { InstructionPriority, InstructionStatus, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
+
+interface InstructionsViewProps {
+  project: ProjectDetail;
+  instructions: SiteInstruction[];
+  siteVisits: SiteVisit[];
+  observations: Observation[];
+  disciplines: Discipline[];
+  activePersona: Persona;
+  selectedInstruction?: SiteInstruction | null;
+  onClearSelectedInstruction?: () => void;
+  onSelectInstruction?: (ins: SiteInstruction) => void;
+  onSelectVisit?: (siteVisitId: string) => void;
+  onSelectObservation?: (obs: Observation) => void;
+  initialObservationToInstruct?: Observation | null;
+  onClearInitialObservationToInstruct?: () => void;
+  onCreateInstruction: (data: {
+    title: string;
+    body: string;
+    priority: InstructionPriority;
+    dueDate?: string;
+    disciplineId?: string;
+    siteVisitId?: string;
+    observationId?: string;
+    assignedProjectOrganisationId?: string;
+    visibility?: Visibility;
+    issueImmediately?: boolean;
+  }) => void | Promise<void>;
+  onTransitionInstruction: (
+    instructionId: string,
+    toStatus: InstructionStatus,
+    comment?: string
+  ) => void | Promise<void>;
+  onAddResponse: (instructionId: string, kind: ResponseKind, body: string) => void | Promise<void>;
+}
+
+export function InstructionsView({
+  project,
+  instructions,
+  siteVisits,
+  observations,
+  disciplines,
+  activePersona,
+  selectedInstruction: externalSelectedInstruction,
+  onClearSelectedInstruction,
+  onSelectInstruction: externalSelectInstruction,
+  initialObservationToInstruct,
+  onClearInitialObservationToInstruct,
+  onCreateInstruction,
+  onTransitionInstruction,
+  onAddResponse,
+}: InstructionsViewProps) {
+  const toast = useToast();
+  const [isSaving, setIsSaving] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+  /** Runs a save. If it fails the page has already said why, and the screen stays as it was. */
+  const attempt = async (work: () => Promise<void> | void): Promise<boolean> => {
+    if (isSaving) return false;
+    setIsSaving(true);
+    try {
+      await work();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  const [internalSelectedIns, setInternalSelectedIns] = useState<SiteInstruction | null>(null);
+  const selectedIns =
+    externalSelectedInstruction !== undefined ? externalSelectedInstruction : internalSelectedIns;
+  const setSelectedIns = (ins: SiteInstruction | null) => {
+    if (externalSelectInstruction && ins) externalSelectInstruction(ins);
+    if (onClearSelectedInstruction && !ins) onClearSelectedInstruction();
+    setInternalSelectedIns(ins);
+  };
+
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [priorityFilter, setPriorityFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  // Form state for creating instruction
+  const [newTitle, setNewTitle] = useState('');
+  const [newBody, setNewBody] = useState('');
+  const [newPriority, setNewPriority] = useState<InstructionPriority>('medium');
+  const [newDueDate, setNewDueDate] = useState('');
+  const [newDisciplineId, setNewDisciplineId] = useState<string>('');
+  const [newSiteVisitId, setNewSiteVisitId] = useState<string>('');
+  const [newObservationId, setNewObservationId] = useState<string>('');
+  const [newIssueImmediately, setNewIssueImmediately] = useState<boolean>(true);
+  const [newAssignedOrgId, setNewAssignedOrgId] = useState<string>('');
+  const contractorOrganisations = project.organisations.filter((o) => o.projectRole === 'contractor');
+
+  // Opening the form from an observation fills it in once. State is adjusted while rendering
+  // (not in an effect), so the empty form never flashes first.
+  const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null);
+  if (initialObservationToInstruct && initialObservationToInstruct.id !== prefilledFrom) {
+    const o = initialObservationToInstruct;
+    setPrefilledFrom(o.id);
+    setNewTitle(`Rectify condition: ${o.description.slice(0, 50)}`);
+    setNewBody(
+      `Following site observation ${o.reference} (${o.locationText || 'Site'}):\n\nContractor is instructed to rectify the condition observed and submit photographic verification upon completion.`
+    );
+    setNewObservationId(o.id);
+    if (o.siteVisitId) setNewSiteVisitId(o.siteVisitId);
+    const found = disciplines.find((d) => d.id === o.disciplineId || d.key === o.disciplineKey);
+    if (found) setNewDisciplineId(found.id);
+    setIsCreateModalOpen(true);
+  }
+  useEffect(() => {
+    if (initialObservationToInstruct) onClearInitialObservationToInstruct?.();
+  }, [initialObservationToInstruct, onClearInitialObservationToInstruct]);
+
+  // Form state for transition / comments
+  const [transitionComment, setTransitionComment] = useState('');
+
+  // Form state for threaded response
+  const [replyKind, setReplyKind] = useState<ResponseKind>('response');
+  const [replyBody, setReplyBody] = useState('');
+
+  // Permissions based on active role
+  const canCreate = canDo(activePersona.session, 'instruction:create', project.id);
+  const canIssue = canDo(activePersona.session, 'instruction:issue', project.id);
+  const canAcknowledge = canDo(activePersona.session, 'instruction:acknowledge', project.id);
+  const canRespond = canDo(activePersona.session, 'instruction:respond', project.id);
+  const canVerify = canDo(activePersona.session, 'instruction:verify', project.id);
+  const userPortal = activePersona.portal;
+
+  // Filter instructions
+  const visibleInstructions = instructions.filter((ins) => {
+    if (userPortal === 'contractor' && ins.visibility === 'internal') return false;
+    if (userPortal === 'client' && ins.visibility !== 'client') return false;
+
+    if (statusFilter === 'action_needed') {
+      if (!['issued', 'acknowledged', 'in_progress', 'reopened'].includes(ins.status)) return false;
+    } else if (statusFilter !== 'all' && ins.status !== statusFilter) {
+      return false;
+    }
+
+    if (priorityFilter !== 'all' && ins.priority !== priorityFilter) return false;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchRef = ins.reference.toLowerCase().includes(q);
+      const matchTitle = ins.title.toLowerCase().includes(q);
+      const matchBody = ins.body.toLowerCase().includes(q);
+      if (!matchRef && !matchTitle && !matchBody) return false;
+    }
+    return true;
+  });
+
+  // KPI Calculations
+  const totalCount = visibleInstructions.length;
+  const actionNeededCount = visibleInstructions.filter((i) =>
+    ['issued', 'acknowledged', 'in_progress', 'reopened'].includes(i.status)
+  ).length;
+  const underVerificationCount = visibleInstructions.filter(
+    (i) => i.status === 'submitted_for_verification'
+  ).length;
+  const completedCount = visibleInstructions.filter((i) => i.status === 'completed').length;
+  const overdueCount = visibleInstructions.filter((i) => isInstructionOverdue(i.dueDate, i.status)).length;
+
+  const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string) => {
+    setNewTitle('');
+    setNewBody('');
+    setNewPriority('high');
+    // Default due date to 5 days from today
+    const d = new Date();
+    d.setDate(d.getDate() + 5);
+    setNewDueDate(d.toISOString().slice(0, 10));
+    setNewDisciplineId('');
+    setNewSiteVisitId(preselectedVisitId || '');
+    setNewObservationId(preselectedObsId || '');
+    setNewIssueImmediately(true);
+    setNewAssignedOrgId(contractorOrganisations.length === 1 ? contractorOrganisations[0]!.id : '');
+    setIsCreateModalOpen(true);
+  };
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newBody.trim()) return;
+    const ok = await attempt(() =>
+      onCreateInstruction({
+        title: newTitle.trim(),
+        body: newBody.trim(),
+        priority: newPriority,
+        dueDate: newDueDate || undefined,
+        disciplineId: newDisciplineId || undefined,
+        siteVisitId: newSiteVisitId || undefined,
+        observationId: newObservationId || undefined,
+        assignedProjectOrganisationId: newAssignedOrgId || undefined,
+        issueImmediately: newIssueImmediately,
+      })
+    );
+    if (ok) setIsCreateModalOpen(false);
+  };
+
+  const handleExecuteTransition = async (toStatus: InstructionStatus, comment?: string) => {
+    if (!selectedIns) return;
+    const ok = await attempt(() => onTransitionInstruction(selectedIns.id, toStatus, comment || transitionComment));
+    if (ok) setTransitionComment('');
+  };
+
+  const handlePostResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedIns || !replyBody.trim()) return;
+    const ok = await attempt(() => onAddResponse(selectedIns.id, replyKind, replyBody.trim()));
+    if (ok) setReplyBody('');
+  };
+
+  const columns: Column<SiteInstruction>[] = [
+    {
+      header: 'Reference',
+      cell: (i) => <span className="pcpc-code font-bold">{i.reference}</span>,
+    },
+    {
+      header: 'Title & Directive',
+      cell: (i) => {
+        const overdue = isInstructionOverdue(i.dueDate, i.status);
+        return (
+          <div className="max-w-md">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-xs text-foreground line-clamp-1">{i.title}</span>
+              {overdue && (
+                <span className="text-2xs font-extrabold text-danger uppercase tracking-wider bg-danger-soft px-1.5 py-0.2 rounded">
+                  OVERDUE
+                </span>
+              )}
+            </div>
+            <p className="line-clamp-1 text-2xs text-muted-foreground mt-0.5">{i.body}</p>
+            <div className="flex items-center gap-2 mt-1 text-2xs text-muted-foreground">
+              {i.disciplineName && <span>{i.disciplineName}</span>}
+              {i.siteVisitReference && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="pcpc-code text-2xs bg-secondary">{i.siteVisitReference}</span>
+                </>
+              )}
+              {i.observationReference && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="pcpc-code text-2xs bg-secondary">{i.observationReference}</span>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      header: 'Priority',
+      cell: (i) => (
+        <Badge tone={INSTRUCTION_PRIORITY_TONE[i.priority]}>
+          {INSTRUCTION_PRIORITY_LABEL[i.priority]}
+        </Badge>
+      ),
+    },
+    {
+      header: 'Status',
+      cell: (i) => (
+        <Badge tone={INSTRUCTION_STATUS_TONE[i.status]}>
+          {INSTRUCTION_STATUS_LABEL[i.status]}
+        </Badge>
+      ),
+    },
+    {
+      header: 'Due Date',
+      numeric: true,
+      cell: (i) => {
+        const overdue = isInstructionOverdue(i.dueDate, i.status);
+        return (
+          <span className={`text-xs num ${overdue ? 'text-danger font-bold' : 'text-foreground'}`}>
+            {i.dueDate ? formatDate(i.dueDate) : 'No due date'}
+          </span>
+        );
+      },
+    },
+    {
+      header: 'Issued By',
+      cell: (i) => (
+        <div className="text-xs">
+          <p className="font-medium text-foreground">{i.issuedBy?.fullName || i.createdBy.fullName}</p>
+          <p className="text-2xs text-muted-foreground">{i.issuedAt ? formatDate(i.issuedAt) : 'Draft'}</p>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Title & Issue Action */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+            Site Instructions (INS)
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+            Formal consultant directives issued to the contractor following site inspection findings.
+            Once issued, text is immutable.
+          </p>
+        </div>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => handleOpenCreateModal()}
+            className="pcpc-btn pcpc-btn-primary shrink-0 self-start sm:self-auto"
+          >
+            <Icon name="clipboard" className="size-4" />
+            Issue Site Instruction
+          </button>
+        )}
+      </div>
+
+      {/* KPI Tiles */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="pcpc-card pcpc-kpi bg-card">
+          <div className="pcpc-eyebrow">Total Registered</div>
+          <div className="pcpc-kpi-value text-foreground">{totalCount}</div>
+          <div className="text-2xs text-muted-foreground mt-1">Contractual directives</div>
+        </div>
+        <div className="pcpc-card pcpc-kpi bg-card">
+          <div className="pcpc-eyebrow">Action Required</div>
+          <div className="pcpc-kpi-value text-warning">{actionNeededCount}</div>
+          <div className="text-2xs text-muted-foreground mt-1">Issued or in-progress</div>
+        </div>
+        <div className="pcpc-card pcpc-kpi bg-card">
+          <div className="pcpc-eyebrow">Under Verification</div>
+          <div className="pcpc-kpi-value text-info">{underVerificationCount}</div>
+          <div className="text-2xs text-muted-foreground mt-1">Proof submitted by contractor</div>
+        </div>
+        <div className="pcpc-card pcpc-kpi bg-card">
+          <div className="pcpc-eyebrow">Overdue Non-Compliance</div>
+          <div className={`pcpc-kpi-value ${overdueCount > 0 ? 'text-danger' : 'text-success'}`}>
+            {overdueCount}
+          </div>
+          <div className="text-2xs text-muted-foreground mt-1">
+            {overdueCount > 0 ? 'Exceeded due date' : 'All within deadline'}
+          </div>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="pcpc-card p-3 sm:p-4 bg-card flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Status segmented filters */}
+        <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+          {[
+            { id: 'all', label: 'All Instructions' },
+            { id: 'action_needed', label: `Action Needed (${actionNeededCount})` },
+            { id: 'submitted_for_verification', label: `Verification (${underVerificationCount})` },
+            { id: 'completed', label: `Completed (${completedCount})` },
+            { id: 'draft', label: 'Drafts' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
+                statusFilter === tab.id
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Priority dropdown & search */}
+        <div className="flex items-center gap-2">
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="pcpc-input text-xs w-auto py-1 px-2.5 h-9"
+          >
+            <option value="all">All Priorities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+
+          <div className="relative min-w-[170px] sm:w-56">
+            <input
+              type="text"
+              placeholder="Search instructions..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pcpc-input text-xs pl-8 h-9"
+            />
+            <div className="absolute left-2.5 top-2.5 text-muted-foreground pointer-events-none">
+              <Icon name="filter" className="size-4" />
+            </div>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              >
+                <Icon name="close" className="size-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Instructions Register List */}
+      {visibleInstructions.length === 0 ? (
+        <EmptyState
+          title="No site instructions found"
+          action={
+            canCreate ? (
+              <button
+                type="button"
+                onClick={() => handleOpenCreateModal()}
+                className="pcpc-btn pcpc-btn-primary"
+              >
+                <Icon name="clipboard" className="size-4" />
+                Issue First Instruction
+              </button>
+            ) : undefined
+          }
+        >
+          {searchQuery || statusFilter !== 'all' || priorityFilter !== 'all'
+            ? 'No instructions match your search or filter criteria.'
+            : 'No instructions have been recorded on this project yet.'}
+        </EmptyState>
+      ) : (
+        <ResponsiveList
+          rows={visibleInstructions}
+          columns={columns}
+          rowKey={(i) => i.id}
+          label="Site Instructions Register"
+          onSelect={(i) => setSelectedIns(i)}
+          renderCard={(i) => {
+            const overdue = isInstructionOverdue(i.dueDate, i.status);
+            return (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="pcpc-code font-bold">{i.reference}</span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone={INSTRUCTION_PRIORITY_TONE[i.priority]}>
+                      {INSTRUCTION_PRIORITY_LABEL[i.priority]}
+                    </Badge>
+                    <Badge tone={INSTRUCTION_STATUS_TONE[i.status]}>
+                      {INSTRUCTION_STATUS_LABEL[i.status]}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <p className="font-bold text-foreground text-sm line-clamp-1">{i.title}</p>
+                  {overdue && (
+                    <span className="text-2xs font-bold text-danger bg-danger-soft px-1.5 py-0.2 rounded shrink-0">
+                      OVERDUE
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-muted-foreground line-clamp-2">{i.body}</p>
+
+                <div className="flex items-center justify-between text-2xs text-muted-foreground pt-1.5 border-t border-border/60">
+                  <span className="num">
+                    Due: {i.dueDate ? formatDate(i.dueDate) : 'No due date'}
+                  </span>
+                  <span className="font-medium text-foreground">
+                    {i.responses?.length ? `${i.responses.length} responses` : ''}
+                  </span>
+                </div>
+              </div>
+            );
+          }}
+        />
+      )}
+
+      {/* ------------------------------------------------------------------ */}
+      {/* INSTRUCTION DETAIL & LIFECYCLE MODAL                                */}
+      {/* ------------------------------------------------------------------ */}
+      {selectedIns && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="pcpc-card w-full max-w-2xl max-h-[92vh] flex flex-col bg-card shadow-lg overflow-hidden border border-border">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
+              <div className="flex items-center gap-2">
+                <span className="pcpc-code font-bold">{selectedIns.reference}</span>
+                <Badge tone={INSTRUCTION_PRIORITY_TONE[selectedIns.priority]}>
+                  {INSTRUCTION_PRIORITY_LABEL[selectedIns.priority]}
+                </Badge>
+                <Badge tone={INSTRUCTION_STATUS_TONE[selectedIns.status]}>
+                  {INSTRUCTION_STATUS_LABEL[selectedIns.status]}
+                </Badge>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedIns(null)}
+                className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+              >
+                <Icon name="close" className="size-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+              {/* Directive Statement */}
+              <div>
+                <div className="pcpc-eyebrow">Contractual Directive</div>
+                <h3 className="text-base sm:text-lg font-bold text-foreground mt-1">
+                  {selectedIns.title}
+                </h3>
+                <div className="p-3.5 bg-secondary/40 rounded-md border border-border text-xs sm:text-sm text-foreground mt-2 leading-relaxed">
+                  {selectedIns.body}
+                </div>
+              </div>
+
+              {/* Originating References & Metadata */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-secondary/50 rounded-md border border-border text-xs">
+                <div>
+                  <span className="text-muted-foreground block text-2xs uppercase font-bold">
+                    Assigned Contractor
+                  </span>
+                  <span className="font-semibold text-foreground">
+                    {selectedIns.assignedOrganisation?.name || 'Apex Construction'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block text-2xs uppercase font-bold">
+                    Compliance Due Date
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`font-semibold num ${
+                        isInstructionOverdue(selectedIns.dueDate, selectedIns.status)
+                          ? 'text-danger font-bold'
+                          : 'text-foreground'
+                      }`}
+                    >
+                      {selectedIns.dueDate ? formatDate(selectedIns.dueDate) : 'Immediate'}
+                    </span>
+                    {isInstructionOverdue(selectedIns.dueDate, selectedIns.status) && (
+                      <span className="text-2xs text-danger uppercase font-extrabold bg-danger-soft px-1.5 py-0.2 rounded">
+                        Past Deadline
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block text-2xs uppercase font-bold">
+                    Issued By (Consultant)
+                  </span>
+                  <span className="font-semibold text-foreground">
+                    {selectedIns.issuedBy?.fullName || selectedIns.createdBy.fullName}
+                  </span>
+                  <span className="text-2xs text-muted-foreground block">
+                    {selectedIns.issuedAt ? formatDateTime(selectedIns.issuedAt) : 'Draft'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block text-2xs uppercase font-bold">
+                    Inspection Origin Link
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                    {selectedIns.siteVisitReference && (
+                      <span className="pcpc-code text-primary font-bold">
+                        {selectedIns.siteVisitReference}
+                      </span>
+                    )}
+                    {selectedIns.observationReference && (
+                      <span className="pcpc-code text-primary font-bold">
+                        {selectedIns.observationReference}
+                      </span>
+                    )}
+                    {!selectedIns.siteVisitReference && !selectedIns.observationReference && (
+                      <span className="text-muted-foreground italic">Direct Consultant Instruction</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* -------------------------------------------------------- */}
+              {/* AUDITED WORKFLOW STATE MACHINE ACTIONS                   */}
+              {/* -------------------------------------------------------- */}
+              <div className="p-4 rounded-md border border-border bg-sunken/40 space-y-3">
+                <div className="pcpc-eyebrow flex items-center justify-between">
+                  <span>Lifecycle State Actions</span>
+                  <span className="text-foreground font-mono">Current: {selectedIns.status.toUpperCase()}</span>
+                </div>
+
+                {/* DRAFT -> ISSUED (Consultant) */}
+                {selectedIns.status === 'draft' && canIssue && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleExecuteTransition('issued', 'Formally issued to contractor')}
+                      className="pcpc-btn pcpc-btn-primary text-xs"
+                    >
+                      <Icon name="check" className="size-4" />
+                      Issue Instruction to Contractor
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExecuteTransition('withdrawn', 'Draft cancelled')}
+                      className="pcpc-btn pcpc-btn-secondary text-xs text-danger"
+                    >
+                      Withdraw Draft
+                    </button>
+                  </div>
+                )}
+
+                {/* ISSUED -> ACKNOWLEDGED (Contractor) */}
+                {selectedIns.status === 'issued' && canAcknowledge && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleExecuteTransition(
+                          'acknowledged',
+                          'Contractor acknowledges receipt & compliance timeline'
+                        )
+                      }
+                      className="pcpc-btn pcpc-btn-primary text-xs"
+                    >
+                      <Icon name="check" className="size-4" />
+                      Acknowledge Instruction Receipt
+                    </button>
+                  </div>
+                )}
+
+                {/* ACKNOWLEDGED -> IN PROGRESS (Contractor) */}
+                {selectedIns.status === 'acknowledged' && canRespond && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleExecuteTransition('in_progress', 'Site remediation crew commenced work')
+                      }
+                      className="pcpc-btn pcpc-btn-primary text-xs"
+                    >
+                      Mark Remediation In-Progress
+                    </button>
+                  </div>
+                )}
+
+                {/* IN PROGRESS -> SUBMITTED FOR VERIFICATION (Contractor) */}
+                {selectedIns.status === 'in_progress' && canRespond && (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={transitionComment}
+                      onChange={(e) => setTransitionComment(e.target.value)}
+                      placeholder="Summary of completed rectification proof (e.g. spacer ties verified)..."
+                      className="pcpc-input text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!transitionComment) {
+                          toast.error('Please enter a summary of the rectification completed.');
+                          return;
+                        }
+                        handleExecuteTransition('submitted_for_verification', transitionComment);
+                      }}
+                      className="pcpc-btn pcpc-btn-primary text-xs"
+                    >
+                      <Icon name="camera" className="size-4" />
+                      Submit Rectification for Verification
+                    </button>
+                  </div>
+                )}
+
+                {/* SUBMITTED FOR VERIFICATION -> COMPLETED / REJECTED (Consultant) */}
+                {selectedIns.status === 'submitted_for_verification' && canVerify && (
+                  <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
+                    <div className="flex items-center gap-2 text-info font-bold text-xs">
+                      <Icon name="alert" className="size-4" />
+                      Engineering Verification Required
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      Only a verified consultant inspection on site can formally complete and close
+                      this instruction.
+                    </p>
+                    <input
+                      type="text"
+                      value={transitionComment}
+                      onChange={(e) => setTransitionComment(e.target.value)}
+                      placeholder="Verification notes from physical site check..."
+                      className="pcpc-input text-xs"
+                    />
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleExecuteTransition('completed', transitionComment || 'Verified satisfactory on site')
+                        }
+                        className="pcpc-btn pcpc-btn-primary text-xs"
+                      >
+                        <Icon name="check" className="size-4" />
+                        Verify & Complete Closure
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!transitionComment) {
+                            toast.error('Please state why verification failed and what remains to be fixed.');
+                            return;
+                          }
+                          handleExecuteTransition('in_progress', `Verification rejected: ${transitionComment}`);
+                        }}
+                        className="pcpc-btn pcpc-btn-danger text-xs"
+                      >
+                        Reject & Send Back to In-Progress
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* COMPLETED -> REOPENED (Consultant) */}
+                {selectedIns.status === 'completed' && canVerify && (
+                  <div className="space-y-2 text-xs">
+                    <span className="text-success font-semibold flex items-center gap-1.5">
+                      <Icon name="check" className="size-4" /> Verified & Closed
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={reopenReason}
+                        onChange={(e) => setReopenReason(e.target.value)}
+                        placeholder="Reason for reopening (required)"
+                        className="pcpc-input min-w-0 flex-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={!reopenReason.trim()}
+                        onClick={async () => {
+                          await handleExecuteTransition('reopened', reopenReason.trim());
+                          setReopenReason('');
+                        }}
+                        className="pcpc-btn pcpc-btn-secondary text-xs text-danger disabled:opacity-50"
+                      >
+                        Reopen Instruction
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {selectedIns.history && selectedIns.history.length > 0 && (
+                <div>
+                  <div className="pcpc-eyebrow mb-2">History</div>
+                  <ol className="space-y-2">
+                    {selectedIns.history.map((entry) => (
+                      <li key={entry.id} className="space-y-1 rounded-md border border-border bg-sunken/40 p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-foreground">
+                            {entry.newStatus ? INSTRUCTION_STATUS_LABEL[entry.newStatus as InstructionStatus] ?? entry.newStatus : entry.action}
+                          </span>
+                          <span className="num text-2xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                        </div>
+                        <div className="text-2xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
+                        {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {/* -------------------------------------------------------- */}
+              {/* THREADED RESPONSES & CLARIFICATIONS                       */}
+              {/* -------------------------------------------------------- */}
+              <div>
+                <div className="pcpc-eyebrow mb-2">
+                  Conversation & Clarifications ({selectedIns.responses?.length || 0})
+                </div>
+
+                <div className="space-y-2 mb-3">
+                  {selectedIns.responses && selectedIns.responses.length > 0 ? (
+                    selectedIns.responses.map((resp) => (
+                      <div
+                        key={resp.id}
+                        className={`p-3 rounded-md border text-xs space-y-1 ${
+                          resp.kind === 'clarification_request'
+                            ? 'bg-warning-soft/30 border-warning/40'
+                            : resp.kind === 'clarification_reply'
+                            ? 'bg-info-soft/30 border-info/40'
+                            : 'bg-card border-border'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">
+                            <span>{resp.author.fullName}</span>
+                            <span className="text-2xs font-normal text-muted-foreground">
+                              ({roleLabel(resp.author.role)})
+                            </span>
+                          </div>
+                          <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            {RESPONSE_KIND_LABEL[resp.kind]} · {formatDate(resp.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-foreground whitespace-pre-wrap">{resp.body}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic py-1">
+                      No responses or clarification queries recorded yet.
+                    </p>
+                  )}
+                </div>
+
+                {/* Add Response / Clarification Form */}
+                {canRespond && selectedIns.status !== 'completed' && selectedIns.status !== 'withdrawn' && (
+                  <form onSubmit={handlePostResponse} className="p-3 bg-sunken/40 rounded-md border border-border space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-2xs font-bold uppercase text-muted-foreground">
+                        Post Thread Update / Query
+                      </span>
+                      <select
+                        value={replyKind}
+                        onChange={(e) => setReplyKind(e.target.value as ResponseKind)}
+                        className="pcpc-input text-2xs w-auto py-0.5 px-2 h-7"
+                      >
+                        <option value="response">Progress Update</option>
+                        <option value="clarification_request">Clarification Request</option>
+                        {userPortal === 'internal' && (
+                          <option value="clarification_reply">Consultant Clarification</option>
+                        )}
+                      </select>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={replyBody}
+                      onChange={(e) => setReplyBody(e.target.value)}
+                      placeholder="Type progress update, photo notes, or engineering query..."
+                      className="pcpc-input text-xs py-1.5 h-auto"
+                      required
+                    />
+                    <div className="flex justify-end">
+                      <button type="submit" className="pcpc-btn pcpc-btn-primary text-xs">
+                        Post Response
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-between">
+              <span className="text-2xs text-muted-foreground font-mono">
+                Version {selectedIns.version}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedIns(null)}
+                className="pcpc-btn pcpc-btn-secondary text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------------ */}
+      {/* ISSUE SITE INSTRUCTION MODAL                                       */}
+      {/* ------------------------------------------------------------------ */}
+      {isCreateModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="pcpc-card w-full max-w-xl max-h-[92vh] flex flex-col bg-card shadow-lg overflow-hidden border border-border">
+            <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
+              <div className="flex items-center gap-2">
+                <Icon name="clipboard" className="size-5 text-primary" />
+                <h3 className="font-bold text-foreground">Issue Site Instruction</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(false)}
+                className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+              >
+                <Icon name="close" className="size-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4">
+              <div>
+                <label className="pcpc-eyebrow block mb-1">Instruction Title *</label>
+                <input
+                  type="text"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. Mandatory Rebar Cover Spacer Insertion at 4th Floor Slab"
+                  className="pcpc-input text-xs"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="pcpc-eyebrow block mb-1">Detailed Technical Directive *</label>
+                <textarea
+                  rows={4}
+                  value={newBody}
+                  onChange={(e) => setNewBody(e.target.value)}
+                  placeholder="Specify exact contractual instructions, drawings, required rectification standards, and conditions to be met..."
+                  className="pcpc-input text-xs py-2 h-auto"
+                  required
+                />
+                <p className="text-2xs text-muted-foreground mt-1 italic">
+                  Once issued to the contractor, this text can no longer be edited.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="pcpc-eyebrow block mb-1">Contractual Priority</label>
+                  <select
+                    value={newPriority}
+                    onChange={(e) => setNewPriority(e.target.value as InstructionPriority)}
+                    className="pcpc-input text-xs"
+                  >
+                    <option value="critical">Critical (Immediate Stop / High Safety Risk)</option>
+                    <option value="high">High (Pre-requisite for Next Concrete Pour)</option>
+                    <option value="medium">Medium (Standard Rectification)</option>
+                    <option value="low">Low (Non-urgent Punchlist)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="pcpc-eyebrow block mb-1">Compliance Due Date</label>
+                  <input
+                    type="date"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                    className="pcpc-input text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="pcpc-eyebrow block mb-1">Engineering Discipline</label>
+                <select
+                  value={newDisciplineId}
+                  onChange={(e) => setNewDisciplineId(e.target.value)}
+                  className="pcpc-input text-xs"
+                >
+                  <option value="">Not specified</option>
+                  {disciplines.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.code} — {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="pcpc-eyebrow block mb-1">Assigned Contractor</label>
+                <select
+                  value={newAssignedOrgId}
+                  onChange={(e) => setNewAssignedOrgId(e.target.value)}
+                  className="pcpc-input text-xs"
+                >
+                  <option value="">Not assigned yet</option>
+                  {contractorOrganisations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.organisationName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Link to Site Visit & Observation */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="pcpc-eyebrow block mb-1">Link to Site Visit</label>
+                  <select
+                    value={newSiteVisitId}
+                    onChange={(e) => setNewSiteVisitId(e.target.value)}
+                    className="pcpc-input text-xs"
+                  >
+                    <option value="">None (Independent Instruction)</option>
+                    {siteVisits.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.reference} — {v.purpose.slice(0, 30)}...
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="pcpc-eyebrow block mb-1">Link to Observation</label>
+                  <select
+                    value={newObservationId}
+                    onChange={(e) => setNewObservationId(e.target.value)}
+                    className="pcpc-input text-xs"
+                  >
+                    <option value="">None (General Directive)</option>
+                    {observations.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.reference} — {o.description.slice(0, 30)}...
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <label className="flex items-center gap-2 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={newIssueImmediately}
+                    onChange={(e) => setNewIssueImmediately(e.target.checked)}
+                    className="rounded border-input text-primary focus:ring-primary size-4"
+                  />
+                  <span className="font-semibold text-foreground">
+                    Issue immediately to contractor (skip draft status)
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(false)}
+                  className="pcpc-btn pcpc-btn-secondary text-xs"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="pcpc-btn pcpc-btn-primary text-xs">
+                  {newIssueImmediately ? 'Issue Instruction' : 'Save as Draft'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

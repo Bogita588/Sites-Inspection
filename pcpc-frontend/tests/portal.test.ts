@@ -54,7 +54,7 @@ describe('canDo', () => {
 describe('sectionsFor', () => {
   it('shows every section to a member who can see everything', () => {
     const keys = sectionsFor(session([member({})]), 'A').map((section) => section.key);
-    expect(keys).toEqual(['overview', 'site-visits', 'instructions', 'defects', 'observations', 'documents', 'meetings', 'team']);
+    expect(keys).toEqual(['overview', 'site-visits', 'observations', 'instructions', 'defects', 'documents', 'meetings', 'team']);
   });
 
   it('hides sections the person has no permission for', () => {
@@ -62,8 +62,8 @@ describe('sectionsFor', () => {
     expect(keys).toEqual(['overview', 'defects', 'team']);
   });
 
-  it('keeps the first four tab-bar sections in a fixed, useful order', () => {
+  it('puts the four daily-work screens on the phone tab bar, in the order work happens', () => {
     const tabs = sectionsFor(session([member({})]), 'A').filter((section) => section.tab).map((section) => section.key);
-    expect(tabs).toEqual(['overview', 'site-visits', 'instructions', 'defects']);
+    expect(tabs).toEqual(['site-visits', 'observations', 'instructions', 'defects']);
   });
 });

@@ -55,7 +55,13 @@ export async function requestVisit(actor: AuthContext, projectId: string, input:
 
 export async function listVisits(projectId: string, query: ListQuery) {
   const rows = await repo.listSiteVisits(projectId, { status: query.status }, { limit: query.limit, offset: query.offset });
-  return rows.map(publicRecord);
+  const attendees = await repo.listAttendeesForVisits(rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...publicRecord(row),
+    attendees: attendees
+      .filter((attendee) => attendee.siteVisitId === row.id)
+      .map(({ userId, attendance }) => ({ userId, attendance })),
+  }));
 }
 
 export async function getVisit(projectId: string, id: string) {

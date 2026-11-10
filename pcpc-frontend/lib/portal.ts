@@ -12,7 +12,8 @@ import type { Membership, Session } from '@/types/api';
 export type Portal = 'internal' | 'contractor' | 'client';
 export type IconName =
   | 'home' | 'folder' | 'pin' | 'clipboard' | 'alert' | 'chart' | 'file' | 'list' | 'calendar'
-  | 'settings' | 'check' | 'logout' | 'users' | 'eye' | 'more' | 'back' | 'close';
+  | 'settings' | 'check' | 'logout' | 'users' | 'eye' | 'more' | 'back' | 'close'
+  | 'briefcase' | 'camera' | 'clock' | 'filter' | 'plus' | 'map-pin' | 'user-check' | 'user-x';
 
 export function membershipsFor(session: Session | null, projectId: string | undefined): Membership[] {
   if (!session || !projectId) return [];
@@ -56,11 +57,11 @@ export interface SectionDef {
 
 /** Order matters: it is the order of the menu and of the phone bottom bar. */
 export const PROJECT_SECTIONS: SectionDef[] = [
-  { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, tab: true, summary: 'Project details and your role.' },
-  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: false, tab: true, summary: 'Request, approve and record visits.' },
-  { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: false, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
-  { key: 'defects', label: 'Defects', icon: 'alert', path: '/defects', permission: 'defect:view', ready: false, tab: true, summary: 'Track defects through to verified closure.' },
-  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: false, summary: 'Findings recorded on site.' },
+  { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, summary: 'Project details and your role.' },
+  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: true, tab: true, summary: 'Request, approve and record visits.' },
+  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, tab: true, summary: 'Findings recorded on site.' },
+  { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: true, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
+  { key: 'defects', label: 'Defects', icon: 'alert', path: '/defects', permission: 'defect:view', ready: true, tab: true, summary: 'Track defects through to verified closure.' },
   { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: false, summary: 'Drawings and specifications, with revisions.' },
   { key: 'meetings', label: 'Meetings', icon: 'calendar', path: '/meetings', permission: 'meeting:view', ready: false, summary: 'Minutes, decisions and actions.' },
   { key: 'team', label: 'Team', icon: 'users', path: '/team', permission: 'project:view', ready: true, summary: 'People and organisations on this project.' },

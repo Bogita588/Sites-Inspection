@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { BrandMark } from '@/components/ui/Brand';
 import { Spinner } from '@/components/ui/Spinner';
 import { api, isApiError } from '@/lib/api';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const COPY = {
   invite: {
@@ -42,6 +43,7 @@ export default function SetPasswordForm({ mode }: { mode: 'invite' | 'reset' }) 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const hydrated = useHydrated();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,6 +79,7 @@ export default function SetPasswordForm({ mode }: { mode: 'invite' | 'reset' }) 
             <h1 className="text-2xl">{copy.title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{copy.lead}</p>
             <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
+              <fieldset disabled={!hydrated} aria-busy={!hydrated} className="contents space-y-5">
               {error && <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">{error}</p>}
               <div>
                 <label htmlFor="new-password" className="mb-1.5 block text-sm font-semibold">New password</label>
@@ -90,6 +93,7 @@ export default function SetPasswordForm({ mode }: { mode: 'invite' | 'reset' }) 
               <button type="submit" disabled={submitting} className="pcpc-btn pcpc-btn-primary w-full">
                 {submitting ? (<><Spinner className="size-4" />Saving…</>) : copy.button}
               </button>
+              </fieldset>
             </form>
           </>
         )}
