@@ -81,33 +81,29 @@ In your repository, add `deploy/.env` to `.gitignore` so secrets are never commi
 
 ```bash
 server$ cd deploy
-server$ cp .env.example .env && chmod 600 .env
-server$ openssl rand -hex 24          # use for POSTGRES_PASSWORD (also put it inside DATABASE_URL)
-server$ openssl rand -base64 48       # use for JWT_ACCESS_SECRET
-server$ nano .env                     # fill in every CHANGE_ME and the domain, app address and storage lines
+server$ ./init-env.sh        # creates .env with every password and secret generated for you (they are not shown)
+server$ nano .env            # fill in the two S3 keys; check S3_ENDPOINT and S3_REGION against your bucket
 ```
 
-The API refuses to start in production with the development secret, or with a missing or malformed setting, and prints
-exactly which one.
+The database has three logins, as your `drizzle/sql/production-hardening.sql` requires: an administrator (set-up and
+backups only), `pcpc_migrator` (creates tables) and `pcpc_app` (what the API runs as; it owns nothing, so it cannot drop
+tables or the audit protection). `init-env.sh` makes all three passwords. The API refuses to start in production with a
+missing or malformed setting, and prints exactly which one.
 
 ## Part 5 · First start
 
 ```bash
-server$ docker compose build api
+server$ docker compose build api            # compiles the code into the image; a few minutes the first time
 server$ docker compose up -d db
-server$ docker compose run --rm api pnpm db:migrate     # creates the tables
-server$ docker compose run --rm api pnpm db:seed        # roles, permissions and disciplines (safe to repeat)
+server$ ./db-init.sh before                 # once: creates the two logins and locks the database down
+server$ ./migrate.sh                        # creates the tables, as the migrator login
+server$ ./db-init.sh after                  # grants permissions, then checks them: every line must say "ok"
+server$ docker compose run --rm api pnpm db:seed          # roles, permissions and disciplines (safe to repeat)
 ```
 
-**Database hardening.** Your repository has `drizzle/sql/production-hardening.sql` (not applied automatically). Read its
-header first, because it explains which database user it applies to. Then:
+If `db:seed` says "permission denied", stop and tell me. Do not work around it by giving the API login more rights.
 
-```bash
-server$ set -a; . ./.env; set +a
-server$ docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" < ../drizzle/sql/production-hardening.sql
-```
-
-Create the first administrator (this is a real account; choose a strong password):
+Create the first administrator (a real account; choose a strong password):
 
 ```bash
 server$ docker compose run --rm api pnpm user:create --email you@pleng.co.ke --name "Your Name" --org "PLENG" --org-type pleng --password 'a-long-password' --system-role ict_admin
@@ -178,7 +174,7 @@ Files in the bucket are not backed up by these scripts. They are only as safe as
 server$ cd ~/YOUR-REPO/pcpc-backend && git pull
 server$ cd deploy && ./backup.sh                                  # always back up before a migration
 server$ docker compose build api
-server$ docker compose run --rm api pnpm db:migrate
+server$ ./migrate.sh && ./db-init.sh after                        # migrate, then re-check the permissions
 server$ docker compose up -d
 ```
 
@@ -192,6 +188,7 @@ server$ docker compose up -d
 | Sign-in works on the server but not through Vercel | `BACKEND_URL` is wrong, or the app was not redeployed after you set it. Check `COOKIE_SECURE=true` |
 | Signed out repeatedly, or "Too many requests" | The API sees all visitors as one address (the proxy chain). Tell me; this needs a code setting |
 | Photo or document upload says "failed" | Bucket CORS. Run `scripts/storage-selftest.mjs` |
+| `permission denied for table ...` in the API log | A new table has not been granted to the API login. Run `./db-init.sh after` |
 | Disk filling up | `docker system df`; old local backups (`~/pcpc-backups`); image layers: `docker image prune` |
 
 ## Before the showcase
@@ -208,9 +205,9 @@ server$ docker compose up -d
 
 **Tested** in a sandbox with real local services: the storage scripts (including that they catch a missing CORS rule and
 a public bucket), upload and download links without checksum parameters, the backup script (a normal run, a failing
-dump, a cut-short dump, off-server upload, retention and a real restore with identical row counts).
+dump, a cut-short dump, off-server upload, retention and a real restore with identical row counts), the settings generator, and the database hardening: the two logins are created, the API login can read and write but cannot delete audit entries or records, cannot drop tables and cannot create tables, and a deliberately weakened permission is caught.
 
 **Not tested, because it needs the real machines:** building the Docker image, Caddy and the live certificate,
 Contabo Object Storage's own behaviour (whether it accepts the CORS call and these signed links; the self-test in
 Part 6 answers this), how many network hops sit between a visitor and the API (affects per-visitor rate limiting),
-and the health-check path (`/api/v1/health` is assumed).
+and the health-check path (`/api/v1/health` is assumed), and the Docker build itself (`pnpm build` is assumed to work inside the image).
