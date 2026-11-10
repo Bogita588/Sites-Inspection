@@ -10,10 +10,11 @@ import { ApiError } from '@/lib/api';
 const replace = vi.fn();
 let nextParam: string | null = null;
 const login = vi.fn();
+let passwordChangedParam: string | null = null;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace }),
-  useSearchParams: () => ({ get: (key: string) => (key === 'next' ? nextParam : null) }),
+  useSearchParams: () => ({ get: (key: string) => (key === 'next' ? nextParam : key === 'passwordChanged' ? passwordChangedParam : null) }),
 }));
 vi.mock('@/lib/session', () => ({
   useSession: () => ({ session: null, isLoading: false, login, logout: vi.fn() }),
@@ -106,5 +107,17 @@ describe('passwordProblem', () => {
     expect(passwordProblem('short', 'short')).toMatch(/at least 12/);
     expect(passwordProblem('a-long-enough-password', 'different-password-here')).toMatch(/do not match/);
     expect(passwordProblem('a-long-enough-password', 'a-long-enough-password')).toBeNull();
+  });
+});
+
+describe('LoginForm after a password change', () => {
+  it('tells the person their password was changed, so being signed out is not a surprise', async () => {
+    passwordChangedParam = '1';
+    try {
+      render(<LoginForm />);
+      expect(await screen.findByRole('status')).toHaveTextContent(/password was changed/i);
+    } finally {
+      passwordChangedParam = null;
+    }
   });
 });

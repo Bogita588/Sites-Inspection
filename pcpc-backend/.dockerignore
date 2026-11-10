@@ -1,0 +1,11 @@
+node_modules
+.git
+.env
+.env.*
+deploy/.env
+.local-s3
+coverage
+dist
+*.log
+docs
+tests

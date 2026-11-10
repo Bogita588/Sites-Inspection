@@ -99,6 +99,10 @@ function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => 
             <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
             <p className="pcpc-eyebrow mt-2">{roleText}</p>
           </div>
+          <Link href="/account" role="menuitem" onClick={() => setOpen(false)} className="pcpc-nav-item mt-1 w-full text-foreground hover:bg-accent">
+            <Icon name="settings" />
+            My account
+          </Link>
           <button type="button" role="menuitem" onClick={onSignOut} className="pcpc-nav-item mt-1 w-full text-foreground hover:bg-accent">
             <Icon name="logout" />
             Sign out
@@ -110,7 +114,7 @@ function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => 
 }
 
 /** Slides up from the bottom on phones. Holds the sections that do not fit in the tab bar. */
-function MoreSheet({ items, pathname, onClose, onSignOut }: { items: NavItem[]; pathname: string; onClose: () => void; onSignOut: () => void }) {
+function MoreSheet({ items, pathname, onClose, onSignOut, showAdmin }: { items: NavItem[]; pathname: string; onClose: () => void; onSignOut: () => void; showAdmin: boolean }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -152,6 +156,20 @@ function MoreSheet({ items, pathname, onClose, onSignOut }: { items: NavItem[]; 
               All projects
             </Link>
           </li>
+          {showAdmin && (
+            <li>
+              <Link href="/administration" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
+                <Icon name="settings" />
+                Administration
+              </Link>
+            </li>
+          )}
+          <li>
+            <Link href="/account" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
+              <Icon name="users" />
+              My account
+            </Link>
+          </li>
           <li>
             <button type="button" onClick={onSignOut} className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
               <Icon name="logout" />
@@ -187,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }))
     : [
         { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, exact: false },
-        ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: false, tab: false, exact: false }] : []),
+        ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: false, exact: false }] : []),
       ];
 
   const tabItems = items.filter((item) => item.tab).slice(0, 4);
@@ -308,7 +326,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
 
-      {moreOpen && <MoreSheet items={moreItems} pathname={pathname} onClose={() => setMoreOpen(false)} onSignOut={signOut} />}
+      {moreOpen && <MoreSheet items={moreItems} pathname={pathname} onClose={() => setMoreOpen(false)} onSignOut={signOut} showAdmin={isAdmin(session)} />}
     </div>
   );
 }

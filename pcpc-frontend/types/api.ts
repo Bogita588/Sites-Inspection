@@ -251,3 +251,94 @@ export interface DownloadTicket {
   mimeType: string;
   expiresInSeconds: number;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Administration: organisations, users, one-time links                        */
+/* -------------------------------------------------------------------------- */
+
+export type OrganisationType = 'pleng' | 'client' | 'contractor' | 'other';
+export type UserStatus = 'invited' | 'active' | 'disabled';
+
+export interface ApiOrganisation {
+  id: string;
+  name: string;
+  type: OrganisationType;
+  registrationNumber: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export interface ApiUser {
+  id: string;
+  organisationId: string;
+  organisationName: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  status: UserStatus;
+  hasPassword: boolean;
+  lastLoginAt: string | null;
+  lockedUntil: string | null;
+  createdAt: string;
+}
+
+/** A link token the backend returns exactly once (an invitation or a password reset). */
+export interface OneTimeLink {
+  token: string;
+  expiresAt: string;
+}
+
+export interface InviteResult {
+  user: ApiUser;
+  invite: OneTimeLink;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Documents                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type DocumentCategory =
+  | 'architectural_drawing' | 'structural_drawing' | 'services_drawing' | 'specification' | 'boq'
+  | 'contract' | 'tender_document' | 'test_certificate' | 'laboratory_report' | 'contractor_submission'
+  | 'cow_report' | 'meeting_minutes' | 'variation_document' | 'valuation_document' | 'completion_document' | 'other';
+export type RevisionStatus = 'for_review' | 'approved' | 'superseded' | 'rejected';
+
+export interface ApiDocumentRevision {
+  id: string;
+  documentId: string;
+  projectId: string;
+  revisionNumber: number;
+  revisionLabel: string | null;
+  status: RevisionStatus;
+  isCurrent: boolean;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionComment: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export interface ApiDocument {
+  id: string;
+  projectId: string;
+  reference: string;
+  category: DocumentCategory;
+  title: string;
+  disciplineId: string | null;
+  visibility: Visibility;
+  lastRevisionNumber: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  /** The approved, in-force revision. Null until one is approved. */
+  currentRevision: ApiDocumentRevision | null;
+  /** All revisions, newest first. Only on the single-document response and on create. */
+  revisions?: ApiDocumentRevision[];
+}

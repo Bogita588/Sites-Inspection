@@ -28,6 +28,12 @@ export function createS3Storage(config: S3Config): StorageService {
     ...(config.accessKeyId && config.secretAccessKey
       ? { credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey } }
       : {}),
+    // Upload links are signed on the server and used later by a browser, which sends no checksum.
+    // By default the SDK adds one to the link (computed for an EMPTY body) and asks for checksum
+    // validation on downloads. Some S3-compatible providers reject that, so only use checksums
+    // when a request actually requires one.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
   });
 
   return {

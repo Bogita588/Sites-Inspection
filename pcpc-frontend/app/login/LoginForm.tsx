@@ -30,6 +30,7 @@ export default function LoginForm() {
   const router = useRouter();
   const search = useSearchParams();
   const next = safeNext(search.get('next'));
+  const passwordChanged = search.get('passwordChanged') === '1';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,6 +112,11 @@ export default function LoginForm() {
           <p className="mt-1 text-sm text-muted-foreground">Use the email address your administrator registered for you.</p>
 
           <form onSubmit={onSubmit} noValidate className="mt-8">
+            {passwordChanged && !error && (
+              <p role="status" className="mb-5 rounded-md border border-success/30 bg-success-soft px-3 py-2.5 text-sm font-medium text-success">
+                Your password was changed. Sign in with your new password.
+              </p>
+            )}
             {error && (
               <p id={errorId} role="alert" className="mb-5 rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
                 {error}
