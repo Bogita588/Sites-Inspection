@@ -1,5 +1,10 @@
 # Run from this folder:  docker compose up -d
-# Settings come from deploy/.env (copy .env.example and fill it in).
+# Settings come from deploy/.env (created by ./init-env.sh).
+#
+# THIS SERVER IS SHARED. PLENG's other applications already run on it behind Traefik, which owns ports 80 and 443
+# and the HTTPS certificates. PCPC therefore brings no proxy of its own: the API joins Traefik's "intranet" network
+# and is routed by the labels below, the same way the other PLENG apps are. Nothing here touches Traefik or any
+# other container, and nothing here publishes a port on the server.
 name: pcpc
 
 x-logging: &logging
@@ -23,6 +28,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    mem_limit: 1g        # a shared server: PCPC must not be able to starve the other apps
+    labels:
+      - traefik.enable=false
     logging: *logging
     # No "ports": the database is reachable only by the API, never from the internet.
 
@@ -36,7 +44,18 @@ services:
       db:
         condition: service_healthy
     expose:
-      - "5000"          # reachable by the proxy below only, not published to the internet
+      - "5000"          # reachable by Traefik only, not published to the internet
+    networks:
+      - default         # to reach the database
+      - intranet        # Traefik's network, so it can reach the API
+    mem_limit: 1g
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=intranet
+      - traefik.http.routers.pcpcapi.entrypoints=websecure
+      - "traefik.http.routers.pcpcapi.rule=Host(`${API_DOMAIN}`)"
+      - traefik.http.routers.pcpcapi.tls.certresolver=letsencrypt
+      - traefik.http.services.pcpcapi.loadbalancer.server.port=5000
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -45,24 +64,9 @@ services:
       start_period: 60s
     logging: *logging
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    depends_on:
-      - api
-    ports:
-      - "80:80"         # needed to obtain the HTTPS certificate
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      API_DOMAIN: ${API_DOMAIN}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data        # holds the certificate: do not delete
-      - caddy_config:/config
-    logging: *logging
-
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:
+
+networks:
+  intranet:
+    external: true   # created and owned by the existing Traefik set-up; PCPC only joins it

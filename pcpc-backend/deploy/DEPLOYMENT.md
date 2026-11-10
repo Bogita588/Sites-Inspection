@@ -3,12 +3,26 @@
 **Contabo VPS** (API + database) · **Contabo Object Storage** (files) · **Vercel** (the web app, already deployed)
 
 ```
-Browser ──https──► Vercel (web app) ──/api/v1/*──► https://pcpc-api.pleng.net  (Caddy, HTTPS)
+Browser ──https──► Vercel (web app) ──/api/v1/*──► https://pcpc-api.pleng.net  (Traefik, HTTPS)
    │                                                      │
    │                                                      ▼
    └── photos & documents, direct ──► Contabo Object   API container ──► Postgres container
        (short-lived signed links)     Storage (private)  (same server, not reachable from outside)
 ```
+
+## This is a shared server: rules
+
+PLENG's other applications already run on this VPS behind **Traefik**, which owns ports 80 and 443 and the HTTPS
+certificates. PCPC adds only two containers (`db` and `api`) and **joins Traefik's `intranet` network**, routed by
+labels in `docker-compose.yml`, exactly like the other PLENG apps.
+
+* **Never** publish a port (`ports:`) for PCPC, run a second proxy, or stop, restart or reconfigure Traefik.
+* **Never** run `docker system prune`, `docker image prune -a` or `docker volume prune` here. They delete images and
+  volumes belonging to the other applications, including rollback images.
+* **Never** run `docker compose down -v` in `deploy/`: it deletes PCPC's database volume.
+* Each person has **their own login and their own SSH key**. Nobody shares root or a private key.
+* Anything that changes the server as a whole (SSH, firewall, Docker, a reboot, updates) is agreed with everyone who
+  uses it first, because it affects all of their applications.
 
 Everything below runs from the `pcpc-backend` folder unless a step says otherwise. Steps marked **(you)** happen in a
 web panel or on your laptop. Commands marked `server$` run on the VPS.
@@ -28,6 +42,10 @@ web panel or on your laptop. Commands marked `server$` run on the VPS.
    Credentials). Optionally create a second bucket `pcpc-backups` for off-server database copies.
 
 ## Part 2 · Prepare the server
+
+> **Already done on this server.** If it is already secured (key-only SSH, firewall, Docker), do not repeat this part,
+> and never change it without telling everyone who uses the server. All a new person needs is their own user and key (the
+> `adduser` and `authorized_keys` steps below). Use `sudo` for administrator commands; `sudo -i` opens a root shell.
 
 Log in as root from your laptop: `ssh root@SERVER_IP`.
 
@@ -113,9 +131,15 @@ Start everything and check it:
 
 ```bash
 server$ docker compose up -d
-server$ docker compose ps                                  # db, api and caddy should be "running" / "healthy"
+server$ docker compose ps                                  # db and api should be "running" / "healthy" (the API takes about a minute)
 server$ docker compose logs --tail 50 api
 curl -i https://pcpc-api.pleng.net/api/v1/health           # from anywhere: expect 200
+```
+
+The very first request can show a certificate warning for a minute or so while Traefik obtains the HTTPS certificate.
+If it persists, see Part 10.
+
+```bash
 ```
 
 The demo seed (`demo:seed`) deliberately refuses to run in production. Real accounts are created in the app under
@@ -182,14 +206,14 @@ server$ docker compose up -d
 
 | Symptom | Likely cause and what to do |
 |---|---|
-| Caddy cannot get a certificate | The DNS record does not point to this server yet, or port 80 is blocked. `docker compose logs caddy` |
+| Certificate warning, or Traefik's own "404 page not found" | Traefik has not picked the API up, or is still getting the certificate. Check `docker compose ps` (api healthy?), that the DNS record points at this server and is not proxied, and `docker inspect pcpc-api-1 --format '{{json .Config.Labels}}'`. Do not restart Traefik; ask whoever owns it |
 | `502 Bad Gateway` | The API is not running. `docker compose logs api` (it prints which setting is invalid, if that is the problem) |
 | API keeps restarting | Almost always a bad setting in `.env`. Read the first lines of `docker compose logs api` |
 | Sign-in works on the server but not through Vercel | `BACKEND_URL` is wrong, or the app was not redeployed after you set it. Check `COOKIE_SECURE=true` |
-| Signed out repeatedly, or "Too many requests" | The API sees all visitors as one address (the proxy chain). Tell me; this needs a code setting |
+| "Too many requests" (HTTP 429) for everyone | All visitors share one allowance (see "Known limitation" below). Raise `RATE_LIMIT_MAX` in `.env`, then `docker compose up -d --force-recreate api` |
 | Photo or document upload says "failed" | Bucket CORS. Run `scripts/storage-selftest.mjs` |
 | `permission denied for table ...` in the API log | A new table has not been granted to the API login. Run `./db-init.sh after` |
-| Disk filling up | `docker system df`; old local backups (`~/pcpc-backups`); image layers: `docker image prune` |
+| Disk filling up | `docker system df` and `du -sh ~/pcpc-backups` show where it is. **Do not prune Docker on this server** (see the rules above); old local backups are safe to delete |
 
 ## Before the showcase
 
@@ -201,13 +225,28 @@ server$ docker compose up -d
 * Do a full dry run from a phone on mobile data, not only your office Wi-Fi.
 * Remember **drawings must be uploaded as PDF** (CAD files are not accepted).
 
+## Known limitation: visitors are counted by the address they arrive from
+
+Every visitor reaches the API through Vercel and then the proxy, so the API cannot tell people apart by address. Two
+consequences, both acceptable for a showcase and worth fixing before real use:
+
+* The general allowance (`RATE_LIMIT_MAX`, requests per 15 minutes) is shared by everyone. It is set high for this reason.
+* The sign-in limit (30 failed attempts per 15 minutes) is shared too. Someone who deliberately fails 30 sign-ins could
+  block everyone's sign-in for 15 minutes. Individual accounts are also locked after 5 failures, as before.
+
+The proper fix is for the web app to pass each visitor's real address to the API along with a secret the API checks.
+That is a separate piece of work.
+
 ## What was and was not tested before you got this
 
 **Tested** in a sandbox with real local services: the storage scripts (including that they catch a missing CORS rule and
 a public bucket), upload and download links without checksum parameters, the backup script (a normal run, a failing
 dump, a cut-short dump, off-server upload, retention and a real restore with identical row counts), the settings generator, and the database hardening: the two logins are created, the API login can read and write but cannot delete audit entries or records, cannot drop tables and cannot create tables, and a deliberately weakened permission is caught.
 
-**Not tested, because it needs the real machines:** building the Docker image, Caddy and the live certificate,
-Contabo Object Storage's own behaviour (whether it accepts the CORS call and these signed links; the self-test in
-Part 6 answers this), how many network hops sit between a visitor and the API (affects per-visitor rate limiting),
-and the health-check path (`/api/v1/health` is assumed), and the Docker build itself (`pnpm build` is assumed to work inside the image).
+**Proved on the real server:** the image builds (Node 26 and `pnpm build`), the database lock-down runs with every check "ok",
+and the health route is `/api/v1/health`.
+
+**Not tested before you got this, because it needs the real machines:** the live HTTPS certificate and Traefik routing
+(the compose file is checked for structure, not run), Contabo Object Storage's own behaviour (whether it accepts the CORS call
+and these signed links; the self-test in Part 6 answers this), and how many network hops sit between a visitor and the API
+(this affects per-visitor rate limiting; see "Known limitation").

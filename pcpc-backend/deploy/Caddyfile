@@ -1,6 +1,0 @@
-# Caddy gets and renews the HTTPS certificate for API_DOMAIN by itself.
-# It needs: the domain's DNS pointing at this server, and ports 80 and 443 open.
-{$API_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy api:5000
-}
