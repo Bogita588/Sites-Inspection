@@ -8,8 +8,8 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { getVisibleVisibilities } from '../authorization/index.js';
-import { BYTES_PER_MB } from './attachments.constants.js';
+import { can, getVisibleVisibilities } from '../authorization/index.js';
+import { BYTES_PER_MB, isVideo } from './attachments.constants.js';
 import * as repo from './attachments.repository.js';
 import type { ListQuery, RegisterInput } from './attachments.validation.js';
 
@@ -71,6 +71,8 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   }
 
   await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
+  // Filing a page of the Site Instruction Manual is a right of the people who file it (consultants, PM, clerk of works).
+  if (input.kind === 'sim_page' && !(await can(actor.userId, 'sim_page:upload', { projectId }))) throw new ForbiddenError();
 
   const id = newId();
   // The key never contains the user's filename, so nothing user-controlled reaches the storage path.
@@ -88,6 +90,8 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
         sizeBytes: input.sizeBytes,
         checksumSha256: input.checksumSha256?.toLowerCase() ?? null,
         clientId: input.clientId ?? null,
+        kind: input.kind,
+        simPageNumber: input.simPageNumber ?? null,
         uploadedBy: actor.userId,
       },
       tx,
@@ -123,7 +127,7 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
   const stat = await storage.statObject(row.storageKey);
   if (!stat) throw new ConflictError('The file has not been uploaded yet');
 
-  const tooBig = stat.sizeBytes > env.MAX_UPLOAD_MB * BYTES_PER_MB;
+  const tooBig = stat.sizeBytes > (isVideo(row.mimeType) ? env.MAX_VIDEO_MB : env.MAX_UPLOAD_MB) * BYTES_PER_MB;
   if (tooBig || stat.sizeBytes !== row.sizeBytes) {
     await storage.deleteObject(row.storageKey);
     await withTransaction(async (tx) => {
@@ -160,7 +164,7 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
 
 export async function listForEntity(actor: AuthContext, projectId: string, query: ListQuery) {
   await requireVisibleParent(actor, projectId, query.entityType, query.entityId, 'document:view');
-  const rows = await repo.listForEntity(projectId, query.entityType, query.entityId);
+  const rows = await repo.listForEntity(projectId, query.entityType, query.entityId, query.kind);
   return rows.map(publicAttachment);
 }
 

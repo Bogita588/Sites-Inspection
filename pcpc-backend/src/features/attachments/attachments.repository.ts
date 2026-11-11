@@ -38,6 +38,7 @@ export async function listForEntity(
   projectId: string,
   entityType: AttachmentEntityType,
   entityId: string,
+  kind?: string | undefined,
   executor: DbExecutor = db,
 ): Promise<AttachmentRow[]> {
   return executor
@@ -49,6 +50,7 @@ export async function listForEntity(
         eq(attachments.entityType, entityType),
         eq(attachments.entityId, entityId),
         eq(attachments.status, 'uploaded'),
+        kind ? eq(attachments.kind, kind) : undefined,
         isNull(attachments.deletedAt),
       ),
     )

@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './defects.service.js';
-import type { CreateDefectInput, LinkInstructionInput, ListQuery, TransitionInput } from './defects.validation.js';
+import type { CreateDefectInput, LinkInstructionInput, ListQuery, TransitionInput, UpdateDefectInput } from './defects.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -30,4 +30,8 @@ export const linkInstruction: RequestHandler = async (request, response) => {
 
 export const history: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.getHistory(getAuth(request), projectId(request), defectId(request)));
+};
+
+export const update: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.updateDefect(getAuth(request), projectId(request), defectId(request), request.body as UpdateDefectInput, meta(request)));
 };

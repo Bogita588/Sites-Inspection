@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
@@ -26,7 +26,7 @@ export async function findObservation(projectId: string, id: string, executor: D
 export async function listObservations(
   projectId: string,
   visibilities: Visibility[],
-  filter: { siteVisitId?: string | undefined },
+  filter: { siteVisitId?: string | undefined; category?: string | undefined; affectsBoq?: boolean | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<ObservationRow[]> {
@@ -40,11 +40,29 @@ export async function listObservations(
         isNull(observations.deletedAt),
         inArray(observations.visibility, visibilities),
         filter.siteVisitId ? eq(observations.siteVisitId, filter.siteVisitId) : undefined,
+        filter.category ? eq(observations.category, filter.category) : undefined,
+        filter.affectsBoq === undefined ? undefined : eq(observations.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(observations.createdAt), desc(observations.id))
     .limit(page.limit)
     .offset(page.offset);
+}
+
+/** Compare-and-set on the version. Null means someone else changed it first. */
+export async function updateObservation(
+  projectId: string,
+  id: string,
+  expectedVersion: number,
+  changes: Partial<NewObservation>,
+  executor: DbExecutor = db,
+): Promise<ObservationRow | null> {
+  const [row] = await executor
+    .update(observations)
+    .set({ ...changes, updatedAt: new Date(), version: sql`${observations.version} + 1` })
+    .where(and(eq(observations.id, id), eq(observations.projectId, projectId), eq(observations.version, expectedVersion), isNull(observations.deletedAt)))
+    .returning();
+  return row ?? null;
 }
 
 export async function siteVisitExists(projectId: string, siteVisitId: string, executor: DbExecutor = db): Promise<boolean> {

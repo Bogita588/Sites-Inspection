@@ -1,3 +1,4 @@
+import type { PermissionKey } from '../../database/seeds/config/permissions.catalog.js';
 import { withTransaction, type Tx } from '../../database/transaction.js';
 import type { SiteVisitStatus } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
@@ -18,6 +19,12 @@ export interface RequestMeta {
   requestId: string;
 }
 
+// For an emergency visit these permissions are interchangeable with their emergency form.
+const EMERGENCY_ALTERNATIVE: Partial<Record<PermissionKey, PermissionKey>> = {
+  'site_visit:approve': 'site_visit:approve_emergency',
+  'site_visit:request': 'site_visit:request_emergency',
+};
+
 async function getOrThrow(projectId: string, id: string) {
   const visit = await repo.findSiteVisit(projectId, id);
   if (!visit) throw new NotFoundError('Site visit not found');
@@ -25,6 +32,10 @@ async function getOrThrow(projectId: string, id: string) {
 }
 
 export async function requestVisit(actor: AuthContext, projectId: string, input: CreateSiteVisitInput, meta: RequestMeta) {
+  // Anyone on the project may request an emergency visit; ordinary requests follow the role's normal permission.
+  const required = input.visitType === 'emergency' ? 'site_visit:request_emergency' : 'site_visit:request';
+  if (!(await can(actor.userId, required, { projectId }))) throw new ForbiddenError();
+
   return withTransaction(async (tx) => {
     const reference = await nextReference(tx, projectId, 'site_visit');
     const visit = await repo.insertSiteVisit(
@@ -36,6 +47,7 @@ export async function requestVisit(actor: AuthContext, projectId: string, input:
         locationText: input.locationText ?? null,
         constructionStage: input.constructionStage ?? null,
         scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+        emergencyReason: input.emergencyReason ?? null,
         requestedBy: actor.userId,
       },
       tx,
@@ -46,7 +58,7 @@ export async function requestVisit(actor: AuthContext, projectId: string, input:
       entityType: 'site_visit',
       entityId: visit.id,
       projectId,
-      newValue: { reference, status: visit.status, visitType: visit.visitType },
+      newValue: { reference, status: visit.status, visitType: visit.visitType, ...(input.emergencyReason ? { emergencyReason: input.emergencyReason } : {}) },
       requestId: meta.requestId,
     });
     return publicRecord(visit);
@@ -87,7 +99,10 @@ async function applyTransition(
   const from = current.status as SiteVisitStatus;
   const permission = requiredPermission(SITE_VISIT_WORKFLOW, from, to);
   if (!permission) throw new ConflictError(`A site visit cannot move from ${from} to ${to}`);
-  if (!(await can(actor.userId, permission, { projectId }))) throw new ForbiddenError();
+  // An emergency visit may ALSO be decided by the project's PM; an ordinary visit may not.
+  const accepted = current.visitType === 'emergency' && EMERGENCY_ALTERNATIVE[permission] ? [permission, EMERGENCY_ALTERNATIVE[permission]] : [permission];
+  const allowed = (await Promise.all(accepted.map((candidate) => can(actor.userId, candidate!, { projectId })))).some(Boolean);
+  if (!allowed) throw new ForbiddenError();
 
   return withTransaction(async (tx) => {
     const updated = await repo.transitionSiteVisit(projectId, id, from, to, options.changes ?? {}, tx);

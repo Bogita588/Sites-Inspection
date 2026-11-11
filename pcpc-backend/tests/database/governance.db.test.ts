@@ -1,0 +1,137 @@
+import request from 'supertest';
+import { eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/database/index.js';
+import { roles, userSystemRoles } from '../../src/database/schema/access-control.js';
+import { auditLogs } from '../../src/database/schema/cross-cutting.js';
+import { organisations } from '../../src/database/schema/organisations.js';
+import { users } from '../../src/database/schema/users.js';
+import { hashPassword } from '../../src/features/auth/index.js';
+import { buildFixture, CSRF, PASSWORD, type Fixture } from '../setup/fixture.js';
+
+let fx: Fixture;
+
+/** A main consultant holds a SYSTEM role: no membership on any project. */
+async function addSystemMainConsultant(): Promise<void> {
+  const [pleng] = await db.select({ id: organisations.id }).from(organisations).where(eq(organisations.type, 'pleng')).limit(1);
+  const [row] = await db
+    .insert(users)
+    .values({ organisationId: pleng!.id, email: 'smce@test.local', passwordHash: await hashPassword(PASSWORD), fullName: 'smce', status: 'active' })
+    .returning({ id: users.id });
+  const [role] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, 'main_consultant'));
+  await db.insert(userSystemRoles).values({ userId: row!.id, roleId: role!.id });
+  const login = await request(fx.app).post('/api/v1/auth/login').set(CSRF).send({ email: 'smce@test.local', password: PASSWORD });
+  expect(login.status).toBe(200);
+  const header = login.headers['set-cookie'] as unknown as string[];
+  fx.jar['smce'] = header.map((cookie) => cookie.split(';')[0] ?? '');
+  fx.ids['smce'] = row!.id;
+}
+
+beforeAll(async () => {
+  fx = await buildFixture();
+  await addSystemMainConsultant();
+});
+
+describe('a project manager creates and runs projects', () => {
+  let newProjectId: string;
+
+  it('may create a project, and is placed on it as its project manager', async () => {
+    const created = await fx.post('pm', '/projects', { reference: 'PRJ-PM-1', name: 'Built by the PM', lifecyclePhase: 'implementation' });
+    expect(created.status).toBe(201);
+    newProjectId = created.body.data.id as string;
+
+    const members = await fx.get('pm', `/projects/${newProjectId}/members`);
+    expect(members.status).toBe(200);
+    const me = (members.body.data as { userId: string; roleKey?: string; role?: string }[]).find((m) => m.userId === fx.ids['pm']);
+    expect(me, 'the creator is a member').toBeTruthy();
+    expect(me!.roleKey ?? me!.role).toBe('project_manager');
+  });
+
+  it('puts the PM\'s own organisation on the project as the consultant', async () => {
+    const project = await fx.get('pm', `/projects/${newProjectId}`);
+    const organisationsOnProject = project.body.data.organisations as { projectRole: string; organisationName?: string }[];
+    expect(organisationsOnProject.map((o) => o.projectRole)).toEqual(['consultant']);
+  });
+
+  it('records who created it and how they got on it', async () => {
+    const entries = await db.select({ action: auditLogs.action, actor: auditLogs.actorUserId }).from(auditLogs).where(eq(auditLogs.projectId, newProjectId));
+    expect(entries.map((entry) => entry.action).sort()).toEqual(['project.created', 'project.member_added']);
+    for (const entry of entries) expect(entry.actor).toBe(fx.ids['pm']);
+  });
+
+  it('refuses a duplicate reference and leaves nothing half-created', async () => {
+    const again = await fx.post('pm', '/projects', { reference: 'PRJ-PM-1', name: 'Same reference', lifecyclePhase: 'implementation' });
+    expect(again.status).toBe(409);
+    const mine = await fx.get('pm', '/projects');
+    expect((mine.body.data as { reference: string }[]).filter((p) => p.reference === 'PRJ-PM-1')).toHaveLength(1);
+  });
+
+  it('sees their own projects only, not every project', async () => {
+    await fx.post('ict', '/projects', { reference: 'PRJ-ELSEWHERE', name: 'Not the PM\'s', lifecyclePhase: 'implementation' });
+    const mine = await fx.get('pm', '/projects');
+    const references = (mine.body.data as { reference: string }[]).map((p) => p.reference);
+    expect(references).toContain('PRJ-PM-1');
+    expect(references).toContain('PRJ-T-001');
+    expect(references).not.toContain('PRJ-ELSEWHERE');
+  });
+
+  it('can look up people and organisations to add them, which was refused before', async () => {
+    expect((await fx.get('pm', '/users')).status).toBe(200);
+    expect((await fx.get('pm', '/organisations')).status).toBe(200);
+  });
+
+  it('cannot invite or manage users', async () => {
+    const invited = await fx.post('pm', '/users', { organisationId: '00000000-0000-7000-8000-000000000000', email: 'x@test.local', fullName: 'X' });
+    expect(invited.status).toBe(403);
+  });
+
+  it('is the only project role that can create projects or look people up', async () => {
+    for (const who of ['consultant', 'mce', 'cow', 'contractor', 'client']) {
+      const created = await fx.post(who, '/projects', { reference: `PRJ-${who}`, name: 'No', lifecyclePhase: 'implementation' });
+      expect(created.status, `${who} create`).toBe(403);
+      expect((await fx.get(who, '/users')).status, `${who} list users`).toBe(403);
+    }
+  });
+});
+
+describe('the main consultant is a system role', () => {
+  it('sees every project without being a member of any', async () => {
+    const response = await fx.get('smce', '/projects');
+    expect(response.status).toBe(200);
+    const references = (response.body.data as { reference: string }[]).map((p) => p.reference);
+    expect(references).toEqual(expect.arrayContaining(['PRJ-T-001', 'PRJ-PM-1', 'PRJ-ELSEWHERE']));
+  });
+
+  it('sees internal records that a contractor cannot see', async () => {
+    const recorded = await fx.post('consultant', `/projects/${fx.projectId}/observations`, { description: 'Confidential note about the slab', visibility: 'internal' });
+    expect(recorded.status).toBe(201);
+    const smce = await fx.get('smce', `/projects/${fx.projectId}/observations`);
+    expect((smce.body.data as { id: string }[]).map((o) => o.id)).toContain(recorded.body.data.id);
+    const contractor = await fx.get('contractor', `/projects/${fx.projectId}/observations`);
+    expect((contractor.body.data as { id: string }[]).map((o) => o.id)).not.toContain(recorded.body.data.id);
+  });
+
+  it('can approve a site visit on any project', async () => {
+    const requested = await fx.post('cow', `/projects/${fx.projectId}/site-visits`, { purpose: 'Check the slab before the pour' });
+    expect(requested.status).toBe(201);
+    const decided = await fx.post('smce', `/projects/${fx.projectId}/site-visits/${requested.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [fx.ids['consultant']] });
+    expect(decided.status).toBe(200);
+    expect(decided.body.data.status).toBe('approved');
+  });
+
+  it('cannot issue instructions, verify work, create projects or manage people', async () => {
+    expect((await fx.post('smce', `/projects/${fx.projectId}/instructions`, { title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
+    expect((await fx.post('smce', '/projects', { reference: 'PRJ-NO', name: 'No', lifecyclePhase: 'implementation' })).status).toBe(403);
+    expect((await fx.get('smce', '/users')).status).toBe(403);
+  });
+});
+
+describe('nothing else changed', () => {
+  it('the administrator still has no engineering authority', async () => {
+    expect((await fx.post('ict', `/projects/${fx.projectId}/instructions`, { title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
+  });
+
+  it('a contractor still cannot create anything administrative', async () => {
+    expect((await fx.post('contractor', `/projects/${fx.projectId}/members`, { userId: fx.ids['client'], roleKey: 'consultant', projectOrganisationId: fx.ids['contractorOrg'] })).status).toBe(403);
+  });
+});

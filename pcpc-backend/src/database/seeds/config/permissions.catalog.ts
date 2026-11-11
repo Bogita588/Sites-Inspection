@@ -2,15 +2,20 @@
 // The only place permissions are defined. Keys are `resource:action`.
 
 export const PERMISSION_CATALOG = {
-  project: ['view', 'create', 'edit', 'manage_members'],
-  site_visit: ['request', 'approve', 'view', 'record'],
+  project: ['view', 'create', 'edit', 'manage_members', 'close'],
+  // Emergency visits: anyone on the project may request one (with a mandatory reason); the project's PM or the main consultant approves.
+  site_visit: ['request', 'request_emergency', 'approve', 'approve_emergency', 'view', 'record'],
   sim_page: ['upload', 'view'],
-  instruction: ['view', 'create', 'issue', 'acknowledge', 'respond', 'verify'],
-  defect: ['view', 'create', 'assign', 'respond', 'verify'],
-  progress: ['view', 'submit', 'review'],
+  // 'amend' changes an instruction that has already been issued; every amendment is audited with its reason.
+  instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify'],
+  defect: ['view', 'create', 'edit', 'assign', 'respond', 'verify'],
+  observation: ['edit'],
+  // 'review' = a consultant or clerk of works recommends; 'verify' = the project manager signs off (the only final authority).
+  progress: ['view', 'submit', 'review', 'verify'],
   document: ['view', 'upload', 'manage'],
   meeting: ['view', 'create', 'record'],
   user: ['view', 'manage'],
+  settings: ['view', 'manage'],
   audit: ['view'],
 } as const;
 

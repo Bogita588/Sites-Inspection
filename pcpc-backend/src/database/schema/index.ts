@@ -10,3 +10,4 @@ export * from './quality.js';
 export * from './attachments.js';
 export * from './documents.js';
 export * from './meetings.js';
+export * from './settings.js';

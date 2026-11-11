@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { DEFECT_SEVERITIES, DEFECT_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
+import { boolean, check, date, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { DEFECT_SEVERITIES, DEFECT_STATUSES, RECORD_CATEGORIES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { instructions, observations, siteVisits } from './site-operations.js';
@@ -22,6 +22,8 @@ export const defects = pgTable(
     severity: text('severity').notNull().default('medium'),
     status: text('status').notNull().default('open'),
     visibility: text('visibility').notNull().default('contractor'),
+    category: text('category').notNull().default('general'),
+    affectsBoq: boolean('affects_boq').notNull().default(false),
     siteVisitId: uuid('site_visit_id'),
     observationId: uuid('observation_id'),
     assignedProjectOrganisationId: uuid('assigned_project_organisation_id'),
@@ -44,6 +46,7 @@ export const defects = pgTable(
     check('defects_severity_check', sql`${table.severity} IN (${sqlValueList(DEFECT_SEVERITIES)})`),
     check('defects_status_check', sql`${table.status} IN (${sqlValueList(DEFECT_STATUSES)})`),
     check('defects_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
+    check('defects_category_check', sql`${table.category} IN (${sqlValueList(RECORD_CATEGORIES)})`),
     uniqueIndex('defects_project_reference_unique').on(table.projectId, table.reference),
     index('defects_project_status_idx').on(table.projectId, table.status),
   ],

@@ -27,7 +27,7 @@ export async function findInstruction(projectId: string, id: string, executor: D
 export async function listInstructions(
   projectId: string,
   scope: { visibilities: Visibility[]; includeDrafts: boolean },
-  filter: { status?: InstructionStatus | undefined },
+  filter: { status?: InstructionStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<InstructionRow[]> {
@@ -42,11 +42,29 @@ export async function listInstructions(
         inArray(instructions.visibility, scope.visibilities),
         scope.includeDrafts ? undefined : ne(instructions.status, 'draft'),
         filter.status ? eq(instructions.status, filter.status) : undefined,
+        filter.category ? eq(instructions.category, filter.category) : undefined,
+        filter.affectsBoq === undefined ? undefined : eq(instructions.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(instructions.createdAt), desc(instructions.id))
     .limit(page.limit)
     .offset(page.offset);
+}
+
+/** Amends an issued instruction: bumps the version and the amendment count. Null when the version is stale or it is a draft. */
+export async function amendInstruction(
+  projectId: string,
+  id: string,
+  expectedVersion: number,
+  changes: Partial<NewInstruction>,
+  executor: DbExecutor = db,
+): Promise<InstructionRow | null> {
+  const [row] = await executor
+    .update(instructions)
+    .set({ ...changes, updatedAt: new Date(), version: sql`${instructions.version} + 1`, amendmentCount: sql`${instructions.amendmentCount} + 1` })
+    .where(and(eq(instructions.id, id), eq(instructions.projectId, projectId), eq(instructions.version, expectedVersion), ne(instructions.status, 'draft'), isNull(instructions.deletedAt)))
+    .returning();
+  return row ?? null;
 }
 
 /** Compare-and-set on status. Null means someone else moved it first. */

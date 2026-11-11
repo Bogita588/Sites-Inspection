@@ -43,6 +43,13 @@
       "when": 1794223636948,
       "tag": "0005_previous_jane_foster",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794412179277,
+      "tag": "0006_talented_epoch",
+      "breakpoints": true
     }
   ]
 }

@@ -21,7 +21,8 @@ export function createSiteVisitsRouter(): Router {
   const inProject = validateRequest({ params: projectParams });
   const onVisit = validateRequest({ params: siteVisitParams });
 
-  router.post(base, authenticate, inProject, requirePermission('site_visit:request', projectIdFromParams), validateRequest({ body: createSiteVisitBody }), controller.create);
+  // Whether the caller may request THIS kind of visit (ordinary or emergency) is decided in the service.
+  router.post(base, authenticate, inProject, requirePermission('site_visit:view', projectIdFromParams), validateRequest({ body: createSiteVisitBody }), controller.create);
   router.get(base, authenticate, inProject, requirePermission('site_visit:view', projectIdFromParams), validateRequest({ query: listQuery }), controller.list);
   router.get(`${base}/:siteVisitId`, authenticate, onVisit, requirePermission('site_visit:view', projectIdFromParams), controller.get);
   router.post(`${base}/:siteVisitId/decision`, authenticate, onVisit, requirePermission('site_visit:view', projectIdFromParams), validateRequest({ body: decisionBody }), controller.decide);

@@ -11,6 +11,7 @@ import { createMeetingsRouter } from '../features/meetings/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
 import { createProjectsRouter } from '../features/projects/index.js';
+import { createSettingsRouter } from '../features/settings/index.js';
 import { createSiteInstructionsRouter } from '../features/site-instructions/index.js';
 import { createSiteVisitsRouter } from '../features/site-visits/index.js';
 import { createUsersRouter } from '../features/users/index.js';
@@ -31,5 +32,6 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createAttachmentsRouter());
   router.use(createDocumentsRouter());
   router.use(createMeetingsRouter());
+  router.use(createSettingsRouter());
   return router;
 }

@@ -6,7 +6,7 @@ import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { can } from '../authorization/index.js';
+import { can, getAccessSummary } from '../authorization/index.js';
 import * as repo from './projects.repository.js';
 import type { AddMemberInput, AddOrganisationInput, CreateProjectInput } from './projects.validation.js';
 
@@ -15,6 +15,14 @@ export interface RequestMeta {
 }
 
 export async function createProject(actor: AuthContext, input: CreateProjectInput, meta: RequestMeta) {
+  // An administrator creates an empty workspace and adds people afterwards. A project manager (who holds the
+  // permission through a project role) is placed on the project they create, with their own organisation as consultant,
+  // so they can see and run it straight away.
+  const bySystemRole = (await getAccessSummary(actor.userId)).systemPermissions.includes('project:create');
+  const creator = bySystemRole ? null : await repo.findUserOrganisation(actor.userId);
+  const managerRole = bySystemRole ? null : await repo.findProjectRoleByKey('project_manager');
+  if (!bySystemRole && (!creator || !managerRole)) throw new ValidationError('Your account has no organisation or the project manager role is not set up');
+
   try {
     return await withTransaction(async (tx) => {
       const project = await repo.insertProject(input, tx);
@@ -27,6 +35,20 @@ export async function createProject(actor: AuthContext, input: CreateProjectInpu
         newValue: { reference: project.reference, name: project.name },
         requestId: meta.requestId,
       });
+      if (creator && managerRole) {
+        const projectOrganisation = await repo.insertProjectOrganisation({ projectId: project.id, organisationId: creator.organisationId, projectRole: 'consultant' }, tx);
+        if (!projectOrganisation) throw new ConflictError('Could not attach your organisation to the new project');
+        await repo.insertMember({ projectId: project.id, userId: actor.userId, roleId: managerRole.id, projectOrganisationId: projectOrganisation.id, disciplineId: null }, tx);
+        await recordAudit(tx, {
+          actorUserId: actor.userId,
+          action: 'project.member_added',
+          entityType: 'project',
+          entityId: project.id,
+          projectId: project.id,
+          newValue: { userId: actor.userId, role: 'project_manager', reason: 'creator of the project' },
+          requestId: meta.requestId,
+        });
+      }
       return publicRecord(project);
     });
   } catch (error) {
@@ -35,9 +57,9 @@ export async function createProject(actor: AuthContext, input: CreateProjectInpu
   }
 }
 
-/** Admins who can create projects see all of them; everyone else sees projects they belong to. */
+/** Anyone holding project:view as a SYSTEM permission (administrator, main consultant) sees every project; everyone else sees the projects they belong to. */
 export async function listProjects(actor: AuthContext) {
-  const rows = (await can(actor.userId, 'project:create'))
+  const rows = (await can(actor.userId, 'project:view'))
     ? await repo.listAllProjects()
     : await repo.listProjectsForMember(actor.userId);
   return rows.map(publicRecord);

@@ -21,6 +21,8 @@ describe('role permission config', () => {
       'project:view',
       'project:create',
       'project:manage_members',
+      'settings:view',
+      'settings:manage',
     ]);
     for (const key of ROLE_PERMISSIONS.ict_admin) expect(allowed.has(key), key).toBe(true);
   });
@@ -33,7 +35,43 @@ describe('role permission config', () => {
     }
   });
 
-  it('limits the client role to view access', () => {
-    for (const key of ROLE_PERMISSIONS.client_representative) expect(key.endsWith(':view'), key).toBe(true);
+  it('limits the client role to viewing, plus asking for a visit', () => {
+    const mayAlsoRequest = new Set(['site_visit:request', 'site_visit:request_emergency']);
+    for (const key of ROLE_PERMISSIONS.client_representative) {
+      expect(key.endsWith(':view') || mayAlsoRequest.has(key), key).toBe(true);
+    }
+  });
+
+  it('makes the main consultant a system role that views, approves and closes but never issues or verifies', () => {
+    const role = ROLE_DEFINITIONS.find((definition) => definition.key === 'main_consultant');
+    expect(role?.scope).toBe('system');
+    for (const key of ROLE_PERMISSIONS.main_consultant) {
+      expect(/:(issue|verify|create|assign|manage_members|submit|upload|record|acknowledge|respond)/.test(key), key).toBe(false);
+    }
+    expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'site_visit:approve', 'site_visit:approve_emergency']));
+  });
+
+  it('makes the project manager the only final authority on submissions, with consultants only recommending', () => {
+    expect(ROLE_PERMISSIONS.project_manager).toContain('progress:verify');
+    for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+      expect(ROLE_PERMISSIONS[role], role).not.toContain('progress:verify');
+    }
+    expect(ROLE_PERMISSIONS.consultant).toContain('progress:review');
+  });
+
+  it('lets only the project manager create projects, and only the PM and main consultant close them', () => {
+    expect(ROLE_PERMISSIONS.project_manager).toEqual(expect.arrayContaining(['project:create', 'project:close']));
+    for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+      expect(ROLE_PERMISSIONS[role], role).not.toContain('project:create');
+      expect(ROLE_PERMISSIONS[role], role).not.toContain('project:close');
+    }
+  });
+
+  it('lets only the project manager (and the main consultant) approve an emergency visit, while everyone can request one', () => {
+    const approvers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('site_visit:approve_emergency')).map(([role]) => role).sort();
+    expect(approvers).toEqual(['main_consultant', 'main_consultant_engineer', 'project_manager']);
+    for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+      expect(ROLE_PERMISSIONS[role], role).toContain('site_visit:request_emergency');
+    }
   });
 });

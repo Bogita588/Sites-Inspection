@@ -5,13 +5,14 @@ import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { diffRecord } from '../../shared/utils/record-changes.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { requiredPermission } from '../../shared/workflow/state-machine.js';
 import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
-import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
+import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput, AmendInstructionInput } from './site-instructions.validation.js';
 import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
 
 export interface RequestMeta {
@@ -72,7 +73,9 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
         observationId: input.observationId ?? null,
         title: input.title,
         body: input.body,
-        priority: input.priority,
+        priority: input.priority ?? (input.category === 'health_safety' ? 'high' : 'medium'),
+        category: input.category,
+        affectsBoq: input.affectsBoq,
         dueDate: input.dueDate ?? null,
         disciplineId: discipline?.id ?? null,
         assignedProjectOrganisationId: input.assignedProjectOrganisationId ?? null,
@@ -87,7 +90,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       entityType: 'instruction',
       entityId: row.id,
       projectId,
-      newValue: { reference, status: row.status, priority: row.priority },
+      newValue: { reference, status: row.status, priority: row.priority, category: row.category, affectsBoq: row.affectsBoq },
       requestId: meta.requestId,
     });
     return present(row);
@@ -119,9 +122,54 @@ export async function updateDraft(actor: AuthContext, projectId: string, id: str
   });
 }
 
+// An instruction that is finished, or no longer in force, is not amended: it is reopened, or replaced by a new one.
+// (The requirements also list a 'superseded' status; it has not been added to the workflow yet.)
+const NOT_AMENDABLE: readonly InstructionStatus[] = ['draft', 'completed', 'withdrawn'];
+
+/**
+ * Changes an instruction that has been issued. Never silent: it needs a reason, bumps the amendment count, and the before and
+ * after of every changed field go into the history that the contractor can read.
+ */
+export async function amendInstruction(actor: AuthContext, projectId: string, id: string, input: AmendInstructionInput, meta: RequestMeta) {
+  const current = await getVisibleOrThrow(actor, projectId, id);
+  if (current.status === 'draft') throw new ConflictError('A draft is edited directly. Only an issued instruction is amended.');
+  if (NOT_AMENDABLE.includes(current.status as InstructionStatus)) {
+    throw new ConflictError(`A ${current.status} instruction cannot be amended`);
+  }
+  if (input.assignedProjectOrganisationId) await checkLinks(projectId, { assignedProjectOrganisationId: input.assignedProjectOrganisationId });
+
+  const { changes, previous, next } = diffRecord(current, {
+    title: input.title,
+    body: input.body,
+    priority: input.priority,
+    dueDate: input.dueDate,
+    assignedProjectOrganisationId: input.assignedProjectOrganisationId,
+    category: input.category,
+    affectsBoq: input.affectsBoq,
+  });
+  if (Object.keys(changes).length === 0) throw new ValidationError('Nothing would change. Change at least one field.');
+
+  return withTransaction(async (tx) => {
+    const row = await repo.amendInstruction(projectId, id, input.expectedVersion, changes, tx);
+    if (!row) throw new ConflictError('The instruction was changed by someone else. Reload and try again.');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'instruction.amended',
+      entityType: 'instruction',
+      entityId: id,
+      projectId,
+      previousValue: { version: current.version, amendment: current.amendmentCount, ...previous },
+      newValue: { version: row.version, amendment: row.amendmentCount, ...next },
+      reason: input.reason,
+      requestId: meta.requestId,
+    });
+    return present(row);
+  });
+}
+
 export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
   const scope = await viewerScope(actor, projectId);
-  const rows = await repo.listInstructions(projectId, scope, { status: query.status }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listInstructions(projectId, scope, { status: query.status, category: query.category, affectsBoq: query.affectsBoq }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
 }
 

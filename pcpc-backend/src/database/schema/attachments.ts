@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { ATTACHMENT_ENTITY_TYPES, ATTACHMENT_STATUSES } from '../../shared/constants/database.js';
+import { bigint, check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { ATTACHMENT_ENTITY_TYPES, ATTACHMENT_KINDS, ATTACHMENT_STATUSES } from '../../shared/constants/database.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
 import { createdAt, deletedAt, sqlValueList, updatedAt, uuidPk, versionColumn } from './_helpers.js';
@@ -23,6 +23,9 @@ export const attachments = pgTable(
     // Chosen by the device so a retried registration (or an offline one) never creates a duplicate.
     clientId: text('client_id'),
     status: text('status').notNull().default('pending'),
+    // 'sim_page' marks a photo of a page of the physical Site Instruction Manual.
+    kind: text('kind').notNull().default('evidence'),
+    simPageNumber: integer('sim_page_number'),
     uploadedBy: uuid('uploaded_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
@@ -36,6 +39,8 @@ export const attachments = pgTable(
     check('attachments_entity_type_check', sql`${table.entityType} IN (${sqlValueList(ATTACHMENT_ENTITY_TYPES)})`),
     check('attachments_status_check', sql`${table.status} IN (${sqlValueList(ATTACHMENT_STATUSES)})`),
     check('attachments_size_check', sql`${table.sizeBytes} > 0`),
+    check('attachments_kind_check', sql`${table.kind} IN (${sqlValueList(ATTACHMENT_KINDS)})`),
+    check('attachments_sim_page_number_check', sql`${table.simPageNumber} IS NULL OR (${table.kind} = 'sim_page' AND ${table.simPageNumber} > 0)`),
     uniqueIndex('attachments_storage_key_unique').on(table.storageKey),
     uniqueIndex('attachments_uploader_client_id_unique')
       .on(table.uploadedBy, table.clientId)

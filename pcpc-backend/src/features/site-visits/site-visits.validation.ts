@@ -11,6 +11,15 @@ export const createSiteVisitBody = z.object({
   locationText: z.string().trim().max(500).optional(),
   constructionStage: z.string().trim().max(200).optional(),
   scheduledAt: z.iso.datetime({ offset: true }).optional(),
+  // Mandatory for an emergency visit, and only for an emergency visit.
+  emergencyReason: z.string().trim().min(10, 'Say why this cannot wait (at least 10 characters)').max(2000).optional(),
+}).superRefine((value, context) => {
+  if (value.visitType === 'emergency' && !value.emergencyReason) {
+    context.addIssue({ code: 'custom', path: ['emergencyReason'], message: 'A reason is required for an emergency visit' });
+  }
+  if (value.visitType !== 'emergency' && value.emergencyReason) {
+    context.addIssue({ code: 'custom', path: ['emergencyReason'], message: 'Only an emergency visit has an emergency reason' });
+  }
 });
 
 export const decisionBody = z.object({

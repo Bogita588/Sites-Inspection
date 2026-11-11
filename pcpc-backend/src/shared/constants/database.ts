@@ -82,6 +82,11 @@ export const DEFECT_STATUSES = [
 export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision'] as const;
 
 export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
+// 'sim_page' is a photo of a page of the physical Site Instruction Manual, attached to a record.
+export const ATTACHMENT_KINDS = ['evidence', 'sim_page'] as const;
+
+// What a site record is about. Health and safety records default to high priority (Business rule, G9).
+export const RECORD_CATEGORIES = ['general', 'quality', 'health_safety', 'design', 'progress', 'other'] as const;
 
 // ---- Stage 4 and 5B: documents, meetings, responses, user tokens -------------
 
@@ -142,6 +147,8 @@ export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];
 export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+export type RecordCategory = (typeof RECORD_CATEGORIES)[number];
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
 export type MeetingType = (typeof MEETING_TYPES)[number];

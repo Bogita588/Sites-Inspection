@@ -28,7 +28,7 @@ export async function findDefect(projectId: string, id: string, executor: DbExec
 export async function listDefects(
   projectId: string,
   visibilities: Visibility[],
-  filter: { status?: DefectStatus | undefined },
+  filter: { status?: DefectStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<DefectRow[]> {
@@ -42,11 +42,29 @@ export async function listDefects(
         isNull(defects.deletedAt),
         inArray(defects.visibility, visibilities),
         filter.status ? eq(defects.status, filter.status) : undefined,
+        filter.category ? eq(defects.category, filter.category) : undefined,
+        filter.affectsBoq === undefined ? undefined : eq(defects.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(defects.createdAt), desc(defects.id))
     .limit(page.limit)
     .offset(page.offset);
+}
+
+/** Edits a defect that is not closed. Null when it is closed, deleted, or the version is stale. */
+export async function updateDefect(
+  projectId: string,
+  id: string,
+  expectedVersion: number,
+  changes: Partial<NewDefect>,
+  executor: DbExecutor = db,
+): Promise<DefectRow | null> {
+  const [row] = await executor
+    .update(defects)
+    .set({ ...changes, updatedAt: new Date(), version: sql`${defects.version} + 1` })
+    .where(and(eq(defects.id, id), eq(defects.projectId, projectId), eq(defects.version, expectedVersion), ne(defects.status, 'closed'), isNull(defects.deletedAt)))
+    .returning();
+  return row ?? null;
 }
 
 /** Compare-and-set on status. Null means someone else moved it first. */
