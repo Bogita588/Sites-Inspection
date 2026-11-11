@@ -136,7 +136,8 @@ export const ATTENDANCE_TONE: Record<AttendanceStatus, Tone> = {
 export const VISIBILITY_LABEL: Record<Visibility, string> = {
   internal: 'PLENG Internal Only',
   contractor: 'Contractor & PLENG',
-  client: 'Client, Contractor & PLENG',
+  // An audience, not a level: the server shows 'client' records to the client and PLENG only. The contractor does not see them.
+  client: 'Client & PLENG (not the contractor)',
 };
 
 export const VISIBILITY_TONE: Record<Visibility, Tone> = {

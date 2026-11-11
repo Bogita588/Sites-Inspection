@@ -1401,7 +1401,7 @@ export function DefectsView({
                   >
                     <option value="contractor">Contractor & PLENG (Standard)</option>
                     <option value="internal">PLENG Internal Confidential</option>
-                    <option value="client">Client, Contractor & PLENG Shared</option>
+                    <option value="client">Client & PLENG (not the contractor)</option>
                   </select>
                 </div>
               </div>

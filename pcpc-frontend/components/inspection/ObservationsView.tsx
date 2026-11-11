@@ -286,7 +286,7 @@ export function ObservationsView({
               <option value="all">All Visibility</option>
               <option value="internal">Internal Only</option>
               <option value="contractor">Contractor Visible</option>
-              <option value="client">Client Visible</option>
+              <option value="client">Shared with the client</option>
             </select>
           )}
 
@@ -660,7 +660,7 @@ export function ObservationsView({
                   >
                     <option value="contractor">Contractor & PLENG (Shared)</option>
                     <option value="internal">PLENG Internal Only (Confidential)</option>
-                    <option value="client">Client, Contractor & PLENG</option>
+                    <option value="client">Client & PLENG (not the contractor)</option>
                   </select>
                 </div>
               </div>
