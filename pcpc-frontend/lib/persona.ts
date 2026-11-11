@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 
 import { roleLabel } from '@/lib/format';
-import { membershipsFor, portalForProject, type Portal } from '@/lib/portal';
+import { membershipsFor, portalForProject, systemRoleLabel, type Portal } from '@/lib/portal';
 import { useSession } from '@/lib/session';
 import type { Session } from '@/types/api';
 
@@ -25,12 +25,11 @@ export interface Persona {
 
 export function buildPersona(session: Session, projectId: string | undefined): Persona {
   const membership = membershipsFor(session, projectId)[0];
-  const admin = session.access.systemRoles.length > 0;
   return {
     session,
     portal: portalForProject(session, projectId),
     name: session.user.fullName,
-    roleTitle: membership ? roleLabel(membership.role) : admin ? 'Administrator' : '',
+    roleTitle: membership ? roleLabel(membership.role) : systemRoleLabel(session),
   };
 }
 

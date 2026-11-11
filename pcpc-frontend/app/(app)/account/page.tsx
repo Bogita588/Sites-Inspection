@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { passwordProblem } from '@/components/SetPasswordForm';
 import { Field } from '@/components/ui/Field';
 import { roleLabel } from '@/lib/format';
-import { isAdmin } from '@/lib/portal';
+import { systemRoleLabel } from '@/lib/portal';
 import { useChangePassword } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
@@ -22,7 +22,7 @@ export default function AccountPage() {
 
   if (!session) return null;
   const roles = [...new Set(session.access.memberships.map((m) => roleLabel(m.role)))];
-  const admin = isAdmin(session);
+  const systemRole = systemRoleLabel(session);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -58,7 +58,7 @@ export default function AccountPage() {
           <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Email</dt><dd className="min-w-0 truncate font-semibold">{session.user.email}</dd></div>
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Role</dt>
-            <dd className="text-right font-semibold">{admin ? 'Administrator' : roles.length > 0 ? roles.join(', ') : 'No project role yet'}</dd>
+            <dd className="text-right font-semibold">{systemRole || (roles.length > 0 ? roles.join(', ') : 'No project role yet')}</dd>
           </div>
           <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Projects</dt><dd className="font-semibold">{session.access.memberships.length}</dd></div>
         </dl>

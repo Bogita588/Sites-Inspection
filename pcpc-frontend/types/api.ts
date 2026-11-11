@@ -127,6 +127,8 @@ export interface ApiSiteVisit {
   decidedBy: string | null;
   decidedAt: string | null;
   decisionReason: string | null;
+  /** Why an emergency visit cannot wait. Present only for emergency visits. */
+  emergencyReason?: string | null;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;

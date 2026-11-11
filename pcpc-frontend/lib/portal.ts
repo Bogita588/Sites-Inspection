@@ -36,17 +36,38 @@ export function canDo(session: Session | null, permission: string, projectId?: s
   return membershipsFor(session, projectId).some((membership) => membership.permissions.includes(permission));
 }
 
-/**
- * A permission held platform-wide, not just on one project. Listing people and organisations
- * needs this (a project manager holds 'user:view' on their project, but the server only lets a
- * platform administrator list everyone).
- */
+/** A permission held platform-wide, not just on one project. */
 export function hasSystemPermission(session: Session | null, permission: string): boolean {
   return Boolean(session && session.access.systemPermissions.includes(permission));
 }
 
+/**
+ * A few permissions are not about one project, but a project ROLE can still grant them: a project manager creates new
+ * projects and looks people up to add them. The server grants them when any project role carries them; this mirrors it.
+ */
+function heldAnywhere(session: Session | null, permission: string): boolean {
+  if (!session) return false;
+  return hasSystemPermission(session, permission) || session.access.memberships.some((membership) => membership.permissions.includes(permission));
+}
+
+export const canCreateProject = (session: Session | null): boolean => heldAnywhere(session, 'project:create');
+export const canLookUpPeople = (session: Session | null): boolean => heldAnywhere(session, 'user:view');
+
+/** The platform administrator (people, organisations, settings). NOT every system role: the main consultant is not one. */
 export function isAdmin(session: Session | null): boolean {
-  return Boolean(session && session.access.systemRoles.length > 0);
+  return Boolean(session && session.access.systemRoles.includes('ict_admin'));
+}
+
+/** Sees every project and may approve and close, but has no administration. */
+export function isMainConsultant(session: Session | null): boolean {
+  return Boolean(session && session.access.systemRoles.includes('main_consultant'));
+}
+
+/** What to call someone who works through a system role instead of a project role. Empty when they have neither. */
+export function systemRoleLabel(session: Session | null): string {
+  if (isAdmin(session)) return 'Administrator';
+  if (isMainConsultant(session)) return 'Main Consultant';
+  return '';
 }
 
 export interface SectionDef {

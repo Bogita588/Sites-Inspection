@@ -12,6 +12,7 @@ import {
   roleLabel,
 } from '@/lib/format';
 import { canDo } from '@/lib/portal';
+import { emergencyReasonError, mayDecideVisit, mayRequestVisit, MIN_EMERGENCY_REASON } from '@/lib/visit-rules';
 import { useToast } from '@/lib/toast';
 import type { Persona } from '@/lib/persona';
 import type { Discipline, Observation, SiteVisit } from '@/types/view';
@@ -30,6 +31,7 @@ interface SiteVisitsViewProps {
     locationText?: string;
     constructionStage?: string;
     scheduledAt?: string;
+    emergencyReason?: string;
   }) => void | Promise<void>;
   /** Attendees are chosen by the office when the visit is approved. */
   onDecideVisit: (
@@ -72,6 +74,9 @@ export function SiteVisitsView({
   const [locationText, setLocationText] = useState('');
   const [constructionStage, setConstructionStage] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
+  // Mandatory for an emergency visit (the server refuses one without it).
+  const [emergencyReason, setEmergencyReason] = useState('');
+  const [reasonTouched, setReasonTouched] = useState(false);
   // Chosen when the visit is approved. null = nobody changed the default (the requester).
   const [approvalAttendeeIds, setApprovalAttendeeIds] = useState<string[] | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -111,8 +116,7 @@ export function SiteVisitsView({
   };
 
   // Permissions
-  const canRequest = canDo(activePersona.session, 'site_visit:request', project.id);
-  const canApprove = canDo(activePersona.session, 'site_visit:approve', project.id);
+  const canRequest = mayRequestVisit(activePersona.session, project.id);
   const canRecord = canDo(activePersona.session, 'site_visit:record', project.id);
 
   // Filtering
@@ -142,12 +146,18 @@ export function SiteVisitsView({
     setLocationText('');
     setConstructionStage('');
     setScheduledAt('');
+    setEmergencyReason('');
+    setReasonTouched(false);
     setIsRequestModalOpen(true);
   };
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!purpose.trim()) return;
+    if (emergencyReasonError(visitType, emergencyReason)) {
+      setReasonTouched(true);
+      return;
+    }
     const ok = await attempt(() =>
       onRequestVisit({
         visitType,
@@ -155,6 +165,7 @@ export function SiteVisitsView({
         locationText: locationText.trim() || undefined,
         constructionStage: constructionStage.trim() || undefined,
         scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
+        emergencyReason: visitType === 'emergency' ? emergencyReason.trim() : undefined,
       })
     );
     if (ok) setIsRequestModalOpen(false);
@@ -431,6 +442,12 @@ export function SiteVisitsView({
                 <h3 className="text-base sm:text-lg font-bold text-foreground mt-1">
                   {selectedVisit.purpose}
                 </h3>
+                {selectedVisit.visitType === 'emergency' && selectedVisit.emergencyReason && (
+                  <div className="mt-3 rounded-md border border-danger/30 bg-danger-soft p-3">
+                    <div className="pcpc-eyebrow text-danger">Emergency: why it cannot wait</div>
+                    <p className="mt-1 text-xs text-foreground">{selectedVisit.emergencyReason}</p>
+                  </div>
+                )}
                 {selectedVisit.constructionStage && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Construction Stage:{' '}
@@ -616,7 +633,7 @@ export function SiteVisitsView({
               </div>
 
               {/* MCE Decision Actions */}
-              {selectedVisit.status === 'requested' && canApprove && (
+              {selectedVisit.status === 'requested' && mayDecideVisit(activePersona.session, project.id, selectedVisit.visitType) && (
                 <div className="p-4 bg-warning-soft/40 border border-warning/30 rounded-md space-y-3">
                   <div className="flex items-center gap-2 text-warning font-bold text-xs uppercase tracking-wider">
                     <Icon name="alert" className="size-4" />
@@ -891,6 +908,31 @@ export function SiteVisitsView({
                   <option value="final_inspection">Final Practical Completion</option>
                 </select>
               </div>
+
+              {visitType === 'emergency' && (
+                <div>
+                  <label htmlFor="emergency-reason" className="pcpc-eyebrow block mb-1">Why can this not wait? *</label>
+                  <textarea
+                    id="emergency-reason"
+                    rows={2}
+                    value={emergencyReason}
+                    onChange={(e) => setEmergencyReason(e.target.value)}
+                    onBlur={() => setReasonTouched(true)}
+                    placeholder="Describe the danger or damage that needs attention now..."
+                    className="pcpc-input text-xs py-2 h-auto"
+                    aria-invalid={reasonTouched && emergencyReasonError(visitType, emergencyReason) ? true : undefined}
+                    aria-describedby="emergency-reason-help"
+                    required
+                    minLength={MIN_EMERGENCY_REASON}
+                  />
+                  <p id="emergency-reason-help" className="mt-1 text-2xs text-muted-foreground">
+                    The project manager approves emergency visits. A reason is required.
+                  </p>
+                  {reasonTouched && emergencyReasonError(visitType, emergencyReason) && (
+                    <p role="alert" className="mt-1 text-2xs text-danger">{emergencyReasonError(visitType, emergencyReason)}</p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="pcpc-eyebrow block mb-1">Inspection Purpose *</label>

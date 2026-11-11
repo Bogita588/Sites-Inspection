@@ -61,6 +61,8 @@ export interface SiteVisit {
   };
   decidedAt?: string;
   decisionReason?: string;
+  /** Why an emergency visit cannot wait. Present only for emergency visits. */
+  emergencyReason?: string;
   completedAt?: string;
   attendees: SiteVisitAttendee[];
   createdAt: string;

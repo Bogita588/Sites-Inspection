@@ -86,6 +86,7 @@ export function toSiteVisit(api: ApiSiteVisit, lookups: Lookups): SiteVisit {
     decidedBy: decider ? { userId: decider.userId, fullName: decider.fullName } : undefined,
     decidedAt: opt(api.decidedAt),
     decisionReason: opt(api.decisionReason),
+    emergencyReason: opt(api.emergencyReason),
     completedAt: opt(api.completedAt),
     // Older or partial responses may lack the list. A screen must never crash on that.
     attendees: (api.attendees ?? []).map((attendee) => {

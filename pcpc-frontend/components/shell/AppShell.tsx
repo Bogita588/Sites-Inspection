@@ -20,7 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrandMark } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { initials, roleLabel } from '@/lib/format';
-import { isAdmin, membershipsFor, portalForProject, sectionHref, sectionsFor, type IconName } from '@/lib/portal';
+import { isAdmin, membershipsFor, portalForProject, sectionHref, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
 import { useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -215,9 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const roleText =
     membershipsFor(session, projectId)[0]?.role !== undefined
       ? roleLabel(membershipsFor(session, projectId)[0]!.role)
-      : isAdmin(session)
-        ? 'Administrator'
-        : '';
+      : systemRoleLabel(session);
 
   const signOut = async () => {
     setMoreOpen(false);

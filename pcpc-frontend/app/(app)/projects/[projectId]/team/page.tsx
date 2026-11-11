@@ -11,7 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
-import { canDo, hasSystemPermission } from '@/lib/portal';
+import { canDo, canLookUpPeople } from '@/lib/portal';
 import { useEndMember, useMembers, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
@@ -27,7 +27,7 @@ export default function TeamPage() {
 
   const mayManage = canDo(session, 'project:manage_members', projectId);
   // Choosing people and organisations needs the platform-wide list, which only administrators can load.
-  const mayAdd = mayManage && hasSystemPermission(session, 'user:view');
+  const mayAdd = mayManage && canLookUpPeople(session);
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingOrg, setAddingOrg] = useState(false);
   const [toEnd, setToEnd] = useState<ProjectMember | null>(null);

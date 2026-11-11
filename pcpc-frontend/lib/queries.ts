@@ -172,7 +172,7 @@ function useRefresh(projectId: string) {
 export function useRequestVisit(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
-    mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string }) =>
+    mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: () => refresh('site-visits'),
   });
