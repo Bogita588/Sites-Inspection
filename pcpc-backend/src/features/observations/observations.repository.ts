@@ -26,7 +26,7 @@ export async function findObservation(projectId: string, id: string, executor: D
 export async function listObservations(
   projectId: string,
   visibilities: Visibility[],
-  filter: { siteVisitId?: string | undefined; category?: string | undefined; affectsBoq?: boolean | undefined },
+  filter: { siteVisitId?: string | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<ObservationRow[]> {
@@ -40,8 +40,6 @@ export async function listObservations(
         isNull(observations.deletedAt),
         inArray(observations.visibility, visibilities),
         filter.siteVisitId ? eq(observations.siteVisitId, filter.siteVisitId) : undefined,
-        filter.category ? eq(observations.category, filter.category) : undefined,
-        filter.affectsBoq === undefined ? undefined : eq(observations.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(observations.createdAt), desc(observations.id))

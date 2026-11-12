@@ -64,7 +64,7 @@ beforeAll(async () => {
     ['pm', pleng],
     ['consultant', pleng],
     ['mce', pleng],
-    ['cow', pleng],
+    ['cow', clientOrg],
     ['contractor', builder],
     ['client', clientOrg],
   ] as const;
@@ -78,6 +78,8 @@ beforeAll(async () => {
   }
   const [ictRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, 'ict_admin'));
   await db.insert(userSystemRoles).values({ userId: ids['ict']!, roleId: ictRole!.id });
+  const [mainConsultantRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, 'main_consultant'));
+  await db.insert(userSystemRoles).values({ userId: ids['mce']!, roleId: mainConsultantRole!.id });
   // The ICT role was granted after login. Access is looked up per request, so no new login is needed.
 
   const created = await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Test Project', lifecyclePhase: 'implementation' });
@@ -97,8 +99,8 @@ beforeAll(async () => {
   const members: [string, string, string][] = [
     ['pm', 'project_manager', consultantOrg],
     ['consultant', 'consultant', consultantOrg],
-    ['mce', 'main_consultant_engineer', consultantOrg],
-    ['cow', 'clerk_of_works', consultantOrg],
+    // The clerk of works is the client's eyes on site. The main consultant ('mce') is one system-wide role, on no project.
+    ['cow', 'clerk_of_works', clientProjectOrg],
     ['contractor', 'contractor_representative', contractorOrg],
     ['client', 'client_representative', clientProjectOrg],
   ];
@@ -141,56 +143,63 @@ describe('projects and membership', () => {
   });
 });
 
-describe('site visits', () => {
-  it('lets the Clerk of Works request a visit and numbers it per project', async () => {
-    const response = await post(jar['cow']!, `/projects/${projectId}/site-visits`, { visitType: 'cow_requested', purpose: 'Check slab reinforcement' });
+describe('inspections: opened by anyone but the client, closed by the project manager', () => {
+  it('lets the Clerk of Works open an inspection, which is open at once and numbered per project', async () => {
+    const response = await post(jar['cow']!, `/projects/${projectId}/site-visits`, { visitType: 'stage_inspection', purpose: 'Check slab reinforcement' });
     expect(response.status).toBe(201);
     expect(response.body.data.reference).toBe('SV-0001');
-    expect(response.body.data.status).toBe('requested');
+    expect(response.body.data.status).toBe('open');
     visitId = response.body.data.id as string;
   });
 
-  it('does not let a consultant approve, but lets the Main Consultant Engineer', async () => {
-    const path = `/projects/${projectId}/site-visits/${visitId}/decision`;
-    expect((await post(jar['consultant']!, path, { decision: 'approve' })).status).toBe(403);
-    const approved = await post(jar['mce']!, path, { decision: 'approve', attendeeUserIds: [ids['consultant'], ids['cow']] });
-    expect(approved.status).toBe(200);
-    expect(approved.body.data.status).toBe('approved');
-    expect((await post(jar['mce']!, path, { decision: 'approve' })).status).toBe(409);
+  it('lets everyone but the client open one: nothing is requested and nobody approves', async () => {
+    for (const who of ['pm', 'consultant', 'mce', 'contractor']) {
+      expect((await post(jar[who]!, `/projects/${projectId}/site-visits`, { purpose: `Opened by ${who}` })).status, who).toBe(201);
+    }
+    expect((await post(jar['client']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the client' })).status).toBe(403);
+    expect((await post(jar['ict']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the administrator' })).status).toBe(403);
+    // The old routes are gone.
+    expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/decision`, { decision: 'approve' })).status).toBe(404);
+    expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/cancel`, {})).status).toBe(404);
   });
 
-  it('rejects attendees who are not project members', async () => {
-    const other = await post(jar['cow']!, `/projects/${projectId}/site-visits`, { purpose: 'Second visit' });
-    const response = await post(jar['mce']!, `/projects/${projectId}/site-visits/${other.body.data.id}/decision`, {
-      decision: 'approve',
-      attendeeUserIds: [ids['ict']],
-    });
-    expect(response.status).toBe(400);
+  it('offers the kinds of inspection that exist now, and refuses the old ones', async () => {
+    for (const visitType of ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection']) {
+      expect((await post(jar['pm']!, `/projects/${projectId}/site-visits`, { visitType, purpose: `A ${visitType} inspection` })).status, visitType).toBe(201);
+    }
+    for (const visitType of ['cow_requested', 'contractor_requested', 'scheduled', 'nonsense']) {
+      expect((await post(jar['pm']!, `/projects/${projectId}/site-visits`, { visitType, purpose: `A ${visitType} inspection` })).status, visitType).toBe(400);
+    }
   });
 
-  it('shows each visit with its attendees in the list, in one request', async () => {
+  it('shows each inspection with who was present, in one request', async () => {
     const list = await get(jar['consultant']!, `/projects/${projectId}/site-visits`);
     expect(list.status).toBe(200);
     const visit = (list.body.data as { id: string; attendees: { userId: string; attendance: string }[] }[]).find((v) => v.id === visitId);
-    expect(visit?.attendees.map((a) => a.userId).sort()).toEqual([ids['consultant']!, ids['cow']!].sort());
-    expect(visit?.attendees.every((a) => a.attendance === 'invited')).toBe(true);
-    // Visits nobody was invited to still carry an empty list, never a missing field.
-    const other = (list.body.data as { attendees: unknown[] }[]).find((v) => v.attendees.length === 0);
-    expect(other).toBeDefined();
+    expect(visit?.attendees).toEqual([]);
+    expect((list.body.data as { attendees: unknown[] }[]).every((v) => Array.isArray(v.attendees))).toBe(true);
   });
 
-  it('records attendance separately from membership', async () => {
+  it('is closed by the project manager alone, who records who was present', async () => {
     const path = `/projects/${projectId}/site-visits/${visitId}`;
-    expect((await post(jar['contractor']!, `${path}/complete`, {})).status).toBe(403);
-    const done = await post(jar['consultant']!, `${path}/complete`, { attendedUserIds: [ids['consultant']] });
-    expect(done.status).toBe(200);
+    for (const who of ['contractor', 'consultant', 'cow', 'mce', 'client']) {
+      expect((await post(jar[who]!, `${path}/close`, { attendedUserIds: [ids['consultant']] })).status, who).toBe(403);
+    }
+    expect((await post(jar['pm']!, `${path}/close`, {})).status).toBe(400);
+    expect((await post(jar['pm']!, `${path}/close`, { attendedUserIds: [] })).status).toBe(400);
+    const closed = await post(jar['pm']!, `${path}/close`, { attendedUserIds: [ids['consultant'], ids['cow']] });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data.status).toBe('closed');
     const detail = await get(jar['consultant']!, path);
-    const attendance = Object.fromEntries(
-      (detail.body.data.attendees as { userId: string; attendance: string }[]).map((a) => [a.userId, a.attendance]),
-    );
-    expect(attendance[ids['consultant']!]).toBe('attended');
-    expect(attendance[ids['cow']!]).toBe('absent');
-    expect((await post(jar['mce']!, `${path}/cancel`, {})).status).toBe(409);
+    const attendance = Object.fromEntries((detail.body.data.attendees as { userId: string; attendance: string }[]).map((a) => [a.userId, a.attendance]));
+    expect(attendance).toEqual({ [ids['consultant']!]: 'attended', [ids['cow']!]: 'attended' });
+    expect((await post(jar['pm']!, `${path}/close`, { attendedUserIds: [ids['consultant']] })).status).toBe(409);
+  });
+
+  it('refuses to record someone as present who is not on the project', async () => {
+    const other = await post(jar['pm']!, `/projects/${projectId}/site-visits`, { purpose: 'Another inspection' });
+    const response = await post(jar['pm']!, `/projects/${projectId}/site-visits/${other.body.data.id}/close`, { attendedUserIds: [ids['ict']] });
+    expect(response.status).toBe(400);
   });
 });
 
@@ -213,8 +222,12 @@ describe('observations and visibility', () => {
     expect((await get(jar['consultant']!, `/projects/${projectId}/observations`)).body.data).toHaveLength(2);
   });
 
-  it('does not let a contractor record observations', async () => {
-    expect((await post(jar['contractor']!, `/projects/${projectId}/observations`, { description: 'My own finding' })).status).toBe(403);
+  it('lets a contractor record an observation, labelled as coming from the contractor, but not the client', async () => {
+    const mine = await post(jar['contractor']!, `/projects/${projectId}/observations`, { description: 'Access to grid C is blocked by a delivery' });
+    expect(mine.status).toBe(201);
+    expect(mine.body.data.sourceKey).toBe('contractor_representative');
+    expect(mine.body.data.visibility).toBe('all_parties');
+    expect((await post(jar['client']!, `/projects/${projectId}/observations`, { description: 'The client may only read' })).status).toBe(403);
   });
 });
 
@@ -263,7 +276,9 @@ describe('instruction lifecycle', () => {
     const list = await get(jar['contractor']!, base());
     expect(list.body.data).toHaveLength(1);
     expect(list.body.data[0].isOverdue).toBe(true);
-    expect((await get(jar['client']!, `${base()}/${instructionId}`)).status).toBe(404);
+    // Every party can read an instruction by default; the client only reads.
+    expect((await get(jar['client']!, `${base()}/${instructionId}`)).status).toBe(200);
+    expect((await move('client', 'acknowledged')).status).toBe(403);
   });
 
   it('does not let the contractor withdraw or edit an issued instruction', async () => {
@@ -318,7 +333,7 @@ describe('instruction lifecycle', () => {
     }
     const race = await Promise.all([
       post(jar['consultant']!, `${base()}/${id}/transitions`, { to: 'on_hold' }),
-      post(jar['mce']!, `${base()}/${id}/transitions`, { to: 'on_hold' }),
+      post(jar['pm']!, `${base()}/${id}/transitions`, { to: 'on_hold' }),
     ]);
     expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
   });

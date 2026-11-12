@@ -51,8 +51,10 @@ describe('site visit workflow', () => {
     }
   });
 
-  it('requires approval before a visit can be completed', () => {
-    expect(requiredPermission(SITE_VISIT_WORKFLOW, 'requested', 'completed')).toBeNull();
-    expect(requiredPermission(SITE_VISIT_WORKFLOW, 'requested', 'approved')).toBe('site_visit:approve');
+  it('lets only the project manager close an open inspection, and nothing can be requested, approved or reopened', () => {
+    expect(requiredPermission(SITE_VISIT_WORKFLOW, 'open', 'closed')).toBe('sim_page:close');
+    expect(requiredPermission(SITE_VISIT_WORKFLOW, 'closed', 'open')).toBeNull();
+    expect(requiredPermission(SITE_VISIT_WORKFLOW, 'requested', 'approved')).toBeNull();
+    expect(requiredPermission(SITE_VISIT_WORKFLOW, 'open', 'cancelled')).toBeNull();
   });
 });

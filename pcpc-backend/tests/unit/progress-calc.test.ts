@@ -59,7 +59,7 @@ describe('who may do what with reports and time (the configuration)', () => {
   });
 
   it('lets consultants and the clerk of works recommend, and the project manager too', () => {
-    expect(holders('progress:review')).toEqual(expect.arrayContaining(['consultant', 'clerk_of_works', 'project_manager', 'main_consultant_engineer']));
+    expect(holders('progress:review')).toEqual(expect.arrayContaining(['consultant', 'clerk_of_works', 'project_manager']));
     expect(holders('progress:review')).not.toContain('contractor_representative');
     expect(holders('progress:review')).not.toContain('client_representative');
   });

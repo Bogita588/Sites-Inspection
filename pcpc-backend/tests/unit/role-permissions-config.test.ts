@@ -37,20 +37,22 @@ describe('role permission config', () => {
     }
   });
 
-  it('limits the client role to viewing, plus asking for a visit', () => {
-    const mayAlsoRequest = new Set(['site_visit:request', 'site_visit:request_emergency']);
-    for (const key of ROLE_PERMISSIONS.client_representative) {
-      expect(key.endsWith(':view') || mayAlsoRequest.has(key), key).toBe(true);
-    }
+  it('limits the client role to viewing: the client reads what is shared and writes nothing', () => {
+    for (const key of ROLE_PERMISSIONS.client_representative) expect(key.endsWith(':view'), key).toBe(true);
   });
 
-  it('makes the main consultant a system role that views, approves and closes but never issues or verifies', () => {
+  it('makes the main consultant one system-wide role that sees every project, logs observations and closes projects, but never issues or verifies', () => {
     const role = ROLE_DEFINITIONS.find((definition) => definition.key === 'main_consultant');
     expect(role?.scope).toBe('system');
     for (const key of ROLE_PERMISSIONS.main_consultant) {
-      expect(/:(issue|verify|create|assign|manage_members|submit|upload|record|acknowledge|respond)/.test(key), key).toBe(false);
+      expect(/:(issue|verify|assign|manage_members|submit|acknowledge|respond|amend|decide|request)/.test(key), key).toBe(false);
     }
-    expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'site_visit:approve', 'site_visit:approve_emergency']));
+    expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'observation:create', 'sim_page:open', 'sim_page:view']));
+  });
+
+  it('has no per-project main consultant any more', () => {
+    expect(ROLE_DEFINITIONS.map((definition) => definition.key as string)).not.toContain('main_consultant_engineer');
+    expect(Object.keys(ROLE_PERMISSIONS)).not.toContain('main_consultant_engineer');
   });
 
   it('makes the project manager the only final authority on submissions, with consultants only recommending', () => {
@@ -61,14 +63,16 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.consultant).toContain('progress:review');
   });
 
-  it('lets the project manager open every visit, and the main consultant too, but nobody else', () => {
-    const openers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('site_visit:approve')).map(([role]) => role).sort();
-    expect(openers).toEqual(['main_consultant', 'main_consultant_engineer', 'project_manager']);
+  it('lets everyone except the client open an inspection and log an observation on it', () => {
+    const holders = (permission: string) => Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => (keys as readonly string[]).includes(permission)).map(([role]) => role).sort();
+    const everyoneButTheClient = ['clerk_of_works', 'consultant', 'contractor_representative', 'main_consultant', 'project_manager'];
+    expect(holders('sim_page:open')).toEqual(everyoneButTheClient);
+    expect(holders('observation:create')).toEqual(everyoneButTheClient);
   });
 
-  it('lets only the project manager write on any open SIM page, while everyone on the project can read it', () => {
-    const managers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('sim_page:manage')).map(([role]) => role);
-    expect(managers).toEqual(['project_manager']);
+  it('lets only the project manager close an inspection, while everyone on the project can read it', () => {
+    const closers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('sim_page:close')).map(([role]) => role);
+    expect(closers).toEqual(['project_manager']);
     for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'main_consultant'] as const) {
       expect(ROLE_PERMISSIONS[role], role).toContain('sim_page:view');
     }
@@ -97,11 +101,8 @@ describe('role permission config', () => {
     expect(creators).toEqual(['ict_admin', 'project_manager']);
   });
 
-  it('lets only the project manager (and the main consultant) approve an emergency visit, while everyone can request one', () => {
-    const approvers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('site_visit:approve_emergency')).map(([role]) => role).sort();
-    expect(approvers).toEqual(['main_consultant', 'main_consultant_engineer', 'project_manager']);
-    for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
-      expect(ROLE_PERMISSIONS[role], role).toContain('site_visit:request_emergency');
-    }
+  it('has no request or approval of visits at all: inspections are opened and closed, and the only visit permission left is to read them', () => {
+    const visitKeys = new Set(Object.values(ROLE_PERMISSIONS).flat().filter((key) => key.startsWith('site_visit:')));
+    expect([...visitKeys]).toEqual(['site_visit:view']);
   });
 });

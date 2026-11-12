@@ -79,7 +79,7 @@ describe('writing a field report', () => {
     expect((await draft('contractor')).visibility).toBe('contractor');
     const clerk = await draft('cow');
     expect(clerk.visibility).toBe('internal');
-    expect(clerk.authorOrganisationRole).toBe('consultant');
+    expect(clerk.authorOrganisationRole).toBe('client'); // the clerk of works is the client's eyes on site
   });
 
   it('starts as a draft that may be incomplete, and shows percentages as numbers', async () => {
@@ -137,8 +137,8 @@ describe('writing a field report', () => {
     for (const who of ['pm', 'consultant']) expect((await fx.patch(who, R(report.id), { expectedVersion: report.version, narrative: 'Taken over' })).status, who).toBe(403);
     expect((await fx.patch('cow', R(report.id), { expectedVersion: report.version, narrative: 'Taken over' })).status).toBe(404);
     const sent = await send('contractor', report);
-    // Once it is sent, those who can see it are refused for the right reason: it is not theirs.
-    expect((await fx.patch('cow', R(sent.id), { expectedVersion: sent.version, narrative: 'Taken over' })).status).toBe(403);
+    // The clerk of works is client-side, so a contractor's report is not even visible to them until it is signed off and published.
+    expect((await fx.patch('cow', R(sent.id), { expectedVersion: sent.version, narrative: 'Taken over' })).status).toBe(404);
   });
 });
 
@@ -163,8 +163,9 @@ describe('sending a report, and what consultants and the project manager do with
     const report = await submitted();
     expect(report).toMatchObject({ status: 'submitted' });
     expect(report.submittedAt).toBeTruthy();
-    for (const who of ['pm', 'consultant', 'mce', 'cow', 'contractor']) expect(await listed(who), who).toContain(report.id);
-    expect(await listed('client')).not.toContain(report.id);
+    for (const who of ['pm', 'consultant', 'mce', 'contractor']) expect(await listed(who), who).toContain(report.id);
+    // The clerk of works and the client are on the client's side: neither sees it until the project manager publishes it.
+    for (const who of ['cow', 'client']) expect(await listed(who), who).not.toContain(report.id);
     expect((await fx.get('client', R(report.id))).status).toBe(404);
   });
 
@@ -184,13 +185,13 @@ describe('sending a report, and what consultants and the project manager do with
     const report = await submitted();
     const agreed = await fx.post('consultant', `${R(report.id)}/recommendations`, { stance: 'agree' });
     expect(agreed.status).toBe(201);
-    const queried = await fx.post('mce', `${R(report.id)}/recommendations`, { stance: 'query', comment: 'The slab figure looks high for this period' });
+    const queried = await fx.post('pm', `${R(report.id)}/recommendations`, { stance: 'query', comment: 'The slab figure looks high for this period' });
     expect(queried.status).toBe(201);
     expect((await fx.get('pm', R(report.id))).body.data.status).toBe('submitted');
     const advice = (await fx.get('pm', R(report.id))).body.data.recommendations as { stance: string; comment: string | null; userId: string }[];
     expect(advice.map((entry) => entry.stance)).toEqual(['agree', 'query']);
     expect(advice[1]!.comment).toBe('The slab figure looks high for this period');
-    expect(advice[1]!.userId).toBe(fx.ids['mce']);
+    expect(advice[1]!.userId).toBe(fx.ids['pm']);
   });
 
   it('refuses a query with nothing said', async () => {
@@ -397,9 +398,11 @@ describe('files on a report', () => {
 
   it('can be added by nobody but the author', async () => {
     const report = await draft('contractor');
-    const refused = await attach('cow', 'progress_report', report.id, 'not-mine.jpg', false);
+    // A PLENG consultant can see a contractor's draft, but it is not theirs: only the author adds files.
+    const refused = await attach('consultant', 'progress_report', report.id, 'not-mine.jpg', false);
     expect(refused.status).toBe(403);
     expect(JSON.stringify(refused.body)).toMatch(/only the person who wrote this/i);
+    expect((await attach('cow', 'progress_report', report.id, 'not-visible.jpg', false)).status).toBe(404);
     expect((await attach('client', 'progress_report', report.id, 'x.jpg', false)).status).toBe(403); // the client may not upload at all
   });
 
@@ -518,7 +521,9 @@ describe('extensions of time', () => {
 
   it('is visible to the contractor and PLENG, and not to the client', async () => {
     const made = (await ask()).body.data;
-    for (const who of ['pm', 'consultant', 'mce', 'cow', 'contractor']) expect(ids((await fx.get(who, X())).body.data), who).toContain(made.id);
+    for (const who of ['pm', 'consultant', 'mce', 'contractor']) expect(ids((await fx.get(who, X())).body.data), who).toContain(made.id);
+    // Requests for time are for the contractor and PLENG. The clerk of works is client-side, so does not see them.
+    expect(ids((await fx.get('cow', X())).body.data)).not.toContain(made.id);
     expect((await fx.get('client', X())).status).toBe(403);
   });
 
@@ -574,7 +579,7 @@ describe('extensions of time', () => {
   it('carries evidence while it waits, and not once it is decided', async () => {
     const made = (await ask()).body.data;
     expect((await attach('contractor', 'extension_request', made.id, 'delay-diary.jpg')).status).toBe(201);
-    expect((await attach('cow', 'extension_request', made.id, 'not-mine.jpg', false)).status).toBe(403);
+    expect((await attach('consultant', 'extension_request', made.id, 'not-mine.jpg', false)).status).toBe(403);
     await decide(made.id, made.version, { decision: 'grant' });
     const late = await attach('contractor', 'extension_request', made.id, 'too-late.jpg', false);
     expect(late.status).toBe(409);

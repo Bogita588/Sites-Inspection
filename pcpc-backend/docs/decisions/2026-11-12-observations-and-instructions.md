@@ -1,0 +1,50 @@
+# Product decisions: observations, instructions and inspections
+
+| | |
+|---|---|
+| **Date** | 12 November 2026 |
+| **Provided by** | Charles Ng'ang'a (product owner) |
+| **Status** | Decided by the product owner. **Not yet confirmed by PLENG.** |
+| **Replaces** | The earlier draft of this record, which listed open questions. They are answered below. |
+
+## 1. Definitions
+
+**Observation.** A general factual note: site conditions, progress markers, weather, deliveries. A neutral logbook of site events (for example "Concrete pour completed for column grid B4"). It does not mandate corrective action and does not assign blame; it simply records reality.
+
+**Instruction.** A formal directive or order issued by the project manager, a consultant or an engineer to the contractor about how work must be executed. It guides construction, resolves design ambiguity, or orders changes on site. It can carry a flag if it affects the Bill of Quantities.
+
+**Instruction types** (one must be chosen when writing an instruction): Defect Rectification; Design Clarification / RFI Response; Design Change / Variation (almost always flags the BOQ); Health, Safety & Environmental (HSE) Compliance; Quality Control & Material Testing; Work Sequence & Coordination; Suspension / Hold Work; Site Logistics & Access; Statutory & Authority Compliance.
+
+**There is no separate Defects page.** The SIM has only observations and instructions. A defect is dealt with by an instruction of type Defect Rectification.
+
+## 2. Decisions
+
+| # | Decision | Built in |
+|---|---|---|
+| 1 | Observations carry **no category and no BOQ flag** | Drop 1 |
+| 2 | Observations are labelled with **where they came from** (discipline, or role), set by the system | Drop 1 |
+| 3 | **Everyone except the client** may log observations | Drop 1 |
+| 4 | Observations and instructions are visible to **all parties by default**; "internal" stays for confidential PLENG notes | Drop 1 |
+| 5 | **No requesting or approval of visits at all.** This site handles requests, members, transport, food, accommodation and finance. Anyone but the client opens an inspection. | Drop 1 |
+| 6 | Emergency is **just a kind of inspection**, like routine, random, stage, follow-up and final. It needs no approval. | Drop 1 |
+| 7 | A project can have **many inspections** | Drop 1 |
+| 8 | The **project manager closes** an inspection and records who was present | Drop 1 |
+| 9 | **One system-wide Main Consultant**: views everything, logs observations, recommends, closes projects. The per-project version is dropped. | Drop 1 |
+| 10 | The **Clerk of Works** is the client's eyes on site, belongs to the client's organisation, reports to the PM, and cannot issue instructions | Drop 1 |
+| 11 | The instruction status "On hold" is renamed **"Paused"**, to avoid confusion with the type "Suspension / Hold Work" | Drop 2 |
+| 12 | An instruction has **one type**, fixed once issued (changed only by an amendment with a reason) | Drop 2 |
+| 13 | A **due date is required** on an instruction | Drop 2 |
+| 14 | **Verification**: the contractor completes the work; the **Clerk of Works verifies on site with evidence, before the due date**; the **PM then verifies** and the instruction is closed. With no Clerk of Works on the project, **the PM verifies directly**. Consultants may **recommend**; nobody else verifies. | Drop 2 |
+| 15 | Only consultants (including the PM and the QS) **issue instructions and set the BOQ flag** | Drop 1 / Drop 2 |
+| 16 | **Disciplines**: one per person per project, managed by an administrator on an admin page. Current list: Architecture (ARCH), Engineer (civil and structural), Services (plumbing and electrical), QS. A discipline tag **routes** queries and filters; it does not restrict. | Drop 2 |
+| 17 | The **client** is read-only; sees the history of the records shared with them, not PLENG's internal activity. Milestones are deferred to a later programme feature. | Drop 2 |
+| 18 | A consultant may start a project and become its PM | already built |
+| 19 | When a project is set up, the PM adds registered people; anyone not yet registered must be added by the administrator | already built |
+
+## 3. Still open
+
+| Question | Today |
+|---|---|
+| Should the Clerk of Works see the contractor's reports before the PM publishes them? | No (they are client-side) |
+| How does a contractor report a problem they found, now that defects are gone? | By logging an observation. A fuller reporting design comes later. |
+| Which disciplines may be a project manager? | All, until the administrator changes it |

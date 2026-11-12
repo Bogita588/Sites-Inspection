@@ -49,7 +49,7 @@ export async function buildFixture(): Promise<Fixture> {
   const clientOrg = await insertOrg('ClientCo', 'client');
 
   const passwordHash = await hashPassword(PASSWORD);
-  const people = [['ict', pleng], ['pm', pleng], ['consultant', pleng], ['mce', pleng], ['cow', pleng], ['contractor', builder], ['client', clientOrg]] as const;
+  const people = [['ict', pleng], ['pm', pleng], ['consultant', pleng], ['mce', pleng], ['cow', clientOrg], ['contractor', builder], ['client', clientOrg]] as const;
   for (const [key, organisationId] of people) {
     const [row] = await db
       .insert(users)
@@ -62,6 +62,9 @@ export async function buildFixture(): Promise<Fixture> {
   }
   const [ictRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, 'ict_admin'));
   await db.insert(userSystemRoles).values({ userId: ids['ict']!, roleId: ictRole!.id });
+  // 'mce' is the main consultant: ONE system-wide role that sees every project, not a member of any of them.
+  const [mainConsultantRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, 'main_consultant'));
+  await db.insert(userSystemRoles).values({ userId: ids['mce']!, roleId: mainConsultantRole!.id });
 
   const post = (who: string, path: string, body: object = {}) => request(app).post(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
   const patch = (who: string, path: string, body: object = {}) => request(app).patch(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
@@ -84,8 +87,8 @@ export async function buildFixture(): Promise<Fixture> {
   const members: [string, string, string][] = [
     ['pm', 'project_manager', consultantOrg],
     ['consultant', 'consultant', consultantOrg],
-    ['mce', 'main_consultant_engineer', consultantOrg],
-    ['cow', 'clerk_of_works', consultantOrg],
+    // The clerk of works is the client's eyes on site: they belong to the client's organisation, and report to the project manager.
+    ['cow', 'clerk_of_works', clientProjectOrg],
     ['contractor', 'contractor_representative', contractorOrg],
     ['client', 'client_representative', clientProjectOrg],
   ];

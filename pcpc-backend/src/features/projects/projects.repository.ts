@@ -164,6 +164,18 @@ export async function endMember(projectId: string, memberId: string, executor: D
   return row ?? null;
 }
 
+/** A person's role and discipline on a project, for labelling where a note came from. Null when they are not a member. */
+export async function findMemberSource(projectId: string, userId: string, executor: DbExecutor = db): Promise<{ roleKey: string; disciplineKey: string | null } | null> {
+  const [row] = await executor
+    .select({ roleKey: roles.key, disciplineKey: disciplines.key })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .leftJoin(disciplines, eq(disciplines.id, projectMembers.disciplineId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
 /** Compare-and-set on the version. Null means someone else changed the project first. */
 export async function updateProject(id: string, expectedVersion: number, changes: Partial<NewProject>, executor: DbExecutor = db): Promise<ProjectRow | null> {
   const [row] = await executor

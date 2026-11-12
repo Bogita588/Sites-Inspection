@@ -19,12 +19,14 @@ export interface Scope {
 
 /**
  * What a viewer may see of a report. Sent and signed-off reports follow the audience. A draft, or a report sent back for
- * correction, is its author's own working copy and is shown to nobody else.
+ * correction, is its author's own working copy and is shown to nobody else. And an author always sees their own report in
+ * every state: the clerk of works belongs to the client's organisation, so a report kept to PLENG until sign-off would
+ * otherwise be hidden from the person who wrote it.
  */
 function visibleTo(scope: Scope) {
   return or(
     and(inArray(progressReports.status, ['submitted', 'signed_off']), inArray(progressReports.visibility, scope.visibilities)),
-    and(inArray(progressReports.status, ['draft', 'returned']), eq(progressReports.createdBy, scope.viewerId)),
+    eq(progressReports.createdBy, scope.viewerId),
   );
 }
 

@@ -8,6 +8,7 @@ import { diffRecord } from '../../shared/utils/record-changes.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
+import { memberSourceKey } from '../projects/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './observations.repository.js';
 import type { CreateObservationInput, ListQuery, UpdateObservationInput } from './observations.validation.js';
@@ -23,6 +24,7 @@ export async function createObservation(actor: AuthContext, projectId: string, i
   const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey, outer) : null;
   if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
 
+  const sourceKey = await memberSourceKey(projectId, actor.userId);
   const run = async (tx: Tx) => {
     const reference = await nextReference(tx, projectId, 'observation');
     const row = await repo.insertObservation(
@@ -34,8 +36,7 @@ export async function createObservation(actor: AuthContext, projectId: string, i
         locationText: input.locationText ?? null,
         disciplineId: discipline?.id ?? null,
         visibility: input.visibility,
-        category: input.category,
-        affectsBoq: input.affectsBoq,
+        sourceKey,
         recordedBy: actor.userId,
       },
       tx,
@@ -46,7 +47,7 @@ export async function createObservation(actor: AuthContext, projectId: string, i
       entityType: 'observation',
       entityId: row.id,
       projectId,
-      newValue: { reference, visibility: row.visibility, siteVisitId: row.siteVisitId, category: row.category, affectsBoq: row.affectsBoq },
+      newValue: { reference, visibility: row.visibility, siteVisitId: row.siteVisitId, sourceKey },
       requestId: meta.requestId,
     });
     return publicRecord(row);
@@ -56,7 +57,7 @@ export async function createObservation(actor: AuthContext, projectId: string, i
 
 export async function listObservations(actor: AuthContext, projectId: string, query: ListQuery) {
   const visibilities = await getVisibleVisibilities(actor.userId, 'site_visit:view', projectId);
-  const rows = await repo.listObservations(projectId, visibilities, { siteVisitId: query.siteVisitId, category: query.category, affectsBoq: query.affectsBoq }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listObservations(projectId, visibilities, { siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(publicRecord);
 }
 
@@ -78,9 +79,9 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
   if (!row || !(await can(actor.userId, 'site_visit:view', { projectId, visibility: row.visibility as 'internal' }))) {
     throw new NotFoundError('Observation not found');
   }
-  // A completed visit's SIM page is locked: its records can still be corrected, but never without saying why.
-  if (row.siteVisitId && !input.reason && (await repo.siteVisitStatus(projectId, row.siteVisitId)) === 'completed') {
-    throw new ValidationError('A reason is required to change a record from a completed visit');
+  // A closed inspection's SIM page is locked: its records can still be corrected, but never without saying why.
+  if (row.siteVisitId && !input.reason && ['closed', 'completed'].includes((await repo.siteVisitStatus(projectId, row.siteVisitId)) ?? '')) {
+    throw new ValidationError('A reason is required to change a record from a closed inspection');
   }
   const staff = await can(actor.userId, 'observation:edit', { projectId, visibility: row.visibility as 'internal' });
   if (row.recordedBy !== actor.userId && !staff) throw new ForbiddenError();
@@ -103,8 +104,6 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
     locationText: input.locationText,
     disciplineId,
     visibility: input.visibility,
-    category: input.category,
-    affectsBoq: input.affectsBoq,
   });
   if (Object.keys(changes).length === 0) return publicRecord(row);
 

@@ -9,7 +9,7 @@ export function createObservationsRouter(): Router {
   const router = Router();
   const base = '/projects/:projectId/observations';
 
-  router.post(base, authenticate, validateRequest({ params: projectParams }), requirePermission('site_visit:record', projectIdFromParams), validateRequest({ body: createObservationBody }), controller.create);
+  router.post(base, authenticate, validateRequest({ params: projectParams }), requirePermission('observation:create', projectIdFromParams), validateRequest({ body: createObservationBody }), controller.create);
   router.get(base, authenticate, validateRequest({ params: projectParams }), requirePermission('site_visit:view', projectIdFromParams), validateRequest({ query: listQuery }), controller.list);
   router.get(`${base}/:observationId`, authenticate, validateRequest({ params: observationParams }), requirePermission('site_visit:view', projectIdFromParams), controller.get);
   router.patch(`${base}/:observationId`, authenticate, validateRequest({ params: observationParams }), requirePermission('site_visit:view', projectIdFromParams), validateRequest({ body: updateObservationBody }), controller.update);

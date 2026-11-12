@@ -160,9 +160,9 @@ describe('a project always keeps a project manager', () => {
   let first: string;
 
   it('refuses to remove the only one, whoever asks', async () => {
-    project = (await fx.post('mce', '/projects', { reference: 'PRJ-LAST', name: 'Last manager', lifecyclePhase: 'scoping' })).body.data.id;
-    first = (await members('mce', project)).find((member) => member.role === 'project_manager')!.id;
-    for (const who of ['mce', 'ict']) {
+    project = (await fx.post('consultant', '/projects', { reference: 'PRJ-LAST', name: 'Last manager', lifecyclePhase: 'scoping' })).body.data.id;
+    first = (await members('consultant', project)).find((member) => member.role === 'project_manager')!.id;
+    for (const who of ['consultant', 'ict']) {
       const refused = await fx.post(who, `/projects/${project}/members/${first}/end`, {});
       expect(refused.status, who).toBe(409);
       expect(JSON.stringify(refused.body)).toMatch(/at least one project manager/i);
@@ -170,8 +170,8 @@ describe('a project always keeps a project manager', () => {
   });
 
   it('allows it once another project manager has been added, and then protects the new sole one', async () => {
-    const consultantOrg = (await fx.get('mce', `/projects/${project}`)).body.data.organisations[0].id as string;
-    const added = await fx.post('mce', `/projects/${project}/members`, { userId: fx.ids['pm'], roleKey: 'project_manager', projectOrganisationId: consultantOrg });
+    const consultantOrg = (await fx.get('consultant', `/projects/${project}`)).body.data.organisations[0].id as string;
+    const added = await fx.post('consultant', `/projects/${project}/members`, { userId: fx.ids['pm'], roleKey: 'project_manager', projectOrganisationId: consultantOrg });
     expect(added.status).toBe(201);
     expect((await fx.post('pm', `/projects/${project}/members/${first}/end`, {})).status).toBe(200);
     const second = (await members('pm', project)).find((member) => member.userId === fx.ids['pm'])!.id;

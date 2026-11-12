@@ -64,6 +64,13 @@
       "when": 1794467497687,
       "tag": "0008_safe_phantom_reporter",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794483300063,
+      "tag": "0009_skinny_spectrum",
+      "breakpoints": true
     }
   ]
 }

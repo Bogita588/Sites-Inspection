@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { hashPassword } from '../../features/auth/index.js';
 import { closeDatabase, db } from '../index.js';
-import { roles } from '../schema/access-control.js';
+import { roles, userSystemRoles } from '../schema/access-control.js';
 import { organisations } from '../schema/organisations.js';
 import { projectMembers, projectOrganisations, projects } from '../schema/projects.js';
 import { users } from '../schema/users.js';
@@ -13,7 +13,7 @@ import type { OrganisationType } from '../../shared/constants/database.js';
 // DEV ONLY. Builds a demo project with one person in every role so the whole
 // workflow can be tried with curl or a frontend. Safe to re-run.
 //   pnpm demo:seed --password "a-long-demo-password"
-// Logins: pm@demo.pleng.test, consultant@..., mce@..., cow@..., contractor@..., client@...
+// Logins: pm@demo.pleng.test, consultant@..., mce@... (the main consultant), cow@..., contractor@..., client@...
 
 const DOMAIN = 'demo.pleng.test';
 
@@ -83,10 +83,8 @@ async function main(): Promise<void> {
     const team = [
       { key: 'pm', name: 'Demo PM', org: pleng, role: 'project_manager', projectOrg: consultantOrg },
       { key: 'consultant', name: 'Demo Consultant', org: pleng, role: 'consultant', projectOrg: consultantOrg },
-      { key: 'mce', name: 'Demo Main Consultant Engineer', org: pleng, role: 'main_consultant_engineer', projectOrg: consultantOrg },
-      // Clerk of Works is placed in the consultant organisation so they see contractor-visible records.
-      // Which organisation role a CoW should have is a pending PLENG decision.
-      { key: 'cow', name: 'Demo Clerk of Works', org: pleng, role: 'clerk_of_works', projectOrg: consultantOrg },
+      // The Clerk of Works is the client's eyes and ears on site: they belong to the client's organisation and report to the PM.
+      { key: 'cow', name: 'Demo Clerk of Works', org: clientOrg, role: 'clerk_of_works', projectOrg: clientProjectOrg },
       { key: 'contractor', name: 'Demo Contractor Rep', org: builder, role: 'contractor_representative', projectOrg: contractorOrg },
       { key: 'client', name: 'Demo Client Rep', org: clientOrg, role: 'client_representative', projectOrg: clientProjectOrg },
     ];
@@ -99,6 +97,13 @@ async function main(): Promise<void> {
         .values({ projectId, userId, roleId: role.id, projectOrganisationId: member.projectOrg })
         .onConflictDoNothing();
     }
+
+    // The main consultant is ONE system-wide role that sees every project: not a member of any of them.
+    const mainConsultantId = await person('mce', 'Demo Main Consultant', pleng);
+    const [mainConsultantRole] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, 'main_consultant'));
+    if (!mainConsultantRole) throw new Error('Role main_consultant missing. Run pnpm db:seed first.');
+    await tx.insert(userSystemRoles).values({ userId: mainConsultantId, roleId: mainConsultantRole.id }).onConflictDoNothing();
+
     logger.info({ projectId, domain: DOMAIN }, 'Demo data ready');
   });
 }

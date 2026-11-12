@@ -51,7 +51,17 @@ export const SITE_VISIT_TYPES = [
   'final_inspection',
 ] as const;
 
-export const SITE_VISIT_STATUSES = ['requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+// An inspection's SIM page is OPEN (anyone but the client may write on it) or CLOSED (locked). The older request-and-approval
+// statuses are kept only so that rows written before this change stay valid; the seed converts them to open or closed.
+export const SITE_VISIT_STATUSES = ['open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+export const LEGACY_OPEN_VISIT_STATUSES = ['requested', 'approved'] as const;
+export const LEGACY_CLOSED_VISIT_STATUSES = ['completed', 'rejected', 'cancelled'] as const;
+
+/** The kinds of inspection a person may choose now. Older kinds stay valid in the database but are not offered. */
+export const OFFERED_SITE_VISIT_TYPES = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'] as const;
+
+/** Roles that exist in old rows but may no longer be given to anyone. */
+export const RETIRED_PROJECT_ROLE_KEYS = ['main_consultant_engineer'] as const;
 
 export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
 
