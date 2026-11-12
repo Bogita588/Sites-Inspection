@@ -88,8 +88,9 @@ export interface SectionDef {
 /** Order matters: it is the order of the menu and of the phone bottom bar. */
 export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, summary: 'Project details and your role.' },
-  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: true, tab: true, summary: 'Request, approve and record visits.' },
-  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, tab: true, summary: 'Findings recorded on site.' },
+  { key: 'sim', label: 'SIM', icon: 'clipboard', path: '/sim', permission: 'sim_page:view', ready: true, tab: true, summary: 'The Site Instruction Manual: one page for every visit, where site data goes in.' },
+  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: true, tab: true, summary: 'Request visits. The project manager opens them.' },
+  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, summary: 'Findings recorded on site. New ones are written on a SIM page.' },
   { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: true, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
   { key: 'defects', label: 'Defects', icon: 'alert', path: '/defects', permission: 'defect:view', ready: true, tab: true, summary: 'Track defects through to verified closure.' },
   { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: true, summary: 'Drawings and specifications, with revisions.' },

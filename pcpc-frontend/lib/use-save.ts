@@ -17,11 +17,11 @@ export interface PartialResult {
 export function useSave() {
   const toast = useToast();
   return useCallback(
-    async (work: () => Promise<void | PartialResult>, success: string): Promise<void> => {
+    async (work: () => Promise<void | PartialResult>, success: string | (() => string)): Promise<void> => {
       try {
         const result = await work();
         if (result && 'warning' in result) toast.error(result.warning);
-        else toast.success(success);
+        else toast.success(typeof success === 'function' ? success() : success);
       } catch (error) {
         toast.error(errorMessage(error));
         throw error;

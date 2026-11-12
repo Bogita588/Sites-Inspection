@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { canDo, isAdmin, portalForProject, sectionsFor } from '@/lib/portal';
 import type { Membership, Session } from '@/types/api';
 
-const ALL = ['project:view', 'site_visit:view', 'instruction:view', 'defect:view', 'document:view', 'meeting:view'];
+const ALL = ['project:view', 'site_visit:view', 'instruction:view', 'defect:view', 'document:view', 'meeting:view', 'sim_page:view'];
 const member = (over: Partial<Membership>): Membership => ({ projectId: 'A', role: 'consultant', organisationRole: 'consultant', permissions: ALL, ...over });
 const session = (memberships: Membership[], systemRoles: string[] = [], systemPermissions: string[] = []): Session => ({
   user: { userId: 'u1', organisationId: 'o1', email: 'a@b.test', fullName: 'Test User' },
@@ -54,7 +54,7 @@ describe('canDo', () => {
 describe('sectionsFor', () => {
   it('shows every section to a member who can see everything', () => {
     const keys = sectionsFor(session([member({})]), 'A').map((section) => section.key);
-    expect(keys).toEqual(['overview', 'site-visits', 'observations', 'instructions', 'defects', 'documents', 'meetings', 'team']);
+    expect(keys).toEqual(['overview', 'sim', 'site-visits', 'observations', 'instructions', 'defects', 'documents', 'meetings', 'team']);
   });
 
   it('hides sections the person has no permission for', () => {
@@ -62,8 +62,22 @@ describe('sectionsFor', () => {
     expect(keys).toEqual(['overview', 'defects', 'team']);
   });
 
-  it('puts the four daily-work screens on the phone tab bar, in the order work happens', () => {
+  it('puts the four daily-work screens on the phone tab bar, in the order work happens: the SIM, then visits, instructions, defects', () => {
     const tabs = sectionsFor(session([member({})]), 'A').filter((section) => section.tab).map((section) => section.key);
-    expect(tabs).toEqual(['site-visits', 'observations', 'instructions', 'defects']);
+    expect(tabs).toEqual(['sim', 'site-visits', 'instructions', 'defects']);
+  });
+
+  it('keeps observations one tap away, since they are now written on a SIM page', () => {
+    const sections = sectionsFor(session([member({})]), 'A');
+    const observations = sections.find((section) => section.key === 'observations');
+    expect(observations).toBeDefined();
+    expect(observations?.tab).toBeFalsy();
+  });
+
+  it('gives everyone who may read the SIM its own section, right after the overview', () => {
+    const keys = sectionsFor(session([member({ permissions: ['project:view', 'sim_page:view'] })]), 'A').map((section) => section.key);
+    expect(keys).toEqual(['overview', 'sim', 'team']);
+    const without = sectionsFor(session([member({ permissions: ['project:view'] })]), 'A').map((section) => section.key);
+    expect(without).not.toContain('sim');
   });
 });

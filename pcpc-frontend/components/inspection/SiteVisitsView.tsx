@@ -44,6 +44,8 @@ interface SiteVisitsViewProps {
   onCompleteVisit: (visitId: string, attendedUserIds: string[]) => void | Promise<void>;
   onCancelVisit: (visitId: string, reason?: string) => void | Promise<void>;
   onOpenObservationModal: (siteVisitId?: string) => void;
+  /** Opens a visit's page of the Site Instruction Manual. */
+  onOpenSim?: (visit: SiteVisit) => void;
   onSelectObservation?: (obs: Observation) => void;
 }
 
@@ -58,6 +60,7 @@ export function SiteVisitsView({
   onCompleteVisit,
   onCancelVisit,
   onOpenObservationModal,
+  onOpenSim,
   onSelectObservation,
 }: SiteVisitsViewProps) {
   const toast = useToast();
@@ -633,15 +636,23 @@ export function SiteVisitsView({
               </div>
 
               {/* MCE Decision Actions */}
+              {onOpenSim && (selectedVisit.status === 'approved' || selectedVisit.status === 'completed') && (
+                <div className="mt-3">
+                  <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-xs" onClick={() => onOpenSim(selectedVisit)}>
+                    <Icon name="clipboard" className="size-4" />
+                    Open the SIM page
+                  </button>
+                </div>
+              )}
               {selectedVisit.status === 'requested' && mayDecideVisit(activePersona.session, project.id, selectedVisit.visitType) && (
                 <div className="p-4 bg-warning-soft/40 border border-warning/30 rounded-md space-y-3">
                   <div className="flex items-center gap-2 text-warning font-bold text-xs uppercase tracking-wider">
                     <Icon name="alert" className="size-4" />
-                    Engineer Decision Required (MCE)
+                    Decision required
                   </div>
                   <p className="text-xs text-foreground">
-                    As Main Consultant Engineer, approve this site visit with a confirmed scheduled
-                    date or reject with formal reason.
+                    Open this visit so the people you choose can write on its SIM page, or decline it
+                    with a reason.
                   </p>
                   <div className="space-y-2">
                     <input
@@ -660,7 +671,8 @@ export function SiteVisitsView({
                     />
                   </div>
                   <div>
-                    <label className="pcpc-eyebrow mb-1 block">Who should attend?</label>
+                    <label className="pcpc-eyebrow mb-1 block">Who may write on this visit&apos;s SIM page?</label>
+                    <p className="mb-1 text-2xs text-muted-foreground">Only these people, and the project manager, can add to the page while it is open.</p>
                     <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-border p-2">
                       {members.filter((m) => m.status === 'active').map((member) => {
                         const chosen = approvalAttendeeIds ?? [selectedVisit.requestedBy.userId];
@@ -701,13 +713,13 @@ export function SiteVisitsView({
                       className="pcpc-btn pcpc-btn-primary text-xs"
                     >
                       <Icon name="check" className="size-4" />
-                      Approve & Schedule Visit
+                      Open the visit
                     </button>
                     <button
                       type="button"
                       onClick={async () => {
                         if (!decisionReason.trim()) {
-                          toast.error('Please enter a rejection reason.');
+                          toast.error('Please say why the visit is declined.');
                           return;
                         }
                         const ok = await attempt(() => onDecideVisit(selectedVisit.id, 'reject', decisionReason.trim()));
@@ -715,7 +727,7 @@ export function SiteVisitsView({
                       }}
                       className="pcpc-btn pcpc-btn-danger text-xs"
                     >
-                      Reject Visit
+                      Decline visit
                     </button>
                   </div>
                 </div>

@@ -45,6 +45,7 @@ export default function SiteVisitsPage() {
       }
       onCancelVisit={(visitId, reason) => save(async () => void (await cancelVisit.mutateAsync({ visitId, reason })), 'Visit request cancelled.')}
       onOpenObservationModal={() => router.push(`/projects/${projectId}/observations`)}
+      onOpenSim={(visit) => router.push(`/projects/${projectId}/sim/${visit.id}`)}
       onSelectObservation={() => router.push(`/projects/${projectId}/observations`)}
     />
   );

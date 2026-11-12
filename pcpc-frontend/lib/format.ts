@@ -12,6 +12,7 @@ import type {
   ProjectPhase,
   ProjectStatus,
   ResponseKind,
+  RecordCategory,
   SiteVisitStatus,
   SiteVisitType,
   Visibility,
@@ -108,7 +109,8 @@ export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
 
 export const VISIT_STATUS_LABEL: Record<SiteVisitStatus, string> = {
   requested: 'Requested',
-  approved: 'Approved',
+  // The PM "opens" a visit: from then on its SIM page can be written on.
+  approved: 'Open',
   rejected: 'Rejected',
   completed: 'Completed',
   cancelled: 'Cancelled',
@@ -139,12 +141,14 @@ export const VISIBILITY_LABEL: Record<Visibility, string> = {
   contractor: 'Contractor & PLENG',
   // An audience, not a level: the server shows 'client' records to the client and PLENG only. The contractor does not see them.
   client: 'Client & PLENG (not the contractor)',
+  all_parties: 'All parties (PLENG, contractor and client)',
 };
 
 export const VISIBILITY_TONE: Record<Visibility, Tone> = {
   internal: 'brand',
   contractor: 'warning',
   client: 'info',
+  all_parties: 'success',
 };
 
 // ---------------------------------------------------------------------------
@@ -313,4 +317,40 @@ export const REVISION_STATUS_TONE: Record<RevisionStatus, Tone> = {
   approved: 'success',
   superseded: 'neutral',
   rejected: 'danger',
+};
+
+/* ------------------------------ the SIM ------------------------------ */
+
+export const CATEGORY_LABEL: Record<RecordCategory, string> = {
+  general: 'General',
+  quality: 'Quality',
+  health_safety: 'Health and safety',
+  design: 'Design',
+  progress: 'Progress',
+  other: 'Other',
+};
+
+/** What a visit's SIM page is doing, in the words people use: waiting to be opened, open, locked. */
+export const SIM_STATE_LABEL: Record<SiteVisitStatus, string> = {
+  requested: 'Waiting for the PM',
+  approved: 'Open',
+  completed: 'Completed',
+  rejected: 'Not approved',
+  cancelled: 'Cancelled',
+};
+
+export const SIM_STATE_TONE: Record<SiteVisitStatus, Tone> = {
+  requested: 'warning',
+  approved: 'success',
+  completed: 'neutral',
+  rejected: 'danger',
+  cancelled: 'neutral',
+};
+
+/** A short audience for a chip: who can see an entry. */
+export const VISIBILITY_SHORT: Record<Visibility, string> = {
+  internal: 'PLENG only',
+  contractor: 'Contractor',
+  client: 'Client',
+  all_parties: 'All parties',
 };

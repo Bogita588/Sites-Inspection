@@ -17,12 +17,13 @@ import type {
   ResponseKind,
   SiteVisitStatus,
   SiteVisitType,
+  RecordCategory,
   Visibility,
 } from '@/types/api';
 
 export type {
   AttendanceStatus, DefectSeverity, DefectStatus, InstructionPriority, InstructionStatus,
-  ResponseKind, SiteVisitStatus, SiteVisitType, Visibility,
+  RecordCategory, ResponseKind, SiteVisitStatus, SiteVisitType, Visibility,
 };
 
 // SITE VISITS & OPERATIONS (Phase F2)
@@ -104,6 +105,8 @@ export interface Observation {
   constructionStage?: string;
   description: string;
   visibility: Visibility;
+  category?: RecordCategory;
+  affectsBoq?: boolean;
   recordedBy: {
     userId: string;
     fullName: string;
@@ -156,6 +159,8 @@ export interface SiteInstruction {
     name: string;
   };
   visibility: Visibility;
+  category?: RecordCategory;
+  affectsBoq?: boolean;
   createdBy: {
     userId: string;
     fullName: string;
@@ -233,6 +238,8 @@ export interface Defect {
     role?: string;
   };
   visibility: Visibility;
+  category?: RecordCategory;
+  affectsBoq?: boolean;
   attachments?: DefectAttachment[];
   linkedInstructions?: DefectLinkedInstruction[];
   history?: DefectAuditEntry[];
