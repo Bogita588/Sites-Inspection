@@ -18,7 +18,7 @@ export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant']
 
 export const PROJECT_MEMBER_STATUSES = ['active', 'ended'] as const;
 
-export const RECORD_TYPES = ['site_visit', 'instruction', 'defect', 'observation', 'document', 'meeting'] as const;
+export const RECORD_TYPES = ['site_visit', 'instruction', 'defect', 'observation', 'document', 'meeting', 'progress_report', 'extension_request'] as const;
 
 /** Human-readable reference prefixes (Engineering Rule 10), e.g. SV-0012. */
 export const RECORD_TYPE_PREFIXES = {
@@ -28,6 +28,8 @@ export const RECORD_TYPE_PREFIXES = {
   observation: 'OBS',
   document: 'DOC',
   meeting: 'MTG',
+  progress_report: 'PRG',
+  extension_request: 'EOT',
 } as const satisfies Record<(typeof RECORD_TYPES)[number], string>;
 
 // ---- Stage 3: site operations -------------------------------------------
@@ -49,7 +51,17 @@ export const SITE_VISIT_TYPES = [
   'final_inspection',
 ] as const;
 
-export const SITE_VISIT_STATUSES = ['requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+// An inspection's SIM page is OPEN (anyone but the client may write on it) or CLOSED (locked). The older request-and-approval
+// statuses are kept only so that rows written before this change stay valid; the seed converts them to open or closed.
+export const SITE_VISIT_STATUSES = ['open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+export const LEGACY_OPEN_VISIT_STATUSES = ['requested', 'approved'] as const;
+export const LEGACY_CLOSED_VISIT_STATUSES = ['completed', 'rejected', 'cancelled'] as const;
+
+/** The kinds of inspection a person may choose now. Older kinds stay valid in the database but are not offered. */
+export const OFFERED_SITE_VISIT_TYPES = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'] as const;
+
+/** Roles that exist in old rows but may no longer be given to anyone. */
+export const RETIRED_PROJECT_ROLE_KEYS = ['main_consultant_engineer'] as const;
 
 export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
 
@@ -81,7 +93,7 @@ export const DEFECT_STATUSES = [
 ] as const;
 
 /** Records that evidence (photos, documents) can be attached to. */
-export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision', 'site_visit'] as const;
+export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision', 'site_visit', 'progress_report', 'extension_request'] as const;
 
 export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
 // 'sim_page' is a photo of a page of the physical Site Instruction Manual, attached to a record.
@@ -159,3 +171,15 @@ export type MeetingItemKind = (typeof MEETING_ITEM_KINDS)[number];
 export type MeetingItemStatus = (typeof MEETING_ITEM_STATUSES)[number];
 export type ResponseKind = (typeof RESPONSE_KINDS)[number];
 export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];
+
+// ---- Wave 3: field reports, progress and extensions of time ----------------
+// PROVISIONAL workflow. A report is written (draft), sent (submitted), then the project manager signs it off or returns it.
+// Consultants recommend; they never decide. A signed-off report is locked: corrections go in a new report.
+export const PROGRESS_REPORT_STATUSES = ['draft', 'submitted', 'returned', 'signed_off'] as const;
+export type ProgressReportStatus = (typeof PROGRESS_REPORT_STATUSES)[number];
+
+export const RECOMMENDATION_STANCES = ['agree', 'query'] as const;
+export type RecommendationStance = (typeof RECOMMENDATION_STANCES)[number];
+
+export const EXTENSION_STATUSES = ['requested', 'granted', 'declined', 'withdrawn'] as const;
+export type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];

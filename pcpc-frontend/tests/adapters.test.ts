@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildLookups, toDefect, toDiscipline, toInstruction, toInstructionResponse, toObservation, toSiteVisit } from '@/lib/adapters';
+import { buildLookups, toDiscipline, toInstruction, toInstructionResponse, toObservation, toSiteVisit } from '@/lib/adapters';
 import { buildDirectory } from '@/lib/directory';
-import type { ApiDefect, ApiInstruction, ApiObservation, ApiSiteVisit, ProjectMember } from '@/types/api';
+import type { ApiInstruction, ApiObservation, ApiSiteVisit, ProjectMember } from '@/types/api';
 
 // Shapes copied from what the real backend returns: records hold IDs, never names.
 const member = (userId: string, fullName: string, role: string, organisationRole: ProjectMember['organisationRole'], organisationName: string): ProjectMember =>
@@ -120,31 +120,6 @@ describe('toInstruction and its replies', () => {
   it('names the author and organisation role of a reply', () => {
     const reply = toInstructionResponse({ id: 'r', instructionId: 'in-1', projectId: 'p', kind: 'clarification_request', body: 'Which grid?', authorUserId: 'u-con', createdAt: '2026-11-09T12:00:00Z' }, lookups);
     expect(reply.author).toMatchObject({ fullName: 'Site Agent', organisationRole: 'contractor' });
-  });
-});
-
-describe('toDefect', () => {
-  const api: ApiDefect = {
-    id: 'df-1', projectId: 'p', reference: 'DEF-0001', title: 'Honeycombing', description: 'Voids', locationText: 'Column C4', disciplineId: 'd-civ',
-    severity: 'high', status: 'assigned', visibility: 'contractor', siteVisitId: null, observationId: 'ob-1', assignedProjectOrganisationId: 'po-1',
-    assignedToUserId: 'u-con', dueDate: '2026-11-15', identifiedBy: 'u-cons', createdAt: '2026-11-09T10:00:00Z', updatedAt: '2026-11-09T10:00:00Z', version: 3, isOverdue: true,
-  };
-
-  it('names who found it and who is responsible', () => {
-    expect(toDefect(api, lookups)).toMatchObject({
-      identifiedBy: { fullName: 'Eng. Wanjiru Kamau', role: 'Consultant' },
-      assignedOrganisationName: 'Demo Builders Ltd', assignedToUserName: 'Site Agent',
-      observationReference: 'OBS-0001', disciplineName: 'Civil & Structural', isOverdue: true,
-    });
-  });
-
-  it('keeps linked instructions from the single-defect response', () => {
-    const linked = [{ id: 'in-1', reference: 'INS-0001', title: 'Fix', status: 'issued' as const }];
-    expect(toDefect({ ...api, linkedInstructions: linked }, lookups).linkedInstructions).toEqual(linked);
-  });
-
-  it('shows an unknown reporter instead of crashing', () => {
-    expect(toDefect({ ...api, identifiedBy: 'gone' }, lookups).identifiedBy.fullName).toBe('Unknown user');
   });
 });
 

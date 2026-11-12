@@ -18,7 +18,7 @@ export const createInstructionBody = z.object({
   observationId: z.uuid().optional(),
   disciplineKey: z.string().trim().min(2).max(60).optional(),
   assignedProjectOrganisationId: z.uuid().optional(),
-  visibility: z.enum(VISIBILITIES).default('contractor'),
+  visibility: z.enum(VISIBILITIES).default('all_parties'),
 });
 
 // Only drafts can be edited, and the caller must say which version they edited.

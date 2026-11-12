@@ -8,6 +8,7 @@ import { ObservationsView } from '@/components/inspection/ObservationsView';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useObservationDetail } from '@/lib/inspection-data';
 import { errorMessage } from '@/lib/errors';
+import { sourceLabel } from '@/lib/format';
 import { usePersona } from '@/lib/persona';
 import { useCreateObservation, useUploadEvidence } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
@@ -38,9 +39,9 @@ export default function ObservationsPage() {
       selectedObs={selected ?? null}
       onSelectObs={(observation) => setSelectedId(observation.id)}
       onClearSelectedObs={() => setSelectedId(null)}
-      onSelectVisit={() => router.push(`/projects/${projectId}/site-visits`)}
+      onSelectVisit={() => router.push(`/projects/${projectId}/sim`)}
       onDraftInstruction={(observation) => router.push(`/projects/${projectId}/instructions?observation=${observation.id}`)}
-      onLogDefect={(observation) => router.push(`/projects/${projectId}/defects?observation=${observation.id}`)}
+      sourceOf={(key) => sourceLabel(key, key ? data.disciplines.find((discipline) => discipline.key === key)?.name : undefined)}
       onCreateObservation={({ description, disciplineId, locationText, visibility, siteVisitId, photo }) =>
         save(async () => {
           const created = await createObservation.mutateAsync({

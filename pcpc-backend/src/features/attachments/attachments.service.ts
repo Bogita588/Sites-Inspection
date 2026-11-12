@@ -32,12 +32,15 @@ async function requireVisibleParent(
   entityType: AttachmentEntityType,
   entityId: string,
   permission: 'document:view' | 'document:upload',
-): Promise<void> {
+): Promise<repo.ParentInfo> {
   const parent = await repo.findParent(projectId, entityType, entityId);
   if (!parent) throw new NotFoundError('Record not found');
   const visibilities = await getVisibleVisibilities(actor.userId, permission, projectId);
-  const allowed = visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal') || parent.ownerUserId === actor.userId);
+  // The person who wrote a report or a request always reaches its files, whichever organisation they belong to.
+  const isOwner = Boolean(parent.ownerOnlyWrites) && parent.ownerUserId === actor.userId;
+  const allowed = isOwner || (visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal') || parent.ownerUserId === actor.userId));
   if (!allowed) throw new NotFoundError('Record not found');
+  return parent;
 }
 
 function uploadInstructions(row: repo.AttachmentRow, url: string) {
@@ -71,7 +74,10 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
     }
   }
 
-  await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
+  const parent = await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
+  // A report or a request belongs to the person who wrote it, and is closed to files once it has been sent or decided.
+  if (parent.lockedReason) throw new ConflictError(parent.lockedReason);
+  if (parent.ownerOnlyWrites && parent.ownerUserId !== actor.userId) throw new ForbiddenError('Only the person who wrote this can add files to it');
   // Files on a visit follow the SIM page: only while it is open, and only for the people who may write on it.
   if (input.entityType === 'site_visit') await assertSimWriter(actor, projectId, input.entityId);
   // Filing a page of the Site Instruction Manual is a right of the people who file it (consultants, PM, clerk of works).

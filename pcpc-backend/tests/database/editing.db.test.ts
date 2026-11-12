@@ -24,16 +24,16 @@ describe('editing an observation', () => {
     id = created.body.data.id;
     version = created.body.data.version;
 
-    const edited = await fx.patch('consultant', `${P()}/observations/${id}`, { expectedVersion: version, description: 'Crack, 2 mm wide, at the base of column C4', affectsBoq: true, reason: 'Measured it' });
+    const edited = await fx.patch('consultant', `${P()}/observations/${id}`, { expectedVersion: version, description: 'Crack, 2 mm wide, at the base of column C4', locationText: 'Level 3, grid C4', reason: 'Measured it' });
     expect(edited.status).toBe(200);
     expect(edited.body.data.version).toBe(version + 1);
-    expect(edited.body.data.affectsBoq).toBe(true);
+    expect(edited.body.data.locationText).toBe('Level 3, grid C4');
 
     const [entry] = await auditFor(id, 'observation.updated');
     expect(entry!.reason).toBe('Measured it');
     expect(field(entry!.previousValue, 'description')).toBe('Crack at the base of column C4');
     expect(field(entry!.newValue, 'description')).toBe('Crack, 2 mm wide, at the base of column C4');
-    expect(field(entry!.previousValue, 'affectsBoq')).toBe(false);
+    expect(field(entry!.previousValue, 'locationText')).toBe('Level 3');
     version = edited.body.data.version;
   });
 
@@ -45,14 +45,14 @@ describe('editing an observation', () => {
   });
 
   it('refuses a stale version instead of overwriting someone else\'s change', async () => {
-    const stale = await fx.patch('mce', `${P()}/observations/${id}`, { expectedVersion: version - 1, description: 'An older view of the same crack' });
+    const stale = await fx.patch('pm', `${P()}/observations/${id}`, { expectedVersion: version - 1, description: 'An older view of the same crack' });
     expect(stale.status).toBe(409);
     const fresh = await fx.get('consultant', `${P()}/observations/${id}`);
     expect(fresh.body.data.description).toBe('Crack, 2 mm wide, at the base of column C4');
   });
 
   it('lets staff edit a colleague\'s record, and clear a field with null', async () => {
-    const byMce = await fx.patch('mce', `${P()}/observations/${id}`, { expectedVersion: version, locationText: null });
+    const byMce = await fx.patch('pm', `${P()}/observations/${id}`, { expectedVersion: version, locationText: null });
     expect(byMce.status).toBe(200);
     expect(byMce.body.data.locationText).toBeNull();
   });

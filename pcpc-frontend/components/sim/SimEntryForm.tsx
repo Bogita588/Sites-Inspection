@@ -6,22 +6,20 @@ import { EvidencePicker } from '@/components/sim/EvidencePicker';
 import { Field } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
-import { CATEGORY_LABEL, DEFECT_SEVERITY_LABEL, INSTRUCTION_PRIORITY_LABEL, VISIBILITY_LABEL } from '@/lib/format';
+import { CATEGORY_LABEL, INSTRUCTION_PRIORITY_LABEL, VISIBILITY_LABEL } from '@/lib/format';
 import {
   KIND_LABEL,
   KIND_PLURAL,
   defaultPriority,
-  defaultSeverity,
   draftProblems,
   draftsToSave,
   newDraft,
-  type DefectDraft,
   type Draft,
   type InstructionDraft,
   type ItemKind,
   type ObservationDraft,
 } from '@/lib/sim';
-import type { DefectSeverity, InstructionPriority, ProjectOrganisation, RecordCategory, Visibility } from '@/types/api';
+import type { InstructionPriority, ProjectOrganisation, RecordCategory, Visibility } from '@/types/api';
 import type { Discipline } from '@/types/view';
 
 interface Props {
@@ -41,14 +39,13 @@ interface Props {
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as RecordCategory[];
 const AUDIENCES = Object.keys(VISIBILITY_LABEL) as Visibility[];
-const SEVERITIES: DefectSeverity[] = ['low', 'medium', 'high', 'critical'];
 const PRIORITIES: InstructionPriority[] = ['low', 'medium', 'high', 'critical'];
 
 const snippet = (value: string): string => (value.trim().length > 40 ? `${value.trim().slice(0, 40)}...` : value.trim());
 
 /**
- * The one form for a visit's SIM page. Observations, defects and instructions are written together and saved together: either
- * everything reaches the server, or nothing does and every card stays as typed.
+ * The one form for an inspection's SIM page. Observations (plain factual notes) and instructions (orders to the contractor) are
+ * written together and saved together: either everything reaches the server, or nothing does and every card stays as typed.
  */
 export function SimEntryForm({ visitReference, kinds, mayIssue, disciplines, organisations, onSave, onClose }: Props) {
   const [drafts, setDrafts] = useState<Draft[]>(() => (kinds[0] ? [newDraft(kinds[0])] : []));
@@ -78,55 +75,29 @@ export function SimEntryForm({ visitReference, kinds, mayIssue, disciplines, org
     }
   }
 
-  const summary = (['observation', 'defect', 'instruction'] as const)
+  const summary = (['observation', 'instruction'] as const)
     .filter((kind) => counts(kind) > 0)
     .map((kind) => `${counts(kind)} ${counts(kind) === 1 ? KIND_LABEL[kind].toLowerCase() : KIND_PLURAL[kind]}`)
     .join(', ');
 
   const observationsHere = drafts.filter((draft): draft is ObservationDraft => draft.kind === 'observation' && draft.description.trim().length > 0);
-  const defectsHere = drafts.filter((draft): draft is DefectDraft => draft.kind === 'defect' && draft.title.trim().length > 0);
   const contractorOrganisations = organisations.filter((organisation) => organisation.projectRole === 'contractor');
 
-  const common = (draft: Draft) => (
-    <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Location">
-          <input className="pcpc-input" value={draft.locationText} maxLength={500} placeholder="For example: Level 3, grid B3" onChange={(event) => update(draft.key, { locationText: event.target.value })} />
-        </Field>
-        <Field label="Discipline">
-          <select className="pcpc-input" value={draft.disciplineKey} onChange={(event) => update(draft.key, { disciplineKey: event.target.value })}>
-            <option value="">Not specified</option>
-            {disciplines.map((discipline) => <option key={discipline.id} value={discipline.key}>{discipline.name}</option>)}
-          </select>
-        </Field>
-        <Field label="Category">
-          <select className="pcpc-input" value={draft.category} onChange={(event) => update(draft.key, { category: event.target.value as RecordCategory })}>
-            {CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABEL[category]}</option>)}
-          </select>
-        </Field>
-        <Field label="Who can see it">
-          <select className="pcpc-input" value={draft.visibility} onChange={(event) => update(draft.key, { visibility: event.target.value as Visibility })}>
-            {AUDIENCES.map((audience) => <option key={audience} value={audience}>{VISIBILITY_LABEL[audience]}</option>)}
-          </select>
-        </Field>
-      </div>
-      <label className="flex min-h-11 items-center gap-2 text-xs">
-        <input type="checkbox" className="size-4" checked={draft.affectsBoq} onChange={(event) => update(draft.key, { affectsBoq: event.target.checked })} />
-        Affects the BOQ / has a financial impact
-      </label>
-      <EvidencePicker files={draft.files} onChange={(files) => update(draft.key, { files })} />
-    </>
+  const discipline = (draft: Draft) => (
+    <Field label="Discipline">
+      <select className="pcpc-input" value={draft.disciplineKey} onChange={(event) => update(draft.key, { disciplineKey: event.target.value })}>
+        <option value="">Not specified</option>
+        {disciplines.map((entry) => <option key={entry.id} value={entry.key}>{entry.name}</option>)}
+      </select>
+    </Field>
   );
-
-  const fromObservation = (draft: DefectDraft | InstructionDraft) =>
-    observationsHere.length > 0 && (
-      <Field label="Arising from">
-        <select className="pcpc-input" value={draft.observationKey} onChange={(event) => update(draft.key, { observationKey: event.target.value })}>
-          <option value="">No observation in this form</option>
-          {observationsHere.map((observation) => <option key={observation.key} value={observation.key}>{`${observation.key.toUpperCase()}: ${snippet(observation.description)}`}</option>)}
-        </select>
-      </Field>
-    );
+  const audience = (draft: Draft) => (
+    <Field label="Who can see it">
+      <select className="pcpc-input" value={draft.visibility} onChange={(event) => update(draft.key, { visibility: event.target.value as Visibility })}>
+        {AUDIENCES.map((choice) => <option key={choice} value={choice}>{VISIBILITY_LABEL[choice]}</option>)}
+      </select>
+    </Field>
+  );
 
   const card = (draft: Draft) => {
     const problem = attempted ? problems[draft.key] : undefined;
@@ -140,83 +111,31 @@ export function SimEntryForm({ visitReference, kinds, mayIssue, disciplines, org
         </div>
         <div className="space-y-3">
           {draft.kind === 'observation' && (
-            <Field label="What you saw" required>
-              <textarea className="pcpc-input h-auto py-2" rows={3} value={draft.description} onChange={(event) => update(draft.key, { description: event.target.value })} />
-            </Field>
-          )}
-          {draft.kind === 'defect' && (
             <>
-              <Field label="Defect" required>
-                <input className="pcpc-input" value={draft.title} maxLength={200} placeholder="A short title" onChange={(event) => update(draft.key, { title: event.target.value })} />
-              </Field>
-              <Field label="Description" required>
+              <Field label="What you saw" required hint="A plain factual note. It records what is there; it orders nothing.">
                 <textarea className="pcpc-input h-auto py-2" rows={3} value={draft.description} onChange={(event) => update(draft.key, { description: event.target.value })} />
               </Field>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Severity">
-                  <select className="pcpc-input" value={draft.severity} onChange={(event) => update(draft.key, { severity: event.target.value as DefectSeverity | '' })}>
-                    <option value="">{`Automatic (${DEFECT_SEVERITY_LABEL[defaultSeverity(draft.category)]})`}</option>
-                    {SEVERITIES.map((severity) => <option key={severity} value={severity}>{DEFECT_SEVERITY_LABEL[severity]}</option>)}
-                  </select>
+                <Field label="Location">
+                  <input className="pcpc-input" value={draft.locationText} maxLength={500} placeholder="For example: Level 3, grid B3" onChange={(event) => update(draft.key, { locationText: event.target.value })} />
                 </Field>
-                <Field label="Deadline">
-                  <input type="date" className="pcpc-input" value={draft.dueDate} onChange={(event) => update(draft.key, { dueDate: event.target.value })} />
-                </Field>
+                {discipline(draft)}
+                {audience(draft)}
               </div>
-              {fromObservation(draft)}
             </>
           )}
           {draft.kind === 'instruction' && (
-            <>
-              <Field label="Instruction" required>
-                <input className="pcpc-input" value={draft.title} maxLength={200} placeholder="A short title" onChange={(event) => update(draft.key, { title: event.target.value })} />
-              </Field>
-              <Field label="What the contractor must do" required>
-                <textarea className="pcpc-input h-auto py-2" rows={3} value={draft.body} onChange={(event) => update(draft.key, { body: event.target.value })} />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Priority">
-                  <select className="pcpc-input" value={draft.priority} onChange={(event) => update(draft.key, { priority: event.target.value as InstructionPriority | '' })}>
-                    <option value="">{`Automatic (${INSTRUCTION_PRIORITY_LABEL[defaultPriority(draft.category)]})`}</option>
-                    {PRIORITIES.map((priority) => <option key={priority} value={priority}>{INSTRUCTION_PRIORITY_LABEL[priority]}</option>)}
-                  </select>
-                </Field>
-                <Field label="Deadline">
-                  <input type="date" className="pcpc-input" value={draft.dueDate} onChange={(event) => update(draft.key, { dueDate: event.target.value })} />
-                </Field>
-              </div>
-              {contractorOrganisations.length > 0 && (
-                <Field label="For">
-                  <select className="pcpc-input" value={draft.assignedOrganisationId} onChange={(event) => update(draft.key, { assignedOrganisationId: event.target.value })}>
-                    <option value="">Not assigned yet</option>
-                    {contractorOrganisations.map((organisation) => <option key={organisation.id} value={organisation.id}>{organisation.organisationName}</option>)}
-                  </select>
-                </Field>
-              )}
-              {fromObservation(draft)}
-              {defectsHere.length > 0 && (
-                <fieldset>
-                  <legend className="pcpc-eyebrow mb-1">Answers these defects</legend>
-                  {defectsHere.map((defect) => (
-                    <label key={defect.key} className="flex min-h-11 items-center gap-2 text-xs">
-                      <input type="checkbox" className="size-4" checked={draft.defectKeys.includes(defect.key)}
-                        onChange={(event) => update(draft.key, { defectKeys: event.target.checked ? [...draft.defectKeys, defect.key] : draft.defectKeys.filter((key) => key !== defect.key) })} />
-                      {`${defect.key.toUpperCase()}: ${snippet(defect.title)}`}
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-              {mayIssue ? (
-                <label className="flex min-h-11 items-center gap-2 text-xs font-bold">
-                  <input type="checkbox" className="size-4" checked={draft.issueNow} onChange={(event) => update(draft.key, { issueNow: event.target.checked })} />
-                  Issue to the contractor now
-                </label>
-              ) : (
-                <p className="text-2xs text-muted-foreground">Saved as a draft. A consultant or the project manager issues it.</p>
-              )}
-            </>
+            <InstructionFields
+              draft={draft}
+              update={update}
+              discipline={discipline(draft)}
+              audience={audience(draft)}
+              contractorOrganisations={contractorOrganisations}
+              observationsHere={observationsHere}
+              mayIssue={mayIssue}
+            />
           )}
-          {common(draft)}
+          <EvidencePicker files={draft.files} onChange={(files) => update(draft.key, { files })} />
           {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
         </div>
       </div>
@@ -237,7 +156,7 @@ export function SimEntryForm({ visitReference, kinds, mayIssue, disciplines, org
             </button>
           </section>
         ))}
-        {attempted && toSave.length === 0 && <p role="alert" className="text-xs text-danger">Add at least one observation, defect or instruction.</p>}
+        {attempted && toSave.length === 0 && <p role="alert" className="text-xs text-danger">Add at least one observation or instruction.</p>}
         <div className="sticky bottom-0 -mx-1 flex flex-col gap-2 border-t border-border bg-card px-1 pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground" aria-live="polite">{summary ? `Will save: ${summary}.` : 'Nothing to save yet.'}</p>
           <div className="flex gap-2">
@@ -249,5 +168,81 @@ export function SimEntryForm({ visitReference, kinds, mayIssue, disciplines, org
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** What an instruction card asks for. */
+function InstructionFields({
+  draft,
+  update,
+  discipline,
+  audience,
+  contractorOrganisations,
+  observationsHere,
+  mayIssue,
+}: {
+  draft: InstructionDraft;
+  update: (key: string, changes: Partial<Draft>) => void;
+  discipline: React.ReactNode;
+  audience: React.ReactNode;
+  contractorOrganisations: ProjectOrganisation[];
+  observationsHere: ObservationDraft[];
+  mayIssue: boolean;
+}) {
+  return (
+    <>
+      <Field label="Instruction" required>
+        <input className="pcpc-input" value={draft.title} maxLength={200} placeholder="A short title" onChange={(event) => update(draft.key, { title: event.target.value })} />
+      </Field>
+      <Field label="What the contractor must do" required>
+        <textarea className="pcpc-input h-auto py-2" rows={3} value={draft.body} onChange={(event) => update(draft.key, { body: event.target.value })} />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Priority">
+          <select className="pcpc-input" value={draft.priority} onChange={(event) => update(draft.key, { priority: event.target.value as InstructionPriority | '' })}>
+            <option value="">{`Automatic (${INSTRUCTION_PRIORITY_LABEL[defaultPriority(draft.category)]})`}</option>
+            {PRIORITIES.map((priority) => <option key={priority} value={priority}>{INSTRUCTION_PRIORITY_LABEL[priority]}</option>)}
+          </select>
+        </Field>
+        <Field label="Deadline">
+          <input type="date" className="pcpc-input" value={draft.dueDate} onChange={(event) => update(draft.key, { dueDate: event.target.value })} />
+        </Field>
+        <Field label="Category">
+          <select className="pcpc-input" value={draft.category} onChange={(event) => update(draft.key, { category: event.target.value as RecordCategory })}>
+            {CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABEL[category]}</option>)}
+          </select>
+        </Field>
+        {discipline}
+        {audience}
+      </div>
+      {contractorOrganisations.length > 0 && (
+        <Field label="For">
+          <select className="pcpc-input" value={draft.assignedOrganisationId} onChange={(event) => update(draft.key, { assignedOrganisationId: event.target.value })}>
+            <option value="">Not assigned yet</option>
+            {contractorOrganisations.map((organisation) => <option key={organisation.id} value={organisation.id}>{organisation.organisationName}</option>)}
+          </select>
+        </Field>
+      )}
+      {observationsHere.length > 0 && (
+        <Field label="Arising from">
+          <select className="pcpc-input" value={draft.observationKey} onChange={(event) => update(draft.key, { observationKey: event.target.value })}>
+            <option value="">No observation in this form</option>
+            {observationsHere.map((observation) => <option key={observation.key} value={observation.key}>{`${observation.key.toUpperCase()}: ${snippet(observation.description)}`}</option>)}
+          </select>
+        </Field>
+      )}
+      <label className="flex min-h-11 items-center gap-2 text-xs">
+        <input type="checkbox" className="size-4" checked={draft.affectsBoq} onChange={(event) => update(draft.key, { affectsBoq: event.target.checked })} />
+        Affects the BOQ / has a financial impact
+      </label>
+      {mayIssue ? (
+        <label className="flex min-h-11 items-center gap-2 text-xs font-bold">
+          <input type="checkbox" className="size-4" checked={draft.issueNow} onChange={(event) => update(draft.key, { issueNow: event.target.checked })} />
+          Issue to the contractor now
+        </label>
+      ) : (
+        <p className="text-2xs text-muted-foreground">Saved as a draft. A consultant or the project manager issues it.</p>
+      )}
+    </>
   );
 }

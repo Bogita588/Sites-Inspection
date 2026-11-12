@@ -4,10 +4,6 @@ import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api';
 import {
   CATEGORY_LABEL,
-  DEFECT_SEVERITY_LABEL,
-  DEFECT_SEVERITY_TONE,
-  DEFECT_STATUS_LABEL,
-  DEFECT_STATUS_TONE,
   INSTRUCTION_PRIORITY_LABEL,
   INSTRUCTION_PRIORITY_TONE,
   INSTRUCTION_STATUS_LABEL,
@@ -18,10 +14,10 @@ import {
   formatDateTime,
 } from '@/lib/format';
 import type { ApiAttachment, DownloadTicket } from '@/types/api';
-import type { Defect, Observation, SiteInstruction } from '@/types/view';
+import type { Observation, SiteInstruction } from '@/types/view';
 
-/** Who can see it, what it is about, and whether it matters for the BOQ. The same chips on every kind of entry. */
-function Chips({ visibility, category, affectsBoq }: { visibility: Observation['visibility']; category?: Observation['category']; affectsBoq?: boolean }) {
+/** Who can see it, and (for an instruction) what it is about and whether it matters for the BOQ. The same chips on both kinds of entry. */
+function Chips({ visibility, category, affectsBoq }: { visibility: Observation['visibility']; category?: SiteInstruction['category']; affectsBoq?: boolean | undefined }) {
   return (
     <>
       <Badge tone={VISIBILITY_TONE[visibility]}>{VISIBILITY_SHORT[visibility]}</Badge>
@@ -59,35 +55,17 @@ export function EntryFiles({ projectId, files }: { projectId: string; files?: Ap
   );
 }
 
-export function ObservationEntry({ observation, projectId, files }: { observation: Observation; projectId: string; files?: ApiAttachment[] }) {
+export function ObservationEntry({ observation, projectId, files, sourceText }: { observation: Observation; projectId: string; files?: ApiAttachment[]; sourceText?: string | null }) {
   return (
     <li className={card}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="pcpc-eyebrow">{observation.reference}</span>
-        <Chips visibility={observation.visibility} category={observation.category} affectsBoq={observation.affectsBoq} />
+        {sourceText && <Badge tone="info">{`From: ${sourceText}`}</Badge>}
+        <Chips visibility={observation.visibility} />
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{observation.description}</p>
       <p className="mt-1 text-2xs text-muted-foreground">
         {[observation.locationText, observation.disciplineName, `${observation.recordedBy.fullName}, ${formatDateTime(observation.recordedAt)}`].filter(Boolean).join(' · ')}
-      </p>
-      <EntryFiles projectId={projectId} files={files} />
-    </li>
-  );
-}
-
-export function DefectEntry({ defect, projectId, files }: { defect: Defect; projectId: string; files?: ApiAttachment[] }) {
-  return (
-    <li className={card}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="pcpc-eyebrow">{defect.reference}</span>
-        <Badge tone={DEFECT_SEVERITY_TONE[defect.severity]}>{DEFECT_SEVERITY_LABEL[defect.severity]}</Badge>
-        <Badge tone={DEFECT_STATUS_TONE[defect.status]}>{DEFECT_STATUS_LABEL[defect.status]}</Badge>
-        <Chips visibility={defect.visibility} category={defect.category} affectsBoq={defect.affectsBoq} />
-      </div>
-      <h4 className="mt-1 text-sm font-bold">{defect.title}</h4>
-      <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{defect.description}</p>
-      <p className="mt-1 text-2xs text-muted-foreground">
-        {[defect.locationText, defect.assignedOrganisationName && `For ${defect.assignedOrganisationName}`, defect.dueDate && `Due ${formatDate(defect.dueDate)}`, `Raised by ${defect.identifiedBy.fullName}`].filter(Boolean).join(' · ')}
       </p>
       <EntryFiles projectId={projectId} files={files} />
     </li>

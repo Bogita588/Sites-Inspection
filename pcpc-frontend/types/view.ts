@@ -9,8 +9,6 @@
 
 import type {
   AttendanceStatus,
-  DefectSeverity,
-  DefectStatus,
   InstructionPriority,
   InstructionStatus,
   OrganisationRole,
@@ -22,7 +20,7 @@ import type {
 } from '@/types/api';
 
 export type {
-  AttendanceStatus, DefectSeverity, DefectStatus, InstructionPriority, InstructionStatus,
+  AttendanceStatus, InstructionPriority, InstructionStatus,
   RecordCategory, ResponseKind, SiteVisitStatus, SiteVisitType, Visibility,
 };
 
@@ -105,8 +103,8 @@ export interface Observation {
   constructionStage?: string;
   description: string;
   visibility: Visibility;
-  category?: RecordCategory;
-  affectsBoq?: boolean;
+  /** Where the note came from (the author's discipline, or their role). */
+  sourceKey?: string;
   recordedBy: {
     userId: string;
     fullName: string;
@@ -174,7 +172,7 @@ export interface SiteInstruction {
   issuedAt?: string;
   responses?: InstructionResponse[];
   /** Status changes with their comments, from the audit history. */
-  history?: DefectAuditEntry[];
+  history?: AuditEntry[];
   createdAt: string;
   version: number;
 }
@@ -185,66 +183,16 @@ export interface SiteInstruction {
 
 
 
-export interface DefectAuditEntry {
+export interface AuditEntry {
   id: string;
   action: string;
   actorUserId: string;
   actorName?: string;
-  previousStatus?: DefectStatus;
-  newStatus?: DefectStatus;
+  previousStatus?: string;
+  newStatus?: string;
   comment?: string;
   createdAt: string;
 }
 
-export interface DefectLinkedInstruction {
-  id: string;
-  reference: string;
-  title: string;
-  status: InstructionStatus;
-}
 
-export interface DefectAttachment {
-  id: string;
-  url: string;
-  caption?: string;
-  stage?: 'identification' | 'rectification' | 'verification';
-  createdAt: string;
-}
 
-export interface Defect {
-  id: string;
-  projectId: string;
-  reference: string; // e.g. DEF-0001
-  title: string;
-  description: string;
-  locationText?: string;
-  severity: DefectSeverity;
-  status: DefectStatus;
-  dueDate?: string; // YYYY-MM-DD
-  siteVisitId?: string;
-  siteVisitReference?: string;
-  observationId?: string;
-  observationReference?: string;
-  disciplineId?: string;
-  disciplineKey?: string;
-  disciplineName?: string;
-  assignedProjectOrganisationId?: string;
-  assignedOrganisationName?: string;
-  assignedToUserId?: string;
-  assignedToUserName?: string;
-  identifiedBy: {
-    userId: string;
-    fullName: string;
-    role?: string;
-  };
-  visibility: Visibility;
-  category?: RecordCategory;
-  affectsBoq?: boolean;
-  attachments?: DefectAttachment[];
-  linkedInstructions?: DefectLinkedInstruction[];
-  history?: DefectAuditEntry[];
-  isOverdue?: boolean;
-  createdAt: string;
-  closedAt?: string;
-  version: number;
-}

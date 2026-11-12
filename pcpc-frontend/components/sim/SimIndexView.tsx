@@ -5,55 +5,62 @@ import { useState } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate } from '@/lib/format';
-import type { ApiSimIndexEntry, SiteVisitStatus } from '@/types/api';
+import { Icon } from '@/components/ui/Icon';
+import { SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate, isOpenVisit } from '@/lib/format';
+import type { ApiSimIndexEntry } from '@/types/api';
 
-type Filter = 'all' | 'open' | 'waiting' | 'completed';
+type Filter = 'all' | 'open' | 'closed';
 
-const MATCHES: Record<Filter, (status: SiteVisitStatus) => boolean> = {
+const MATCHES: Record<Filter, (page: ApiSimIndexEntry) => boolean> = {
   all: () => true,
-  open: (status) => status === 'approved',
-  waiting: (status) => status === 'requested',
-  completed: (status) => status === 'completed',
+  open: (page) => isOpenVisit(page.status),
+  closed: (page) => !isOpenVisit(page.status),
 };
 
-// Open pages first (that is where the work is), then those waiting, then the rest; newest first within each.
-const ORDER: Record<SiteVisitStatus, number> = { approved: 0, requested: 1, completed: 2, rejected: 3, cancelled: 4 };
+// Open pages first (that is where the work is), then closed ones; newest first within each.
 export const sortPages = (pages: ApiSimIndexEntry[]): ApiSimIndexEntry[] =>
-  [...pages].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.createdAt.localeCompare(a.createdAt));
+  [...pages].sort((a, b) => Number(isOpenVisit(b.status)) - Number(isOpenVisit(a.status)) || b.createdAt.localeCompare(a.createdAt));
 
 interface Props {
   projectId: string;
   pages: ApiSimIndexEntry[];
+  /** May this person open a new inspection? (Everyone on the project except the client.) */
+  mayOpen: boolean;
+  onOpen: () => void;
+  /** Called when the project manager chooses to close an inspection. */
+  onClosePage: (page: ApiSimIndexEntry) => void;
 }
 
-/** A project's Site Instruction Manual: one page for every site visit. */
-export function SimIndexView({ projectId, pages }: Props) {
+/** A project's Site Instruction Manual: one page for every inspection. */
+export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
-  const shown = sortPages(pages).filter((page) => MATCHES[filter](page.status));
-  const count = (key: Filter) => pages.filter((page) => MATCHES[key](page.status)).length;
+  const shown = sortPages(pages).filter(MATCHES[filter]);
+  const count = (key: Filter) => pages.filter(MATCHES[key]).length;
+  const newButton = mayOpen && (
+    <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-xs" onClick={onOpen}>
+      <Icon name="plus" className="size-4" />
+      New inspection
+    </button>
+  );
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-lg font-bold">Site Instruction Manual</h1>
-        <p className="text-xs text-muted-foreground">One page for every site visit. Everyone on the project can read it; each entry is shown only to its audience.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold">Site Instruction Manual</h1>
+          <p className="text-xs text-muted-foreground">One page for every inspection. Everyone on the project can read it; each entry is shown only to its audience.</p>
+        </div>
+        {newButton}
       </div>
 
       {pages.length === 0 ? (
-        <EmptyState
-          title="No visits yet"
-          action={<Link href={`/projects/${projectId}/site-visits`} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Go to site visits</Link>}
-        >
-          Request a site visit. When the project manager opens it, its page appears here, ready to write on.
-        </EmptyState>
+        <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its SIM page is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
       ) : (
         <>
           <div role="group" aria-label="Show pages" className="flex flex-wrap gap-2">
-            {(['all', 'open', 'waiting', 'completed'] as const).map((key) => (
-              <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-                className={`pcpc-btn min-h-11 text-xs ${filter === key ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
-                {`${{ all: 'All', open: 'Open', waiting: 'Waiting', completed: 'Completed' }[key]} (${count(key)})`}
+            {(['all', 'open', 'closed'] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`pcpc-btn min-h-11 text-xs ${filter === key ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
+                {`${{ all: 'All', open: 'Open', closed: 'Closed' }[key]} (${count(key)})`}
               </button>
             ))}
           </div>
@@ -68,18 +75,22 @@ export function SimIndexView({ projectId, pages }: Props) {
                     <span className="pcpc-eyebrow">{page.reference}</span>
                     <Badge tone={SIM_STATE_TONE[page.status]}>{SIM_STATE_LABEL[page.status]}</Badge>
                     <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
-                    {page.canWrite && <Badge tone="brand">You can write here</Badge>}
                   </div>
                   <h2 className="mt-1 text-sm font-bold">{page.purpose}</h2>
                   <p className="mt-0.5 text-2xs text-muted-foreground">
-                    {[page.locationText, page.completedAt ? `Completed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' · ')}
+                    {[page.locationText, page.completedAt ? `Closed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' · ')}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground" aria-label="What is recorded">
-                    {`${page.counts.observations} observations · ${page.counts.defects} defects · ${page.counts.instructions} instructions`}
+                    {`${page.counts.observations} observations · ${page.counts.instructions} instructions`}
                   </p>
-                  <Link href={`/projects/${projectId}/sim/${page.id}`} className="pcpc-btn pcpc-btn-secondary mt-3 min-h-11 text-xs">
-                    {page.canWrite ? 'Open and write' : 'Open page'}
-                  </Link>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link href={`/projects/${projectId}/sim/${page.id}`} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+                      {page.canWrite ? 'Open and write' : 'Open page'}
+                    </Link>
+                    {page.canClose && (
+                      <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => onClosePage(page)}>Close inspection</button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

@@ -115,12 +115,15 @@ describe('the main consultant is a system role', () => {
     expect((contractor.body.data as { id: string }[]).map((o) => o.id)).not.toContain(recorded.body.data.id);
   });
 
-  it('can approve a site visit on any project', async () => {
-    const requested = await fx.post('cow', `/projects/${fx.projectId}/site-visits`, { purpose: 'Check the slab before the pour' });
-    expect(requested.status).toBe(201);
-    const decided = await fx.post('smce', `/projects/${fx.projectId}/site-visits/${requested.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [fx.ids['consultant']] });
-    expect(decided.status).toBe(200);
-    expect(decided.body.data.status).toBe('approved');
+  it('can open an inspection and log an observation on any project, labelled as the main consultant, but cannot close one', async () => {
+    const opened = await fx.post('smce', `/projects/${fx.projectId}/site-visits`, { purpose: 'Review of the Level 3 slab before the pour' });
+    expect(opened.status).toBe(201);
+    expect(opened.body.data.status).toBe('open');
+    const note = await fx.post('smce', `/projects/${fx.projectId}/observations`, { description: 'Formwork looks complete', siteVisitId: opened.body.data.id });
+    expect(note.status).toBe(201);
+    expect(note.body.data.sourceKey).toBe('main_consultant');
+    const closing = await fx.post('smce', `/projects/${fx.projectId}/site-visits/${opened.body.data.id}/close`, { attendedUserIds: [fx.ids['consultant']] });
+    expect(closing.status).toBe(403);
   });
 
   it('cannot issue instructions, verify work, create projects or manage people', async () => {

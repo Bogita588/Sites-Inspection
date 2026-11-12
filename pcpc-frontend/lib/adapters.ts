@@ -8,19 +8,15 @@
 import type { Directory, Person } from '@/lib/directory';
 import type {
   ApiAttachment,
-  ApiDefect,
   ApiDiscipline,
   ApiHistoryEntry,
   ApiInstruction,
   ApiInstructionResponse,
   ApiObservation,
   ApiSiteVisit,
-  DefectStatus,
 } from '@/types/api';
 import type {
-  Defect,
-  DefectAttachment,
-  DefectAuditEntry,
+  AuditEntry,
   Discipline,
   InstructionResponse,
   Observation,
@@ -119,8 +115,7 @@ export function toObservation(api: ApiObservation, lookups: Lookups, attachments
     locationText: opt(api.locationText),
     description: api.description,
     visibility: api.visibility,
-    category: api.category,
-    affectsBoq: api.affectsBoq,
+    sourceKey: api.sourceKey ?? undefined,
     recordedBy: nameAndRole(lookups.directory.person(api.recordedBy)),
     recordedAt: api.createdAt,
     attachments,
@@ -173,66 +168,21 @@ export function toInstruction(api: ApiInstruction, lookups: Lookups, responses?:
   };
 }
 
-export function toAuditEntry(api: ApiHistoryEntry, index: number, lookups: Lookups): DefectAuditEntry {
+export function toAuditEntry(api: ApiHistoryEntry, index: number, lookups: Lookups): AuditEntry {
   return {
     id: `${api.at}-${index}`,
     action: api.action,
     actorUserId: api.actorUserId ?? '',
     actorName: api.actorUserId ? lookups.directory.person(api.actorUserId).fullName : undefined,
-    previousStatus: (api.from ?? undefined) as DefectStatus | undefined,
-    newStatus: (api.to ?? undefined) as DefectStatus | undefined,
+    previousStatus: api.from ?? undefined,
+    newStatus: api.to ?? undefined,
     comment: opt(api.comment),
     createdAt: api.at,
   };
 }
 
-export interface DefectExtras {
-  attachments?: DefectAttachment[];
-  history?: DefectAuditEntry[];
-}
 
-export function toDefect(api: ApiDefect, lookups: Lookups, extras: DefectExtras = {}): Defect {
-  const { directory } = lookups;
-  const discipline = api.disciplineId ? lookups.disciplines.get(api.disciplineId) : undefined;
-  const assignee = api.assignedToUserId ? directory.person(api.assignedToUserId) : null;
-  return {
-    id: api.id,
-    projectId: api.projectId,
-    reference: api.reference,
-    title: api.title,
-    description: api.description,
-    locationText: opt(api.locationText),
-    severity: api.severity,
-    status: api.status,
-    dueDate: opt(api.dueDate),
-    siteVisitId: opt(api.siteVisitId),
-    siteVisitReference: api.siteVisitId ? lookups.visitReference.get(api.siteVisitId) : undefined,
-    observationId: opt(api.observationId),
-    observationReference: api.observationId ? lookups.observationReference.get(api.observationId) : undefined,
-    disciplineId: opt(api.disciplineId),
-    disciplineKey: discipline?.key,
-    disciplineName: discipline?.name,
-    assignedProjectOrganisationId: opt(api.assignedProjectOrganisationId),
-    assignedOrganisationName: directory.organisationName(api.assignedProjectOrganisationId),
-    assignedToUserId: opt(api.assignedToUserId),
-    assignedToUserName: assignee?.fullName,
-    identifiedBy: { userId: api.identifiedBy, fullName: directory.person(api.identifiedBy).fullName, role: directory.person(api.identifiedBy).role },
-    visibility: api.visibility,
-    category: api.category,
-    affectsBoq: api.affectsBoq,
-    attachments: extras.attachments,
-    linkedInstructions: api.linkedInstructions,
-    history: extras.history,
-    isOverdue: api.isOverdue,
-    createdAt: api.createdAt,
-    version: api.version,
-  };
-}
 
-/** An uploaded file as the gallery shows it. The picture itself is fetched on demand (see AttachmentImage). */
-export function toDefectAttachment(api: ApiAttachment): DefectAttachment {
-  return { id: api.id, url: '', caption: api.originalFilename, createdAt: api.createdAt };
-}
 
 export function toObservationAttachment(api: ApiAttachment): ObservationAttachment {
   return {

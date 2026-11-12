@@ -200,7 +200,7 @@ export async function updateDefect(actor: AuthContext, projectId: string, id: st
   if (row.status === 'closed') throw new ConflictError('A closed defect cannot be edited. Reopen it first.');
 
   // A completed visit's SIM page is locked: its records can still be corrected, but never without saying why.
-  if (row.siteVisitId && !input.reason && (await repo.siteVisitStatus(projectId, row.siteVisitId)) === 'completed') {
+  if (row.siteVisitId && !input.reason && ['closed', 'completed'].includes((await repo.siteVisitStatus(projectId, row.siteVisitId)) ?? '')) {
     throw new ValidationError('A reason is required to change a record from a completed visit');
   }
   const staff = await can(actor.userId, 'defect:edit', { projectId, visibility: row.visibility as Visibility });

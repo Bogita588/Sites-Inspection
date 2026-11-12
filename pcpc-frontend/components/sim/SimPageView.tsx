@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
-import { DefectEntry, InstructionEntry, ObservationEntry } from '@/components/sim/SimEntries';
+import { InstructionEntry, ObservationEntry } from '@/components/sim/SimEntries';
 import { EvidencePicker } from '@/components/sim/EvidencePicker';
 import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Badge } from '@/components/ui/Badge';
@@ -13,25 +13,30 @@ import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VIS
 import { describeSize } from '@/lib/image';
 import { orderPageFiles } from '@/lib/sim';
 import type { ApiAttachment, DownloadTicket } from '@/types/api';
-import type { Defect, Observation, SiteInstruction, SiteVisit } from '@/types/view';
+import type { Observation, SiteInstruction, SiteVisit } from '@/types/view';
 
 interface Props {
   projectId: string;
   visit: SiteVisit;
   /** May this person write on the page right now? */
   canWrite: boolean;
+  /** May this person close the inspection (the project manager, while it is open)? */
+  canClose: boolean;
   /** Why not, when they may not. */
   lockedReason: string | null;
   observations: Observation[];
-  defects: Defect[];
   instructions: SiteInstruction[];
+  /** Where a note came from, as words, for a source key (the author's discipline, or their role). */
+  sourceOf: (sourceKey: string | undefined) => string | null;
   files: ApiAttachment[];
   /** The files of each entry, by the entry's id. */
   entryFiles?: Record<string, ApiAttachment[]>;
   /** Which sections this person's role may see at all. */
-  sections: { observations: boolean; defects: boolean; instructions: boolean };
+  sections: { observations: boolean; instructions: boolean };
   /** Opens the entry form. */
   onAdd: () => void;
+  /** Opens the dialog that closes the inspection. */
+  onCloseInspection: () => void;
   /** Attaches files to the visit itself; throws (after telling the person) when it fails. */
   onAddFiles: (files: File[], options: { simPage: boolean; pageNumber?: number }) => Promise<void>;
 }
@@ -54,7 +59,7 @@ function Section({ title, count, empty, children }: { title: string; count: numb
  * One visit's page of the Site Instruction Manual: who the visit is for, whether it is open, and everything recorded on it that this
  * person is allowed to see. People who may write get one button that opens the entry form.
  */
-export function SimPageView({ projectId, visit, canWrite, lockedReason, observations, defects, instructions, files, entryFiles = {}, sections, onAdd, onAddFiles }: Props) {
+export function SimPageView({ projectId, visit, canWrite, canClose, lockedReason, observations, instructions, sourceOf, files, entryFiles = {}, sections, onAdd, onCloseInspection, onAddFiles }: Props) {
   const [picked, setPicked] = useState<File[]>([]);
   const [simPage, setSimPage] = useState(false);
   const [pageNumber, setPageNumber] = useState('');
@@ -80,7 +85,7 @@ export function SimPageView({ projectId, visit, canWrite, lockedReason, observat
     <div className="space-y-5">
       <Link href={`/projects/${projectId}/sim`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
         <Icon name="back" className="size-4" />
-        All SIM pages
+        All inspections
       </Link>
 
       <header className="pcpc-card bg-card p-4">
@@ -91,7 +96,7 @@ export function SimPageView({ projectId, visit, canWrite, lockedReason, observat
         </div>
         <h1 className="mt-1 text-lg font-bold">{visit.purpose}</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          {[visit.locationText, visit.constructionStage, visit.scheduledAt && formatDateTime(visit.scheduledAt), `Requested by ${visit.requestedBy.fullName}`].filter(Boolean).join(' · ')}
+          {[visit.locationText, visit.constructionStage, visit.scheduledAt && formatDateTime(visit.scheduledAt), `Opened by ${visit.requestedBy.fullName}`].filter(Boolean).join(' · ')}
         </p>
         {visit.visitType === 'emergency' && visit.emergencyReason && (
           <div className="mt-3 rounded-md border border-danger/30 bg-danger-soft p-3">
@@ -101,7 +106,7 @@ export function SimPageView({ projectId, visit, canWrite, lockedReason, observat
         )}
         {visit.attendees.length > 0 && (
           <div className="mt-3">
-            <div className="pcpc-eyebrow mb-1">Chosen for this visit</div>
+            <div className="pcpc-eyebrow mb-1">Present at this inspection</div>
             <ul className="flex flex-wrap gap-1.5">
               {visit.attendees.map((attendee) => (
                 <li key={attendee.userId}><Badge tone={ATTENDANCE_TONE[attendee.attendance]}>{`${attendee.fullName} (${ATTENDANCE_LABEL[attendee.attendance]})`}</Badge></li>
@@ -109,29 +114,30 @@ export function SimPageView({ projectId, visit, canWrite, lockedReason, observat
             </ul>
           </div>
         )}
-        {visit.completedAt && <p className="mt-2 text-2xs text-muted-foreground">{`Completed ${formatDate(visit.completedAt)}`}</p>}
+        {visit.completedAt && <p className="mt-2 text-2xs text-muted-foreground">{`Closed ${formatDate(visit.completedAt)}`}</p>}
       </header>
 
       {canWrite ? (
         <div className="flex flex-col gap-2 rounded-lg border border-success/30 bg-success/10 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs">This page is open. You can add observations, defects and instructions.</p>
-          <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-xs" onClick={onAdd}>
-            <Icon name="plus" className="size-4" />
-            Add to this page
-          </button>
+          <p className="text-xs">This page is open. You can add observations and instructions.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-xs" onClick={onAdd}>
+              <Icon name="plus" className="size-4" />
+              Add to this page
+            </button>
+            {canClose && <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={onCloseInspection}>Close inspection</button>}
+          </div>
         </div>
       ) : (
-        lockedReason && <p role="status" className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">{lockedReason}</p>
+        <>
+          {lockedReason && <p role="status" className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">{lockedReason}</p>}
+          {canClose && <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={onCloseInspection}>Close inspection</button>}
+        </>
       )}
 
       {sections.observations && (
         <Section title="Observations" count={observations.length} empty="No observations on this page that you can see.">
-          {observations.map((observation) => <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} />)}
-        </Section>
-      )}
-      {sections.defects && (
-        <Section title="Defects" count={defects.length} empty="No defects on this page that you can see.">
-          {defects.map((defect) => <DefectEntry key={defect.id} defect={defect} projectId={projectId} files={entryFiles[defect.id]} />)}
+          {observations.map((observation) => <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} sourceText={sourceOf(observation.sourceKey)} />)}
         </Section>
       )}
       {sections.instructions && (

@@ -31,14 +31,22 @@ describe('instruction responses', () => {
   it('keeps each side to its own kind of message', async () => {
     expect((await respond('contractor', 'clarification_reply', 'Pretending to be the engineer')).status).toBe(403);
     expect((await respond('consultant', 'response', 'Pretending to be the contractor')).status).toBe(403);
-    expect((await respond('client', 'response', 'Hello')).status).toBe(404);
+    // Every party can read an instruction by default, but only the contractor responds.
+    expect((await respond('client', 'response', 'Hello')).status).toBe(403);
   });
 
   it('lists the conversation in order for people who can see the instruction', async () => {
     const list = await f.get('contractor', `${base()}/responses`);
     expect(list.status).toBe(200);
     expect((list.body.data as { kind: string }[]).map((r) => r.kind)).toEqual(['response', 'clarification_request', 'clarification_reply']);
-    expect((await f.get('client', `${base()}/responses`)).status).toBe(404);
+    expect((await f.get('client', `${base()}/responses`)).status).toBe(200);
+  });
+
+  it('keeps a contractor-only instruction, and its conversation, from the client', async () => {
+    const hidden = await f.post('consultant', `/projects/${f.projectId}/instructions`, { title: 'Contractor-only note', body: 'Between PLENG and the contractor only.', visibility: 'contractor' });
+    await f.post('consultant', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/transitions`, { to: 'issued' });
+    expect((await f.get('client', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/responses`)).status).toBe(404);
+    expect((await f.get('contractor', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/responses`)).status).toBe(200);
   });
 
   it('never changes the issued instruction, and shows up in its history', async () => {

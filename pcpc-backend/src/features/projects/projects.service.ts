@@ -1,4 +1,5 @@
 import { withTransaction } from '../../database/transaction.js';
+import { RETIRED_PROJECT_ROLE_KEYS } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
@@ -10,6 +11,16 @@ import { recordAudit } from '../audit-logs/index.js';
 import { can, getAccessSummary } from '../authorization/index.js';
 import * as repo from './projects.repository.js';
 import type { AddMemberInput, AddOrganisationInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+
+/**
+ * Where a note came from, as a key: the author's discipline when they have one ("architecture"), otherwise their role on the
+ * project ("clerk_of_works", "contractor_representative"). Someone who is on no project (the system-wide main consultant) is
+ * "main_consultant". It is worked out by the system, so it cannot be mislabelled.
+ */
+export async function memberSourceKey(projectId: string, userId: string): Promise<string> {
+  const member = await repo.findMemberSource(projectId, userId);
+  return member ? (member.disciplineKey ?? member.roleKey) : 'main_consultant';
+}
 
 export interface RequestMeta {
   requestId: string;
@@ -102,6 +113,8 @@ export async function addOrganisation(
 
 export async function addMember(actor: AuthContext, projectId: string, input: AddMemberInput, meta: RequestMeta) {
   if (!(await repo.findProjectById(projectId))) throw new NotFoundError('Project not found');
+  // The per-project main consultant no longer exists: the main consultant is one system-wide role.
+  if ((RETIRED_PROJECT_ROLE_KEYS as readonly string[]).includes(input.roleKey)) throw new ValidationError('This role is no longer used');
 
   const projectOrganisation = await repo.findProjectOrganisation(input.projectOrganisationId);
   if (projectOrganisation?.projectId !== projectId) {

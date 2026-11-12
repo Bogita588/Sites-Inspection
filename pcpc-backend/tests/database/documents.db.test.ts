@@ -57,7 +57,9 @@ describe('document register', () => {
   it('will not approve without the file, and only for people who may approve', async () => {
     expect((await decide('consultant', docId, rev1, 'approve')).status).toBe(409);
     await attachFile('consultant', rev1);
-    expect((await decide('cow', docId, rev1, 'approve')).status).toBe(403);
+    // The clerk of works is client-side: an unapproved drawing is not even visible to them, let alone theirs to approve.
+    expect((await decide('cow', docId, rev1, 'approve')).status).toBe(404);
+    expect((await decide('contractor', docId, rev1, 'approve')).status).toBe(404);
     const approved = await decide('consultant', docId, rev1, 'approve', 'Issued for construction');
     expect(approved.status).toBe(200);
     expect(approved.body.data).toMatchObject({ status: 'approved', isCurrent: true, decisionComment: 'Issued for construction' });

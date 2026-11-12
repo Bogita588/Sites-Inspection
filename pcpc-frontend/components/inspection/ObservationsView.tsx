@@ -27,7 +27,8 @@ interface ObservationsViewProps {
   onSelectObs?: (obs: Observation) => void;
   onSelectVisit?: (siteVisitId: string) => void;
   onDraftInstruction?: (obs: Observation) => void;
-  onLogDefect?: (obs: Observation) => void;
+  /** Where a note came from, as words, for a source key. */
+  sourceOf?: (sourceKey: string | undefined) => string | null;
   onCreateObservation: (data: {
     description: string;
     disciplineId: string;
@@ -49,7 +50,7 @@ export function ObservationsView({
   onSelectObs: externalSelectObs,
   onSelectVisit,
   onDraftInstruction,
-  onLogDefect,
+  sourceOf,
   onCreateObservation,
 }: ObservationsViewProps) {
   const [internalSelectedObs, setInternalSelectedObs] = useState<Observation | null>(null);
@@ -75,7 +76,7 @@ export function ObservationsView({
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const canRecord = canDo(activePersona.session, 'site_visit:record', project.id);
+  const canRecord = canDo(activePersona.session, 'observation:create', project.id);
   const userOrgRole = activePersona.portal;
 
   const visibleObservations = observations.filter((obs) => {
@@ -137,7 +138,12 @@ export function ObservationsView({
   const columns: Column<Observation>[] = [
     {
       header: 'Reference',
-      cell: (o) => <span className="pcpc-code font-bold">{o.reference}</span>,
+      cell: (o) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="pcpc-code font-bold">{o.reference}</span>
+          {sourceOf?.(o.sourceKey) && <span className="pcpc-badge">{sourceOf(o.sourceKey)}</span>}
+        </span>
+      ),
     },
     {
       header: 'Discipline',
@@ -206,8 +212,8 @@ export function ObservationsView({
             Site Observations Register
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-            Factual findings recorded on site. An observation never turns into a defect or an
-            instruction by itself.
+            Plain factual notes: what was seen, where, and when. An observation records reality; it orders
+            nothing and blames no one.
           </p>
         </div>
         {canRecord && (
@@ -403,6 +409,7 @@ export function ObservationsView({
             <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
               <div className="flex items-center gap-2">
                 <span className="pcpc-code font-bold">{selectedObs.reference}</span>
+                {sourceOf?.(selectedObs.sourceKey) && <span className="pcpc-badge">{`From: ${sourceOf(selectedObs.sourceKey)}`}</span>}
                 <Badge tone={VISIBILITY_TONE[selectedObs.visibility]}>
                   {VISIBILITY_LABEL[selectedObs.visibility]}
                 </Badge>
@@ -517,9 +524,8 @@ export function ObservationsView({
                   What happens next?
                 </div>
                 <p className="text-muted-foreground text-2xs leading-relaxed">
-                  This finding is recorded for quality surveillance. If something on site does not
-                  comply, it can be addressed formally by issuing a <strong>Site Instruction</strong>{' '}
-                  or raising a <strong>Defect</strong>.
+                  This is a record of fact. If something on site must be done about it, a consultant or the
+                  project manager can order it formally by issuing a <strong>Site Instruction</strong>.
                 </p>
                 {canDo(activePersona.session, 'instruction:create', project.id) && onDraftInstruction && (
                   <button
@@ -533,20 +539,6 @@ export function ObservationsView({
                   >
                     <Icon name="briefcase" className="size-3.5" />
                     Issue Site Instruction from this Finding
-                  </button>
-                )}
-                {canDo(activePersona.session, 'defect:create', project.id) && onLogDefect && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const obs = selectedObs;
-                      setSelectedObs(null);
-                      onLogDefect(obs);
-                    }}
-                    className="pcpc-btn pcpc-btn-secondary text-xs flex items-center gap-1.5 w-full justify-center mt-1.5 py-1.5 text-danger border-danger/40 hover:bg-danger/10"
-                  >
-                    <Icon name="alert" className="size-3.5 text-danger" />
-                    Raise Non-Conformance Defect from this Finding
                   </button>
                 )}
               </div>

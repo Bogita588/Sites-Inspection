@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
 import { db } from '../../src/database/index.js';
-import { observations } from '../../src/database/schema/site-operations.js';
 import { buildFixture, type Fixture } from '../setup/fixture.js';
 
 let fx: Fixture;
@@ -11,52 +11,37 @@ beforeAll(async () => {
 const P = () => `/projects/${fx.projectId}`;
 const ids = (response: { body: { data: { id: string }[] } }) => response.body.data.map((row) => row.id);
 
-describe('the "affects BOQ" flag and the category on observations', () => {
-  let plain: string;
-  let flagged: string;
-  let flaggedInternal: string;
-
-  it('default to "general" and not flagged', async () => {
-    const response = await fx.post('consultant', `${P()}/observations`, { description: 'A plain observation', visibility: 'contractor' });
+describe('an observation is a plain factual note', () => {
+  it('carries no category and no BOQ flag: it records reality and orders nothing', async () => {
+    const response = await fx.post('consultant', `${P()}/observations`, { description: 'Concrete pour completed for column grid B4' });
     expect(response.status).toBe(201);
-    expect(response.body.data.category).toBe('general');
-    expect(response.body.data.affectsBoq).toBe(false);
-    plain = response.body.data.id;
+    expect(response.body.data).not.toHaveProperty('category');
+    expect(response.body.data).not.toHaveProperty('affectsBoq');
   });
 
-  it('can be set when recording, and are audited', async () => {
-    const a = await fx.post('consultant', `${P()}/observations`, { description: 'Extra excavation needed at grid C', visibility: 'contractor', category: 'quality', affectsBoq: true });
-    expect(a.status).toBe(201);
-    expect(a.body.data.category).toBe('quality');
-    expect(a.body.data.affectsBoq).toBe(true);
-    flagged = a.body.data.id;
-    const b = await fx.post('consultant', `${P()}/observations`, { description: 'Internal note on a possible change in rebar', visibility: 'internal', affectsBoq: true });
-    flaggedInternal = b.body.data.id;
+  it('is readable by every party unless it is marked internal', async () => {
+    const response = await fx.post('consultant', `${P()}/observations`, { description: 'Reinforcing steel delivered to site' });
+    expect(response.body.data.visibility).toBe('all_parties');
+    for (const who of ['contractor', 'client', 'cow']) expect(ids(await fx.get(who, `${P()}/observations`)), who).toContain(response.body.data.id);
+    const internal = await fx.post('consultant', `${P()}/observations`, { description: 'A note for PLENG only', visibility: 'internal' });
+    for (const who of ['contractor', 'client', 'cow']) expect(ids(await fx.get(who, `${P()}/observations`)), who).not.toContain(internal.body.data.id);
+    expect(ids(await fx.get('pm', `${P()}/observations`))).toContain(internal.body.data.id);
   });
 
-  it('can be filtered, so the quantity surveyor sees the flagged ones at a glance', async () => {
-    const yes = await fx.get('consultant', `${P()}/observations?affectsBoq=true`);
-    expect(ids(yes).sort()).toEqual([flagged, flaggedInternal].sort());
-    const no = await fx.get('consultant', `${P()}/observations?affectsBoq=false`);
-    expect(ids(no)).toEqual([plain]);
-    const quality = await fx.get('consultant', `${P()}/observations?category=quality`);
-    expect(ids(quality)).toEqual([flagged]);
+  it('does not keep the old fields if a device still sends them, and does not guess at bad values', async () => {
+    const response = await fx.post('consultant', `${P()}/observations`, { description: 'An older app sent these', category: 'quality', affectsBoq: true });
+    expect(response.status).toBe(201);
+    expect(response.body.data).not.toHaveProperty('category');
+    expect(response.body.data).not.toHaveProperty('affectsBoq');
+    expect((await fx.post('consultant', `${P()}/observations`, { description: 'Bad audience', visibility: 'everyone' })).status).toBe(400);
   });
 
-  it('never let a filter reveal a record the viewer may not see', async () => {
-    const asContractor = await fx.get('contractor', `${P()}/observations?affectsBoq=true`);
-    expect(ids(asContractor)).toEqual([flagged]);
-    expect(ids(asContractor)).not.toContain(flaggedInternal);
-  });
-
-  it('reject values that are not allowed, rather than guessing', async () => {
-    expect((await fx.post('consultant', `${P()}/observations`, { description: 'Bad category', category: 'whatever' })).status).toBe(400);
-    expect((await fx.post('consultant', `${P()}/observations`, { description: 'Bad flag', affectsBoq: 'yes' })).status).toBe(400);
-    expect((await fx.get('consultant', `${P()}/observations?affectsBoq=maybe`)).status).toBe(400);
-  });
-
-  it('are also guarded by the database itself', async () => {
-    await expect(db.insert(observations).values({ projectId: fx.projectId, reference: 'OBS-BAD', description: 'x', category: 'nonsense', recordedBy: fx.ids['consultant']! })).rejects.toThrow();
+  it('is no longer in the database as a category or a flag', async () => {
+    const columns = await db.execute(sql`select column_name from information_schema.columns where table_name = 'observations'`);
+    const names = (columns.rows as { column_name: string }[]).map((row) => row.column_name);
+    expect(names).not.toContain('category');
+    expect(names).not.toContain('affects_boq');
+    expect(names).toContain('source_key');
   });
 });
 

@@ -10,7 +10,7 @@ const session = (systemRoles: string[], systemPermissions: string[] = [], member
 });
 const membership = (role: string, permissions: string[]): Membership => ({ projectId: 'p', role, organisationRole: 'consultant', permissions });
 
-const MAIN_CONSULTANT_VIEWS = ['project:view', 'site_visit:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view'];
+const MAIN_CONSULTANT_VIEWS = ['project:view', 'site_visit:view', 'sim_page:view', 'instruction:view', 'progress:view', 'document:view', 'meeting:view'];
 
 describe('who counts as an administrator', () => {
   it('is only the ICT administrator, not every system role', () => {
@@ -62,7 +62,7 @@ describe('the main consultant works through a system role', () => {
 
   it('sees every project section without being a member of any project', () => {
     const keys = sectionsFor(mc, 'any-project').map((section) => section.key);
-    expect(keys).toEqual(expect.arrayContaining(['overview', 'site-visits', 'observations', 'instructions', 'defects', 'documents', 'team']));
+    expect(keys).toEqual(expect.arrayContaining(['overview', 'sim', 'observations', 'instructions', 'documents', 'team']));
   });
 
   it('is shown as the main consultant, not as an administrator', () => {

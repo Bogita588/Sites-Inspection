@@ -2,6 +2,9 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { DbExecutor } from '../transaction.js';
 import { disciplines } from '../schema/disciplines.js';
 import { permissions, rolePermissions, roles } from '../schema/access-control.js';
+import { projectMembers } from '../schema/projects.js';
+import { siteVisits } from '../schema/site-operations.js';
+import { LEGACY_CLOSED_VISIT_STATUSES, LEGACY_OPEN_VISIT_STATUSES, RETIRED_PROJECT_ROLE_KEYS } from '../../shared/constants/database.js';
 import { ALL_PERMISSIONS } from './config/permissions.catalog.js';
 import { ROLE_DEFINITIONS, ROLE_PERMISSIONS } from './config/role-permissions.config.js';
 
@@ -83,4 +86,35 @@ export async function seedReferenceData(tx: DbExecutor): Promise<void> {
         .where(and(eq(rolePermissions.roleId, roleId), inArray(rolePermissions.permissionId, toRemove)));
     }
   }
+
+  // A permission that left the catalogue is removed, with every link to it, so the table always matches the configuration.
+  const inCatalogue = new Set<string>(ALL_PERMISSIONS.map((permission) => permission.key));
+  const stale = permissionRows.filter((row) => !inCatalogue.has(row.key)).map((row) => row.id);
+  if (stale.length > 0) {
+    await tx.delete(rolePermissions).where(inArray(rolePermissions.permissionId, stale));
+    await tx.delete(permissions).where(inArray(permissions.id, stale));
+  }
+
+  await retireRoles(tx);
+  await convertLegacyVisits(tx);
+}
+
+/**
+ * A role that no longer exists in the configuration loses every permission straight away, so nobody can act through it. The role
+ * itself is deleted when no one holds it; if someone still does, it is kept (inert) rather than breaking their membership.
+ */
+async function retireRoles(tx: DbExecutor): Promise<void> {
+  for (const key of RETIRED_PROJECT_ROLE_KEYS) {
+    const [role] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, key)).limit(1);
+    if (!role) continue;
+    await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, role.id));
+    const [holder] = await tx.select({ id: projectMembers.id }).from(projectMembers).where(eq(projectMembers.roleId, role.id)).limit(1);
+    if (!holder) await tx.delete(roles).where(eq(roles.id, role.id));
+  }
+}
+
+/** Inspections used to be requested and approved. They are now simply open or closed. Safe to repeat: it only touches old values. */
+async function convertLegacyVisits(tx: DbExecutor): Promise<void> {
+  await tx.update(siteVisits).set({ status: 'open' }).where(inArray(siteVisits.status, [...LEGACY_OPEN_VISIT_STATUSES]));
+  await tx.update(siteVisits).set({ status: 'closed' }).where(inArray(siteVisits.status, [...LEGACY_CLOSED_VISIT_STATUSES]));
 }

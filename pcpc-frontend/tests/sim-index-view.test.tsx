@@ -1,67 +1,87 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SimIndexView, sortPages } from '@/components/sim/SimIndexView';
 import type { ApiSimIndexEntry, SiteVisitStatus } from '@/types/api';
 
+vi.setConfig({ testTimeout: 30_000 });
+
 const page = (id: string, status: SiteVisitStatus, over: Partial<ApiSimIndexEntry> = {}): ApiSimIndexEntry =>
   ({
-    id,
-    reference: `SV-000${id}`,
-    visitType: 'routine',
-    status,
-    purpose: `Purpose of visit ${id}`,
-    locationText: null,
-    scheduledAt: null,
-    completedAt: null,
-    createdAt: `2026-11-0${id}T08:00:00Z`,
-    counts: { observations: 2, defects: 1, instructions: 0 },
-    canWrite: false,
-    attendees: [],
-    ...over,
+    id, reference: `SV-000${id}`, visitType: 'routine', status, purpose: `Purpose of inspection ${id}`, locationText: null, scheduledAt: null, completedAt: null,
+    createdAt: `2026-11-0${id}T08:00:00Z`, counts: { observations: 2, instructions: 1 }, canWrite: false, canClose: false, attendees: [], ...over,
   }) as unknown as ApiSimIndexEntry;
 
-describe('the SIM index', () => {
-  it('puts open pages first, then those waiting, then the rest, newest first within each', () => {
-    const sorted = sortPages([page('1', 'completed'), page('2', 'requested'), page('3', 'approved'), page('4', 'approved'), page('5', 'cancelled')]);
-    expect(sorted.map((entry) => entry.id)).toEqual(['4', '3', '2', '1', '5']);
+function setup(pages: ApiSimIndexEntry[], over: Partial<React.ComponentProps<typeof SimIndexView>> = {}) {
+  const onOpen = vi.fn();
+  const onClosePage = vi.fn();
+  render(<SimIndexView projectId="p" pages={pages} mayOpen onOpen={onOpen} onClosePage={onClosePage} {...over} />);
+  return { onOpen, onClosePage, user: userEvent.setup({ delay: null }) };
+}
+
+describe('the list of a project\'s inspections', () => {
+  it('puts open pages first, then closed ones, newest first within each', () => {
+    const sorted = sortPages([page('1', 'closed'), page('2', 'open'), page('3', 'open'), page('4', 'closed')]);
+    expect(sorted.map((entry) => entry.id)).toEqual(['3', '2', '4', '1']);
   });
 
-  it('shows each visit as a page, with its state and how much was recorded', () => {
-    render(<SimIndexView projectId="p" pages={[page('1', 'approved'), page('2', 'requested')]} />);
-    const open = screen.getByText('Purpose of visit 1').closest('li')!;
+  it('reads the old request and approval statuses as open or closed', () => {
+    setup([page('1', 'requested'), page('2', 'approved'), page('3', 'completed'), page('4', 'rejected'), page('5', 'cancelled')]);
+    expect(screen.getByRole('button', { name: 'Open (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Closed (3)' })).toBeInTheDocument();
+  });
+
+  it('shows each inspection with its state and how much was recorded, with no word about defects or approval', () => {
+    setup([page('1', 'open'), page('2', 'closed')]);
+    const open = screen.getByText('Purpose of inspection 1').closest('li')!;
     expect(within(open).getByText('Open')).toBeInTheDocument();
-    expect(within(open).getByText('2 observations · 1 defects · 0 instructions')).toBeInTheDocument();
-    expect(within(screen.getByText('Purpose of visit 2').closest('li')!).getByText('Waiting for the PM')).toBeInTheDocument();
+    expect(within(open).getByText('2 observations · 1 instructions')).toBeInTheDocument();
+    expect(within(screen.getByText('Purpose of inspection 2').closest('li')!).getByText('Closed')).toBeInTheDocument();
+    expect(screen.queryByText(/defects|waiting for the pm|approve/i)).toBeNull();
   });
 
   it('tells people who may write that they may, and links each card to its page', () => {
-    render(<SimIndexView projectId="p" pages={[page('1', 'approved', { canWrite: true }), page('2', 'completed')]} />);
-    const writable = screen.getByText('Purpose of visit 1').closest('li')!;
-    expect(within(writable).getByText('You can write here')).toBeInTheDocument();
-    expect(within(writable).getByRole('link', { name: /open and write/i })).toHaveAttribute('href', '/projects/p/sim/1');
-    const reader = screen.getByText('Purpose of visit 2').closest('li')!;
-    expect(within(reader).queryByText('You can write here')).toBeNull();
-    expect(within(reader).getByRole('link', { name: /open page/i })).toHaveAttribute('href', '/projects/p/sim/2');
+    setup([page('1', 'open', { canWrite: true }), page('2', 'closed')]);
+    expect(within(screen.getByText('Purpose of inspection 1').closest('li')!).getByRole('link', { name: /open and write/i })).toHaveAttribute('href', '/projects/p/sim/1');
+    expect(within(screen.getByText('Purpose of inspection 2').closest('li')!).getByRole('link', { name: /open page/i })).toHaveAttribute('href', '/projects/p/sim/2');
   });
 
-  it('filters by state, with the counts shown', async () => {
-    const user = userEvent.setup();
-    render(<SimIndexView projectId="p" pages={[page('1', 'approved'), page('2', 'requested'), page('3', 'completed'), page('4', 'completed')]} />);
-    expect(screen.getByRole('button', { name: 'All (4)' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Completed (2)' }));
-    expect(screen.queryByText('Purpose of visit 1')).toBeNull();
-    expect(screen.getByText('Purpose of visit 3')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Waiting (1)' }));
-    expect(screen.getByText('Purpose of visit 2')).toBeInTheDocument();
-    expect(screen.queryByText('Purpose of visit 3')).toBeNull();
+  it('offers a way to close an inspection only where the viewer may', async () => {
+    const { onClosePage, user } = setup([page('1', 'open', { canWrite: true, canClose: true }), page('2', 'open', { canWrite: true })]);
+    const buttons = screen.getAllByRole('button', { name: /close inspection/i });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0]!);
+    expect(onClosePage).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
   });
 
-  it('explains how a page comes to exist when there are no visits yet', () => {
-    render(<SimIndexView projectId="p" pages={[]} />);
-    expect(screen.getByText(/no visits yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/when the project manager opens it, its page appears here/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /go to site visits/i })).toHaveAttribute('href', '/projects/p/site-visits');
+  it('offers a new inspection to those who may open one, and to nobody else', async () => {
+    const writer = setup([page('1', 'open')]);
+    await writer.user.click(screen.getByRole('button', { name: /new inspection/i }));
+    expect(writer.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the client, who may not open one, no button for it', () => {
+    setup([page('1', 'open')], { mayOpen: false });
+    expect(screen.queryByRole('button', { name: /new inspection/i })).toBeNull();
+  });
+
+  it('filters by open or closed, with the counts shown', async () => {
+    const { user } = setup([page('1', 'open'), page('2', 'closed'), page('3', 'closed')]);
+    expect(screen.getByRole('button', { name: 'All (3)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Closed (2)' }));
+    expect(screen.queryByText('Purpose of inspection 1')).toBeNull();
+    expect(screen.getByText('Purpose of inspection 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open (1)' }));
+    expect(screen.getByText('Purpose of inspection 1')).toBeInTheDocument();
+    expect(screen.queryByText('Purpose of inspection 2')).toBeNull();
+  });
+
+  it('explains what to do when there are no inspections, according to who is looking', () => {
+    const { unmount } = render(<SimIndexView projectId="p" pages={[]} mayOpen onOpen={() => {}} onClosePage={() => {}} />);
+    expect(screen.getByText(/open the first inspection/i)).toBeInTheDocument();
+    unmount();
+    render(<SimIndexView projectId="p" pages={[]} mayOpen={false} onOpen={() => {}} onClosePage={() => {}} />);
+    expect(screen.getByText(/when an inspection is opened, its page appears here/i)).toBeInTheDocument();
   });
 });

@@ -3,16 +3,19 @@
 
 export const PERMISSION_CATALOG = {
   project: ['view', 'create', 'edit', 'manage_members', 'close'],
-  // Emergency visits: anyone on the project may request one (with a mandatory reason); the project's PM or the main consultant approves.
-  site_visit: ['request', 'request_emergency', 'approve', 'approve_emergency', 'view', 'record'],
-  // 'manage' = may write on ANY open SIM page of the project (the PM); everyone else writes only on visits they were chosen for.
-  sim_page: ['upload', 'view', 'manage'],
+  // Inspections are not requested or approved: this site does not handle visit logistics. 'view' is the base right to read them.
+  site_visit: ['view'],
+  // 'open' starts an inspection's SIM page (anyone but the client); 'close' ends it and records who was present (the PM).
+  sim_page: ['open', 'close', 'upload', 'view'],
   // 'amend' changes an instruction that has already been issued; every amendment is audited with its reason.
   instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify'],
   defect: ['view', 'create', 'edit', 'assign', 'respond', 'verify'],
-  observation: ['edit'],
+  // 'create' = log a factual note (everyone but the client); 'edit' = staff may correct any note.
+  observation: ['create', 'edit'],
   // 'review' = a consultant or clerk of works recommends; 'verify' = the project manager signs off (the only final authority).
   progress: ['view', 'submit', 'review', 'verify'],
+  // Time: the contractor asks, the project manager decides. Consultants and the clerk of works can read.
+  extension: ['view', 'request', 'decide'],
   document: ['view', 'upload', 'manage'],
   meeting: ['view', 'create', 'record'],
   // Creating an organisation: the administrator, and a project manager while setting up a project.
