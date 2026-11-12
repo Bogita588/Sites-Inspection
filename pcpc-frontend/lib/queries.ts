@@ -17,7 +17,6 @@ import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
-  ApiDefect,
   ApiDiscipline,
   ApiDocument,
   ApiDocumentRevision,
@@ -48,8 +47,6 @@ import type {
   SimSavePayload,
   SimSaveResult,
   WorkItem,
-  DefectSeverity,
-  DefectStatus,
   InstructionPriority,
   InstructionStatus,
   Project,
@@ -125,32 +122,10 @@ export function useApiInstructions(projectId: string | undefined, { enabled = tr
   });
 }
 
-export function useApiDefects(projectId: string | undefined, { enabled = true }: Gate = {}) {
-  return useQuery({
-    queryKey: [...base(projectId), 'defects'],
-    queryFn: () => api<ApiDefect[]>(`/projects/${projectId}/defects`, { query: LIST }),
-    enabled: Boolean(projectId) && enabled,
-  });
-}
 
 /* ------------------------- single records ------------------------------ */
 
-/** The single-defect response also carries its linked instructions. */
-export function useApiDefect(projectId: string | undefined, defectId: string | null) {
-  return useQuery({
-    queryKey: [...base(projectId), 'defect', defectId],
-    queryFn: () => api<ApiDefect>(`/projects/${projectId}/defects/${defectId}`),
-    enabled: Boolean(projectId && defectId),
-  });
-}
 
-export function useDefectHistory(projectId: string | undefined, defectId: string | null) {
-  return useQuery({
-    queryKey: [...base(projectId), 'defect', defectId, 'history'],
-    queryFn: () => api<ApiHistoryEntry[]>(`/projects/${projectId}/defects/${defectId}/history`),
-    enabled: Boolean(projectId && defectId),
-  });
-}
 
 export function useInstructionResponses(projectId: string | undefined, instructionId: string | null) {
   return useQuery({
@@ -183,41 +158,9 @@ function useRefresh(projectId: string) {
   return (...parts: string[]) => client.invalidateQueries({ queryKey: [...base(projectId), ...parts] });
 }
 
-export function useRequestVisit(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
-      api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
-    onSuccess: () => refresh('site-visits'),
-  });
-}
 
-export function useDecideVisit(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: ({ visitId, ...body }: { visitId: string; decision: 'approve' | 'reject'; reason?: string; scheduledAt?: string; attendeeUserIds?: string[] }) =>
-      api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/decision`, { method: 'POST', body }),
-    onSuccess: () => refresh('site-visits'),
-  });
-}
 
-export function useCompleteVisit(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: ({ visitId, attendedUserIds }: { visitId: string; attendedUserIds: string[] }) =>
-      api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/complete`, { method: 'POST', body: { attendedUserIds } }),
-    onSuccess: () => refresh('site-visits'),
-  });
-}
 
-export function useCancelVisit(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: ({ visitId, reason }: { visitId: string; reason?: string }) =>
-      api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/cancel`, { method: 'POST', body: { reason } }),
-    onSuccess: () => refresh('site-visits'),
-  });
-}
 
 export function useCreateObservation(projectId: string) {
   const refresh = useRefresh(projectId);
@@ -257,34 +200,8 @@ export function useAddResponse(projectId: string) {
   });
 }
 
-export function useCreateDefect(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: (body: {
-      title: string; description: string; locationText?: string; severity: DefectSeverity; dueDate?: string;
-      siteVisitId?: string; observationId?: string; disciplineKey?: string; visibility?: Visibility;
-    }) => api<ApiDefect>(`/projects/${projectId}/defects`, { method: 'POST', body }),
-    onSuccess: () => refresh('defects'),
-  });
-}
 
-export function useTransitionDefect(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: ({ defectId, to, ...rest }: { defectId: string; to: DefectStatus; comment?: string; assignedProjectOrganisationId?: string; assignedToUserId?: string; dueDate?: string }) =>
-      api<ApiDefect>(`/projects/${projectId}/defects/${defectId}/transitions`, { method: 'POST', body: { to, ...rest } }),
-    onSuccess: (_data, vars) => Promise.all([refresh('defects'), refresh('defect', vars.defectId)]),
-  });
-}
 
-export function useLinkDefectInstruction(projectId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: ({ defectId, instructionId }: { defectId: string; instructionId: string }) =>
-      api<{ defectId: string; instructionId: string }>(`/projects/${projectId}/defects/${defectId}/instruction-links`, { method: 'POST', body: { instructionId } }),
-    onSuccess: (_data, vars) => refresh('defect', vars.defectId),
-  });
-}
 
 /* ----------------------------- evidence -------------------------------- */
 
@@ -533,7 +450,7 @@ export function useSimPage(projectId: string | undefined, visitId: string | unde
   });
 }
 
-/** Saves observations, defects and instructions together, or nothing at all. */
+/** Saves observations and instructions together, or nothing at all. */
 export function useSaveSimEntries(projectId: string, visitId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
@@ -623,6 +540,25 @@ export function useExtensionActions(projectId: string) {
     withdraw: useMutation({ mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) => api<ApiExtension>(at(`/${id}/withdraw`), { method: 'POST', body: { expectedVersion } }), onSuccess: done }),
     decide: useMutation({
       mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; decision: 'grant' | 'decline'; grantedDays?: number; reason?: string }) => api<ApiExtension>(at(`/${id}/decision`), { method: 'POST', body }),
+      onSuccess: done,
+    }),
+  };
+}
+
+
+/** Opening and closing an inspection's SIM page. Nobody requests or approves one. */
+export function useVisitActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  const done = () => Promise.all([refresh('site-visits'), refresh('sim')]);
+  return {
+    open: useMutation({
+      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
+        api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    close: useMutation({
+      mutationFn: ({ visitId, attendedUserIds }: { visitId: string; attendedUserIds: string[] }) =>
+        api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body: { attendedUserIds } }),
       onSuccess: done,
     }),
   };

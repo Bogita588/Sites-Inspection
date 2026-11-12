@@ -4,15 +4,17 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { LoadFailed } from '@/components/inspection/PageStates';
+import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import { SimEntryForm } from '@/components/sim/SimEntryForm';
 import { SimPageView } from '@/components/sim/SimPageView';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { toDefect, toInstruction, toObservation, toSiteVisit } from '@/lib/adapters';
+import { toInstruction, toObservation, toSiteVisit } from '@/lib/adapters';
 import { errorMessage } from '@/lib/errors';
+import { sourceLabel } from '@/lib/format';
 import { useInspectionData } from '@/lib/inspection-data';
 import { usePersona } from '@/lib/persona';
 import { canDo } from '@/lib/portal';
-import { useSaveSimEntries, useSimPage, useUploadEvidence } from '@/lib/queries';
+import { useSaveSimEntries, useSimPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { buildPayload, describeSaved, uploadsFor, writableKinds, type Draft } from '@/lib/sim';
 import { useSave } from '@/lib/use-save';
 import type { SimSaveResult } from '@/types/api';
@@ -24,8 +26,10 @@ export default function SimPageRoute() {
   const page = useSimPage(projectId, visitId);
   const saveEntries = useSaveSimEntries(projectId, visitId);
   const upload = useUploadEvidence(projectId);
+  const visits = useVisitActions(projectId);
   const save = useSave();
   const [formOpen, setFormOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   if (data.isPending || page.isPending || !persona) return <LoadingBlock label="Loading the SIM page" />;
   if (page.isError || data.isError || !data.project || !data.lookups) return <LoadFailed what="this SIM page" onRetry={() => void page.refetch()} />;
@@ -33,6 +37,7 @@ export default function SimPageRoute() {
   const lookups = data.lookups;
   const session = persona.session;
   const { kinds, mayIssue } = writableKinds(session, projectId);
+  const disciplineNames = new Map(data.disciplines.map((discipline) => [discipline.key, discipline.name]));
 
   /** Saves the whole entry, then sends each card's files to the record created from it. A failed file never undoes the entry. */
   async function saveDrafts(drafts: Draft[]): Promise<void> {
@@ -76,18 +81,16 @@ export default function SimPageRoute() {
         projectId={projectId}
         visit={toSiteVisit(page.data.visit, lookups)}
         canWrite={page.data.canWrite}
+        canClose={page.data.canClose}
         lockedReason={page.data.lockedReason}
         observations={page.data.entries.observations.map((entry) => toObservation(entry, lookups))}
-        defects={page.data.entries.defects.map((entry) => toDefect(entry, lookups))}
         instructions={page.data.entries.instructions.map((entry) => toInstruction(entry, lookups))}
+        sourceOf={(key) => sourceLabel(key, key ? disciplineNames.get(key) : undefined)}
         files={page.data.files}
         entryFiles={page.data.attachments ?? {}}
-        sections={{
-          observations: canDo(session, 'site_visit:view', projectId),
-          defects: canDo(session, 'defect:view', projectId),
-          instructions: canDo(session, 'instruction:view', projectId),
-        }}
+        sections={{ observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId) }}
         onAdd={() => setFormOpen(true)}
+        onCloseInspection={() => setClosing(true)}
         onAddFiles={addFiles}
       />
       {formOpen && (
@@ -99,6 +102,14 @@ export default function SimPageRoute() {
           organisations={data.project.organisations}
           onSave={saveDrafts}
           onClose={() => setFormOpen(false)}
+        />
+      )}
+      {closing && (
+        <CloseInspectionDialog
+          reference={page.data.visit.reference}
+          members={data.members}
+          onClose={() => setClosing(false)}
+          onConfirm={async (attendedUserIds) => save(async () => void (await visits.close.mutateAsync({ visitId, attendedUserIds })), 'Inspection closed.')}
         />
       )}
     </>

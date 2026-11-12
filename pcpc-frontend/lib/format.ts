@@ -4,8 +4,6 @@ import type {
   OrganisationType,
   RevisionStatus,
   UserStatus,
-  DefectSeverity,
-  DefectStatus,
   InstructionPriority,
   InstructionStatus,
   OrganisationRole,
@@ -99,31 +97,41 @@ export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
 };
 
 export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
-  routine: 'Routine Inspection',
-  scheduled: 'Scheduled Visit',
-  random: 'Random / Unannounced',
-  emergency: 'Emergency Inspection',
-  stage_inspection: 'Stage Inspection',
-  cow_requested: 'Clerk of Works Requested',
-  contractor_requested: 'Contractor Requested',
-  follow_up: 'Follow-up Verification',
-  final_inspection: 'Final Practical Completion',
+  routine: 'Routine inspection',
+  random: 'Random / unannounced',
+  stage_inspection: 'Stage inspection',
+  emergency: 'Emergency inspection',
+  follow_up: 'Follow-up inspection',
+  final_inspection: 'Final inspection',
+  // Older kinds, kept so old inspections still read properly. They are no longer offered.
+  scheduled: 'Scheduled visit',
+  cow_requested: 'Clerk of works visit',
+  contractor_requested: 'Contractor visit',
 };
 
+/** The kinds of inspection a person may choose now, in the order they are offered. */
+export const OFFERED_VISIT_TYPES: SiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'];
+
+/** An inspection's SIM page is open or closed. The older request-and-approval values read as one or the other. */
+export const isOpenVisit = (status: SiteVisitStatus): boolean => status === 'open' || status === 'requested' || status === 'approved';
+
 export const VISIT_STATUS_LABEL: Record<SiteVisitStatus, string> = {
-  requested: 'Requested',
-  // The PM "opens" a visit: from then on its SIM page can be written on.
+  open: 'Open',
+  closed: 'Closed',
+  requested: 'Open',
   approved: 'Open',
-  rejected: 'Rejected',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
+  rejected: 'Closed',
+  completed: 'Closed',
+  cancelled: 'Closed',
 };
 
 export const VISIT_STATUS_TONE: Record<SiteVisitStatus, Tone> = {
-  requested: 'warning',
-  approved: 'info',
-  rejected: 'danger',
-  completed: 'success',
+  open: 'success',
+  closed: 'neutral',
+  requested: 'success',
+  approved: 'success',
+  rejected: 'neutral',
+  completed: 'neutral',
   cancelled: 'neutral',
 };
 
@@ -214,45 +222,10 @@ export function isInstructionOverdue(dueDate: string | undefined | null, status:
 // DEFECT FORMATTERS (Phase F4)
 // ---------------------------------------------------------------------------
 
-export const DEFECT_SEVERITY_LABEL: Record<DefectSeverity, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  critical: 'Critical',
-};
 
-export const DEFECT_SEVERITY_TONE: Record<DefectSeverity, Tone> = {
-  low: 'neutral',
-  medium: 'info',
-  high: 'warning',
-  critical: 'danger',
-};
 
-export const DEFECT_STATUS_LABEL: Record<DefectStatus, string> = {
-  open: 'Open (Unassigned)',
-  assigned: 'Assigned',
-  in_progress: 'In Rectification',
-  submitted_for_verification: 'Under Verification',
-  closed: 'Closed & Verified',
-  reopened: 'Reopened',
-};
 
-export const DEFECT_STATUS_TONE: Record<DefectStatus, Tone> = {
-  open: 'neutral',
-  assigned: 'brand',
-  in_progress: 'warning',
-  submitted_for_verification: 'info',
-  closed: 'success',
-  reopened: 'danger',
-};
 
-/** PLENG Engineering Rule: Overdue is NOT a status; it is computed from the due date. */
-export function isDefectOverdue(dueDate: string | undefined | null, status: DefectStatus): boolean {
-  if (!dueDate) return false;
-  if (status === 'closed') return false;
-  const today = new Date().toISOString().slice(0, 10);
-  return dueDate < today;
-}
 
 export function humanise(key: string): string {
   const text = key.replaceAll('_', ' ');
@@ -284,7 +257,6 @@ export const USER_STATUS_TONE: Record<UserStatus, Tone> = { invited: 'warning', 
 export const ASSIGNABLE_ROLES: { key: string; label: string }[] = [
   { key: 'project_manager', label: 'Project Manager' },
   { key: 'consultant', label: 'Consultant' },
-  { key: 'main_consultant_engineer', label: 'Main Consultant Engineer' },
   { key: 'clerk_of_works', label: 'Clerk of Works' },
   { key: 'contractor_representative', label: 'Contractor Representative' },
   { key: 'client_representative', label: 'Client Representative' },
@@ -333,22 +305,28 @@ export const CATEGORY_LABEL: Record<RecordCategory, string> = {
   other: 'Other',
 };
 
-/** What a visit's SIM page is doing, in the words people use: waiting to be opened, open, locked. */
-export const SIM_STATE_LABEL: Record<SiteVisitStatus, string> = {
-  requested: 'Waiting for the PM',
-  approved: 'Open',
-  completed: 'Completed',
-  rejected: 'Not approved',
-  cancelled: 'Cancelled',
+/** What an inspection's SIM page is doing, in the words people use: open for writing, or closed and locked. */
+export const SIM_STATE_LABEL = VISIT_STATUS_LABEL;
+export const SIM_STATE_TONE = VISIT_STATUS_TONE;
+
+const SOURCE_LABEL: Record<string, string> = {
+  project_manager: 'Project manager',
+  consultant: 'Consultant',
+  clerk_of_works: 'Clerk of works',
+  contractor_representative: 'Contractor',
+  client_representative: 'Client',
+  main_consultant: 'Main consultant',
+  main_consultant_engineer: 'Main consultant',
 };
 
-export const SIM_STATE_TONE: Record<SiteVisitStatus, Tone> = {
-  requested: 'warning',
-  approved: 'success',
-  completed: 'neutral',
-  rejected: 'danger',
-  cancelled: 'neutral',
-};
+/**
+ * Where a note came from, for a label: the author's discipline when they have one (its name from the administrator's list), otherwise
+ * their role. The system sets the key, so the label cannot be wrong.
+ */
+export function sourceLabel(sourceKey: string | null | undefined, disciplineName?: string | undefined): string | null {
+  if (!sourceKey) return null;
+  return disciplineName ?? SOURCE_LABEL[sourceKey] ?? sourceKey.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase());
+}
 
 /** A short audience for a chip: who can see an entry. */
 export const VISIBILITY_SHORT: Record<Visibility, string> = {

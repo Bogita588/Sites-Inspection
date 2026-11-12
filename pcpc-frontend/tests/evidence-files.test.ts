@@ -47,9 +47,10 @@ describe('the words for audiences and pages', () => {
     expect(VISIBILITY_LABEL.client).toMatch(/not the contractor/i);
   });
 
-  it('call a visit the PM approved "Open", the word people use for a page that can be written on', () => {
-    expect(VISIT_STATUS_LABEL.approved).toBe('Open');
-    expect(SIM_STATE_LABEL.approved).toBe('Open');
-    expect(SIM_STATE_LABEL.requested).toBe('Waiting for the PM');
+  it('call an inspection open or closed: the old request and approval words read as one or the other', () => {
+    expect(VISIT_STATUS_LABEL.open).toBe('Open');
+    expect(VISIT_STATUS_LABEL.closed).toBe('Closed');
+    for (const old of ['requested', 'approved'] as const) expect(SIM_STATE_LABEL[old], old).toBe('Open');
+    for (const old of ['completed', 'rejected', 'cancelled'] as const) expect(SIM_STATE_LABEL[old], old).toBe('Closed');
   });
 });

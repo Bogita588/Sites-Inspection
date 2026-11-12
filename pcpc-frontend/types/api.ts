@@ -92,7 +92,8 @@ export type AttachmentKind = 'evidence' | 'sim_page';
 export type SiteVisitType =
   | 'scheduled' | 'routine' | 'random' | 'emergency' | 'contractor_requested'
   | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection';
-export type SiteVisitStatus = 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
+/** An inspection's SIM page is open (everyone but the client writes on it) or closed (locked). The older values are for rows written before. */
+export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
 export type InstructionPriority = 'low' | 'medium' | 'high' | 'critical';
@@ -101,11 +102,7 @@ export type InstructionStatus =
   | 'completed' | 'on_hold' | 'withdrawn' | 'reopened';
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
-export type DefectSeverity = 'low' | 'medium' | 'high' | 'critical';
-export type DefectStatus =
-  | 'open' | 'assigned' | 'in_progress' | 'submitted_for_verification' | 'closed' | 'reopened';
-
-export type AttachmentEntityType = 'observation' | 'instruction' | 'defect' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
+export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
 
 /* -------------------------------------------------------------------------- */
 /* What the API actually returns (records hold IDs; names come from lookups).  */
@@ -155,9 +152,8 @@ export interface ApiObservation {
   locationText: string | null;
   disciplineId: string | null;
   visibility: Visibility;
-  category?: RecordCategory;
-  /** Marked for the quantity surveyor: affects the BOQ / has a financial impact. */
-  affectsBoq?: boolean;
+  /** Where the note came from: the author's discipline, or their role when they have none. Set by the system. */
+  sourceKey?: string | null;
   recordedBy: string;
   createdAt: string;
   updatedAt: string;
@@ -202,40 +198,6 @@ export interface ApiInstructionResponse {
   createdAt: string;
 }
 
-export interface ApiLinkedInstruction {
-  id: string;
-  reference: string;
-  title: string;
-  status: InstructionStatus;
-}
-
-export interface ApiDefect {
-  id: string;
-  projectId: string;
-  reference: string;
-  title: string;
-  description: string;
-  locationText: string | null;
-  disciplineId: string | null;
-  severity: DefectSeverity;
-  status: DefectStatus;
-  visibility: Visibility;
-  category?: RecordCategory;
-  /** Marked for the quantity surveyor: affects the BOQ / has a financial impact. */
-  affectsBoq?: boolean;
-  siteVisitId: string | null;
-  observationId: string | null;
-  assignedProjectOrganisationId: string | null;
-  assignedToUserId: string | null;
-  dueDate: string | null;
-  identifiedBy: string;
-  createdAt: string;
-  updatedAt: string;
-  version: number;
-  isOverdue: boolean;
-  /** Only on the single-defect response. */
-  linkedInstructions?: ApiLinkedInstruction[];
-}
 
 /** One line of a record's audit history (`/history` endpoints). */
 export interface ApiHistoryEntry {
@@ -371,23 +333,26 @@ export interface ApiDocument {
 
 /* --------------------------- the Site Instruction Manual (SIM) --------------------------- */
 
-/** One row of a project's SIM: a visit, with how much was recorded on its page (counted for the viewer's audience). */
+/** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
-  counts: { observations: number; defects: number; instructions: number };
+  counts: { observations: number; instructions: number };
   /** Whether THIS person may write on the page right now. */
   canWrite: boolean;
+  /** Whether THIS person may close the inspection right now (the project manager, while it is open). */
+  canClose: boolean;
 }
 
-/** One visit's SIM page. */
+/** One inspection's SIM page. */
 export interface ApiSimPage {
   visit: ApiSiteVisit;
   canWrite: boolean;
+  canClose: boolean;
   /** Why the page cannot be written on right now. Null when it can. */
   lockedReason: string | null;
-  entries: { observations: ApiObservation[]; defects: ApiDefect[]; instructions: ApiInstruction[] };
+  entries: { observations: ApiObservation[]; instructions: ApiInstruction[] };
   /** The files of each entry, by the entry's id (an entry with no files has no key). */
   attachments?: Record<string, ApiAttachment[]>;
-  /** Files attached to the visit itself (for example a photo of the paper page). */
+  /** Files attached to the inspection itself (for example a photo of the paper page). */
   files: ApiAttachment[];
 }
 
@@ -397,22 +362,6 @@ export interface SimObservationPayload {
   locationText?: string;
   disciplineKey?: string;
   visibility: Visibility;
-  category: RecordCategory;
-  affectsBoq: boolean;
-}
-
-export interface SimDefectPayload {
-  ref?: string;
-  title: string;
-  description: string;
-  locationText?: string;
-  severity?: DefectSeverity;
-  dueDate?: string;
-  disciplineKey?: string;
-  visibility: Visibility;
-  category: RecordCategory;
-  affectsBoq: boolean;
-  observationRef?: string;
 }
 
 export interface SimInstructionPayload {
@@ -428,12 +377,10 @@ export interface SimInstructionPayload {
   affectsBoq: boolean;
   issueNow: boolean;
   observationRef?: string;
-  defectRefs: string[];
 }
 
 export interface SimSavePayload {
   observations: SimObservationPayload[];
-  defects: SimDefectPayload[];
   instructions: SimInstructionPayload[];
 }
 
@@ -442,11 +389,9 @@ export interface SimSaveResult {
   siteVisitId: string;
   created: {
     observations: (ApiObservation & { ref: string | null })[];
-    defects: (ApiDefect & { ref: string | null })[];
     instructions: (ApiInstruction & { ref: string | null })[];
   };
 }
-
 
 /* ------------------------ field reports, progress and time ------------------------ */
 
