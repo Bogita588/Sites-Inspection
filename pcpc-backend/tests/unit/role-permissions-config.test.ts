@@ -20,7 +20,9 @@ describe('role permission config', () => {
       'audit:view',
       'project:view',
       'project:create',
+      'project:edit',
       'project:manage_members',
+      'organisation:create',
       'settings:view',
       'settings:manage',
     ]);
@@ -72,12 +74,27 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets only the project manager create projects, and only the PM and main consultant close them', () => {
+  it('lets consultants and project managers start projects, and only the PM and main consultant close them', () => {
     expect(ROLE_PERMISSIONS.project_manager).toEqual(expect.arrayContaining(['project:create', 'project:close']));
-    for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+    expect(ROLE_PERMISSIONS.consultant).toContain('project:create');
+    for (const role of ['clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
       expect(ROLE_PERMISSIONS[role], role).not.toContain('project:create');
+    }
+    for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
       expect(ROLE_PERMISSIONS[role], role).not.toContain('project:close');
     }
+  });
+
+  it('lets only the project manager (and the administrator, for support) edit a project and its parties', () => {
+    const editors = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:edit')).map(([role]) => role).sort();
+    expect(editors).toEqual(['ict_admin', 'project_manager']);
+    const managers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:manage_members')).map(([role]) => role).sort();
+    expect(managers).toEqual(['ict_admin', 'project_manager']);
+  });
+
+  it('lets only the project manager and the administrator create organisations', () => {
+    const creators = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('organisation:create')).map(([role]) => role).sort();
+    expect(creators).toEqual(['ict_admin', 'project_manager']);
   });
 
   it('lets only the project manager (and the main consultant) approve an emergency visit, while everyone can request one', () => {

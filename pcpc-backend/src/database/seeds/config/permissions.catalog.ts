@@ -15,6 +15,8 @@ export const PERMISSION_CATALOG = {
   progress: ['view', 'submit', 'review', 'verify'],
   document: ['view', 'upload', 'manage'],
   meeting: ['view', 'create', 'record'],
+  // Creating an organisation: the administrator, and a project manager while setting up a project.
+  organisation: ['create'],
   user: ['view', 'manage'],
   settings: ['view', 'manage'],
   audit: ['view'],

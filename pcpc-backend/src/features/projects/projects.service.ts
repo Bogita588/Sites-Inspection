@@ -4,11 +4,12 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { diffRecord } from '../../shared/utils/record-changes.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getAccessSummary } from '../authorization/index.js';
 import * as repo from './projects.repository.js';
-import type { AddMemberInput, AddOrganisationInput, CreateProjectInput } from './projects.validation.js';
+import type { AddMemberInput, AddOrganisationInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 export interface RequestMeta {
   requestId: string;
@@ -151,6 +152,12 @@ export async function endMember(actor: AuthContext, projectId: string, memberId:
   const member = await repo.findMember(projectId, memberId);
   if (!member) throw new NotFoundError('Member not found');
   if (member.status !== 'active') throw new ConflictError('This membership has already ended');
+  // Only the project manager (or an administrator) edits the parties, so a project with nobody in that seat could not be set up
+  // or corrected by anyone but an administrator. It always keeps at least one.
+  const managers = await repo.activeManagerMemberIds(projectId);
+  if (managers.length === 1 && managers[0] === memberId) {
+    throw new ConflictError('A project must keep at least one project manager. Add another project manager before removing this one.');
+  }
   return withTransaction(async (tx) => {
     const ended = await repo.endMember(projectId, memberId, tx);
     if (!ended) throw new ConflictError('This membership has already ended');
@@ -165,5 +172,39 @@ export async function endMember(actor: AuthContext, projectId: string, memberId:
       requestId: meta.requestId,
     });
     return publicRecord(ended);
+  });
+}
+
+/**
+ * Changes a project's details. Only the project manager may (an administrator keeps an audited override for support). The reference
+ * never changes. Every change is a new version with its before and after in the history; a stale version is refused.
+ */
+export async function updateProject(actor: AuthContext, projectId: string, input: UpdateProjectInput, meta: RequestMeta) {
+  const current = await repo.findProjectById(projectId);
+  if (!current) throw new NotFoundError('Project not found');
+
+  const { expectedVersion, reason, ...fields } = input;
+  const { changes, previous, next } = diffRecord(current, fields);
+  if (Object.keys(changes).length === 0) return publicRecord(current);
+
+  const start = 'plannedStartDate' in changes ? (changes['plannedStartDate'] as string | null) : current.plannedStartDate;
+  const end = 'plannedEndDate' in changes ? (changes['plannedEndDate'] as string | null) : current.plannedEndDate;
+  if (start && end && end < start) throw new ValidationError('The planned end date cannot be before the planned start date');
+
+  return withTransaction(async (tx) => {
+    const row = await repo.updateProject(projectId, expectedVersion, changes as Parameters<typeof repo.updateProject>[2], tx);
+    if (!row) throw new ConflictError('The project was changed by someone else. Reload and try again.');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'project.updated',
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      previousValue: { version: current.version, ...previous },
+      newValue: { version: row.version, ...next },
+      reason: reason ?? null,
+      requestId: meta.requestId,
+    });
+    return publicRecord(row);
   });
 }

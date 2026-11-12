@@ -163,3 +163,23 @@ export async function endMember(projectId: string, memberId: string, executor: D
     .returning();
   return row ?? null;
 }
+
+/** Compare-and-set on the version. Null means someone else changed the project first. */
+export async function updateProject(id: string, expectedVersion: number, changes: Partial<NewProject>, executor: DbExecutor = db): Promise<ProjectRow | null> {
+  const [row] = await executor
+    .update(projects)
+    .set({ ...changes, updatedAt: new Date(), version: sql`${projects.version} + 1` })
+    .where(and(eq(projects.id, id), eq(projects.version, expectedVersion), isNull(projects.deletedAt)))
+    .returning();
+  return row ?? null;
+}
+
+/** The members who are currently a project's project manager. A project must always keep at least one. */
+export async function activeManagerMemberIds(projectId: string, executor: DbExecutor = db): Promise<string[]> {
+  const rows = await executor
+    .select({ id: projectMembers.id })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), eq(roles.key, 'project_manager'), isNull(projectMembers.deletedAt)));
+  return rows.map((row) => row.id);
+}

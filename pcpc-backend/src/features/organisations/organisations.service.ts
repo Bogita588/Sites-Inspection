@@ -1,13 +1,20 @@
 import { withTransaction } from '../../database/transaction.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
+import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
+import { can } from '../authorization/index.js';
 import * as repo from './organisations.repository.js';
 import type { CreateOrganisationInput, ListQuery } from './organisations.validation.js';
 
 export async function createOrganisation(actor: AuthContext, input: CreateOrganisationInput, meta: { requestId: string }) {
+  // A project manager adds clients, contractors and others while setting up a project. PLENG's own organisations are the
+  // administrator's: a PM could otherwise add one and give it the consultant role on a project.
+  if (input.type === 'pleng' && !(await can(actor.userId, 'user:manage'))) {
+    throw new ForbiddenError('Only an administrator can create a PLENG organisation');
+  }
   try {
     return await withTransaction(async (tx) => {
       const row = await repo.insertOrganisation(

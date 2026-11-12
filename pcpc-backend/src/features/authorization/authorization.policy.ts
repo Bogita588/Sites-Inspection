@@ -17,7 +17,7 @@ export interface AccessProfile {
 
 // Permissions that are not about one project, but that a project ROLE may still grant: a project manager creates new
 // projects and looks people up to add them. They are granted when ANY active membership carries the permission.
-const GRANTED_BY_ANY_MEMBERSHIP: ReadonlySet<string> = new Set(['project:create', 'user:view']);
+const GRANTED_BY_ANY_MEMBERSHIP: ReadonlySet<string> = new Set(['project:create', 'user:view', 'organisation:create']);
 
 export interface ResourceContext {
   projectId?: string | undefined;

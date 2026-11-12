@@ -85,12 +85,16 @@ describe('a project manager creates and runs projects', () => {
     expect(invited.status).toBe(403);
   });
 
-  it('is the only project role that can create projects or look people up', async () => {
-    for (const who of ['consultant', 'mce', 'cow', 'contractor', 'client']) {
+  it('is not open to the clerk of works, the contractor or the client, who can neither create projects nor look people up', async () => {
+    for (const who of ['cow', 'contractor', 'client']) {
       const created = await fx.post(who, '/projects', { reference: `PRJ-${who}`, name: 'No', lifecyclePhase: 'implementation' });
       expect(created.status, `${who} create`).toBe(403);
       expect((await fx.get(who, '/users')).status, `${who} list users`).toBe(403);
     }
+  });
+
+  it('does not let a consultant look people up until they run a project of their own', async () => {
+    expect((await fx.get('consultant', '/users')).status).toBe(403);
   });
 });
 

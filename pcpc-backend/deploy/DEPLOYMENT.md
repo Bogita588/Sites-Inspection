@@ -118,10 +118,10 @@ server$ docker compose up -d db
 server$ ./db-init.sh before                 # once: creates the two logins and locks the database down
 server$ ./migrate.sh                        # creates the tables, as the migrator login
 server$ ./db-init.sh after                  # grants permissions, then checks them: every line must say "ok"
-server$ docker compose run --rm tools pnpm db:seed          # roles, permissions and disciplines (safe to repeat)
+server$ ./seed.sh                                         # roles, permissions and disciplines, as the migrator login (safe to repeat)
 ```
 
-If `db:seed` says "permission denied", stop and tell me. Do not work around it by giving the API login more rights.
+The seed runs as the **migrator** login, not the API's. When a release removes a permission from a role, the seed has to delete that link, and the API's login is deliberately not allowed to delete anything. If you ever see "permission denied" from a seed, make sure you ran `./seed.sh`, and do not work around it by giving the API login more rights.
 
 Create the first administrator (a real account). The script asks for everything and hides the password:
 
@@ -204,6 +204,7 @@ server$ cd ~/YOUR-REPO/pcpc-backend && git pull
 server$ cd deploy && ./backup.sh                                  # always back up before a migration
 server$ docker compose build api
 server$ ./migrate.sh && ./db-init.sh after                        # migrate, then re-check the permissions
+server$ ./seed.sh                                                 # new or removed permissions (a release says when)
 server$ docker compose up -d
 ```
 

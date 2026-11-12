@@ -31,6 +31,8 @@ const consultant: readonly PermissionKey[] = [
   'site_visit:request', 'site_visit:view', 'site_visit:record',
   'sim_page:upload', 'sim_page:view',
   'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:verify',
+  // A consultant may start a project. They are placed on it as its project manager (see createProject).
+  'project:create',
   'defect:view', 'defect:create', 'defect:assign', 'defect:verify', 'defect:edit',
   'observation:edit',
   'instruction:amend',
@@ -42,7 +44,7 @@ const consultant: readonly PermissionKey[] = [
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   // Administrative only: creates projects and assigns people. Never technical authority.
-  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:manage_members', 'settings:view', 'settings:manage'],
+  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:edit', 'project:manage_members', 'organisation:create', 'settings:view', 'settings:manage'],
   // System-wide: every project, every record (visibility does not limit a system permission). Deliberately no issue/verify.
   main_consultant: [
     'project:view', 'project:close',
@@ -53,7 +55,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   project_manager: [
     // Creates project workspaces, adds pre-registered people, files site instructions (with a discipline label),
     // and is the final authority on submissions.
-    'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close',
+    'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close', 'organisation:create',
     // The PM opens (approves) every visit, ordinary or emergency, and may write on any open SIM page.
     'site_visit:request', 'site_visit:request_emergency', 'site_visit:approve', 'site_visit:approve_emergency', 'site_visit:view', 'site_visit:record',
     'sim_page:upload', 'sim_page:view', 'sim_page:manage',
@@ -68,7 +70,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   consultant,
   // Per-project form of the main consultant (kept so existing projects and demo data still work). The system role above is the
   // intended form: it sees and approves on every project.
-  main_consultant_engineer: [...consultant, 'project:edit', 'site_visit:approve', 'site_visit:approve_emergency', 'audit:view'],
+  main_consultant_engineer: [...consultant, 'site_visit:approve', 'site_visit:approve_emergency', 'audit:view'],
   clerk_of_works: [
     'project:view',
     'site_visit:request', 'site_visit:request_emergency', 'site_visit:view', 'site_visit:record',

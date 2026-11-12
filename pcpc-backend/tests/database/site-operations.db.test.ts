@@ -113,9 +113,12 @@ describe('projects and membership', () => {
     expect((await request(app).get('/api/v1/projects')).status).toBe(401);
   });
 
-  it('lets only an ICT admin create projects, and rejects duplicate references', async () => {
-    expect((await post(jar['consultant']!, '/projects', { reference: 'PRJ-X-1', name: 'Nope' })).status).toBe(403);
+  it('keeps project creation to administrators and consultants, and rejects duplicate references', async () => {
+    for (const who of ['cow', 'contractor', 'client']) {
+      expect((await post(jar[who]!, '/projects', { reference: 'PRJ-X-1', name: 'Nope' })).status, who).toBe(403);
+    }
     expect((await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' })).status).toBe(409);
+    expect((await post(jar['consultant']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' })).status).toBe(409);
   });
 
   it('rejects a member from the wrong organisation', async () => {
@@ -131,7 +134,7 @@ describe('projects and membership', () => {
   });
 
   it('shows members only the projects they belong to', async () => {
-    const mine = await get(jar['consultant']!, '/projects');
+    const mine = await get(jar['contractor']!, '/projects');
     expect(mine.body.data).toHaveLength(1);
     const all = await get(jar['ict']!, '/projects');
     expect(all.body.data.length).toBeGreaterThanOrEqual(1);
