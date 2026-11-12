@@ -37,7 +37,7 @@ const consultant: readonly PermissionKey[] = [
   'observation:edit',
   'instruction:amend',
   'site_visit:request_emergency',
-  'progress:view', 'progress:review',
+  'progress:view', 'progress:review', 'extension:view',
   'document:view', 'document:upload', 'document:manage',
   'meeting:view', 'meeting:create', 'meeting:record',
 ];
@@ -49,7 +49,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   main_consultant: [
     'project:view', 'project:close',
     'site_visit:view', 'site_visit:approve', 'site_visit:approve_emergency',
-    'sim_page:view', 'instruction:view', 'defect:view', 'progress:view',
+    'sim_page:view', 'instruction:view', 'defect:view', 'progress:view', 'extension:view',
     'document:view', 'document:manage', 'meeting:view', 'audit:view',
   ],
   project_manager: [
@@ -62,7 +62,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend',
     'defect:view', 'defect:create', 'defect:edit', 'defect:assign',
     'observation:edit',
-    'progress:view', 'progress:review', 'progress:verify',
+    'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
     'meeting:view', 'meeting:create', 'meeting:record',
     'user:view', 'audit:view',
@@ -79,7 +79,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     // Routine corrective work only; the real limit is a pending PLENG decision.
     'instruction:view', 'instruction:verify',
     'defect:view', 'defect:create', 'defect:verify',
-    'progress:view', 'progress:submit', 'progress:review',
+    'progress:view', 'progress:submit', 'progress:review', 'extension:view',
     'document:view', 'document:upload',
     'meeting:view', 'meeting:create', 'meeting:record',
   ],
@@ -89,7 +89,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'sim_page:view',
     'instruction:view', 'instruction:acknowledge', 'instruction:respond',
     'defect:view', 'defect:create', 'defect:respond',
-    'progress:view', 'progress:submit',
+    'progress:view', 'progress:submit', 'extension:view', 'extension:request',
     'document:view', 'document:upload',
     'meeting:view',
   ],

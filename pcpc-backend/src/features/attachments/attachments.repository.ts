@@ -4,6 +4,7 @@ import type { DbExecutor } from '../../database/transaction.js';
 import { attachments } from '../../database/schema/attachments.js';
 import { documentRevisions, documents } from '../../database/schema/documents.js';
 import { defects } from '../../database/schema/quality.js';
+import { extensionRequests, progressReports } from '../../database/schema/progress.js';
 import { instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
 import type { AttachmentEntityType } from '../../shared/constants/database.js';
 
@@ -77,13 +78,24 @@ export async function markStatus(
   return row ?? null;
 }
 
+/** What the files of a record need to know about it. */
+export interface ParentInfo {
+  visibility: string;
+  isDraft: boolean;
+  ownerUserId: string | null;
+  /** Set when files can no longer be added: the reason, in words the person will read. */
+  lockedReason?: string;
+  /** Only the owner may add files (a report or a request belongs to the person who wrote it). */
+  ownerOnlyWrites?: boolean;
+}
+
 /** The record the evidence belongs to: its visibility and whether it is still a draft. Null when missing. */
 export async function findParent(
   projectId: string,
   entityType: AttachmentEntityType,
   entityId: string,
   executor: DbExecutor = db,
-): Promise<{ visibility: string; isDraft: boolean; ownerUserId: string | null } | null> {
+): Promise<ParentInfo | null> {
   if (entityType === 'observation') {
     const [row] = await executor
       .select({ visibility: observations.visibility })
@@ -108,6 +120,37 @@ export async function findParent(
       .where(and(eq(siteVisits.id, entityId), eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt)))
       .limit(1);
     return row ? { visibility: 'all_parties', isDraft: false, ownerUserId: row.requestedBy } : null;
+  }
+  if (entityType === 'progress_report') {
+    const [row] = await executor
+      .select({ visibility: progressReports.visibility, status: progressReports.status, createdBy: progressReports.createdBy })
+      .from(progressReports)
+      .where(and(eq(progressReports.id, entityId), eq(progressReports.projectId, projectId), isNull(progressReports.deletedAt)))
+      .limit(1);
+    if (!row) return null;
+    const editable = row.status === 'draft' || row.status === 'returned';
+    return {
+      visibility: row.visibility,
+      isDraft: editable,
+      ownerUserId: row.createdBy,
+      ownerOnlyWrites: true,
+      ...(editable ? {} : { lockedReason: row.status === 'signed_off' ? 'This report is signed off, so its files are locked.' : 'This report has been submitted, so its files can no longer be changed.' }),
+    };
+  }
+  if (entityType === 'extension_request') {
+    const [row] = await executor
+      .select({ visibility: extensionRequests.visibility, status: extensionRequests.status, requestedBy: extensionRequests.requestedBy })
+      .from(extensionRequests)
+      .where(and(eq(extensionRequests.id, entityId), eq(extensionRequests.projectId, projectId), isNull(extensionRequests.deletedAt)))
+      .limit(1);
+    if (!row) return null;
+    return {
+      visibility: row.visibility,
+      isDraft: false,
+      ownerUserId: row.requestedBy,
+      ownerOnlyWrites: true,
+      ...(row.status === 'requested' ? {} : { lockedReason: 'This request has been decided or withdrawn, so its files can no longer be changed.' }),
+    };
   }
   if (entityType === 'document_revision') {
     const [row] = await executor

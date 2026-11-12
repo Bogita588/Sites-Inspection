@@ -57,6 +57,13 @@
       "when": 1794448120479,
       "tag": "0007_clear_fixer",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794467497687,
+      "tag": "0008_safe_phantom_reporter",
+      "breakpoints": true
     }
   ]
 }

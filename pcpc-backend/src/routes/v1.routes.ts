@@ -12,6 +12,7 @@ import { createObservationsRouter } from '../features/observations/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
 import { createProjectsRouter } from '../features/projects/index.js';
 import { createSettingsRouter } from '../features/settings/index.js';
+import { createProgressRouter } from '../features/progress/index.js';
 import { createSimRouter } from '../features/sim/index.js';
 import { createSiteInstructionsRouter } from '../features/site-instructions/index.js';
 import { createSiteVisitsRouter } from '../features/site-visits/index.js';
@@ -28,6 +29,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createProjectsRouter());
   router.use(createSiteVisitsRouter());
   router.use(createSimRouter());
+  router.use(createProgressRouter());
   router.use(createObservationsRouter());
   router.use(createSiteInstructionsRouter());
   router.use(createDefectsRouter());
