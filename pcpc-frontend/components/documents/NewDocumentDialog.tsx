@@ -89,7 +89,8 @@ export function NewDocumentDialog({ projectId, disciplines, onClose, onCreated }
             <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)} className="pcpc-input">
               <option value="contractor">Contractor and PLENG</option>
               <option value="internal">PLENG internal only</option>
-              <option value="client">Client, contractor and PLENG</option>
+              <option value="client">Client and PLENG (not the contractor)</option>
+              <option value="all_parties">All parties (PLENG, contractor and client)</option>
             </select>
           </Field>
         </div>

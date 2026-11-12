@@ -7,7 +7,7 @@ import { createOrganisationBody, listQuery } from './organisations.validation.js
 
 export function createOrganisationsRouter(): Router {
   const router = Router();
-  router.post('/organisations', authenticate, requirePermission('user:manage'), validateRequest({ body: createOrganisationBody }), controller.create);
+  router.post('/organisations', authenticate, requirePermission('organisation:create'), validateRequest({ body: createOrganisationBody }), controller.create);
   router.get('/organisations', authenticate, requirePermission('user:view'), validateRequest({ query: listQuery }), controller.list);
   return router;
 }

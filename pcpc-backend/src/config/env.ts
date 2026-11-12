@@ -33,6 +33,8 @@ const envSchema = z.object({
   UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(200).default(25),
+  // Videos are larger than photos and documents, so they have their own limit.
+  MAX_VIDEO_MB: z.coerce.number().int().min(1).max(500).default(100),
 });
 
 export type Env = Omit<z.infer<typeof envSchema>, 'CORS_ORIGINS'> & { CORS_ORIGINS: string[] };

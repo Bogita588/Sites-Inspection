@@ -41,6 +41,7 @@ export async function resetDatabase(): Promise<void> {
         project_members,
         project_organisations,
         user_system_roles,
+        system_settings,
         projects,
         users,
         organisations

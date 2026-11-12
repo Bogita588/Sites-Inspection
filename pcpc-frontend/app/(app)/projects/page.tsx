@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { PHASE_LABEL, STATUS_LABEL, STATUS_TONE, roleLabel } from '@/lib/format';
-import { canDo, isAdmin, membershipsFor } from '@/lib/portal';
+import { canCreateProject, isAdmin, membershipsFor, systemRoleLabel } from '@/lib/portal';
 import { useProjects } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Project } from '@/types/api';
@@ -18,11 +18,11 @@ export default function ProjectsPage() {
   const { session } = useSession();
   const { data, isPending, isError, refetch } = useProjects();
   const [creating, setCreating] = useState(false);
-  const mayCreate = canDo(session, 'project:create');
+  const mayCreate = canCreateProject(session);
 
   const roleOn = (project: Project): string => {
     const membership = membershipsFor(session, project.id)[0];
-    return membership ? roleLabel(membership.role) : isAdmin(session) ? 'Administrator' : '';
+    return membership ? roleLabel(membership.role) : systemRoleLabel(session);
   };
 
   const columns: Column<Project>[] = [

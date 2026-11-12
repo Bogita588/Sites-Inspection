@@ -65,4 +65,35 @@ describe('evaluateAccess', () => {
     expect(evaluateAccess(p, 'instruction:issue', { projectId: 'A' })).toBe(true);
     expect(evaluateAccess(p, 'project:edit', { projectId: 'A' })).toBe(true);
   });
+
+  describe('permissions a project role may grant without naming a project', () => {
+    it('lets a project manager create projects and look people up, but nothing else project-wide', () => {
+      const p = profile({ memberships: [member({ roleKey: 'project_manager', permissions: set('project:create', 'user:view', 'project:view', 'instruction:issue') })] });
+      expect(evaluateAccess(p, 'project:create')).toBe(true);
+      expect(evaluateAccess(p, 'user:view')).toBe(true);
+      // These stay project-scoped: no project given means no access.
+      expect(evaluateAccess(p, 'project:view')).toBe(false);
+      expect(evaluateAccess(p, 'instruction:issue')).toBe(false);
+      expect(evaluateAccess(p, 'user:manage')).toBe(false);
+    });
+
+    it('does not give them to a role whose permissions lack them', () => {
+      const p = profile({ memberships: [member({ permissions: set('project:view', 'instruction:issue') })] });
+      expect(evaluateAccess(p, 'project:create')).toBe(false);
+      expect(evaluateAccess(p, 'user:view')).toBe(false);
+    });
+
+    it('gives nothing to a person with no active membership', () => {
+      expect(evaluateAccess(profile(), 'project:create')).toBe(false);
+    });
+  });
+
+  it('lets a system permission apply to records of every visibility on every project', () => {
+    const p = profile({ systemRoleKeys: ['main_consultant'], systemPermissions: set('defect:view', 'site_visit:approve') });
+    for (const visibility of ['internal', 'contractor', 'client'] as const) {
+      expect(evaluateAccess(p, 'defect:view', { projectId: 'ANY', visibility })).toBe(true);
+    }
+    expect(evaluateAccess(p, 'site_visit:approve', { projectId: 'OTHER' })).toBe(true);
+    expect(evaluateAccess(p, 'instruction:issue', { projectId: 'ANY' })).toBe(false);
+  });
 });

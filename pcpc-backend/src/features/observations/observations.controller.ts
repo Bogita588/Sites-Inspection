@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './observations.service.js';
-import type { CreateObservationInput, ListQuery } from './observations.validation.js';
+import type { CreateObservationInput, ListQuery, UpdateObservationInput } from './observations.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -17,4 +17,8 @@ export const list: RequestHandler = async (request, response) => {
 
 export const get: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.getObservation(getAuth(request), projectId(request), String(request.params['observationId'])));
+};
+
+export const update: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.updateObservation(getAuth(request), projectId(request), String(request.params['observationId']), request.body as UpdateObservationInput, meta(request)));
 };

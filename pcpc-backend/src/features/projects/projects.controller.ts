@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './projects.service.js';
-import type { AddMemberInput, AddOrganisationInput, CreateProjectInput } from './projects.validation.js';
+import type { AddMemberInput, AddOrganisationInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -10,6 +10,10 @@ const projectId = (request: Request): string => String(request.params['projectId
 export const create: RequestHandler = async (request, response) => {
   const project = await service.createProject(getAuth(request), request.body as CreateProjectInput, meta(request));
   sendSuccess(response, project, 201);
+};
+
+export const update: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.updateProject(getAuth(request), projectId(request), request.body as UpdateProjectInput, meta(request)));
 };
 
 export const list: RequestHandler = async (request, response) => {

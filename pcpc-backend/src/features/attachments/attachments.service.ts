@@ -8,8 +8,9 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { getVisibleVisibilities } from '../authorization/index.js';
-import { BYTES_PER_MB } from './attachments.constants.js';
+import { can, getVisibleVisibilities } from '../authorization/index.js';
+import { assertSimWriter } from '../site-visits/index.js';
+import { BYTES_PER_MB, isVideo } from './attachments.constants.js';
 import * as repo from './attachments.repository.js';
 import type { ListQuery, RegisterInput } from './attachments.validation.js';
 
@@ -71,6 +72,10 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   }
 
   await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
+  // Files on a visit follow the SIM page: only while it is open, and only for the people who may write on it.
+  if (input.entityType === 'site_visit') await assertSimWriter(actor, projectId, input.entityId);
+  // Filing a page of the Site Instruction Manual is a right of the people who file it (consultants, PM, clerk of works).
+  if (input.kind === 'sim_page' && !(await can(actor.userId, 'sim_page:upload', { projectId }))) throw new ForbiddenError();
 
   const id = newId();
   // The key never contains the user's filename, so nothing user-controlled reaches the storage path.
@@ -88,6 +93,8 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
         sizeBytes: input.sizeBytes,
         checksumSha256: input.checksumSha256?.toLowerCase() ?? null,
         clientId: input.clientId ?? null,
+        kind: input.kind,
+        simPageNumber: input.simPageNumber ?? null,
         uploadedBy: actor.userId,
       },
       tx,
@@ -123,7 +130,7 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
   const stat = await storage.statObject(row.storageKey);
   if (!stat) throw new ConflictError('The file has not been uploaded yet');
 
-  const tooBig = stat.sizeBytes > env.MAX_UPLOAD_MB * BYTES_PER_MB;
+  const tooBig = stat.sizeBytes > (isVideo(row.mimeType) ? env.MAX_VIDEO_MB : env.MAX_UPLOAD_MB) * BYTES_PER_MB;
   if (tooBig || stat.sizeBytes !== row.sizeBytes) {
     await storage.deleteObject(row.storageKey);
     await withTransaction(async (tx) => {
@@ -160,7 +167,7 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
 
 export async function listForEntity(actor: AuthContext, projectId: string, query: ListQuery) {
   await requireVisibleParent(actor, projectId, query.entityType, query.entityId, 'document:view');
-  const rows = await repo.listForEntity(projectId, query.entityType, query.entityId);
+  const rows = await repo.listForEntity(projectId, query.entityType, query.entityId, query.kind);
   return rows.map(publicAttachment);
 }
 
@@ -174,4 +181,15 @@ export async function getDownloadUrl(actor: AuthContext, projectId: string, id: 
     expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS,
   });
   return { url, filename: row.originalFilename, mimeType: row.mimeType, expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS };
+}
+
+/**
+ * The uploaded files of records the CALLER HAS ALREADY BEEN SHOWN (the SIM page lists only entries the viewer may see, and a
+ * file follows its record's audience). Returned by record id. Not for arbitrary ids: use listForEntity, which checks the parent.
+ */
+export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'defect' | 'instruction', entityIds: string[]) {
+  const rows = await repo.listUploadedForEntities(projectId, entityType, entityIds);
+  const byRecord: Record<string, ReturnType<typeof publicAttachment>[]> = {};
+  for (const row of rows) (byRecord[row.entityId] ??= []).push(publicAttachment(row));
+  return byRecord;
 }

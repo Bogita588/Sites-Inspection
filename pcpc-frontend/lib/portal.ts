@@ -36,17 +36,40 @@ export function canDo(session: Session | null, permission: string, projectId?: s
   return membershipsFor(session, projectId).some((membership) => membership.permissions.includes(permission));
 }
 
-/**
- * A permission held platform-wide, not just on one project. Listing people and organisations
- * needs this (a project manager holds 'user:view' on their project, but the server only lets a
- * platform administrator list everyone).
- */
+/** A permission held platform-wide, not just on one project. */
 export function hasSystemPermission(session: Session | null, permission: string): boolean {
   return Boolean(session && session.access.systemPermissions.includes(permission));
 }
 
+/**
+ * A few permissions are not about one project, but a project ROLE can still grant them: a project manager creates new
+ * projects and looks people up to add them. The server grants them when any project role carries them; this mirrors it.
+ */
+function heldAnywhere(session: Session | null, permission: string): boolean {
+  if (!session) return false;
+  return hasSystemPermission(session, permission) || session.access.memberships.some((membership) => membership.permissions.includes(permission));
+}
+
+export const canCreateProject = (session: Session | null): boolean => heldAnywhere(session, 'project:create');
+export const canLookUpPeople = (session: Session | null): boolean => heldAnywhere(session, 'user:view');
+/** A project manager adds clients, contractors and others while setting up a project; so does an administrator. */
+export const canCreateOrganisation = (session: Session | null): boolean => heldAnywhere(session, 'organisation:create');
+
+/** The platform administrator (people, organisations, settings). NOT every system role: the main consultant is not one. */
 export function isAdmin(session: Session | null): boolean {
-  return Boolean(session && session.access.systemRoles.length > 0);
+  return Boolean(session && session.access.systemRoles.includes('ict_admin'));
+}
+
+/** Sees every project and may approve and close, but has no administration. */
+export function isMainConsultant(session: Session | null): boolean {
+  return Boolean(session && session.access.systemRoles.includes('main_consultant'));
+}
+
+/** What to call someone who works through a system role instead of a project role. Empty when they have neither. */
+export function systemRoleLabel(session: Session | null): string {
+  if (isAdmin(session)) return 'Administrator';
+  if (isMainConsultant(session)) return 'Main Consultant';
+  return '';
 }
 
 export interface SectionDef {
@@ -67,8 +90,9 @@ export interface SectionDef {
 /** Order matters: it is the order of the menu and of the phone bottom bar. */
 export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, summary: 'Project details and your role.' },
-  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: true, tab: true, summary: 'Request, approve and record visits.' },
-  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, tab: true, summary: 'Findings recorded on site.' },
+  { key: 'sim', label: 'SIM', icon: 'clipboard', path: '/sim', permission: 'sim_page:view', ready: true, tab: true, summary: 'The Site Instruction Manual: one page for every visit, where site data goes in.' },
+  { key: 'site-visits', label: 'Site visits', icon: 'pin', path: '/site-visits', permission: 'site_visit:view', ready: true, tab: true, summary: 'Request visits. The project manager opens them.' },
+  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, summary: 'Findings recorded on site. New ones are written on a SIM page.' },
   { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: true, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
   { key: 'defects', label: 'Defects', icon: 'alert', path: '/defects', permission: 'defect:view', ready: true, tab: true, summary: 'Track defects through to verified closure.' },
   { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: true, summary: 'Drawings and specifications, with revisions.' },

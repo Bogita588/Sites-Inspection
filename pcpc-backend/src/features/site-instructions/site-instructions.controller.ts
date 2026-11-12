@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './site-instructions.service.js';
-import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput } from './site-instructions.validation.js';
+import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput, AmendInstructionInput } from './site-instructions.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -14,6 +14,10 @@ export const create: RequestHandler = async (request, response) => {
 
 export const updateDraft: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.updateDraft(getAuth(request), projectId(request), instructionId(request), request.body as UpdateDraftInput, meta(request)));
+};
+
+export const amend: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.amendInstruction(getAuth(request), projectId(request), instructionId(request), request.body as AmendInstructionInput, meta(request)));
 };
 
 export const list: RequestHandler = async (request, response) => {

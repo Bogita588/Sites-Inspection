@@ -64,6 +64,21 @@ services:
       start_period: 60s
     logging: *logging
 
+  # One-off commands: migrate, seed, create a user, storage checks, backups. Same image as the API, but with NO
+  # Traefik routing, so a one-off container can never be sent visitors' requests. Never started by "up".
+  # Build the image first with "docker compose build api".
+  tools:
+    image: pcpc-api
+    profiles: ["tools"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 1g
+    labels:
+      - traefik.enable=false
+    logging: *logging
+
 volumes:
   pgdata:
 

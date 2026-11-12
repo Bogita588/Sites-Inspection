@@ -16,6 +16,8 @@ PLENG's other applications already run on this VPS behind **Traefik**, which own
 certificates. PCPC adds only two containers (`db` and `api`) and **joins Traefik's `intranet` network**, routed by
 labels in `docker-compose.yml`, exactly like the other PLENG apps.
 
+* **One-off commands** (migrate, seed, storage checks) run through the `tools` service, which has no Traefik routing, so
+  a one-off container can never be sent visitors' requests. Don't use `docker compose run api ...`.
 * **Never** publish a port (`ports:`) for PCPC, run a second proxy, or stop, restart or reconfigure Traefik.
 * **Never** run `docker system prune`, `docker image prune -a` or `docker volume prune` here. They delete images and
   volumes belonging to the other applications, including rollback images.
@@ -116,16 +118,19 @@ server$ docker compose up -d db
 server$ ./db-init.sh before                 # once: creates the two logins and locks the database down
 server$ ./migrate.sh                        # creates the tables, as the migrator login
 server$ ./db-init.sh after                  # grants permissions, then checks them: every line must say "ok"
-server$ docker compose run --rm api pnpm db:seed          # roles, permissions and disciplines (safe to repeat)
+server$ ./seed.sh                                         # roles, permissions and disciplines, as the migrator login (safe to repeat)
 ```
 
-If `db:seed` says "permission denied", stop and tell me. Do not work around it by giving the API login more rights.
+The seed runs as the **migrator** login, not the API's. When a release removes a permission from a role, the seed has to delete that link, and the API's login is deliberately not allowed to delete anything. If you ever see "permission denied" from a seed, make sure you ran `./seed.sh`, and do not work around it by giving the API login more rights.
 
-Create the first administrator (a real account; choose a strong password):
+Create the first administrator (a real account). The script asks for everything and hides the password:
 
 ```bash
-server$ docker compose run --rm api pnpm user:create --email you@pleng.co.ke --name "Your Name" --org "PLENG" --org-type pleng --password 'a-long-password' --system-role ict_admin
+server$ ./create-admin.sh
 ```
+
+**Never run `pnpm user:create --password ...` by hand without `--silent`.** pnpm prints the whole command line, password
+included, on the screen (and into anything you copy from it). `create-admin.sh` always adds `--silent`.
 
 Start everything and check it:
 
@@ -148,8 +153,8 @@ Administration, or with `user:create`.
 ## Part 6 · Storage: allow uploads, then prove it
 
 ```bash
-server$ docker compose run --rm api node scripts/storage-cors.mjs      # allows your Vercel address to upload and download
-server$ docker compose run --rm api node scripts/storage-selftest.mjs  # must end with "All storage checks passed."
+server$ docker compose run --rm tools node scripts/storage-cors.mjs      # allows your Vercel address to upload and download
+server$ docker compose run --rm tools node scripts/storage-selftest.mjs  # must end with "All storage checks passed."
 ```
 
 The self-test uploads a file with a signed link, reads it back, checks that the bucket is private, and checks the
@@ -199,6 +204,7 @@ server$ cd ~/YOUR-REPO/pcpc-backend && git pull
 server$ cd deploy && ./backup.sh                                  # always back up before a migration
 server$ docker compose build api
 server$ ./migrate.sh && ./db-init.sh after                        # migrate, then re-check the permissions
+server$ ./seed.sh                                                 # new or removed permissions (a release says when)
 server$ docker compose up -d
 ```
 

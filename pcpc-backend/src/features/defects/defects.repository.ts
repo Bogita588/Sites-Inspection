@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
@@ -28,7 +28,7 @@ export async function findDefect(projectId: string, id: string, executor: DbExec
 export async function listDefects(
   projectId: string,
   visibilities: Visibility[],
-  filter: { status?: DefectStatus | undefined },
+  filter: { status?: DefectStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined; siteVisitId?: string | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<DefectRow[]> {
@@ -42,11 +42,30 @@ export async function listDefects(
         isNull(defects.deletedAt),
         inArray(defects.visibility, visibilities),
         filter.status ? eq(defects.status, filter.status) : undefined,
+        filter.category ? eq(defects.category, filter.category) : undefined,
+        filter.siteVisitId ? eq(defects.siteVisitId, filter.siteVisitId) : undefined,
+        filter.affectsBoq === undefined ? undefined : eq(defects.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(defects.createdAt), desc(defects.id))
     .limit(page.limit)
     .offset(page.offset);
+}
+
+/** Edits a defect that is not closed. Null when it is closed, deleted, or the version is stale. */
+export async function updateDefect(
+  projectId: string,
+  id: string,
+  expectedVersion: number,
+  changes: Partial<NewDefect>,
+  executor: DbExecutor = db,
+): Promise<DefectRow | null> {
+  const [row] = await executor
+    .update(defects)
+    .set({ ...changes, updatedAt: new Date(), version: sql`${defects.version} + 1` })
+    .where(and(eq(defects.id, id), eq(defects.projectId, projectId), eq(defects.version, expectedVersion), ne(defects.status, 'closed'), isNull(defects.deletedAt)))
+    .returning();
+  return row ?? null;
 }
 
 /** Compare-and-set on status. Null means someone else moved it first. */
@@ -155,4 +174,21 @@ export async function listLinkedInstructions(
         scope.includeDrafts ? undefined : ne(instructions.status, 'draft'),
       ),
     );
+}
+
+/** How many records each visit has, among those the viewer may see. Records not tied to a visit are not counted. */
+export async function countBySiteVisit(projectId: string, visibilities: Visibility[], executor: DbExecutor = db): Promise<Record<string, number>> {
+  if (visibilities.length === 0) return {};
+  const rows = await executor
+    .select({ siteVisitId: defects.siteVisitId, total: sql<number>`count(*)::int` })
+    .from(defects)
+    .where(and(eq(defects.projectId, projectId), isNull(defects.deletedAt), isNotNull(defects.siteVisitId), inArray(defects.visibility, visibilities)))
+    .groupBy(defects.siteVisitId);
+  return Object.fromEntries(rows.map((row) => [row.siteVisitId as string, row.total]));
+}
+
+/** The status of a visit in this project, or null. Used to protect records of a completed visit. */
+export async function siteVisitStatus(projectId: string, siteVisitId: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await executor.select({ status: siteVisits.status }).from(siteVisits).where(and(eq(siteVisits.id, siteVisitId), eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt))).limit(1);
+  return row?.status ?? null;
 }

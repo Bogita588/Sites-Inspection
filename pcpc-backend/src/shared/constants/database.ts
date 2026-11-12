@@ -33,7 +33,9 @@ export const RECORD_TYPE_PREFIXES = {
 // ---- Stage 3: site operations -------------------------------------------
 
 /** Who may see a record. Checked against the viewer's organisation role on the project. */
-export const VISIBILITIES = ['internal', 'contractor', 'client'] as const;
+// An AUDIENCE, not a level. internal = PLENG only; contractor = PLENG and the contractor; client = PLENG and the client;
+// all_parties = PLENG, the contractor and the client (the default for entries on a SIM page).
+export const VISIBILITIES = ['internal', 'contractor', 'client', 'all_parties'] as const;
 
 export const SITE_VISIT_TYPES = [
   'scheduled',
@@ -79,9 +81,14 @@ export const DEFECT_STATUSES = [
 ] as const;
 
 /** Records that evidence (photos, documents) can be attached to. */
-export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision'] as const;
+export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision', 'site_visit'] as const;
 
 export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
+// 'sim_page' is a photo of a page of the physical Site Instruction Manual, attached to a record.
+export const ATTACHMENT_KINDS = ['evidence', 'sim_page'] as const;
+
+// What a site record is about. Health and safety records default to high priority (Business rule, G9).
+export const RECORD_CATEGORIES = ['general', 'quality', 'health_safety', 'design', 'progress', 'other'] as const;
 
 // ---- Stage 4 and 5B: documents, meetings, responses, user tokens -------------
 
@@ -142,6 +149,8 @@ export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];
 export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+export type RecordCategory = (typeof RECORD_CATEGORIES)[number];
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
 export type MeetingType = (typeof MEETING_TYPES)[number];

@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -11,15 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import {
-  ATTENDANCE_STATUSES,
-  INSTRUCTION_PRIORITIES,
-  INSTRUCTION_STATUSES,
-  RESPONSE_KINDS,
-  SITE_VISIT_STATUSES,
-  SITE_VISIT_TYPES,
-  VISIBILITIES,
-} from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, RECORD_CATEGORIES, RESPONSE_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -52,6 +46,8 @@ export const siteVisits = pgTable(
     decidedBy: uuid('decided_by'),
     decidedAt: timestamp('decided_at', tz),
     decisionReason: text('decision_reason'),
+    // Mandatory when visit_type is 'emergency' (enforced by the service and by the check below).
+    emergencyReason: text('emergency_reason'),
     completedAt: timestamp('completed_at', tz),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -63,6 +59,7 @@ export const siteVisits = pgTable(
     foreignKey({ name: 'site_visits_requested_by_fk', columns: [table.requestedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     foreignKey({ name: 'site_visits_decided_by_fk', columns: [table.decidedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     check('site_visits_type_check', sql`${table.visitType} IN (${sqlValueList(SITE_VISIT_TYPES)})`),
+    check('site_visits_emergency_reason_check', sql`${table.visitType} <> 'emergency' OR length(trim(coalesce(${table.emergencyReason}, ''))) >= 10`),
     check('site_visits_status_check', sql`${table.status} IN (${sqlValueList(SITE_VISIT_STATUSES)})`),
     uniqueIndex('site_visits_project_reference_unique').on(table.projectId, table.reference),
     index('site_visits_project_status_idx').on(table.projectId, table.status),
@@ -99,6 +96,8 @@ export const observations = pgTable(
     locationText: text('location_text'),
     disciplineId: uuid('discipline_id'),
     visibility: text('visibility').notNull().default('internal'),
+    category: text('category').notNull().default('general'),
+    affectsBoq: boolean('affects_boq').notNull().default(false),
     recordedBy: uuid('recorded_by').notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -111,6 +110,7 @@ export const observations = pgTable(
     foreignKey({ name: 'observations_discipline_fk', columns: [table.disciplineId], foreignColumns: [disciplines.id] }).onDelete('restrict'),
     foreignKey({ name: 'observations_recorded_by_fk', columns: [table.recordedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     check('observations_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
+    check('observations_category_check', sql`${table.category} IN (${sqlValueList(RECORD_CATEGORIES)})`),
     uniqueIndex('observations_project_reference_unique').on(table.projectId, table.reference),
     index('observations_project_idx').on(table.projectId),
     index('observations_site_visit_idx').on(table.siteVisitId),
@@ -135,6 +135,10 @@ export const instructions = pgTable(
     disciplineId: uuid('discipline_id'),
     assignedProjectOrganisationId: uuid('assigned_project_organisation_id'),
     visibility: text('visibility').notNull().default('contractor'),
+    category: text('category').notNull().default('general'),
+    affectsBoq: boolean('affects_boq').notNull().default(false),
+    // How many times an issued instruction has been amended (each amendment is audited with its reason).
+    amendmentCount: integer('amendment_count').notNull().default(0),
     createdBy: uuid('created_by').notNull(),
     issuedBy: uuid('issued_by'),
     issuedAt: timestamp('issued_at', tz),
@@ -154,6 +158,7 @@ export const instructions = pgTable(
     check('instructions_priority_check', sql`${table.priority} IN (${sqlValueList(INSTRUCTION_PRIORITIES)})`),
     check('instructions_status_check', sql`${table.status} IN (${sqlValueList(INSTRUCTION_STATUSES)})`),
     check('instructions_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
+    check('instructions_category_check', sql`${table.category} IN (${sqlValueList(RECORD_CATEGORIES)})`),
     uniqueIndex('instructions_project_reference_unique').on(table.projectId, table.reference),
     index('instructions_project_status_idx').on(table.projectId, table.status),
     index('instructions_observation_idx').on(table.observationId),

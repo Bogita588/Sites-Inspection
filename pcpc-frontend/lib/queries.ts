@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, api } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
+import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
   ApiDefect,
@@ -32,8 +33,13 @@ import type {
   ApiInstruction,
   ApiInstructionResponse,
   ApiObservation,
+  ApiSimIndexEntry,
+  ApiSimPage,
   ApiSiteVisit,
   AttachmentEntityType,
+  AttachmentKind,
+  SimSavePayload,
+  SimSaveResult,
   DefectSeverity,
   DefectStatus,
   InstructionPriority,
@@ -172,7 +178,7 @@ function useRefresh(projectId: string) {
 export function useRequestVisit(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
-    mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string }) =>
+    mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: () => refresh('site-visits'),
   });
@@ -281,12 +287,33 @@ export function useLinkDefectInstruction(projectId: string) {
  *   3. confirm, so the server checks the file arrived intact.
  * Any failure throws; nothing is half-saved from the user's point of view.
  */
-export async function uploadEvidence(projectId: string, entityType: AttachmentEntityType, entityId: string, original: File): Promise<ApiAttachment> {
+export interface UploadOptions {
+  /** 'sim_page' marks a photo of a page of the physical Site Instruction Manual. */
+  kind?: AttachmentKind;
+  simPageNumber?: number;
+}
+
+export async function uploadEvidence(
+  projectId: string,
+  entityType: AttachmentEntityType,
+  entityId: string,
+  original: File,
+  options: UploadOptions = {},
+): Promise<ApiAttachment> {
   const file = await prepareImage(original);
   const registered = await api<{ attachment: ApiAttachment; upload: UploadTicket | null }>(`/projects/${projectId}/attachments`, {
     method: 'POST',
     // The client id makes a retry after a dropped connection safe: it returns the same record.
-    body: { entityType, entityId, filename: file.name, mimeType: file.type, sizeBytes: file.size, clientId: crypto.randomUUID() },
+    body: {
+      entityType,
+      entityId,
+      filename: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      clientId: crypto.randomUUID(),
+      ...(options.kind ? { kind: options.kind } : {}),
+      ...(options.simPageNumber ? { simPageNumber: options.simPageNumber } : {}),
+    },
   });
 
   if (registered.upload) {
@@ -294,9 +321,9 @@ export async function uploadEvidence(projectId: string, entityType: AttachmentEn
     try {
       response = await fetch(registered.upload.url, { method: registered.upload.method, headers: registered.upload.headers, body: file, credentials: 'omit' });
     } catch {
-      throw new ApiError({ status: 0, code: 'UPLOAD_FAILED', message: 'The photo could not be sent. Check your connection and try again.' });
+      throw new ApiError({ status: 0, code: 'UPLOAD_FAILED', message: 'The file could not be sent. Check your connection and try again.' });
     }
-    if (!response.ok) throw new ApiError({ status: response.status, code: 'UPLOAD_FAILED', message: 'The photo could not be stored. Please try again.' });
+    if (!response.ok) throw new ApiError({ status: response.status, code: 'UPLOAD_FAILED', message: 'The file could not be stored. Please try again.' });
   }
   return api<ApiAttachment>(`/projects/${projectId}/attachments/${registered.attachment.id}/confirm`, { method: 'POST' });
 }
@@ -304,9 +331,14 @@ export async function uploadEvidence(projectId: string, entityType: AttachmentEn
 export function useUploadEvidence(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
-    mutationFn: ({ entityType, entityId, file }: { entityType: AttachmentEntityType; entityId: string; file: File }) =>
-      uploadEvidence(projectId, entityType, entityId, file),
-    onSuccess: (_data, vars) => refresh('attachments', vars.entityType, vars.entityId),
+    mutationFn: ({ entityType, entityId, file, options }: { entityType: AttachmentEntityType; entityId: string; file: File; options?: UploadOptions }) =>
+      uploadEvidence(projectId, entityType, entityId, file, options),
+    onSuccess: (_data, vars) => {
+      refresh('attachments', vars.entityType, vars.entityId);
+      // A SIM page shows the files of its entries and of the visit itself. It was fetched when the entry was saved, which is
+      // BEFORE its files finished uploading, so it must be fetched again or the new photos would only appear after a reload.
+      refresh('sim');
+    },
   });
 }
 
@@ -378,6 +410,20 @@ export function useCreateProject() {
   return useMutation({
     mutationFn: (body: { reference: string; name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
       api<Project>('/projects', { method: 'POST', body }),
+    // Whoever creates a project becomes its project manager. What a person may do comes from their session, so it is fetched
+    // again before they are sent to the new project's Team page; otherwise the page would hide the buttons they just earned.
+    onSuccess: async () => {
+      await Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.refetchQueries({ queryKey: SESSION_KEY })]);
+    },
+  });
+}
+
+/** Changes a project's details. Only the project manager may; the server refuses a stale version. */
+export function useUpdateProject(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; lifecyclePhase?: ProjectPhase; plannedStartDate?: string | null; plannedEndDate?: string | null }) =>
+      api<Project>(`/projects/${projectId}`, { method: 'PATCH', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['projects'] }),
   });
 }
@@ -456,4 +502,40 @@ export function useDecideRevision(projectId: string) {
 /** A short-lived link to download a stored file. Ask each time; never keep it. */
 export function fetchDownloadLink(projectId: string, attachmentId: string) {
   return api<DownloadTicket>(`/projects/${projectId}/attachments/${attachmentId}/download`);
+}
+
+
+/* ------------------------- the Site Instruction Manual (SIM) ------------------------- */
+
+/** A project's SIM: one page per visit, with how much was recorded on each (counted for this person's audience). */
+export function useSimPages(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'sim'],
+    queryFn: () => api<ApiSimIndexEntry[]>(`/projects/${projectId}/sim`),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** One visit's page: the visit, whether this person may write on it, and the entries they may see. */
+export function useSimPage(projectId: string | undefined, visitId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'sim', visitId],
+    queryFn: () => api<ApiSimPage>(`/projects/${projectId}/sim/${visitId}`),
+    enabled: Boolean(projectId && visitId),
+  });
+}
+
+/** Saves observations, defects and instructions together, or nothing at all. */
+export function useSaveSimEntries(projectId: string, visitId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: (body: SimSavePayload) => api<SimSaveResult>(`/projects/${projectId}/sim/${visitId}/entries`, { method: 'POST', body }),
+    onSuccess: () => {
+      refresh('sim');
+      refresh('site-visits');
+      refresh('observations');
+      refresh('defects');
+      refresh('instructions');
+    },
+  });
 }
