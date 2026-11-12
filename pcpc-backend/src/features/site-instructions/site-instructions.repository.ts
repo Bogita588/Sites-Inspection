@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
@@ -27,7 +27,7 @@ export async function findInstruction(projectId: string, id: string, executor: D
 export async function listInstructions(
   projectId: string,
   scope: { visibilities: Visibility[]; includeDrafts: boolean },
-  filter: { status?: InstructionStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined },
+  filter: { status?: InstructionStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined; siteVisitId?: string | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<InstructionRow[]> {
@@ -43,6 +43,7 @@ export async function listInstructions(
         scope.includeDrafts ? undefined : ne(instructions.status, 'draft'),
         filter.status ? eq(instructions.status, filter.status) : undefined,
         filter.category ? eq(instructions.category, filter.category) : undefined,
+        filter.siteVisitId ? eq(instructions.siteVisitId, filter.siteVisitId) : undefined,
         filter.affectsBoq === undefined ? undefined : eq(instructions.affectsBoq, filter.affectsBoq),
       ),
     )
@@ -162,4 +163,29 @@ export async function listResponses(instructionId: string, executor: DbExecutor 
     .from(instructionResponses)
     .where(eq(instructionResponses.instructionId, instructionId))
     .orderBy(asc(instructionResponses.createdAt), asc(instructionResponses.id));
+}
+
+/** How many records each visit has, among those the viewer may see. Records not tied to a visit are not counted. */
+export async function countBySiteVisit(projectId: string, visibilities: Visibility[], filter: { includeDrafts: boolean }, executor: DbExecutor = db): Promise<Record<string, number>> {
+  if (visibilities.length === 0) return {};
+  const rows = await executor
+    .select({ siteVisitId: instructions.siteVisitId, total: sql<number>`count(*)::int` })
+    .from(instructions)
+    .where(
+      and(
+        eq(instructions.projectId, projectId),
+        isNull(instructions.deletedAt),
+        isNotNull(instructions.siteVisitId),
+        inArray(instructions.visibility, visibilities),
+        filter.includeDrafts ? undefined : ne(instructions.status, 'draft'),
+      ),
+    )
+    .groupBy(instructions.siteVisitId);
+  return Object.fromEntries(rows.map((row) => [row.siteVisitId as string, row.total]));
+}
+
+/** The status of a visit in this project, or null. */
+export async function siteVisitStatus(projectId: string, siteVisitId: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await executor.select({ status: siteVisits.status }).from(siteVisits).where(and(eq(siteVisits.id, siteVisitId), eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt))).limit(1);
+  return row?.status ?? null;
 }

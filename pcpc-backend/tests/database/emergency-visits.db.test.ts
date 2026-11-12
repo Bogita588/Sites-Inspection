@@ -76,14 +76,23 @@ describe('who decides an emergency visit', () => {
   });
 });
 
-describe('ordinary visits keep their rule', () => {
-  it('are not approved by the project manager (only the main consultant)', async () => {
-    const requested = await fx.post('cow', visits(), { purpose: 'Routine check of the formwork' });
-    expect(requested.status).toBe(201);
-    const byPm = await fx.post('pm', `${visits()}/${requested.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [] });
-    expect(byPm.status).toBe(403);
-    const byMce = await fx.post('mce', `${visits()}/${requested.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [] });
-    expect(byMce.status).toBe(200);
+describe('ordinary visits', () => {
+  it('are opened by the project manager, and also by the main consultant engineer', async () => {
+    const first = await fx.post('cow', visits(), { purpose: 'Routine check of the formwork' });
+    expect(first.status).toBe(201);
+    const byPm = await fx.post('pm', `${visits()}/${first.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [fx.ids['consultant']] });
+    expect(byPm.status).toBe(200);
+    expect(byPm.body.data.status).toBe('approved');
+    const second = await fx.post('cow', visits(), { purpose: 'Routine check of the reinforcement' });
+    expect((await fx.post('mce', `${visits()}/${second.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [] })).status).toBe(200);
+  });
+
+  it('cannot be opened by the consultant, the clerk of works, the contractor or the client', async () => {
+    const requested = await fx.post('contractor', visits(), { purpose: 'Please look at the finished slab' });
+    for (const who of ['consultant', 'cow', 'contractor', 'client']) {
+      const response = await fx.post(who, `${visits()}/${requested.body.data.id}/decision`, { decision: 'approve', attendeeUserIds: [] });
+      expect(response.status, who).toBe(403);
+    }
   });
 
   it('can now be requested by the client as well', async () => {

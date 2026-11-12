@@ -1,4 +1,4 @@
-import { withTransaction } from '../../database/transaction.js';
+import { withTransaction, type Tx } from '../../database/transaction.js';
 import type { InstructionStatus, Visibility } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
@@ -46,24 +46,28 @@ async function getVisibleOrThrow(actor: AuthContext, projectId: string, id: stri
   return row;
 }
 
-async function checkLinks(projectId: string, input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'assignedProjectOrganisationId'>) {
-  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId))) {
+async function checkLinks(
+  projectId: string,
+  input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'assignedProjectOrganisationId'>,
+  executor?: Tx,
+) {
+  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId, executor))) {
     throw new ValidationError('siteVisitId does not belong to this project');
   }
-  if (input.observationId && !(await repo.observationExists(projectId, input.observationId))) {
+  if (input.observationId && !(await repo.observationExists(projectId, input.observationId, executor))) {
     throw new ValidationError('observationId does not belong to this project');
   }
-  if (input.assignedProjectOrganisationId && !(await repo.projectOrganisationInProject(projectId, input.assignedProjectOrganisationId))) {
+  if (input.assignedProjectOrganisationId && !(await repo.projectOrganisationInProject(projectId, input.assignedProjectOrganisationId, executor))) {
     throw new ValidationError('assignedProjectOrganisationId does not belong to this project');
   }
 }
 
-export async function createInstruction(actor: AuthContext, projectId: string, input: CreateInstructionInput, meta: RequestMeta) {
-  await checkLinks(projectId, input);
-  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey) : null;
+export async function createInstruction(actor: AuthContext, projectId: string, input: CreateInstructionInput, meta: RequestMeta, outer?: Tx, options?: { issueNow?: boolean }) {
+  await checkLinks(projectId, input, outer);
+  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey, outer) : null;
   if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
 
-  return withTransaction(async (tx) => {
+  const run = async (tx: Tx) => {
     const reference = await nextReference(tx, projectId, 'instruction');
     const row = await repo.insertInstruction(
       {
@@ -93,8 +97,24 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       newValue: { reference, status: row.status, priority: row.priority, category: row.category, affectsBoq: row.affectsBoq },
       requestId: meta.requestId,
     });
-    return present(row);
-  });
+    if (!options?.issueNow) return present(row);
+    // "Issue now": the same steps as the issue transition, recorded as two audit entries (created, then issued).
+    const issued = await repo.transitionInstruction(projectId, row.id, 'draft', 'issued', { issuedBy: actor.userId, issuedAt: new Date() }, tx);
+    if (!issued) throw new ConflictError('The instruction could not be issued');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'instruction.issued',
+      entityType: 'instruction',
+      entityId: row.id,
+      projectId,
+      previousValue: { status: 'draft' },
+      newValue: { status: 'issued' },
+      reason: null,
+      requestId: meta.requestId,
+    });
+    return present(issued);
+  };
+  return outer ? run(outer) : withTransaction(run);
 }
 
 export async function updateDraft(actor: AuthContext, projectId: string, id: string, input: UpdateDraftInput, meta: RequestMeta) {
@@ -169,7 +189,7 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
 
 export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
   const scope = await viewerScope(actor, projectId);
-  const rows = await repo.listInstructions(projectId, scope, { status: query.status, category: query.category, affectsBoq: query.affectsBoq }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listInstructions(projectId, scope, { status: query.status, category: query.category, affectsBoq: query.affectsBoq, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
 }
 
@@ -260,4 +280,9 @@ export async function addResponse(actor: AuthContext, projectId: string, id: str
 export async function listResponses(actor: AuthContext, projectId: string, id: string) {
   await getVisibleOrThrow(actor, projectId, id);
   return repo.listResponses(id);
+}
+
+export async function countInstructionsByVisit(actor: AuthContext, projectId: string) {
+  const scope = await viewerScope(actor, projectId);
+  return repo.countBySiteVisit(projectId, scope.visibilities, { includeDrafts: scope.includeDrafts });
 }

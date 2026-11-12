@@ -53,6 +53,7 @@ export const linkInstructionBody = z.object({ instructionId: z.uuid() });
 
 export const listQuery = paginationQuery.extend({
   status: z.enum(DEFECT_STATUSES).optional(),
+  siteVisitId: z.uuid().optional(),
   category: z.enum(RECORD_CATEGORIES).optional(),
   affectsBoq: booleanQuery.optional(),
 });

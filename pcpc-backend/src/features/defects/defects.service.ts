@@ -1,4 +1,4 @@
-import { withTransaction } from '../../database/transaction.js';
+import { withTransaction, type Tx } from '../../database/transaction.js';
 import type { DefectSeverity, DefectStatus, RecordCategory, Visibility } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
@@ -39,17 +39,18 @@ function defaultSeverity(category: RecordCategory): DefectSeverity {
   return category === 'health_safety' ? 'high' : 'medium';
 }
 
-export async function createDefect(actor: AuthContext, projectId: string, input: CreateDefectInput, meta: RequestMeta) {
-  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId))) {
+export async function createDefect(actor: AuthContext, projectId: string, input: CreateDefectInput, meta: RequestMeta, outer?: Tx) {
+  // Checked on the caller's transaction when there is one, so records created earlier in the same save are visible.
+  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId, outer))) {
     throw new ValidationError('siteVisitId does not belong to this project');
   }
-  if (input.observationId && !(await repo.observationExists(projectId, input.observationId))) {
+  if (input.observationId && !(await repo.observationExists(projectId, input.observationId, outer))) {
     throw new ValidationError('observationId does not belong to this project');
   }
-  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey) : null;
+  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey, outer) : null;
   if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
 
-  return withTransaction(async (tx) => {
+  const run = async (tx: Tx) => {
     const reference = await nextReference(tx, projectId, 'defect');
     const row = await repo.insertDefect(
       {
@@ -80,12 +81,13 @@ export async function createDefect(actor: AuthContext, projectId: string, input:
       requestId: meta.requestId,
     });
     return present(row);
-  });
+  };
+  return outer ? run(outer) : withTransaction(run);
 }
 
 export async function listDefects(actor: AuthContext, projectId: string, query: ListQuery) {
   const visibilities = await getVisibleVisibilities(actor.userId, 'defect:view', projectId);
-  const rows = await repo.listDefects(projectId, visibilities, { status: query.status, category: query.category, affectsBoq: query.affectsBoq }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listDefects(projectId, visibilities, { status: query.status, category: query.category, affectsBoq: query.affectsBoq, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
 }
 
@@ -197,6 +199,10 @@ export async function updateDefect(actor: AuthContext, projectId: string, id: st
   const row = await getVisibleOrThrow(actor, projectId, id);
   if (row.status === 'closed') throw new ConflictError('A closed defect cannot be edited. Reopen it first.');
 
+  // A completed visit's SIM page is locked: its records can still be corrected, but never without saying why.
+  if (row.siteVisitId && !input.reason && (await repo.siteVisitStatus(projectId, row.siteVisitId)) === 'completed') {
+    throw new ValidationError('A reason is required to change a record from a completed visit');
+  }
   const staff = await can(actor.userId, 'defect:edit', { projectId, visibility: row.visibility as Visibility });
   if (row.identifiedBy !== actor.userId && !staff) throw new ForbiddenError();
 
@@ -241,5 +247,24 @@ export async function updateDefect(actor: AuthContext, projectId: string, id: st
       requestId: meta.requestId,
     });
     return present(updated);
+  });
+}
+
+export async function countDefectsByVisit(actor: AuthContext, projectId: string) {
+  return repo.countBySiteVisit(projectId, await getVisibleVisibilities(actor.userId, 'defect:view', projectId));
+}
+
+/** Links a defect to an instruction inside a transaction the caller already holds. The caller has checked permissions. */
+export async function linkDefectToInstruction(tx: Tx, actor: AuthContext, projectId: string, defectId: string, instructionId: string, meta: RequestMeta) {
+  const created = await repo.insertLink({ defectId, instructionId, createdBy: actor.userId }, tx);
+  if (!created) throw new ConflictError('This defect is already linked to that instruction');
+  await recordAudit(tx, {
+    actorUserId: actor.userId,
+    action: 'defect.instruction_linked',
+    entityType: 'defect',
+    entityId: defectId,
+    projectId,
+    newValue: { instructionId },
+    requestId: meta.requestId,
   });
 }

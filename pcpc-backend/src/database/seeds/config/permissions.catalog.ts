@@ -5,7 +5,8 @@ export const PERMISSION_CATALOG = {
   project: ['view', 'create', 'edit', 'manage_members', 'close'],
   // Emergency visits: anyone on the project may request one (with a mandatory reason); the project's PM or the main consultant approves.
   site_visit: ['request', 'request_emergency', 'approve', 'approve_emergency', 'view', 'record'],
-  sim_page: ['upload', 'view'],
+  // 'manage' = may write on ANY open SIM page of the project (the PM); everyone else writes only on visits they were chosen for.
+  sim_page: ['upload', 'view', 'manage'],
   // 'amend' changes an instruction that has already been issued; every amendment is audited with its reason.
   instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify'],
   defect: ['view', 'create', 'edit', 'assign', 'respond', 'verify'],

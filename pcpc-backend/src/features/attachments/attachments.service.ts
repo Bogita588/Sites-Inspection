@@ -9,6 +9,7 @@ import type { AuthContext } from '../../shared/types/express-auth.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
+import { assertSimWriter } from '../site-visits/index.js';
 import { BYTES_PER_MB, isVideo } from './attachments.constants.js';
 import * as repo from './attachments.repository.js';
 import type { ListQuery, RegisterInput } from './attachments.validation.js';
@@ -71,6 +72,8 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   }
 
   await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
+  // Files on a visit follow the SIM page: only while it is open, and only for the people who may write on it.
+  if (input.entityType === 'site_visit') await assertSimWriter(actor, projectId, input.entityId);
   // Filing a page of the Site Instruction Manual is a right of the people who file it (consultants, PM, clerk of works).
   if (input.kind === 'sim_page' && !(await can(actor.userId, 'sim_page:upload', { projectId }))) throw new ForbiddenError();
 
@@ -178,4 +181,15 @@ export async function getDownloadUrl(actor: AuthContext, projectId: string, id: 
     expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS,
   });
   return { url, filename: row.originalFilename, mimeType: row.mimeType, expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS };
+}
+
+/**
+ * The uploaded files of records the CALLER HAS ALREADY BEEN SHOWN (the SIM page lists only entries the viewer may see, and a
+ * file follows its record's audience). Returned by record id. Not for arbitrary ids: use listForEntity, which checks the parent.
+ */
+export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'defect' | 'instruction', entityIds: string[]) {
+  const rows = await repo.listUploadedForEntities(projectId, entityType, entityIds);
+  const byRecord: Record<string, ReturnType<typeof publicAttachment>[]> = {};
+  for (const row of rows) (byRecord[row.entityId] ??= []).push(publicAttachment(row));
+  return byRecord;
 }

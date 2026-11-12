@@ -59,6 +59,19 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.consultant).toContain('progress:review');
   });
 
+  it('lets the project manager open every visit, and the main consultant too, but nobody else', () => {
+    const openers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('site_visit:approve')).map(([role]) => role).sort();
+    expect(openers).toEqual(['main_consultant', 'main_consultant_engineer', 'project_manager']);
+  });
+
+  it('lets only the project manager write on any open SIM page, while everyone on the project can read it', () => {
+    const managers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('sim_page:manage')).map(([role]) => role);
+    expect(managers).toEqual(['project_manager']);
+    for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'main_consultant'] as const) {
+      expect(ROLE_PERMISSIONS[role], role).toContain('sim_page:view');
+    }
+  });
+
   it('lets only the project manager create projects, and only the PM and main consultant close them', () => {
     expect(ROLE_PERMISSIONS.project_manager).toEqual(expect.arrayContaining(['project:create', 'project:close']));
     for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {

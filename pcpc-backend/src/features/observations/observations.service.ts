@@ -1,4 +1,4 @@
-import { withTransaction } from '../../database/transaction.js';
+import { withTransaction, type Tx } from '../../database/transaction.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
@@ -16,14 +16,14 @@ export interface RequestMeta {
   requestId: string;
 }
 
-export async function createObservation(actor: AuthContext, projectId: string, input: CreateObservationInput, meta: RequestMeta) {
-  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId))) {
+export async function createObservation(actor: AuthContext, projectId: string, input: CreateObservationInput, meta: RequestMeta, outer?: Tx) {
+  if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId, outer))) {
     throw new ValidationError('siteVisitId does not belong to this project');
   }
-  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey) : null;
+  const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey, outer) : null;
   if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
 
-  return withTransaction(async (tx) => {
+  const run = async (tx: Tx) => {
     const reference = await nextReference(tx, projectId, 'observation');
     const row = await repo.insertObservation(
       {
@@ -50,7 +50,8 @@ export async function createObservation(actor: AuthContext, projectId: string, i
       requestId: meta.requestId,
     });
     return publicRecord(row);
-  });
+  };
+  return outer ? run(outer) : withTransaction(run);
 }
 
 export async function listObservations(actor: AuthContext, projectId: string, query: ListQuery) {
@@ -76,6 +77,10 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
   const row = await repo.findObservation(projectId, id);
   if (!row || !(await can(actor.userId, 'site_visit:view', { projectId, visibility: row.visibility as 'internal' }))) {
     throw new NotFoundError('Observation not found');
+  }
+  // A completed visit's SIM page is locked: its records can still be corrected, but never without saying why.
+  if (row.siteVisitId && !input.reason && (await repo.siteVisitStatus(projectId, row.siteVisitId)) === 'completed') {
+    throw new ValidationError('A reason is required to change a record from a completed visit');
   }
   const staff = await can(actor.userId, 'observation:edit', { projectId, visibility: row.visibility as 'internal' });
   if (row.recordedBy !== actor.userId && !staff) throw new ForbiddenError();
@@ -119,4 +124,8 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
     });
     return publicRecord(updated);
   });
+}
+
+export async function countObservationsByVisit(actor: AuthContext, projectId: string) {
+  return repo.countBySiteVisit(projectId, await getVisibleVisibilities(actor.userId, 'site_visit:view', projectId));
 }

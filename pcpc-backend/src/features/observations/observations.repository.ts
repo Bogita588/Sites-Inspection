@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
@@ -77,4 +77,21 @@ export async function siteVisitExists(projectId: string, siteVisitId: string, ex
 export async function findDisciplineByKey(key: string, executor: DbExecutor = db) {
   const [row] = await executor.select({ id: disciplines.id }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
   return row ?? null;
+}
+
+/** How many records each visit has, among those the viewer may see. Records not tied to a visit are not counted. */
+export async function countBySiteVisit(projectId: string, visibilities: Visibility[], executor: DbExecutor = db): Promise<Record<string, number>> {
+  if (visibilities.length === 0) return {};
+  const rows = await executor
+    .select({ siteVisitId: observations.siteVisitId, total: sql<number>`count(*)::int` })
+    .from(observations)
+    .where(and(eq(observations.projectId, projectId), isNull(observations.deletedAt), isNotNull(observations.siteVisitId), inArray(observations.visibility, visibilities)))
+    .groupBy(observations.siteVisitId);
+  return Object.fromEntries(rows.map((row) => [row.siteVisitId as string, row.total]));
+}
+
+/** The status of a visit in this project, or null. Used to protect records of a completed visit. */
+export async function siteVisitStatus(projectId: string, siteVisitId: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await executor.select({ status: siteVisits.status }).from(siteVisits).where(and(eq(siteVisits.id, siteVisitId), eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt))).limit(1);
+  return row?.status ?? null;
 }

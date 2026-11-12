@@ -1,6 +1,6 @@
 import type { ProjectOrganisationRole } from '../../shared/constants/database.js';
 
-export type Visibility = 'internal' | 'contractor' | 'client';
+export type Visibility = 'internal' | 'contractor' | 'client' | 'all_parties';
 
 export interface MembershipAccess {
   projectId: string;
@@ -26,9 +26,9 @@ export interface ResourceContext {
 
 // Which record visibilities each organisation type on a project may see.
 const VISIBLE_TO: Record<ProjectOrganisationRole, readonly Visibility[]> = {
-  consultant: ['internal', 'contractor', 'client'],
-  contractor: ['contractor'],
-  client: ['client'],
+  consultant: ['internal', 'contractor', 'client', 'all_parties'],
+  contractor: ['contractor', 'all_parties'],
+  client: ['client', 'all_parties'],
 };
 
 /**
@@ -57,7 +57,7 @@ export function evaluateAccess(
   );
 }
 
-const ALL_VISIBILITIES: readonly Visibility[] = ['internal', 'contractor', 'client'];
+const ALL_VISIBILITIES: readonly Visibility[] = ['internal', 'contractor', 'client', 'all_parties'];
 
 /**
  * Which record visibilities the user may see on a project for a permission.

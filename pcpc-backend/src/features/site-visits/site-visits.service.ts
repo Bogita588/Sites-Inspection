@@ -158,3 +158,45 @@ export async function complete(actor: AuthContext, projectId: string, id: string
 export function cancel(actor: AuthContext, projectId: string, id: string, input: CancelInput, meta: RequestMeta) {
   return applyTransition(actor, projectId, id, 'cancelled', meta, { reason: input.reason, action: 'site_visit.cancelled' });
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The SIM page of a visit. A visit IS its SIM page: it is written on while the visit is open, and it locks when the
+// visit is completed. Who may write is decided here, in one place, for the SIM feature and for visit-level files.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const CLOSED_PAGE_MESSAGE: Record<string, string> = {
+  requested: 'This visit is waiting for the project manager to open it.',
+  rejected: 'This visit was not approved, so it has no SIM page to write on.',
+  cancelled: 'This visit was cancelled, so it has no SIM page to write on.',
+  completed: 'This visit is completed, so its SIM page is locked.',
+};
+const NOT_CHOSEN_MESSAGE = 'Only the people chosen for this visit, and the project manager, can write on its SIM page.';
+
+export interface SimAccess {
+  visit: Awaited<ReturnType<typeof getVisit>>;
+  canWrite: boolean;
+  /** Why the page cannot be written on right now; null when it can. */
+  lockedReason: string | null;
+  /** 'closed' = the visit is not open (a state); 'not_chosen' = the visit is open but this person is not on it. */
+  lockedKind: 'closed' | 'not_chosen' | null;
+}
+
+export async function getSimAccess(actor: AuthContext, projectId: string, visitId: string): Promise<SimAccess> {
+  const visit = await getVisit(projectId, visitId);
+  if (visit.status !== 'approved') {
+    return { visit, canWrite: false, lockedReason: CLOSED_PAGE_MESSAGE[visit.status] ?? 'This SIM page is closed.', lockedKind: 'closed' };
+  }
+  const chosen = visit.attendees.some((attendee) => attendee.userId === actor.userId && attendee.attendance !== 'absent');
+  if (chosen || (await can(actor.userId, 'sim_page:manage', { projectId }))) {
+    return { visit, canWrite: true, lockedReason: null, lockedKind: null };
+  }
+  return { visit, canWrite: false, lockedReason: NOT_CHOSEN_MESSAGE, lockedKind: 'not_chosen' };
+}
+
+/** Throws unless the actor may write on this visit's SIM page right now. */
+export async function assertSimWriter(actor: AuthContext, projectId: string, visitId: string): Promise<void> {
+  const access = await getSimAccess(actor, projectId, visitId);
+  if (access.canWrite) return;
+  const message = access.lockedReason ?? 'This SIM page cannot be written on.';
+  throw access.lockedKind === 'closed' ? new ConflictError(message) : new ForbiddenError(message);
+}

@@ -1,10 +1,10 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { attachments } from '../../database/schema/attachments.js';
 import { documentRevisions, documents } from '../../database/schema/documents.js';
 import { defects } from '../../database/schema/quality.js';
-import { instructions, observations } from '../../database/schema/site-operations.js';
+import { instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
 import type { AttachmentEntityType } from '../../shared/constants/database.js';
 
 export type AttachmentRow = typeof attachments.$inferSelect;
@@ -100,6 +100,15 @@ export async function findParent(
       .limit(1);
     return row ? { visibility: row.visibility, isDraft: row.status === 'draft', ownerUserId: null } : null;
   }
+  if (entityType === 'site_visit') {
+    // Files on the visit itself (for example a photo of the paper SIM page) are for every party on the project.
+    const [row] = await executor
+      .select({ requestedBy: siteVisits.requestedBy })
+      .from(siteVisits)
+      .where(and(eq(siteVisits.id, entityId), eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt)))
+      .limit(1);
+    return row ? { visibility: 'all_parties', isDraft: false, ownerUserId: row.requestedBy } : null;
+  }
   if (entityType === 'document_revision') {
     const [row] = await executor
       .select({ visibility: documents.visibility, status: documentRevisions.status, createdBy: documentRevisions.createdBy })
@@ -116,4 +125,19 @@ export async function findParent(
     .where(and(eq(defects.id, entityId), eq(defects.projectId, projectId), isNull(defects.deletedAt)))
     .limit(1);
   return row ? { visibility: row.visibility, isDraft: false, ownerUserId: null } : null;
+}
+
+/** The uploaded files of several records of one type, in one query. */
+export async function listUploadedForEntities(
+  projectId: string,
+  entityType: AttachmentEntityType,
+  entityIds: string[],
+  executor: DbExecutor = db,
+): Promise<AttachmentRow[]> {
+  if (entityIds.length === 0) return [];
+  return executor
+    .select()
+    .from(attachments)
+    .where(and(eq(attachments.projectId, projectId), eq(attachments.entityType, entityType), inArray(attachments.entityId, entityIds), eq(attachments.status, 'uploaded'), isNull(attachments.deletedAt)))
+    .orderBy(asc(attachments.createdAt), asc(attachments.id));
 }

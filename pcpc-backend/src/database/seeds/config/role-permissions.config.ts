@@ -54,8 +54,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     // Creates project workspaces, adds pre-registered people, files site instructions (with a discipline label),
     // and is the final authority on submissions.
     'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close',
-    'site_visit:request', 'site_visit:request_emergency', 'site_visit:approve_emergency', 'site_visit:view', 'site_visit:record',
-    'sim_page:upload', 'sim_page:view',
+    // The PM opens (approves) every visit, ordinary or emergency, and may write on any open SIM page.
+    'site_visit:request', 'site_visit:request_emergency', 'site_visit:approve', 'site_visit:approve_emergency', 'site_visit:view', 'site_visit:record',
+    'sim_page:upload', 'sim_page:view', 'sim_page:manage',
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend',
     'defect:view', 'defect:create', 'defect:edit', 'defect:assign',
     'observation:edit',
@@ -92,6 +93,6 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   ],
   // Views what is shared with the client, may receive notifications and may request a visit.
   client_representative: [
-    'project:view', 'site_visit:request', 'site_visit:request_emergency', 'site_visit:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view',
+    'project:view', 'site_visit:request', 'site_visit:request_emergency', 'site_visit:view', 'sim_page:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view',
   ],
 };

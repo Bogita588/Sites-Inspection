@@ -100,8 +100,8 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 | Consultant: open defect DEF-0001 | Its photo shows | |
 | Consultant: record an observation with **Take photo** | The camera opens; the photo uploads and shows | |
 | Clerk of works: request a site visit | It appears as Requested | |
-| Main consultant engineer (tablet): approve it, choosing who attends | It becomes Approved | |
-| Consultant: complete it with attendance | It becomes Completed | |
+| Project manager (tablet): open the visit, choosing who may write on its SIM page | It becomes Open and its SIM page can be written on | |
+| Consultant: write the SIM page (an observation, a defect, an instruction, with photos), then complete the visit | The entries appear on the page; after completing, the page is locked | |
 | Contractor: open the instruction, acknowledge, ask a question | The thread shows it; the consultant can reply | |
 | Contractor: start work on a defect and submit proof with a photo | Sent for verification; the consultant sees the photo | |
 | Consultant: verify and close it | Closed; the history lists every step with names | |
@@ -130,8 +130,8 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 |---|---|---|
 | Administrator, laptop | Show Administration: people, organisations, the project's team | "This is how a project is set up. People get a link; no shared passwords." |
 | Clerk of works, phone | Request a site visit | "Site staff request visits from the field." |
-| Main consultant engineer, tablet | Approve it and choose attendees | "The office decides who attends. Every decision is recorded." |
-| Consultant, phone | Complete the visit, record an observation with a photo, raise a defect with a photo, assign it | "Observations, defects and instructions are separate records." |
+| Project manager, tablet | Open the visit and choose who may write on its SIM page | "The PM opens a visit and decides who writes on it. Every decision is recorded." |
+| Consultant, phone | Open the visit's SIM page and write one entry: an observation with a photo, a defect raised from it, an instruction. Save | "One form, three kinds of record, saved together or not at all." |
 | Contractor, phone | See the assigned defect, start work, submit proof | "Evidence is not verification." |
 | Consultant | Verify and close; open the history | "Closed only through verification. Everything is traceable." |
 | Consultant, then contractor | Issue an instruction; the contractor acknowledges and asks a question | "An instruction never changes the contract sum by itself." |

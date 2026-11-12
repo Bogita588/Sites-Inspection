@@ -62,6 +62,7 @@ export const responseBody = z.object({
 
 export const listQuery = paginationQuery.extend({
   status: z.enum(INSTRUCTION_STATUSES).optional(),
+  siteVisitId: z.uuid().optional(),
   category: z.enum(RECORD_CATEGORIES).optional(),
   affectsBoq: booleanQuery.optional(),
 });
