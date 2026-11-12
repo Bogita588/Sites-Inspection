@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, api } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
+import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
   ApiDefect,
@@ -409,6 +410,20 @@ export function useCreateProject() {
   return useMutation({
     mutationFn: (body: { reference: string; name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
       api<Project>('/projects', { method: 'POST', body }),
+    // Whoever creates a project becomes its project manager. What a person may do comes from their session, so it is fetched
+    // again before they are sent to the new project's Team page; otherwise the page would hide the buttons they just earned.
+    onSuccess: async () => {
+      await Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.refetchQueries({ queryKey: SESSION_KEY })]);
+    },
+  });
+}
+
+/** Changes a project's details. Only the project manager may; the server refuses a stale version. */
+export function useUpdateProject(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; lifecyclePhase?: ProjectPhase; plannedStartDate?: string | null; plannedEndDate?: string | null }) =>
+      api<Project>(`/projects/${projectId}`, { method: 'PATCH', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['projects'] }),
   });
 }

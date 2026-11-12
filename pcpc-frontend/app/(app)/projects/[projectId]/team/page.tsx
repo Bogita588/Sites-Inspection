@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
+import { EditProjectDialog } from '@/components/admin/EditProjectDialog';
 import { AddProjectOrganisationDialog } from '@/components/admin/AddProjectOrganisationDialog';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -11,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
-import { canDo, canLookUpPeople } from '@/lib/portal';
+import { canCreateOrganisation, canDo, canLookUpPeople, isAdmin } from '@/lib/portal';
 import { useEndMember, useMembers, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
@@ -25,9 +26,12 @@ export default function TeamPage() {
   const save = useSave();
   const endMember = useEndMember(projectId);
 
+  // Only the project manager (and an administrator, for support) changes who is on the project and its details.
   const mayManage = canDo(session, 'project:manage_members', projectId);
-  // Choosing people and organisations needs the platform-wide list, which only administrators can load.
+  const mayEdit = canDo(session, 'project:edit', projectId);
+  // Choosing people and organisations needs the list of registered people, which a project manager can load.
   const mayAdd = mayManage && canLookUpPeople(session);
+  const [editing, setEditing] = useState(false);
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingOrg, setAddingOrg] = useState(false);
   const [toEnd, setToEnd] = useState<ProjectMember | null>(null);
@@ -56,11 +60,13 @@ export default function TeamPage() {
         <div>
           <h1 className="text-xl md:text-2xl">Team</h1>
           <p className="mt-1 text-sm text-muted-foreground">People and organisations on this project.</p>
+          {!mayManage && <p className="mt-1 text-xs text-muted-foreground">Only the project manager changes who is on the project and its details.</p>}
         </div>
-        {mayAdd && (
+        {(mayAdd || mayEdit) && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setAddingOrg(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add organisation</button>
-            <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add person</button>
+            {mayEdit && project.data && <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Edit project details</button>}
+            {mayAdd && <button type="button" onClick={() => setAddingOrg(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add organisation</button>}
+            {mayAdd && <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add person</button>}
           </div>
         )}
       </div>
@@ -81,7 +87,7 @@ export default function TeamPage() {
       ) : isError ? (
         <EmptyState title="Could not load the team">You may not have access to this list.</EmptyState>
       ) : data.length === 0 ? (
-        <EmptyState title="No members yet">{mayAdd ? 'Add the first organisation, then the people on it.' : 'Ask an administrator to add people to this project.'}</EmptyState>
+        <EmptyState title="No members yet">{mayAdd ? 'Add the first organisation, then the people on it.' : 'Ask the project manager to add people to this project.'}</EmptyState>
       ) : (
         <ResponsiveList
           label="Team"
@@ -105,8 +111,10 @@ export default function TeamPage() {
 
       {addingPerson && project.data && <AddMemberDialog project={project.data} members={data ?? []} onClose={() => setAddingPerson(false)} />}
       {addingOrg && project.data && (
-        <AddProjectOrganisationDialog projectId={projectId} attachedOrganisationIds={project.data.organisations.map((o) => o.organisationId)} onClose={() => setAddingOrg(false)} />
+        <AddProjectOrganisationDialog projectId={projectId} attachedOrganisationIds={project.data.organisations.map((o) => o.organisationId)} mayCreate={canCreateOrganisation(session)} isAdministrator={isAdmin(session)} onClose={() => setAddingOrg(false)} />
       )}
+
+      {editing && project.data && <EditProjectDialog project={project.data} onClose={() => setEditing(false)} />}
 
       {toEnd && (
         <Modal title={`End ${toEnd.fullName}\u2019s membership?`} onClose={() => setToEnd(null)}>

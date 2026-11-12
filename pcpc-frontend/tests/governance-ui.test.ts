@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildPersona } from '@/lib/persona';
-import { canCreateProject, canLookUpPeople, hasSystemPermission, isAdmin, isMainConsultant, sectionsFor, systemRoleLabel } from '@/lib/portal';
+import { canCreateOrganisation, canCreateProject, canLookUpPeople, hasSystemPermission, isAdmin, isMainConsultant, sectionsFor, systemRoleLabel } from '@/lib/portal';
 import type { Membership, Session } from '@/types/api';
 
 const session = (systemRoles: string[], systemPermissions: string[] = [], memberships: Membership[] = []): Session => ({
@@ -74,5 +74,12 @@ describe('the main consultant works through a system role', () => {
   it('keeps the administrator\'s title for the administrator, and the project role for project members', () => {
     expect(buildPersona(session(['ict_admin']), undefined).roleTitle).toBe('Administrator');
     expect(buildPersona(session([], [], [membership('clerk_of_works', [])]), 'p').roleTitle).toBe('Clerk of Works');
+  });
+
+  it('lets a project manager and an administrator create organisations, and nobody else', () => {
+    expect(canCreateOrganisation(session([], [], [membership('project_manager', ['organisation:create'])]))).toBe(true);
+    expect(canCreateOrganisation(session(['ict_admin'], ['organisation:create']))).toBe(true);
+    expect(canCreateOrganisation(session([], [], [membership('consultant', ['project:view', 'project:create'])]))).toBe(false);
+    expect(canCreateOrganisation(null)).toBe(false);
   });
 });

@@ -52,6 +52,8 @@ function heldAnywhere(session: Session | null, permission: string): boolean {
 
 export const canCreateProject = (session: Session | null): boolean => heldAnywhere(session, 'project:create');
 export const canLookUpPeople = (session: Session | null): boolean => heldAnywhere(session, 'user:view');
+/** A project manager adds clients, contractors and others while setting up a project; so does an administrator. */
+export const canCreateOrganisation = (session: Session | null): boolean => heldAnywhere(session, 'organisation:create');
 
 /** The platform administrator (people, organisations, settings). NOT every system role: the main consultant is not one. */
 export function isAdmin(session: Session | null): boolean {
