@@ -105,7 +105,7 @@ export type DefectSeverity = 'low' | 'medium' | 'high' | 'critical';
 export type DefectStatus =
   | 'open' | 'assigned' | 'in_progress' | 'submitted_for_verification' | 'closed' | 'reopened';
 
-export type AttachmentEntityType = 'observation' | 'instruction' | 'defect' | 'document_revision' | 'site_visit';
+export type AttachmentEntityType = 'observation' | 'instruction' | 'defect' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
 
 /* -------------------------------------------------------------------------- */
 /* What the API actually returns (records hold IDs; names come from lookups).  */
@@ -445,4 +445,99 @@ export interface SimSaveResult {
     defects: (ApiDefect & { ref: string | null })[];
     instructions: (ApiInstruction & { ref: string | null })[];
   };
+}
+
+
+/* ------------------------ field reports, progress and time ------------------------ */
+
+export type ReportStatus = 'draft' | 'submitted' | 'returned' | 'signed_off';
+export type RecommendationStance = 'agree' | 'query';
+export type ExtensionStatus = 'requested' | 'granted' | 'declined' | 'withdrawn';
+/** What the server says this person may do with a report right now. */
+export type ReportAction = 'edit' | 'submit' | 'recommend' | 'sign_off' | 'return';
+
+export interface WorkItem {
+  name: string;
+  percent: number;
+}
+
+/**
+ * A field report. The submitter's percentage is REPORTED; the project manager's own, set at sign-off, is VERIFIED. Both are kept.
+ */
+export interface ApiProgressReport {
+  id: string;
+  projectId: string;
+  reference: string;
+  authorOrganisationRole: OrganisationRole;
+  periodStart: string;
+  periodEnd: string;
+  narrative: string;
+  reportedPercent: number | null;
+  workItems: WorkItem[];
+  delaysConstraints: string | null;
+  status: ReportStatus;
+  visibility: Visibility;
+  verifiedPercent: number | null;
+  verificationReason: string | null;
+  /** Why it was returned. */
+  decisionReason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  submittedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export interface ApiRecommendation {
+  id: string;
+  reportId: string;
+  userId: string;
+  stance: RecommendationStance;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface ApiProgressReportDetail extends ApiProgressReport {
+  /** For PLENG only: the contractor and the client always get an empty list. */
+  recommendations: ApiRecommendation[];
+  actions: ReportAction[];
+}
+
+export interface ReportPayload {
+  periodStart: string;
+  periodEnd: string;
+  narrative: string;
+  reportedPercent?: number;
+  workItems: WorkItem[];
+  delaysConstraints?: string;
+}
+
+export interface ApiExtension {
+  id: string;
+  projectId: string;
+  reference: string;
+  requestedBy: string;
+  requestedDays: number;
+  reason: string;
+  status: ExtensionStatus;
+  visibility: Visibility;
+  /** What was granted, which may differ from what was asked. */
+  grantedDays: number | null;
+  decisionReason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  version: number;
+}
+
+/** The figures on a project's page: what the plan says, what was reported, what the project manager verified, and time granted. */
+export interface ApiProgressSummary {
+  originalStartDate: string | null;
+  originalEndDate: string | null;
+  plannedPercent: number | null;
+  reported: { reportId: string; reference: string; percent: number | null; periodEnd: string; submittedAt: string | null } | null;
+  verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null } | null;
+  extension: { grantedDays: number; extendedEndDate: string | null; /** Null for people who may not see requests. */ pending: number | null };
 }

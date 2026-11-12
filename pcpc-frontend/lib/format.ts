@@ -12,7 +12,10 @@ import type {
   ProjectPhase,
   ProjectStatus,
   ResponseKind,
+  ExtensionStatus,
+  RecommendationStance,
   RecordCategory,
+  ReportStatus,
   SiteVisitStatus,
   SiteVisitType,
   Visibility,
@@ -354,3 +357,42 @@ export const VISIBILITY_SHORT: Record<Visibility, string> = {
   client: 'Client',
   all_parties: 'All parties',
 };
+
+/* ------------------------ field reports and time ------------------------ */
+
+export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
+  draft: 'Draft',
+  submitted: 'Waiting for the PM',
+  returned: 'Returned',
+  signed_off: 'Signed off',
+};
+
+export const REPORT_STATUS_TONE: Record<ReportStatus, Tone> = {
+  draft: 'neutral',
+  submitted: 'warning',
+  returned: 'danger',
+  signed_off: 'success',
+};
+
+export const STANCE_LABEL: Record<RecommendationStance, string> = { agree: 'Agrees', query: 'Queries' };
+export const STANCE_TONE: Record<RecommendationStance, Tone> = { agree: 'success', query: 'warning' };
+
+export const EXTENSION_STATUS_LABEL: Record<ExtensionStatus, string> = {
+  requested: 'Waiting for the PM',
+  granted: 'Granted',
+  declined: 'Declined',
+  withdrawn: 'Withdrawn',
+};
+
+export const EXTENSION_STATUS_TONE: Record<ExtensionStatus, Tone> = {
+  requested: 'warning',
+  granted: 'success',
+  declined: 'danger',
+  withdrawn: 'neutral',
+};
+
+/** 35 -> "35%", 42.5 -> "42.5%", and a dash for no figure. */
+export const formatPercent = (value: number | null | undefined): string => (value === null || value === undefined ? '\u2013' : `${Number.isInteger(value) ? value : value.toFixed(1).replace(/\.0$/, '')}%`);
+
+/** "1 day" or "30 days". */
+export const formatDays = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;

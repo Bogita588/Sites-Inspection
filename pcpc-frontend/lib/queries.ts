@@ -33,13 +33,21 @@ import type {
   ApiInstruction,
   ApiInstructionResponse,
   ApiObservation,
+  ApiExtension,
+  ApiProgressReport,
+  ApiProgressReportDetail,
+  ApiProgressSummary,
+  ApiRecommendation,
   ApiSimIndexEntry,
   ApiSimPage,
   ApiSiteVisit,
   AttachmentEntityType,
   AttachmentKind,
+  RecommendationStance,
+  ReportPayload,
   SimSavePayload,
   SimSaveResult,
+  WorkItem,
   DefectSeverity,
   DefectStatus,
   InstructionPriority,
@@ -538,4 +546,84 @@ export function useSaveSimEntries(projectId: string, visitId: string) {
       refresh('instructions');
     },
   });
+}
+
+
+/* ------------------------ field reports, progress and time ------------------------ */
+
+/** The figures on the project page. */
+export function useProgressSummary(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'progress', 'summary'],
+    queryFn: () => api<ApiProgressSummary>(`/projects/${projectId}/progress/summary`),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useProgressReports(projectId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'progress', 'reports'],
+    queryFn: () => api<ApiProgressReport[]>(`/projects/${projectId}/progress/reports`, { query: { limit: 200 } }),
+    enabled: Boolean(projectId),
+  });
+}
+
+export function useProgressReport(projectId: string | undefined, reportId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'progress', 'reports', reportId],
+    queryFn: () => api<ApiProgressReportDetail>(`/projects/${projectId}/progress/reports/${reportId}`),
+    enabled: Boolean(projectId && reportId),
+  });
+}
+
+export function useExtensions(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'extensions'],
+    queryFn: () => api<ApiExtension[]>(`/projects/${projectId}/extensions`, { query: { limit: 200 } }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** Every change to a report changes the figures too, so everything under "progress" is fetched again. */
+export function useReportActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  const done = () => refresh('progress');
+  const at = (path: string) => `/projects/${projectId}/progress/reports${path}`;
+  return {
+    create: useMutation({ mutationFn: (body: ReportPayload) => api<ApiProgressReport>(at(''), { method: 'POST', body }), onSuccess: done }),
+    update: useMutation({
+      // Only what changed. A null clears an optional figure or detail.
+      mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; periodStart?: string; periodEnd?: string; narrative?: string; reportedPercent?: number | null; workItems?: WorkItem[]; delaysConstraints?: string | null }) =>
+        api<ApiProgressReport>(at(`/${id}`), { method: 'PATCH', body }),
+      onSuccess: done,
+    }),
+    submit: useMutation({ mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) => api<ApiProgressReport>(at(`/${id}/submit`), { method: 'POST', body: { expectedVersion } }), onSuccess: done }),
+    recommend: useMutation({
+      mutationFn: ({ id, stance, comment }: { id: string; stance: RecommendationStance; comment?: string }) => api<ApiRecommendation>(at(`/${id}/recommendations`), { method: 'POST', body: { stance, ...(comment ? { comment } : {}) } }),
+      onSuccess: done,
+    }),
+    signOff: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; verifiedPercent?: number; reason?: string; publish: boolean }) => api<ApiProgressReport>(at(`/${id}/sign-off`), { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    returnReport: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; reason: string }) => api<ApiProgressReport>(at(`/${id}/return`), { method: 'POST', body }),
+      onSuccess: done,
+    }),
+  };
+}
+
+export function useExtensionActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  // A decision changes the end date on the project page, so the figures are fetched again too.
+  const done = () => Promise.all([refresh('extensions'), refresh('progress')]);
+  const at = (path: string) => `/projects/${projectId}/extensions${path}`;
+  return {
+    request: useMutation({ mutationFn: (body: { requestedDays: number; reason: string }) => api<ApiExtension>(at(''), { method: 'POST', body }), onSuccess: done }),
+    withdraw: useMutation({ mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) => api<ApiExtension>(at(`/${id}/withdraw`), { method: 'POST', body: { expectedVersion } }), onSuccess: done }),
+    decide: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; decision: 'grant' | 'decline'; grantedDays?: number; reason?: string }) => api<ApiExtension>(at(`/${id}/decision`), { method: 'POST', body }),
+      onSuccess: done,
+    }),
+  };
 }

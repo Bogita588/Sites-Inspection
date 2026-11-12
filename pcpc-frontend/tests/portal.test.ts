@@ -80,4 +80,11 @@ describe('sectionsFor', () => {
     const without = sectionsFor(session([member({ permissions: ['project:view'] })]), 'A').map((section) => section.key);
     expect(without).not.toContain('sim');
   });
+
+  it('gives everyone who may view progress a Progress section, after the defects', () => {
+    const keys = sectionsFor(session([member({ permissions: ['project:view', 'defect:view', 'progress:view'] })]), 'A').map((section) => section.key);
+    expect(keys).toEqual(['overview', 'defects', 'progress', 'team']);
+    const without = sectionsFor(session([member({ permissions: ['project:view'] })]), 'A').map((section) => section.key);
+    expect(without).not.toContain('progress');
+  });
 });
