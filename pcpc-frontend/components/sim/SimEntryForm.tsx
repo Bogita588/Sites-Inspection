@@ -6,13 +6,12 @@ import { EvidencePicker } from '@/components/sim/EvidencePicker';
 import { Field } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
-import { INSTRUCTION_PRIORITY_LABEL, VISIBILITY_LABEL } from '@/lib/format';
+import { VISIBILITY_LABEL } from '@/lib/format';
 import { INSTRUCTION_TYPES, INSTRUCTION_TYPE_INFO } from '@/lib/instruction-types';
 import {
   KIND_LABEL,
   KIND_PLURAL,
   defaultAffectsBoq,
-  defaultPriority,
   draftProblems,
   draftsToSave,
   newDraft,
@@ -21,7 +20,7 @@ import {
   type ItemKind,
   type ObservationDraft,
 } from '@/lib/sim';
-import type { InstructionPriority, InstructionType, ProjectOrganisation, Visibility } from '@/types/api';
+import type { InstructionType, ProjectOrganisation, Visibility } from '@/types/api';
 import type { Discipline } from '@/types/view';
 
 interface Props {
@@ -40,7 +39,6 @@ interface Props {
 }
 
 const AUDIENCES = Object.keys(VISIBILITY_LABEL) as Visibility[];
-const PRIORITIES: InstructionPriority[] = ['low', 'medium', 'high', 'critical'];
 
 const snippet = (value: string): string => (value.trim().length > 40 ? `${value.trim().slice(0, 40)}...` : value.trim());
 
@@ -198,27 +196,21 @@ function InstructionFields({
           value={draft.instructionType}
           onChange={(event) => {
             const instructionType = event.target.value as InstructionType | '';
-            // The type suggests a priority and whether it affects the BOQ. Both can still be changed.
-            update(draft.key, { instructionType, affectsBoq: defaultAffectsBoq(instructionType), priority: '' });
+            // The type suggests whether it affects the BOQ. That can still be changed.
+            update(draft.key, { instructionType, affectsBoq: defaultAffectsBoq(instructionType) });
           }}
         >
           <option value="">Choose a type</option>
           {INSTRUCTION_TYPES.map((type) => <option key={type} value={type}>{INSTRUCTION_TYPE_INFO[type].label}</option>)}
         </select>
       </Field>
-      <Field label="Instruction" required>
-        <input className="pcpc-input" value={draft.title} maxLength={200} placeholder="A short title" onChange={(event) => update(draft.key, { title: event.target.value })} />
-      </Field>
       <Field label="What the contractor must do" required>
         <textarea className="pcpc-input h-auto py-2" rows={3} value={draft.body} onChange={(event) => update(draft.key, { body: event.target.value })} />
       </Field>
+      <Field label="Title (optional)" hint="Left empty, it is taken from the first line above.">
+        <input className="pcpc-input" value={draft.title} maxLength={200} placeholder="A short title" onChange={(event) => update(draft.key, { title: event.target.value })} />
+      </Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Priority">
-          <select className="pcpc-input" value={draft.priority} onChange={(event) => update(draft.key, { priority: event.target.value as InstructionPriority | '' })}>
-            <option value="">{`Automatic (${INSTRUCTION_PRIORITY_LABEL[defaultPriority(draft.instructionType)]})`}</option>
-            {PRIORITIES.map((priority) => <option key={priority} value={priority}>{INSTRUCTION_PRIORITY_LABEL[priority]}</option>)}
-          </select>
-        </Field>
         <Field label="Deadline" required hint="The clerk of works verifies before it.">
           <input type="date" className="pcpc-input" value={draft.dueDate} onChange={(event) => update(draft.key, { dueDate: event.target.value })} />
         </Field>

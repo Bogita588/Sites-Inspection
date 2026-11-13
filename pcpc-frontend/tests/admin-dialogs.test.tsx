@@ -25,10 +25,15 @@ const wrap = (ui: React.ReactNode) => (
 );
 
 describe('NewProjectDialog', () => {
+  it('does not ask for a reference: the system generates it', () => {
+    render(wrap(<NewProjectDialog onClose={() => {}} />));
+    expect(screen.queryByLabelText(/^Reference/)).toBeNull();
+    expect(screen.getByLabelText(/^Project name/)).toBeInTheDocument();
+  });
+
   it('will not send a project whose end date is before its start', async () => {
     const user = userEvent.setup();
     render(wrap(<NewProjectDialog onClose={() => {}} />));
-    await user.type(screen.getByLabelText(/^Reference/), 'PRJ-2026-009');
     await user.type(screen.getByLabelText(/^Project name/), 'Test Tower');
     await user.type(screen.getByLabelText(/^Planned start/), '2026-12-10');
     await user.type(screen.getByLabelText(/^Planned end/), '2026-12-01');
@@ -37,14 +42,13 @@ describe('NewProjectDialog', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the form and what was typed when the server refuses (for example a duplicate reference)', async () => {
-    fetchMock.mockResolvedValue(json({ success: false, error: { code: 'CONFLICT', message: 'A project with this reference already exists', details: [] } }, 409));
+  it('keeps the form and what was typed when the server refuses', async () => {
+    fetchMock.mockResolvedValue(json({ success: false, error: { code: 'CONFLICT', message: 'The project could not be created. Try again.', details: [] } }, 409));
     const user = userEvent.setup();
     render(wrap(<NewProjectDialog onClose={() => {}} />));
-    await user.type(screen.getByLabelText(/^Reference/), 'PRJ-DEMO-001');
     await user.type(screen.getByLabelText(/^Project name/), 'Duplicate');
     await user.click(screen.getByRole('button', { name: /create project/i }));
-    expect(await screen.findByText('A project with this reference already exists')).toBeInTheDocument();
+    expect(await screen.findByText('The project could not be created. Try again.')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Project name/)).toHaveValue('Duplicate');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });

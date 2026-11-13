@@ -4,8 +4,6 @@ import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import {
-  INSTRUCTION_PRIORITY_LABEL,
-  INSTRUCTION_PRIORITY_TONE,
   INSTRUCTION_STATUS_LABEL,
   INSTRUCTION_STATUS_TONE,
   VISIBILITY_SHORT,
@@ -77,7 +75,6 @@ export function InstructionEntry({ instruction, projectId, files }: { instructio
     <li className={card}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="pcpc-eyebrow">{instruction.reference}</span>
-        <Badge tone={INSTRUCTION_PRIORITY_TONE[instruction.priority]}>{INSTRUCTION_PRIORITY_LABEL[instruction.priority]}</Badge>
         <Badge tone={INSTRUCTION_STATUS_TONE[instruction.status]}>{INSTRUCTION_STATUS_LABEL[instruction.status]}</Badge>
         <Chips visibility={instruction.visibility} instructionType={instruction.instructionType} affectsBoq={instruction.affectsBoq} />
       </div>

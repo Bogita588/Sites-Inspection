@@ -5,26 +5,24 @@
  * amendment, with a reason, can change it). The type pre-fills a suggested priority and BOQ flag; the author can change both.
  * These suggestions mirror the server's, which applies them when a form leaves them out.
  */
-import type { InstructionPriority, InstructionType } from '@/types/api';
+import type { InstructionType } from '@/types/api';
 
 export interface InstructionTypeInfo {
   label: string;
-  /** The priority the type starts at. */
-  priority: InstructionPriority;
   /** Whether the type usually affects the BOQ (a design change almost always does). */
   affectsBoq: boolean;
 }
 
 export const INSTRUCTION_TYPE_INFO: Record<InstructionType, InstructionTypeInfo> = {
-  defect_rectification: { label: 'Defect rectification', priority: 'medium', affectsBoq: false },
-  design_clarification: { label: 'Design clarification / RFI response', priority: 'medium', affectsBoq: false },
-  design_change: { label: 'Design change / variation', priority: 'medium', affectsBoq: true },
-  hse_compliance: { label: 'Health, safety and environment compliance', priority: 'high', affectsBoq: false },
-  quality_testing: { label: 'Quality control and material testing', priority: 'medium', affectsBoq: false },
-  work_sequence: { label: 'Work sequence and coordination', priority: 'medium', affectsBoq: false },
-  suspension_hold: { label: 'Suspension / hold work', priority: 'high', affectsBoq: false },
-  site_logistics: { label: 'Site logistics and access', priority: 'low', affectsBoq: false },
-  statutory_compliance: { label: 'Statutory and authority compliance', priority: 'high', affectsBoq: false },
+  defect_rectification: { label: 'Defect rectification', affectsBoq: false },
+  design_clarification: { label: 'Design clarification / RFI response', affectsBoq: false },
+  design_change: { label: 'Design change / variation', affectsBoq: true },
+  hse_compliance: { label: 'Health, safety and environment compliance', affectsBoq: false },
+  quality_testing: { label: 'Quality control and material testing', affectsBoq: false },
+  work_sequence: { label: 'Work sequence and coordination', affectsBoq: false },
+  suspension_hold: { label: 'Suspension / hold work', affectsBoq: false },
+  site_logistics: { label: 'Site logistics and access', affectsBoq: false },
+  statutory_compliance: { label: 'Statutory and authority compliance', affectsBoq: false },
 };
 
 /** In the order they are offered. */

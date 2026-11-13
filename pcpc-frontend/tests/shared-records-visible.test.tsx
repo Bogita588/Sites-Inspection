@@ -40,6 +40,7 @@ describe('what the client side sees on the Instructions screen', () => {
         disciplines={[]}
         activePersona={persona(side)}
         onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
         onTransitionInstruction={vi.fn()}
         onAddResponse={vi.fn()}
       />,

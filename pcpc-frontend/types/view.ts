@@ -9,7 +9,6 @@
 
 import type {
   AttendanceStatus,
-  InstructionPriority,
   InstructionStatus,
   InstructionType,
   OrganisationRole,
@@ -21,7 +20,7 @@ import type {
 } from '@/types/api';
 
 export type {
-  AttendanceStatus, InstructionPriority, InstructionStatus,
+  AttendanceStatus, InstructionStatus,
   RecordCategory, ResponseKind, SiteVisitStatus, SiteVisitType, Visibility,
 };
 
@@ -144,7 +143,6 @@ export interface SiteInstruction {
   reference: string; // e.g. INS-0004
   title: string;
   body: string;
-  priority: InstructionPriority;
   status: InstructionStatus;
   dueDate?: string; // YYYY-MM-DD
   siteVisitId?: string;
@@ -159,6 +157,10 @@ export interface SiteInstruction {
   };
   visibility: Visibility;
   instructionType?: InstructionType | null;
+  /** The earlier instruction this one follows up, if any. */
+  followsInstructionId?: string | null;
+  /** How many times it was edited before the contractor acknowledged it. */
+  amendmentCount?: number;
   affectsBoq?: boolean;
   createdBy: {
     userId: string;

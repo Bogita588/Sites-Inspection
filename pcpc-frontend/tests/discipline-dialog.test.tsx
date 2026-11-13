@@ -30,17 +30,13 @@ describe('adding a discipline', () => {
     fill(screen.getByLabelText(/short code/i), 'land');
     await user().click(screen.getByRole('button', { name: /add discipline/i }));
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onConfirm).toHaveBeenCalledWith({ name: 'Landscape architecture', shortCode: 'LAND', mayBePm: true });
+    expect(onConfirm).toHaveBeenCalledWith({ name: 'Landscape architecture', shortCode: 'LAND' });
   });
 
-  it('can say the discipline may not be a project manager', async () => {
-    const onConfirm = vi.fn().mockResolvedValue(undefined);
-    render(<DisciplineDialog onConfirm={onConfirm} onClose={() => {}} />);
-    fill(screen.getByLabelText(/^name/i), 'Quantity surveying');
-    await user().click(screen.getByRole('checkbox', { name: /may be a project manager/i }));
-    await user().click(screen.getByRole('button', { name: /add discipline/i }));
-    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
-    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ mayBePm: false }));
+  it('has no setting about who may lead a project: a discipline is a name and a code', () => {
+    render(<DisciplineDialog onConfirm={vi.fn()} onClose={() => {}} />);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText(/project manager/i)).toBeNull();
   });
 
   it('stays open with what was typed when the server refuses (for example a name already taken)', async () => {
@@ -56,23 +52,21 @@ describe('adding a discipline', () => {
 });
 
 describe('editing a discipline', () => {
-  const discipline: ApiDiscipline = { id: 'd1', key: 'quantity_surveying', name: 'Quantity surveying', shortCode: 'QS', mayBePm: false, isActive: true };
+  const discipline: ApiDiscipline = { id: 'd1', key: 'quantity_surveying', name: 'Quantity surveying', shortCode: 'QS', isActive: true };
 
   it('starts from what it is now', () => {
     render(<DisciplineDialog discipline={discipline} onConfirm={vi.fn()} onClose={() => {}} />);
     expect(screen.getByText('Edit Quantity surveying')).toBeInTheDocument();
     expect(screen.getByLabelText(/^name/i)).toHaveValue('Quantity surveying');
     expect(screen.getByLabelText(/short code/i)).toHaveValue('QS');
-    expect(screen.getByRole('checkbox', { name: /may be a project manager/i })).not.toBeChecked();
   });
 
   it('sends the changes', async () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     render(<DisciplineDialog discipline={discipline} onConfirm={onConfirm} onClose={() => {}} />);
     fill(screen.getByLabelText(/^name/i), 'Quantity surveying and costing');
-    await user().click(screen.getByRole('checkbox', { name: /may be a project manager/i }));
     await user().click(screen.getByRole('button', { name: /^save$/i }));
     await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
-    expect(onConfirm).toHaveBeenCalledWith({ name: 'Quantity surveying and costing', shortCode: 'QS', mayBePm: true });
+    expect(onConfirm).toHaveBeenCalledWith({ name: 'Quantity surveying and costing', shortCode: 'QS' });
   });
 });

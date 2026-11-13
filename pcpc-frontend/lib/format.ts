@@ -4,7 +4,6 @@ import type {
   OrganisationType,
   RevisionStatus,
   UserStatus,
-  InstructionPriority,
   InstructionStatus,
   OrganisationRole,
   ProjectPhase,
@@ -164,20 +163,6 @@ export const VISIBILITY_TONE: Record<Visibility, Tone> = {
 // ---------------------------------------------------------------------------
 // INSTRUCTION FORMATTERS (Phase F3)
 // ---------------------------------------------------------------------------
-
-export const INSTRUCTION_PRIORITY_LABEL: Record<InstructionPriority, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  critical: 'Critical',
-};
-
-export const INSTRUCTION_PRIORITY_TONE: Record<InstructionPriority, Tone> = {
-  low: 'neutral',
-  medium: 'info',
-  high: 'warning',
-  critical: 'danger',
-};
 
 export const INSTRUCTION_STATUS_LABEL: Record<InstructionStatus, string> = {
   draft: 'Draft',

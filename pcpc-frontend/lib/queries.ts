@@ -47,7 +47,6 @@ import type {
   SimSavePayload,
   SimSaveResult,
   WorkItem,
-  InstructionPriority,
   InstructionType,
   InstructionStatus,
   Project,
@@ -176,9 +175,19 @@ export function useCreateInstruction(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
     mutationFn: (body: {
-      title: string; body: string; instructionType: InstructionType; affectsBoq?: boolean; priority?: InstructionPriority; dueDate: string; disciplineKey?: string;
-      siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string; visibility?: Visibility;
+      title?: string; body: string; instructionType: InstructionType; affectsBoq?: boolean; dueDate: string; disciplineKey?: string;
+      followsInstructionId?: string; siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string; visibility?: Visibility;
     }) => api<ApiInstruction>(`/projects/${projectId}/instructions`, { method: 'POST', body }),
+    onSuccess: () => refresh('instructions'),
+  });
+}
+
+/** Edits an instruction the contractor has not acknowledged yet. A reason is required, and it is recorded in the history. */
+export function useAmendInstruction(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; reason: string; title?: string; body?: string; instructionType?: InstructionType; dueDate?: string; affectsBoq?: boolean; assignedProjectOrganisationId?: string }) =>
+      api<ApiInstruction>(`/projects/${projectId}/instructions/${id}/amendments`, { method: 'POST', body }),
     onSuccess: () => refresh('instructions'),
   });
 }
@@ -299,11 +308,11 @@ export function useDisciplineActions() {
   const done = () => client.invalidateQueries({ queryKey: ['disciplines'] });
   return {
     create: useMutation({
-      mutationFn: (body: { name: string; shortCode?: string; mayBePm: boolean }) => api<ApiDiscipline>('/admin/disciplines', { method: 'POST', body }),
+      mutationFn: (body: { name: string; shortCode?: string }) => api<ApiDiscipline>('/admin/disciplines', { method: 'POST', body }),
       onSuccess: done,
     }),
     update: useMutation({
-      mutationFn: ({ id, ...body }: { id: string; name?: string; shortCode?: string | null; mayBePm?: boolean; isActive?: boolean }) =>
+      mutationFn: ({ id, ...body }: { id: string; name?: string; shortCode?: string | null; isActive?: boolean }) =>
         api<ApiDiscipline>(`/admin/disciplines/${id}`, { method: 'PATCH', body }),
       onSuccess: done,
     }),
@@ -357,7 +366,7 @@ export function useChangePassword() {
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { reference: string; name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
+    mutationFn: (body: { name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
       api<Project>('/projects', { method: 'POST', body }),
     // Whoever creates a project becomes its project manager. What a person may do comes from their session, so it is fetched
     // again before they are sent to the new project's Team page; otherwise the page would hide the buttons they just earned.
@@ -392,6 +401,15 @@ export function useAddMember(projectId: string) {
     mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string }) =>
       api<{ id: string }>(`/projects/${projectId}/members`, { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+/** The administrator puts someone else in charge of a project (the project manager is on leave, or has left). */
+export function useChangeProjectManager(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { userId: string; reason: string }) => api<ProjectMember[]>(`/projects/${projectId}/project-manager`, { method: 'POST', body }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.refetchQueries({ queryKey: SESSION_KEY })]),
   });
 }
 

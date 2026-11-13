@@ -8,7 +8,7 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useInstructionDetail } from '@/lib/inspection-data';
 import { usePersona } from '@/lib/persona';
-import { useAddResponse, useCreateInstruction, useTransitionInstruction } from '@/lib/queries';
+import { useAddResponse, useAmendInstruction, useCreateInstruction, useTransitionInstruction } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
 
 export default function InstructionsPage() {
@@ -28,6 +28,7 @@ function InstructionsScreen() {
   const data = useInspectionData(projectId);
   const save = useSave();
   const createInstruction = useCreateInstruction(projectId);
+  const amendInstruction = useAmendInstruction(projectId);
   const transition = useTransitionInstruction(projectId);
   const addResponse = useAddResponse(projectId);
 
@@ -61,14 +62,14 @@ function InstructionsScreen() {
       onSelectObservation={() => router.push(`/projects/${projectId}/observations`)}
       initialObservationToInstruct={fromObservation}
       onClearInitialObservationToInstruct={clearFromObservation}
-      onCreateInstruction={({ title, body, instructionType, affectsBoq, priority, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, visibility, issueImmediately }) =>
+      onCreateInstruction={({ title, body, instructionType, affectsBoq, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, visibility, issueImmediately }) =>
         save(async () => {
           const created = await createInstruction.mutateAsync({
             title,
             body,
             instructionType,
             affectsBoq,
-            priority,
+            followsInstructionId,
             dueDate,
             siteVisitId,
             observationId,
@@ -85,6 +86,7 @@ function InstructionsScreen() {
           }
         }, issueImmediately ? 'Instruction issued.' : 'Draft saved.')
       }
+      onAmendInstruction={(id, edit) => save(async () => void (await amendInstruction.mutateAsync({ id, ...edit })), 'Instruction edited. The contractor sees what changed and why.')}
       onTransitionInstruction={(instructionId, to, comment) =>
         save(async () => void (await transition.mutateAsync({ instructionId, to, comment: comment?.trim() || undefined })), 'Instruction updated.')
       }

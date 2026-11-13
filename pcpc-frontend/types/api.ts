@@ -96,7 +96,6 @@ export type SiteVisitType =
 export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
-export type InstructionPriority = 'low' | 'medium' | 'high' | 'critical';
 // The contractor submits finished work; the clerk of works verifies it on site (site_verified); the project manager closes it (completed).
 // 'paused' is the instruction itself being paused. 'on_hold' is the old name, kept so old rows still read.
 export type InstructionStatus =
@@ -121,8 +120,6 @@ export interface ApiDiscipline {
   name: string;
   /** A short code for labels and filters, for example ARCH. */
   shortCode?: string | null;
-  /** Whether someone of this discipline may be a project's project manager. */
-  mayBePm?: boolean;
   /** Only in the administrator's list: false once it is no longer offered. */
   isActive?: boolean;
 }
@@ -180,12 +177,13 @@ export interface ApiInstruction {
   observationId: string | null;
   title: string;
   body: string;
-  priority: InstructionPriority;
   dueDate: string | null;
   status: InstructionStatus;
   disciplineId: string | null;
   assignedProjectOrganisationId: string | null;
   visibility: Visibility;
+  /** The earlier instruction this one follows up. */
+  followsInstructionId?: string | null;
   /** Null only on an instruction written before types existed. */
   instructionType?: InstructionType | null;
   /** Marked for the quantity surveyor: affects the BOQ / has a financial impact. */
@@ -379,9 +377,9 @@ export interface SimObservationPayload {
 
 export interface SimInstructionPayload {
   ref?: string;
-  title: string;
+  /** Optional: taken from the first line of the instruction when left out. */
+  title?: string;
   body: string;
-  priority?: InstructionPriority;
   dueDate: string;
   disciplineKey?: string;
   assignedProjectOrganisationId?: string;

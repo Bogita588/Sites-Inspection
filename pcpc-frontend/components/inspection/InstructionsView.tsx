@@ -6,21 +6,20 @@ import { Column, ResponsiveList } from '@/components/ui/ResponsiveList';
 import {
   formatDate,
   formatDateTime,
-  INSTRUCTION_PRIORITY_LABEL,
-  INSTRUCTION_PRIORITY_TONE,
   INSTRUCTION_STATUS_LABEL,
   INSTRUCTION_STATUS_TONE,
   RESPONSE_KIND_LABEL,
   isInstructionOverdue,
   roleLabel,
 } from '@/lib/format';
+import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES, instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import { useToast } from '@/lib/toast';
 import type { Persona } from '@/lib/persona';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
-import type { InstructionPriority, InstructionStatus, InstructionType, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
+import type { InstructionStatus, InstructionType, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
 
 interface InstructionsViewProps {
   project: ProjectDetail;
@@ -37,11 +36,13 @@ interface InstructionsViewProps {
   initialObservationToInstruct?: Observation | null;
   onClearInitialObservationToInstruct?: () => void;
   onCreateInstruction: (data: {
-    title: string;
+    /** Optional: the server takes it from the first line of the instruction. */
+    title?: string;
     body: string;
     instructionType: InstructionType;
     affectsBoq: boolean;
-    priority: InstructionPriority;
+    /** The earlier instruction this one follows up. */
+    followsInstructionId?: string;
     /** Required: the clerk of works verifies before it. */
     dueDate: string;
     disciplineId?: string;
@@ -51,6 +52,8 @@ interface InstructionsViewProps {
     visibility?: Visibility;
     issueImmediately?: boolean;
   }) => void | Promise<void>;
+  /** Edits an instruction the contractor has not acknowledged yet. */
+  onAmendInstruction: (id: string, edit: InstructionEdit) => Promise<void>;
   onTransitionInstruction: (
     instructionId: string,
     toStatus: InstructionStatus,
@@ -72,6 +75,7 @@ export function InstructionsView({
   initialObservationToInstruct,
   onClearInitialObservationToInstruct,
   onCreateInstruction,
+  onAmendInstruction,
   onTransitionInstruction,
   onAddResponse,
 }: InstructionsViewProps) {
@@ -101,14 +105,14 @@ export function InstructionsView({
   };
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   // Form state for creating instruction
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
-  const [newPriority, setNewPriority] = useState<InstructionPriority>('medium');
+  const [newFollowsId, setNewFollowsId] = useState('');
+  const [editing, setEditing] = useState(false);
   const [newType, setNewType] = useState<InstructionType | ''>('');
   const [newAffectsBoq, setNewAffectsBoq] = useState(false);
   const [newDueDate, setNewDueDate] = useState('');
@@ -154,6 +158,7 @@ export function InstructionsView({
   // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes.
   const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
   const canVerify = canDo(activePersona.session, 'instruction:verify', project.id);
+  const canAmend = canDo(activePersona.session, 'instruction:amend', project.id);
   const userPortal = activePersona.portal;
 
   // Filter instructions
@@ -166,7 +171,6 @@ export function InstructionsView({
       return false;
     }
 
-    if (priorityFilter !== 'all' && ins.priority !== priorityFilter) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -187,10 +191,15 @@ export function InstructionsView({
   const completedCount = visibleInstructions.filter((i) => i.status === 'completed').length;
   const overdueCount = visibleInstructions.filter((i) => isInstructionOverdue(i.dueDate, i.status)).length;
 
-  const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string) => {
+  const followsReference = selectedIns?.followsInstructionId ? (instructions.find((i) => i.id === selectedIns.followsInstructionId)?.reference ?? null) : null;
+  const followUps = selectedIns ? instructions.filter((i) => i.followsInstructionId === selectedIns.id) : [];
+  // Only the person who wrote it, or the project manager, edits an instruction.
+  const mayEditSelected = selectedIns ? selectedIns.createdBy.userId === activePersona.session.user.userId || canVerify : false;
+
+  const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string, followsId?: string) => {
     setNewTitle('');
     setNewBody('');
-    setNewPriority('medium');
+    setNewFollowsId(followsId ?? '');
     setNewType('');
     setNewAffectsBoq(false);
     // Default due date to 5 days from today
@@ -207,14 +216,14 @@ export function InstructionsView({
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newBody.trim() || !newType || !newDueDate) return;
+    if (!newBody.trim() || !newType || !newDueDate) return;
     const ok = await attempt(() =>
       onCreateInstruction({
-        title: newTitle.trim(),
+        ...(newTitle.trim() ? { title: newTitle.trim() } : {}),
         body: newBody.trim(),
         instructionType: newType,
         affectsBoq: newAffectsBoq,
-        priority: newPriority,
+        ...(newFollowsId ? { followsInstructionId: newFollowsId } : {}),
         dueDate: newDueDate,
         disciplineId: newDisciplineId || undefined,
         siteVisitId: newSiteVisitId || undefined,
@@ -277,14 +286,6 @@ export function InstructionsView({
           </div>
         );
       },
-    },
-    {
-      header: 'Priority',
-      cell: (i) => (
-        <Badge tone={INSTRUCTION_PRIORITY_TONE[i.priority]}>
-          {INSTRUCTION_PRIORITY_LABEL[i.priority]}
-        </Badge>
-      ),
     },
     {
       header: 'Status',
@@ -396,20 +397,8 @@ export function InstructionsView({
           ))}
         </div>
 
-        {/* Priority dropdown & search */}
+        {/* Search */}
         <div className="flex items-center gap-2">
-          <select
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            className="pcpc-input text-xs w-auto py-1 px-2.5 h-9"
-          >
-            <option value="all">All Priorities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-
           <div className="relative min-w-[170px] sm:w-56">
             <input
               type="text"
@@ -451,7 +440,7 @@ export function InstructionsView({
             ) : undefined
           }
         >
-          {searchQuery || statusFilter !== 'all' || priorityFilter !== 'all'
+          {searchQuery || statusFilter !== 'all'
             ? 'No instructions match your search or filter criteria.'
             : 'No instructions have been recorded on this project yet.'}
         </EmptyState>
@@ -469,9 +458,6 @@ export function InstructionsView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="pcpc-code font-bold">{i.reference}</span>
                   <div className="flex items-center gap-1.5">
-                    <Badge tone={INSTRUCTION_PRIORITY_TONE[i.priority]}>
-                      {INSTRUCTION_PRIORITY_LABEL[i.priority]}
-                    </Badge>
                     <Badge tone={INSTRUCTION_STATUS_TONE[i.status]}>
                       {INSTRUCTION_STATUS_LABEL[i.status]}
                     </Badge>
@@ -517,14 +503,12 @@ export function InstructionsView({
             <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
               <div className="flex items-center gap-2">
                 <span className="pcpc-code font-bold">{selectedIns.reference}</span>
-                <Badge tone={INSTRUCTION_PRIORITY_TONE[selectedIns.priority]}>
-                  {INSTRUCTION_PRIORITY_LABEL[selectedIns.priority]}
-                </Badge>
                 <Badge tone={INSTRUCTION_STATUS_TONE[selectedIns.status]}>
                   {INSTRUCTION_STATUS_LABEL[selectedIns.status]}
                 </Badge>
                 {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
                 {selectedIns.affectsBoq && <Badge tone="warning">Affects BOQ</Badge>}
+                {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
               </div>
               <button
                 type="button"
@@ -702,6 +686,29 @@ export function InstructionsView({
                   </div>
                 )}
 
+                {/* EDIT (until the contractor acknowledges it) or FOLLOW UP (after) */}
+                {canAmend && selectedIns.status === 'issued' && mayEditSelected && (
+                  <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+                    Edit instruction
+                  </button>
+                )}
+                {canAmend && ['acknowledged', 'in_progress', 'submitted_for_verification', 'site_verified', 'reopened', 'paused'].includes(selectedIns.status) && (
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleOpenCreateModal(undefined, undefined, selectedIns.id);
+                        if (selectedIns.instructionType) setNewType(selectedIns.instructionType);
+                        setNewAffectsBoq(Boolean(selectedIns.affectsBoq));
+                      }}
+                      className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs"
+                    >
+                      Issue a follow-up instruction
+                    </button>
+                    <p className="text-2xs text-muted-foreground">The contractor has acknowledged this, so it can no longer be edited. A follow-up leaves it as it is.</p>
+                  </div>
+                )}
+
                 {/* STEP 1 OF VERIFICATION: the clerk of works checks the work on site, with evidence */}
                 {selectedIns.status === 'submitted_for_verification' && canVerifySite && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
@@ -812,6 +819,13 @@ export function InstructionsView({
                   </div>
                 )}
               </div>
+
+              {(followsReference || followUps.length > 0) && (
+                <div className="space-y-1 rounded border border-border bg-sunken/30 p-3 text-xs">
+                  {followsReference && <p>{`Follows up ${followsReference}.`}</p>}
+                  {followUps.length > 0 && <p>{`Follow-ups: ${followUps.map((i) => i.reference).join(', ')}.`}</p>}
+                </div>
+              )}
 
               {selectedIns.status !== 'draft' && (
                 <InstructionEvidence
@@ -940,6 +954,18 @@ export function InstructionsView({
       {/* ------------------------------------------------------------------ */}
       {/* ISSUE SITE INSTRUCTION MODAL                                       */}
       {/* ------------------------------------------------------------------ */}
+      {editing && selectedIns && (
+        <EditInstructionDialog
+          instruction={selectedIns}
+          onClose={() => setEditing(false)}
+          onConfirm={async (edit) => {
+            const ok = await attempt(() => onAmendInstruction(selectedIns.id, edit));
+            // Throwing keeps the dialog open with what was typed.
+            if (!ok) throw new Error('The edit was not saved');
+          }}
+        />
+      )}
+
       {isCreateModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
@@ -970,11 +996,8 @@ export function InstructionsView({
                   onChange={(e) => {
                     const type = e.target.value as InstructionType | '';
                     setNewType(type);
-                    // The type suggests a priority and whether it affects the BOQ. Both can still be changed.
-                    if (type) {
-                      setNewPriority(INSTRUCTION_TYPE_INFO[type].priority);
-                      setNewAffectsBoq(INSTRUCTION_TYPE_INFO[type].affectsBoq);
-                    }
+                    // The type suggests whether it affects the BOQ. That can still be changed.
+                    if (type) setNewAffectsBoq(INSTRUCTION_TYPE_INFO[type].affectsBoq);
                   }}
                   className="pcpc-input text-xs"
                   required
@@ -985,17 +1008,11 @@ export function InstructionsView({
                 <p className="text-2xs text-muted-foreground mt-1 italic">Fixed once the instruction is issued.</p>
               </div>
 
-              <div>
-                <label className="pcpc-eyebrow block mb-1">Instruction Title *</label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Mandatory Rebar Cover Spacer Insertion at 4th Floor Slab"
-                  className="pcpc-input text-xs"
-                  required
-                />
-              </div>
+              {newFollowsId && (
+                <p className="rounded border border-info/30 bg-info-soft/30 p-2 text-2xs text-muted-foreground">
+                  {`This is a follow-up to ${instructions.find((i) => i.id === newFollowsId)?.reference ?? 'an earlier instruction'}. The contractor has already acknowledged that one, so it stays as it is.`}
+                </p>
+              )}
 
               <div>
                 <label className="pcpc-eyebrow block mb-1">Detailed Technical Directive *</label>
@@ -1012,21 +1029,19 @@ export function InstructionsView({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="pcpc-eyebrow block mb-1">Contractual Priority</label>
-                  <select
-                    value={newPriority}
-                    onChange={(e) => setNewPriority(e.target.value as InstructionPriority)}
-                    className="pcpc-input text-xs"
-                  >
-                    <option value="critical">Critical (Immediate Stop / High Safety Risk)</option>
-                    <option value="high">High (Pre-requisite for Next Concrete Pour)</option>
-                    <option value="medium">Medium (Standard Rectification)</option>
-                    <option value="low">Low (Non-urgent Punchlist)</option>
-                  </select>
-                </div>
+              <div>
+                <label htmlFor="new-instruction-title" className="pcpc-eyebrow block mb-1">Title (optional)</label>
+                <input
+                  id="new-instruction-title"
+                  type="text"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Left empty, it is taken from the first line above"
+                  className="pcpc-input text-xs"
+                />
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="new-instruction-due" className="pcpc-eyebrow block mb-1">Deadline *</label>
                   <input

@@ -87,7 +87,6 @@ describe('the SIM entry form', () => {
     fill(screen.getByLabelText(/what you saw/i), 'Honeycombing at the base of column C4');
     await user.click(screen.getByRole('button', { name: /add instruction/i }));
     const card = screen.getByText(/instruction i1/i).closest('div')!.parentElement!;
-    fill(within(card).getByPlaceholderText(/a short title/i), 'Repair column C4');
     fill(within(card).getByLabelText(/what the contractor must do/i), 'Break out and repair the concrete');
     await user.selectOptions(within(card).getByLabelText(/what is it for/i), 'defect_rectification');
     fill(within(card).getByLabelText(/deadline/i), '2026-12-01');
@@ -165,26 +164,26 @@ describe('the SIM entry form', () => {
     expect(screen.queryByLabelText(/^category/i)).toBeNull();
   });
 
-  it('lets the type suggest the priority and the BOQ flag, which can still be changed', async () => {
+  it('lets the type suggest the BOQ flag, and has no priority at all', async () => {
     const { onSave, user } = setup({ kinds: ['instruction'] });
-    expect(screen.getByLabelText(/priority/i)).toHaveDisplayValue(/automatic \(medium\)/i);
+    expect(screen.queryByLabelText(/priority/i)).toBeNull();
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'hse_compliance');
-    expect(screen.getByLabelText(/priority/i)).toHaveDisplayValue(/automatic \(high\)/i);
     expect(screen.getByRole('checkbox', { name: /affects the boq/i })).not.toBeChecked();
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'design_change');
     expect(screen.getByRole('checkbox', { name: /affects the boq/i })).toBeChecked();
-    fill(screen.getByPlaceholderText(/a short title/i), 'Increase the slab thickness');
     fill(screen.getByLabelText(/what the contractor must do/i), 'Increase the slab thickness to 200 mm');
     fill(screen.getByLabelText(/deadline/i), '2026-12-15');
     await user.click(save());
-    expect(buildPayload(onSave.mock.calls[0]![0] as Draft[]).instructions[0]).toMatchObject({ instructionType: 'design_change', affectsBoq: true, dueDate: '2026-12-15' });
+    const sent = buildPayload(onSave.mock.calls[0]![0] as Draft[]).instructions[0]!;
+    expect(sent).toMatchObject({ instructionType: 'design_change', affectsBoq: true, dueDate: '2026-12-15' });
+    expect(sent).not.toHaveProperty('title');
+    expect(sent).not.toHaveProperty('priority');
   });
 
   it('lets the author switch the BOQ flag off again', async () => {
     const { onSave, user } = setup({ kinds: ['instruction'] });
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'design_change');
     await user.click(screen.getByRole('checkbox', { name: /affects the boq/i }));
-    fill(screen.getByPlaceholderText(/a short title/i), 'Minor detail change');
     fill(screen.getByLabelText(/what the contractor must do/i), 'Use the revised detail');
     fill(screen.getByLabelText(/deadline/i), '2026-12-15');
     await user.click(save());

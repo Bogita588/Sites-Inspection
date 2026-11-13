@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildPayload,
   defaultAffectsBoq,
-  defaultPriority,
   describeSaved,
   draftProblem,
   draftProblems,
@@ -52,16 +51,9 @@ describe('a new draft', () => {
 });
 
 describe('what the type suggests', () => {
-  it('starts health and safety, suspension and statutory instructions as high priority, site logistics as low, and the rest as medium', () => {
-    for (const type of ['hse_compliance', 'suspension_hold', 'statutory_compliance'] as const) expect(defaultPriority(type), type).toBe('high');
-    expect(defaultPriority('site_logistics')).toBe('low');
-    for (const type of ['defect_rectification', 'design_clarification', 'design_change', 'quality_testing', 'work_sequence'] as const) expect(defaultPriority(type), type).toBe('medium');
-    expect(defaultPriority('')).toBe('medium');
-  });
-
   it('flags a design change for the BOQ, and nothing else', () => {
     expect(defaultAffectsBoq('design_change')).toBe(true);
-    for (const type of ['defect_rectification', 'hse_compliance', 'work_sequence', ''] as const) expect(defaultAffectsBoq(type), type).toBe(false);
+    for (const type of ['defect_rectification', 'hse_compliance', 'work_sequence', 'site_logistics', ''] as const) expect(defaultAffectsBoq(type), type).toBe(false);
   });
 });
 
@@ -81,7 +73,6 @@ describe('what is wrong with a draft', () => {
   it('asks for the missing words, in plain language', () => {
     expect(draftProblem(observation({ description: 'ab' }))).toMatch(/describe what you saw/i);
     expect(draftProblem(instruction({ title: 'Repair it' }))).toMatch(/what the contractor must do/i);
-    expect(draftProblem(instruction({ body: 'Break out and repair' }))).toMatch(/short title/i);
   });
 
   it('accepts a complete draft, and rejects a deadline that is not a date', () => {
@@ -90,8 +81,12 @@ describe('what is wrong with a draft', () => {
     expect(draftProblem(complete({ title: 'Repair it', body: 'Break out and repair', dueDate: '01/12/2026' }))).toMatch(/not a valid date/i);
   });
 
+  it('needs no title: the words of the instruction are enough', () => {
+    expect(draftProblem(complete({ title: '', body: 'Break out and repair the honeycombed concrete' }))).toBeNull();
+  });
+
   it('will not accept an instruction without its type or its deadline', () => {
-    expect(draftProblem(instruction({ title: 'Repair it', body: 'Break out and repair', dueDate: '2026-12-01' }))).toMatch(/choose what the instruction is for/i);
+    expect(draftProblem(instruction({ body: 'Break out and repair', dueDate: '2026-12-01' }))).toMatch(/choose what the instruction is for/i);
     expect(draftProblem(instruction({ title: 'Repair it', body: 'Break out and repair', instructionType: 'defect_rectification' }))).toMatch(/give the instruction a deadline/i);
   });
 
@@ -118,8 +113,10 @@ describe('the request the form becomes', () => {
     const [bare] = buildPayload([complete({ title: 'Repair it', body: 'Break out and repair' })]).instructions;
     expect(bare).toEqual({ ref: 'i1', title: 'Repair it', body: 'Break out and repair', visibility: 'all_parties', instructionType: 'defect_rectification', affectsBoq: false, dueDate: '2026-12-01', issueNow: false });
     expect(bare).not.toHaveProperty('category');
-    const [full] = buildPayload([complete({ title: 'Repair it', body: 'Break out and repair', priority: 'critical', dueDate: '2027-01-05', assignedOrganisationId: 'po-1', affectsBoq: true, instructionType: 'design_change', issueNow: true, disciplineKey: 'civil_structural' })]).instructions;
-    expect(full).toMatchObject({ priority: 'critical', dueDate: '2027-01-05', assignedProjectOrganisationId: 'po-1', affectsBoq: true, instructionType: 'design_change', issueNow: true, disciplineKey: 'civil_structural' });
+    expect(bare).not.toHaveProperty('priority');
+    expect(buildPayload([complete({ title: '', body: 'Repair column C4 now' })]).instructions[0]).not.toHaveProperty('title');
+    const [full] = buildPayload([complete({ title: 'Repair it', body: 'Break out and repair', dueDate: '2027-01-05', assignedOrganisationId: 'po-1', affectsBoq: true, instructionType: 'design_change', issueNow: true, disciplineKey: 'civil_structural' })]).instructions;
+    expect(full).toMatchObject({ dueDate: '2027-01-05', assignedProjectOrganisationId: 'po-1', affectsBoq: true, instructionType: 'design_change', issueNow: true, disciplineKey: 'civil_structural' });
   });
 
   it('links an instruction to the observation it arose from', () => {

@@ -41,7 +41,6 @@ export default function DisciplinesPage() {
   const columns: Column<ApiDiscipline>[] = [
     { header: 'Discipline', cell: (d) => <span className={d.isActive === false ? 'text-muted-foreground' : 'font-semibold'}>{d.name}</span> },
     { header: 'Code', cell: (d) => d.shortCode ?? '' },
-    { header: 'May be PM', cell: (d) => (d.mayBePm === false ? 'No' : 'Yes') },
     { header: 'Offered', cell: (d) => (d.isActive === false ? <Badge>Not offered</Badge> : <Badge tone="success">Offered</Badge>) },
     { header: '', cell: (d) => buttonsFor(d) },
   ];
@@ -78,7 +77,7 @@ export default function DisciplinesPage() {
                 <p className={d.isActive === false ? 'font-bold text-muted-foreground' : 'font-bold'}>{d.name}</p>
                 {d.isActive === false ? <Badge>Not offered</Badge> : <Badge tone="success">Offered</Badge>}
               </div>
-              <p className="text-sm text-muted-foreground">{[d.shortCode, d.mayBePm === false ? 'Cannot be PM' : 'May be PM'].filter(Boolean).join(' \u00b7 ')}</p>
+              <p className="text-sm text-muted-foreground">{d.shortCode ?? ''}</p>
               {buttonsFor(d)}
             </div>
           )}
@@ -94,8 +93,8 @@ export default function DisciplinesPage() {
           onConfirm={async (values: DisciplineValues) =>
             save(
               async () => {
-                if (dialog === 'add') await actions.create.mutateAsync({ name: values.name, ...(values.shortCode ? { shortCode: values.shortCode } : {}), mayBePm: values.mayBePm });
-                else await actions.update.mutateAsync({ id: dialog.id, name: values.name, shortCode: values.shortCode || null, mayBePm: values.mayBePm });
+                if (dialog === 'add') await actions.create.mutateAsync({ name: values.name, ...(values.shortCode ? { shortCode: values.shortCode } : {}) });
+                else await actions.update.mutateAsync({ id: dialog.id, name: values.name, shortCode: values.shortCode || null });
               },
               dialog === 'add' ? 'Discipline added.' : 'Discipline saved.',
             )

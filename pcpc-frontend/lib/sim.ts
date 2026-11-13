@@ -13,7 +13,6 @@ import { canDo } from '@/lib/portal';
 import type {
   ApiAttachment,
   AttachmentEntityType,
-  InstructionPriority,
   InstructionType,
   Session,
   SimInstructionPayload,
@@ -48,7 +47,6 @@ export interface InstructionDraft extends BaseDraft {
   /** What the instruction is for. Must be chosen; empty until it is. */
   instructionType: InstructionType | '';
   affectsBoq: boolean;
-  priority: InstructionPriority | '';
   dueDate: string;
   assignedOrganisationId: string;
   /** Off by default: a draft can be reviewed before the contractor sees it. */
@@ -64,9 +62,6 @@ export const KIND_PLURAL: Record<ItemKind, string> = { observation: 'observation
 
 /** Every party on the project may read an observation or an instruction by default. "Internal" keeps one to PLENG. */
 export const DEFAULT_VISIBILITY: Record<ItemKind, Visibility> = { observation: 'all_parties', instruction: 'all_parties' };
-
-/** The priority a type starts at: health and safety, suspension and statutory matters start high, site logistics low. */
-export const defaultPriority = (type: InstructionType | ''): InstructionPriority => (type ? INSTRUCTION_TYPE_INFO[type].priority : 'medium');
 
 /** Whether a type usually affects the BOQ: a design change does. */
 export const defaultAffectsBoq = (type: InstructionType | ''): boolean => (type ? INSTRUCTION_TYPE_INFO[type].affectsBoq : false);
@@ -89,7 +84,7 @@ export function newDraft(kind: ItemKind, existing: Draft[] = []): Draft {
     files: [] as File[],
   };
   if (kind === 'observation') return { ...base, kind, description: '' };
-  return { ...base, kind, title: '', body: '', instructionType: '', affectsBoq: false, priority: '', dueDate: '', assignedOrganisationId: '', issueNow: false, observationKey: '' };
+  return { ...base, kind, title: '', body: '', instructionType: '', affectsBoq: false, dueDate: '', assignedOrganisationId: '', issueNow: false, observationKey: '' };
 }
 
 const MIN_TEXT = 3;
@@ -107,7 +102,6 @@ export function isEmptyDraft(draft: Draft): boolean {
 export function draftProblem(draft: Draft): string | null {
   const short = (text: string) => text.trim().length < MIN_TEXT;
   if (draft.kind === 'observation') return short(draft.description) ? 'Describe what you saw.' : null;
-  if (short(draft.title)) return 'Give the instruction a short title.';
   if (short(draft.body)) return 'Write what the contractor must do.';
   if (!draft.instructionType) return 'Choose what the instruction is for.';
   if (!draft.dueDate) return 'Give the instruction a deadline.';
@@ -153,12 +147,12 @@ export function buildPayload(drafts: Draft[]): SimSavePayload {
     } else {
       instructions.push({
         ...common(draft, false),
-        title: draft.title.trim(),
+        // The title is optional: when it is left out, the server takes it from the first line of the instruction.
+        ...(text(draft.title) ? { title: text(draft.title) } : {}),
         body: draft.body.trim(),
         // The form checks both before it saves; the cast only satisfies the type of an unchecked draft.
         instructionType: draft.instructionType as InstructionType,
         affectsBoq: draft.affectsBoq,
-        ...(draft.priority ? { priority: draft.priority } : {}),
         dueDate: draft.dueDate,
         ...(draft.assignedOrganisationId ? { assignedProjectOrganisationId: draft.assignedOrganisationId } : {}),
         issueNow: draft.issueNow,

@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
+import { ChangeManagerDialog } from '@/components/admin/ChangeManagerDialog';
 import { EditProjectDialog } from '@/components/admin/EditProjectDialog';
 import { AddProjectOrganisationDialog } from '@/components/admin/AddProjectOrganisationDialog';
 import { Badge } from '@/components/ui/Badge';
@@ -13,7 +14,7 @@ import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
 import { canCreateOrganisation, canDo, canLookUpPeople, isAdmin } from '@/lib/portal';
-import { useEndMember, useMembers, useProject } from '@/lib/queries';
+import { useChangeProjectManager, useEndMember, useMembers, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ProjectMember } from '@/types/api';
@@ -25,6 +26,10 @@ export default function TeamPage() {
   const project = useProject(projectId);
   const save = useSave();
   const endMember = useEndMember(projectId);
+  const changeManager = useChangeProjectManager(projectId);
+  // Only an administrator puts someone else in charge of a project (the manager is on leave, or has left).
+  const mayChangeManager = canDo(session, 'project:change_manager', projectId);
+  const [changingManager, setChangingManager] = useState(false);
 
   // Only the project manager (and an administrator, for support) changes who is on the project and its details.
   const mayManage = canDo(session, 'project:manage_members', projectId);
@@ -62,8 +67,9 @@ export default function TeamPage() {
           <p className="mt-1 text-sm text-muted-foreground">People and organisations on this project.</p>
           {!mayManage && <p className="mt-1 text-xs text-muted-foreground">Only the project manager changes who is on the project and its details.</p>}
         </div>
-        {(mayAdd || mayEdit) && (
+        {(mayAdd || mayEdit || mayChangeManager) && (
           <div className="flex flex-wrap gap-2">
+            {mayChangeManager && <button type="button" onClick={() => setChangingManager(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Change project manager</button>}
             {mayEdit && project.data && <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Edit project details</button>}
             {mayAdd && <button type="button" onClick={() => setAddingOrg(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add organisation</button>}
             {mayAdd && <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add person</button>}
@@ -112,6 +118,14 @@ export default function TeamPage() {
       {addingPerson && project.data && <AddMemberDialog project={project.data} members={data ?? []} onClose={() => setAddingPerson(false)} />}
       {addingOrg && project.data && (
         <AddProjectOrganisationDialog projectId={projectId} attachedOrganisationIds={project.data.organisations.map((o) => o.organisationId)} mayCreate={canCreateOrganisation(session)} isAdministrator={isAdmin(session)} onClose={() => setAddingOrg(false)} />
+      )}
+
+      {changingManager && (
+        <ChangeManagerDialog
+          members={data ?? []}
+          onClose={() => setChangingManager(false)}
+          onConfirm={async (userId, reason) => save(async () => void (await changeManager.mutateAsync({ userId, reason })), 'The project manager has been changed.')}
+        />
       )}
 
       {editing && project.data && <EditProjectDialog project={project.data} onClose={() => setEditing(false)} />}

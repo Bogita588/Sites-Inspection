@@ -26,29 +26,31 @@ const session = (permissions: string[]): Session => ({
 
 const instruction = (status: InstructionStatus, over: Partial<SiteInstruction> = {}): SiteInstruction =>
   ({
-    id: 'i1', projectId: 'p', reference: 'INS-0001', title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', priority: 'high', status,
+    id: 'i1', projectId: 'p', reference: 'INS-0001', title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', status,
     dueDate: '2026-12-01', visibility: 'all_parties', instructionType: 'defect_rectification', affectsBoq: false,
     createdBy: { userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant' }, createdAt: '2026-11-01T08:00:00Z', version: 1, ...over,
   }) as SiteInstruction;
 
-function setup(permissions: string[], selected: SiteInstruction | null) {
+function setup(permissions: string[], selected: SiteInstruction | null, extra: SiteInstruction[] = []) {
   const onTransition = vi.fn().mockResolvedValue(undefined);
+  const onAmend = vi.fn().mockResolvedValue(undefined);
   const onCreate = vi.fn().mockResolvedValue(undefined);
   render(
     <InstructionsView
       project={project}
-      instructions={selected ? [selected] : []}
+      instructions={selected ? [selected, ...extra] : extra}
       siteVisits={[]}
       observations={[]}
       disciplines={[]}
       activePersona={buildPersona(session(permissions), 'p')}
       selectedInstruction={selected}
       onCreateInstruction={onCreate}
+      onAmendInstruction={onAmend}
       onTransitionInstruction={onTransition}
       onAddResponse={vi.fn()}
     />,
   );
-  return { onTransition, onCreate, user: userEvent.setup({ delay: null }) };
+  return { onTransition, onCreate, onAmend, user: userEvent.setup({ delay: null }) };
 }
 
 const COW = ['instruction:view', 'instruction:verify_site'];
@@ -169,7 +171,6 @@ describe('writing an instruction', () => {
     await view.user.click(screen.getAllByRole('button', { name: /issue (site instruction|first instruction)/i })[0]!);
     return view;
   }
-  const select = (label: string) => screen.getByText(label).parentElement!.querySelector('select')!;
 
   it('asks what it is for and when it is due, and offers the nine types', async () => {
     await openDialog();
@@ -180,27 +181,94 @@ describe('writing an instruction', () => {
     expect(screen.getByText(/fixed once the instruction is issued/i)).toBeInTheDocument();
   });
 
-  it('lets the type suggest the priority and the BOQ flag', async () => {
+  it('lets the type suggest the BOQ flag, and has no priority', async () => {
     const { user } = await openDialog();
+    expect(screen.queryByText('Contractual Priority')).toBeNull();
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'hse_compliance');
-    expect(select('Contractual Priority')).toHaveValue('high');
     expect(screen.getByRole('checkbox', { name: /affects the boq/i })).not.toBeChecked();
-    await user.selectOptions(screen.getByLabelText(/what is it for/i), 'site_logistics');
-    expect(select('Contractual Priority')).toHaveValue('low');
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'design_change');
-    expect(select('Contractual Priority')).toHaveValue('medium');
     expect(screen.getByRole('checkbox', { name: /affects the boq/i })).toBeChecked();
   });
 
-  it('will not send an instruction without a type, and sends the type, the deadline and the flag with one', async () => {
+  it('needs no title, and sends the type, the deadline and the flag with the directive', async () => {
     const { onCreate, user } = await openDialog();
-    fill(screen.getByPlaceholderText(/mandatory rebar cover/i), 'Increase the slab thickness');
+    expect(screen.getByLabelText(/title \(optional\)/i)).not.toBeRequired();
     fill(screen.getByPlaceholderText(/specify exact contractual instructions/i), 'Increase the slab thickness to 200 mm');
     await user.click(screen.getByRole('button', { name: /^issue instruction$/i }));
     expect(onCreate).not.toHaveBeenCalled();
 
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'design_change');
     await user.click(screen.getByRole('button', { name: /^issue instruction$/i }));
-    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ title: 'Increase the slab thickness', instructionType: 'design_change', affectsBoq: true, priority: 'medium', dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), issueImmediately: true }));
+    const sent = onCreate.mock.calls[0]![0] as Record<string, unknown>;
+    expect(sent).toMatchObject({ body: 'Increase the slab thickness to 200 mm', instructionType: 'design_change', affectsBoq: true, dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), issueImmediately: true });
+    expect(sent).not.toHaveProperty('title');
+    expect(sent).not.toHaveProperty('priority');
+  });
+});
+
+describe('editing an instruction, and following it up', () => {
+  const MINE = [...CONSULTANT];
+  const mine = (status: InstructionStatus, over: Partial<SiteInstruction> = {}) => instruction(status, { createdBy: { userId: 'u', fullName: 'A Person', role: 'consultant' }, ...over });
+
+  it('can be edited before the contractor acknowledges it, by the person who wrote it', () => {
+    setup(MINE, mine('issued'));
+    expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /issue a follow-up/i })).toBeNull();
+  });
+
+  it('cannot be edited by a consultant who did not write it, but can by the project manager', () => {
+    setup(MINE, instruction('issued'));
+    expect(screen.queryByRole('button', { name: /edit instruction/i })).toBeNull();
+    document.body.innerHTML = '';
+    setup(PM, instruction('issued'));
+    expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
+  });
+
+  it('is never offered to the contractor, the clerk of works or the client', () => {
+    for (const permissions of [CONTRACTOR, COW, ['instruction:view']]) {
+      document.body.innerHTML = '';
+      setup(permissions, instruction('issued'));
+      expect(screen.queryByRole('button', { name: /edit instruction|issue a follow-up/i })).toBeNull();
+    }
+  });
+
+  it('needs a reason and a change, and sends only what changed', async () => {
+    const { onAmend, user } = setup(MINE, mine('issued', { version: 3 }));
+    await user.click(screen.getByRole('button', { name: /edit instruction/i }));
+    await user.click(screen.getByRole('button', { name: /save the edit/i }));
+    expect(await screen.findByText(/change something first/i)).toBeInTheDocument();
+    fill(screen.getByLabelText(/what the contractor must do/i), 'Break out and repair, then cure for seven days');
+    await user.click(screen.getByRole('button', { name: /save the edit/i }));
+    expect(await screen.findByText(/say why it is being changed/i)).toBeInTheDocument();
+    expect(onAmend).not.toHaveBeenCalled();
+    fill(screen.getByLabelText(/why is it being changed/i), 'Curing time was missing');
+    await user.click(screen.getByRole('button', { name: /save the edit/i }));
+    await vi.waitFor(() => expect(onAmend).toHaveBeenCalled());
+    expect(onAmend).toHaveBeenCalledWith('i1', { expectedVersion: 3, reason: 'Curing time was missing', body: 'Break out and repair, then cure for seven days' });
+  });
+
+  it('shows that it was edited', () => {
+    setup(PM, instruction('issued', { amendmentCount: 2 }));
+    expect(screen.getByText(/edited \u00d72/i)).toBeInTheDocument();
+  });
+
+  it('cannot be edited once the contractor has acknowledged it: a follow-up is offered instead', async () => {
+    for (const status of ['acknowledged', 'in_progress'] as const) {
+      document.body.innerHTML = '';
+      const { onCreate, user } = setup(MINE, mine(status, { instructionType: 'quality_testing' }));
+      expect(screen.queryByRole('button', { name: /edit instruction/i }), status).toBeNull();
+      await user.click(screen.getByRole('button', { name: /issue a follow-up instruction/i }));
+      expect(screen.getByText(/this is a follow-up to ins-0001/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/what is it for/i)).toHaveValue('quality_testing');
+      fill(screen.getByPlaceholderText(/specify exact contractual instructions/i), 'Test the grout cube strength as well');
+      await user.click(screen.getByRole('button', { name: /^issue instruction$/i }));
+      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ followsInstructionId: 'i1', instructionType: 'quality_testing' }));
+    }
+  });
+
+  it('shows which instruction a follow-up follows, and the follow-ups of an instruction', () => {
+    const followUp = instruction('issued', { id: 'i2', reference: 'INS-0002', followsInstructionId: 'i1' });
+    setup(PM, instruction('acknowledged'), [followUp]);
+    expect(screen.getByText(/follow-ups: ins-0002/i)).toBeInTheDocument();
   });
 });
