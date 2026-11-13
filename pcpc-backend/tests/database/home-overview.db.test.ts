@@ -87,15 +87,15 @@ describe('what is waiting on me', () => {
     const issued = (await make()).body.data.id as string; // waits on the contractor
     const submitted = (await make()).body.data.id as string; // waits on the clerk of works
     const verified = (await make()).body.data.id as string; // waits on the project manager
-    const internal = (await make({ visibility: 'internal' })).body.data.id as string; // the contractor never sees it
+    const alsoIssued = (await make()).body.data.id as string; // another one the contractor acts on: nothing is hidden from them
     await make(); // a draft: waits on nobody
-    for (const id of [issued, submitted, verified, internal]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
+    for (const id of [issued, submitted, verified, alsoIssued]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
     await setStatus(submitted, 'submitted_for_verification');
     await setStatus(verified, 'site_verified');
   });
 
-  it('counts, for the contractor, the issued instructions they act on, and not those they cannot see', async () => {
-    expect(mine(await overview('contractor')).awaitingYou).toBe(1);
+  it('counts, for the contractor, every issued instruction they act on, and no draft', async () => {
+    expect(mine(await overview('contractor')).awaitingYou).toBe(2);
   });
 
   it('counts, for the clerk of works, the finished work waiting for them to verify on site', async () => {

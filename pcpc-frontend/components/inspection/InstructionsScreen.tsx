@@ -8,7 +8,8 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useInstructionDetail } from '@/lib/inspection-data';
 import { usePersona } from '@/lib/persona';
-import { useAddResponse, useAmendInstruction, useCreateInstruction, useTransitionInstruction } from '@/lib/queries';
+import { useAddResponse, useTransitionInstruction } from '@/lib/queries';
+import { useRecordActions } from '@/lib/record';
 import { useSave } from '@/lib/use-save';
 
 /** The instructions of a project, in the place they are shown: written in Site inspection, acted on in Progress. */
@@ -28,8 +29,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const persona = usePersona(projectId);
   const data = useInspectionData(projectId);
   const save = useSave();
-  const createInstruction = useCreateInstruction(projectId);
-  const amendInstruction = useAmendInstruction(projectId);
+  const record = useRecordActions(projectId, data.disciplines);
   const transition = useTransitionInstruction(projectId);
   const addResponse = useAddResponse(projectId);
 
@@ -64,31 +64,8 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
       onSelectObservation={() => router.push(`/projects/${projectId}/observations`)}
       initialObservationToInstruct={fromObservation}
       onClearInitialObservationToInstruct={clearFromObservation}
-      onCreateInstruction={({ title, body, instructionType, affectsBoq, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, visibility, issueImmediately }) =>
-        save(async () => {
-          const created = await createInstruction.mutateAsync({
-            title,
-            body,
-            instructionType,
-            affectsBoq,
-            followsInstructionId,
-            dueDate,
-            siteVisitId,
-            observationId,
-            assignedProjectOrganisationId,
-            visibility,
-            disciplineKey: data.disciplines.find((d) => d.id === disciplineId)?.key,
-          });
-          if (issueImmediately) {
-            try {
-              await transition.mutateAsync({ instructionId: created.id, to: 'issued' });
-            } catch {
-              return { warning: `${created.reference} was saved as a draft, but could not be issued. Open it and issue it again.` };
-            }
-          }
-        }, issueImmediately ? 'Instruction issued.' : 'Draft saved.')
-      }
-      onAmendInstruction={(id, edit) => save(async () => void (await amendInstruction.mutateAsync({ id, ...edit })), 'Instruction edited. The contractor sees what changed and why.')}
+      onCreateInstruction={record.issueInstruction}
+      onAmendInstruction={(id, edit) => record.editInstruction(data.instructions.find((entry) => entry.id === id)!, edit)}
       onTransitionInstruction={(instructionId, to, comment) =>
         save(async () => void (await transition.mutateAsync({ instructionId, to, comment: comment?.trim() || undefined })), 'Instruction updated.')
       }

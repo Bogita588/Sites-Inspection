@@ -42,11 +42,11 @@ describe('instruction responses', () => {
     expect((await f.get('client', `${base()}/responses`)).status).toBe(200);
   });
 
-  it('keeps a contractor-only instruction, and its conversation, from the client', async () => {
-    const hidden = await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Contractor-only note', body: 'Between PLENG and the contractor only.', visibility: 'contractor' });
-    await f.post('consultant', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/transitions`, { to: 'issued' });
-    expect((await f.get('client', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/responses`)).status).toBe(404);
-    expect((await f.get('contractor', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/responses`)).status).toBe(200);
+  it('shows an instruction and its conversation to every party, the client included, who only read it', async () => {
+    const made = await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'A note between the parties', body: 'Whatever an older device sends as an audience is ignored.', visibility: 'contractor' });
+    await f.post('consultant', `/projects/${f.projectId}/instructions/${made.body.data.id}/transitions`, { to: 'issued' });
+    expect((await f.get('client', `/projects/${f.projectId}/instructions/${made.body.data.id}/responses`)).status).toBe(200);
+    expect((await f.get('contractor', `/projects/${f.projectId}/instructions/${made.body.data.id}/responses`)).status).toBe(200);
   });
 
   it('never changes the issued instruction, and shows up in its history', async () => {

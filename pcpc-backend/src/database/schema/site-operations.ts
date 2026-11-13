@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   date,
   foreignKey,
@@ -14,7 +13,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -49,6 +48,8 @@ export const siteVisits = pgTable(
     decisionReason: text('decision_reason'),
     // Optional note on why an emergency inspection was opened. Nobody approves an inspection, so nothing here is mandatory.
     emergencyReason: text('emergency_reason'),
+    // The optional checklist at the top of the page: site report, site instructions, site incident. Any combination, or none.
+    reportKinds: text('report_kinds').array().notNull().default(sql`'{}'::text[]`),
     completedAt: timestamp('completed_at', tz),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -61,6 +62,7 @@ export const siteVisits = pgTable(
     foreignKey({ name: 'site_visits_decided_by_fk', columns: [table.decidedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     check('site_visits_type_check', sql`${table.visitType} IN (${sqlValueList(SITE_VISIT_TYPES)})`),
     check('site_visits_status_check', sql`${table.status} IN (${sqlValueList(SITE_VISIT_STATUSES)})`),
+    check('site_visits_report_kinds_check', sql`${table.reportKinds} <@ ARRAY[${sqlValueList(SITE_REPORT_KINDS)}]::text[]`),
     uniqueIndex('site_visits_project_reference_unique').on(table.projectId, table.reference),
     index('site_visits_project_status_idx').on(table.projectId, table.status),
   ],
@@ -137,7 +139,6 @@ export const instructions = pgTable(
     /** An instruction issued as a follow-up to an earlier one that the contractor had already acknowledged. */
     followsInstructionId: uuid('follows_instruction_id').references((): AnyPgColumn => instructions.id),
     instructionType: text('instruction_type'),
-    affectsBoq: boolean('affects_boq').notNull().default(false),
     // How many times an issued instruction has been amended (each amendment is audited with its reason).
     amendmentCount: integer('amendment_count').notNull().default(0),
     createdBy: uuid('created_by').notNull(),

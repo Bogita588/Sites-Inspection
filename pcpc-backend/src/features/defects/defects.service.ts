@@ -61,7 +61,6 @@ export async function createDefect(actor: AuthContext, projectId: string, input:
         locationText: input.locationText ?? null,
         severity: input.severity ?? defaultSeverity(input.category),
         category: input.category,
-        affectsBoq: input.affectsBoq,
         dueDate: input.dueDate ?? null,
         siteVisitId: input.siteVisitId ?? null,
         observationId: input.observationId ?? null,
@@ -77,7 +76,7 @@ export async function createDefect(actor: AuthContext, projectId: string, input:
       entityType: 'defect',
       entityId: row.id,
       projectId,
-      newValue: { reference, status: row.status, severity: row.severity, category: row.category, affectsBoq: row.affectsBoq },
+      newValue: { reference, status: row.status, severity: row.severity, category: row.category },
       requestId: meta.requestId,
     });
     return present(row);
@@ -87,7 +86,7 @@ export async function createDefect(actor: AuthContext, projectId: string, input:
 
 export async function listDefects(actor: AuthContext, projectId: string, query: ListQuery) {
   const visibilities = await getVisibleVisibilities(actor.userId, 'defect:view', projectId);
-  const rows = await repo.listDefects(projectId, visibilities, { status: query.status, category: query.category, affectsBoq: query.affectsBoq, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listDefects(projectId, visibilities, { status: query.status, category: query.category, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
 }
 
@@ -222,7 +221,6 @@ export async function updateDefect(actor: AuthContext, projectId: string, id: st
     locationText: input.locationText,
     severity: input.severity,
     category: input.category,
-    affectsBoq: input.affectsBoq,
     dueDate: input.dueDate,
     disciplineId,
     visibility: input.visibility,

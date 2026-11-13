@@ -13,6 +13,7 @@ import type {
   InstructionType,
   OrganisationRole,
   ResponseKind,
+  SiteReportKind,
   SiteVisitStatus,
   SiteVisitType,
   RecordCategory,
@@ -62,6 +63,8 @@ export interface SiteVisit {
   decisionReason?: string;
   /** Why an emergency visit cannot wait. Present only for emergency visits. */
   emergencyReason?: string;
+  /** The optional checklist at the top of the page: site report, site instructions, site incident. */
+  reportKinds: SiteReportKind[];
   completedAt?: string;
   attendees: SiteVisitAttendee[];
   createdAt: string;
@@ -161,7 +164,6 @@ export interface SiteInstruction {
   followsInstructionId?: string | null;
   /** How many times it was edited before the contractor acknowledged it. */
   amendmentCount?: number;
-  affectsBoq?: boolean;
   createdBy: {
     userId: string;
     fullName: string;

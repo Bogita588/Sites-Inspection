@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SimPageView } from '@/components/sim/SimPageView';
-import type { ApiAttachment } from '@/types/api';
+import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
 import type { Observation, SiteInstruction, SiteVisit } from '@/types/view';
 
 vi.mock('@/components/ui/AttachmentImage', () => ({ AttachmentImage: ({ alt }: { alt: string }) => <div role="img" aria-label={alt} /> }));
@@ -14,110 +14,91 @@ vi.setConfig({ testTimeout: 30_000 });
 const visit = (over: Partial<SiteVisit> = {}): SiteVisit =>
   ({
     id: 'v1', projectId: 'p', reference: 'SV-0004', visitType: 'routine', status: 'open', purpose: 'Pre-pour inspection of the Level 3 slab', locationText: 'Level 3', constructionStage: 'Superstructure',
-    requestedBy: { userId: 'u1', fullName: 'Clerk Wanjiru', role: 'clerk_of_works' }, attendees: [], createdAt: '2026-11-10T08:00:00Z', version: 2, ...over,
+    scheduledAt: '2026-11-12T08:00:00Z', requestedBy: { userId: 'u1', fullName: 'Clerk Wanjiru', role: 'clerk_of_works' }, attendees: [], reportKinds: [], createdAt: '2026-11-10T08:00:00Z', version: 2, ...over,
   }) as SiteVisit;
 
 const person = { userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant' };
-const observation = { id: 'o1', reference: 'OBS-0001', description: 'Honeycombing at column C4', visibility: 'all_parties', sourceKey: 'architecture', locationText: 'Column C4', recordedBy: person, recordedAt: '2026-11-10T09:00:00Z' } as unknown as Observation;
-const instruction = { id: 'i1', reference: 'INS-0001', title: 'Repair column C4', body: 'Break out and repair', status: 'issued', visibility: 'all_parties', instructionType: 'quality_testing', affectsBoq: true, createdBy: person } as unknown as SiteInstruction;
+const observation = (over: Partial<Observation> = {}) => ({ id: 'o1', reference: 'OBS-0001', description: 'Honeycombing at column C4', visibility: 'all_parties', sourceKey: 'architecture', locationText: 'Column C4', recordedBy: person, recordedAt: '2026-11-10T09:00:00Z', version: 1, ...over }) as unknown as Observation;
+const instruction = (over: Partial<SiteInstruction> = {}) => ({ id: 'i1', reference: 'INS-0001', title: 'Repair column C4', body: 'Break out and repair', status: 'issued', visibility: 'all_parties', instructionType: 'quality_testing', createdBy: person, issuedBy: person, ...over }) as unknown as SiteInstruction;
 const file = (over: Partial<ApiAttachment>): ApiAttachment => ({ id: 'f', originalFilename: 'photo.jpg', mimeType: 'image/jpeg', sizeBytes: 2048, kind: 'evidence', simPageNumber: null, createdAt: '2026-11-10T10:00:00Z', ...over }) as ApiAttachment;
-const SOURCES: Record<string, string> = { architecture: 'Architecture', clerk_of_works: 'Clerk of works', contractor_representative: 'Contractor' };
+const ORGS = [
+  { id: 'po1', organisationName: 'Kijani Builders', projectRole: 'contractor' },
+  { id: 'po2', organisationName: 'Plenge Consult', projectRole: 'consultant' },
+] as ProjectOrganisation[];
+const SOURCES: Record<string, string> = { architecture: 'Architecture', clerk_of_works: 'Clerk of works' };
 
 function setup(over: Partial<React.ComponentProps<typeof SimPageView>> = {}) {
-  const onAdd = vi.fn();
-  const onCloseInspection = vi.fn();
-  const onFilePages = vi.fn().mockResolvedValue([]);
-  const onUpdatePage = vi.fn().mockResolvedValue(undefined);
+  const handlers = {
+    onAddObservation: vi.fn(),
+    onAddInstruction: vi.fn(),
+    onEditObservation: vi.fn(),
+    onEditInstruction: vi.fn(),
+    onSetReportKinds: vi.fn().mockResolvedValue(undefined),
+    onCloseInspection: vi.fn(),
+    onFilePages: vi.fn().mockResolvedValue([]),
+    onUpdatePage: vi.fn().mockResolvedValue(undefined),
+  };
   render(
     <SimPageView
       projectId="p"
+      project={{ name: 'Karen Villas', organisations: ORGS }}
       visit={visit()}
       canWrite
       canClose={false}
       lockedReason={null}
-      observations={[observation]}
-      instructions={[instruction]}
+      observations={[observation()]}
+      instructions={[instruction()]}
       sourceOf={(key) => (key ? (SOURCES[key] ?? null) : null)}
       files={[]}
       sections={{ observations: true, instructions: true }}
       canFilePages
-      onAdd={onAdd}
-      onCloseInspection={onCloseInspection}
-      onFilePages={onFilePages}
-      onUpdatePage={onUpdatePage}
+      {...handlers}
       {...over}
     />,
   );
-  return { onAdd, onCloseInspection, onFilePages, onUpdatePage, user: userEvent.setup({ delay: null }) };
+  return { ...handlers, user: userEvent.setup({ delay: null }) };
 }
 
-describe('an inspection\'s page in the Site Instruction Manual: the top', () => {
-  it('shows what the inspection is: its reference, state, kind, purpose, place, stage and who opened it', () => {
+describe('the top of the sheet: what it is', () => {
+  it('shows the company (contractor), the project, the date, the number and who reported', () => {
+    setup();
+    const header = screen.getByRole('banner', { name: /site instruction manual sheet/i });
+    const fact = (label: string) => within(header).getByText(label).nextElementSibling!.textContent;
+    expect(fact('Company (contractor)')).toBe('Kijani Builders');
+    expect(fact('Project')).toBe('Karen Villas');
+    expect(fact('Date')).toMatch(/12 Nov 2026/);
+    expect(fact('Number')).toBe('SV-0004');
+    expect(fact('Reported by')).toBe('Consultant Otieno');
+  });
+
+  it('says who reported by the people who issued the instructions on the sheet, and by whoever opened it when there are none', () => {
+    const first = render(<div />);
+    first.unmount();
+    setup({ instructions: [instruction(), instruction({ id: 'i2', issuedBy: { userId: 'u3', fullName: 'Clerk Wanjiru', role: 'clerk_of_works' } as never })] });
+    expect(screen.getByText('Reported by').nextElementSibling!.textContent).toBe('Consultant Otieno, Clerk Wanjiru');
+  });
+
+  it('falls back to whoever opened the inspection when no instruction is listed', () => {
+    setup({ instructions: [] });
+    expect(screen.getByText('Reported by').nextElementSibling!.textContent).toBe('Clerk Wanjiru');
+  });
+
+  it('names more than one contractor, and says when there is none', () => {
+    setup({ project: { name: 'Karen Villas', organisations: [...ORGS, { id: 'po3', organisationName: 'Mwangi Civil', projectRole: 'contractor' } as ProjectOrganisation] } });
+    expect(screen.getByText('Company (contractor)').nextElementSibling!.textContent).toBe('Kijani Builders, Mwangi Civil');
+  });
+
+  it('says there is no contractor on a project without one', () => {
+    setup({ project: { name: 'Karen Villas', organisations: [ORGS[1]!] } });
+    expect(screen.getByText('Company (contractor)').nextElementSibling!.textContent).toMatch(/no contractor/i);
+  });
+
+  it('shows what the inspection is for, its state and its kind, and goes back to the Site Instruction Book', () => {
     setup();
     expect(screen.getByRole('heading', { level: 1, name: /pre-pour inspection of the level 3 slab/i })).toBeInTheDocument();
-    expect(screen.getByText('SV-0004')).toBeInTheDocument();
     expect(screen.getByText('Open')).toBeInTheDocument();
     expect(screen.getByText('Routine inspection')).toBeInTheDocument();
-    expect(screen.getByText(/level 3 · superstructure/i)).toBeInTheDocument();
-    expect(screen.getByText(/opened by clerk wanjiru/i)).toBeInTheDocument();
-  });
-
-  it('goes back to the list, which is called the Site Instruction Manual', () => {
-    setup();
-    const back = screen.getByRole('link', { name: /site instruction manual/i });
-    expect(back).toHaveAttribute('href', '/projects/p/sim');
-  });
-
-  it('gives someone who may write one button to add to the page, and says what can be done', async () => {
-    const { onAdd, user } = setup();
-    expect(screen.getByText(/you can add observations and instructions, and file the pages of the paper manual/i)).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: /add to this page/i })[0]!);
-    expect(onAdd).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the two actions people use on site in a bar within reach on a phone', async () => {
-    const { onAdd, user } = setup();
-    await user.click(screen.getByRole('button', { name: /^add entry$/i }));
-    expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('link', { name: /paper page/i })).toHaveAttribute('href', '#paper-manual');
-  });
-
-  it('links to the paper manual at the bottom of the page for those who file it', () => {
-    setup();
-    expect(screen.getByRole('link', { name: /^paper manual$/i })).toHaveAttribute('href', '#paper-manual');
-  });
-
-  it('lets the project manager close an open inspection, and nobody else', async () => {
-    const manager = setup({ canClose: true });
-    await manager.user.click(screen.getAllByRole('button', { name: /close inspection/i })[0]!);
-    expect(manager.onCloseInspection).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers nobody else a way to close it', () => {
-    setup({ canClose: false });
-    expect(screen.queryByRole('button', { name: /close inspection/i })).toBeNull();
-  });
-
-  it('tells someone who may only read why, and offers no way to write or file', () => {
-    setup({ canWrite: false, canFilePages: false, lockedReason: 'Your role can read this Site Instruction Manual page but not write on it.' });
-    expect(screen.getByRole('status')).toHaveTextContent(/can read this site instruction manual page but not write/i);
-    expect(screen.queryByRole('button', { name: /add to this page|add entry/i })).toBeNull();
-    expect(screen.queryByRole('link', { name: /paper page|^paper manual$/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /take photo|upload pages/i })).toBeNull();
-  });
-
-  it('shows a closed inspection as locked, with who was present, and no way to close it again', () => {
-    setup({
-      visit: visit({ status: 'closed', completedAt: '2026-11-11T10:00:00Z', attendees: [{ userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant', organisationRole: 'consultant', organisationName: 'Plenge', attendance: 'attended' }] }),
-      canWrite: false,
-      canFilePages: false,
-      lockedReason: 'This inspection is closed, so its Site Instruction Manual page is locked.',
-    });
-    expect(screen.getByText('Closed', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/locked/i);
-    expect(screen.getByText(/present at this inspection/i)).toBeInTheDocument();
-    expect(screen.getByText(/consultant otieno \(attended\)/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /close inspection/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /site instruction book/i })).toHaveAttribute('href', '/projects/p/sim');
   });
 
   it('shows an emergency\'s reason', () => {
@@ -125,97 +106,180 @@ describe('an inspection\'s page in the Site Instruction Manual: the top', () => 
     expect(screen.getByText(/why it could not wait/i)).toBeInTheDocument();
     expect(screen.getByText('The retaining wall has moved')).toBeInTheDocument();
   });
+
+  it('offers the project manager Close inspection, and nobody else', async () => {
+    const manager = setup({ canClose: true, canWrite: false, canFilePages: false });
+    await manager.user.click(screen.getByRole('button', { name: /close inspection/i }));
+    expect(manager.onCloseInspection).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Add to this page button: observations and instructions are added in their own sections', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: /add to this page|add entry/i })).toBeNull();
+  });
 });
 
-describe('the summary under the top', () => {
+describe('the checklist: site report, site instructions, site incident', () => {
+  const box = (name: string) => screen.getByRole('checkbox', { name });
+
+  it('is optional, and shows what the sheet is ticked as', () => {
+    setup({ visit: visit({ reportKinds: ['site_report', 'site_incident'] as SiteReportKind[] }) });
+    expect(box('Site report')).toBeChecked();
+    expect(box('Site instructions')).not.toBeChecked();
+    expect(box('Site incident')).toBeChecked();
+  });
+
+  it('is ticked and unticked by those who write on the sheet, each change sending the whole list', async () => {
+    const { onSetReportKinds, user } = setup({ visit: visit({ reportKinds: ['site_report'] as SiteReportKind[] }) });
+    await user.click(box('Site instructions'));
+    expect(onSetReportKinds).toHaveBeenLastCalledWith(['site_report', 'site_instruction']);
+    await user.click(box('Site report'));
+    expect(onSetReportKinds).toHaveBeenLastCalledWith([]);
+  });
+
+  it('can be read but not changed by everyone else', () => {
+    setup({ canWrite: false, visit: visit({ reportKinds: ['site_incident'] as SiteReportKind[] }) });
+    for (const name of ['Site report', 'Site instructions', 'Site incident']) expect(box(name)).toBeDisabled();
+    expect(box('Site incident')).toBeChecked();
+  });
+});
+
+describe('the figures', () => {
   const tile = (name: RegExp) => within(screen.getByRole('group', { name: 'Summary' })).getByText(name).parentElement!;
 
-  it('counts the observations, the instructions, the paper pages and who was present', () => {
-    setup({ files: [file({ id: 'a', kind: 'sim_page', simPageNumber: 1 }), file({ id: 'b', kind: 'sim_page', simPageNumber: 2 }), file({ id: 'c' })] });
-    expect(tile(/^observations$/i)).toHaveTextContent('1');
+  it('count the observations and the instructions', () => {
+    setup({ observations: [observation(), observation({ id: 'o2', reference: 'OBS-0002' })] });
+    expect(tile(/^observations$/i)).toHaveTextContent('2');
     expect(tile(/^instructions$/i)).toHaveTextContent('1');
-    expect(tile(/^paper pages$/i)).toHaveTextContent('2');
-    expect(tile(/^present$/i)).toHaveTextContent('0');
   });
 
-  it('says that who was present is recorded when the inspection closes', () => {
+  it('say that who was present is recorded when the inspection is closed', () => {
     setup();
-    expect(within(screen.getByRole('group', { name: 'Summary' })).getByText(/recorded at closing/i)).toBeInTheDocument();
+    expect(tile(/present at the site visit/i)).toHaveTextContent(/recorded when the inspection is closed/i);
   });
 
-  it('leaves out the tile for a section the role may not see', () => {
+  it('name who was present once it is closed', () => {
+    setup({
+      visit: visit({ status: 'closed', completedAt: '2026-11-13T10:00:00Z', attendees: [{ userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant', organisationRole: 'consultant', organisationName: 'Plenge', attendance: 'attended' }] }),
+      canWrite: false,
+      canFilePages: false,
+      lockedReason: 'This inspection is closed, so its Site Instruction Manual page is locked.',
+    });
+    expect(tile(/present at the site visit/i)).toHaveTextContent('1');
+    expect(screen.getByText(/consultant otieno \(attended\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/locked/i);
+  });
+
+  it('leave out the figure for a section the role may not see', () => {
     setup({ sections: { observations: true, instructions: false } });
     expect(within(screen.getByRole('group', { name: 'Summary' })).queryByText(/^instructions$/i)).toBeNull();
   });
 });
 
-describe('the entries', () => {
-  it('lists observations and instructions, each in its own region', () => {
+describe('the observations', () => {
+  const region = () => screen.getByRole('region', { name: 'Observations' });
+
+  it('has its own Add observation button on the right of its heading, for those who write', async () => {
+    const { onAddObservation, user } = setup();
+    await user.click(within(region()).getByRole('button', { name: /add observation/i }));
+    expect(onAddObservation).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Add button for those who only read', () => {
+    setup({ canWrite: false, canFilePages: false, lockedReason: 'Your role can read this Site Instruction Manual page but not write on it.' });
+    expect(screen.queryByRole('button', { name: /add observation|add instruction/i })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(/can read this site instruction manual page/i);
+  });
+
+  it('lists each observation with an Edit button, which edits that one', async () => {
+    const { onEditObservation, user } = setup({ observations: [observation(), observation({ id: 'o2', reference: 'OBS-0002', description: 'Second' })] });
+    const edits = within(region()).getAllByRole('button', { name: /^edit observation/i });
+    expect(edits).toHaveLength(2);
+    await user.click(within(region()).getByRole('button', { name: /edit observation obs-0002/i }));
+    expect(onEditObservation).toHaveBeenCalledWith(expect.objectContaining({ id: 'o2' }));
+  });
+
+  it('marks an edited observation as Edited, and leaves the others alone', () => {
+    setup({ observations: [observation({ version: 3 }), observation({ id: 'o2', reference: 'OBS-0002', version: 1 })] });
+    const edited = screen.getByText('OBS-0001').closest('li')!;
+    expect(within(edited).getByText('Edited')).toBeInTheDocument();
+    expect(within(screen.getByText('OBS-0002').closest('li')!).queryByText('Edited')).toBeNull();
+  });
+
+  it('shows no one the audience: every party reads everything, so there is nothing to say', () => {
     setup();
-    expect(within(screen.getByRole('region', { name: 'Observations' })).getByText('OBS-0001')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Instructions' })).getByText('Repair column C4')).toBeInTheDocument();
+    expect(within(region()).queryByText(/pleng only|internal|contractor & pleng|all parties/i)).toBeNull();
   });
 
-  it('can be filtered to observations or instructions, with the counts shown', async () => {
-    const { user } = setup();
-    expect(screen.getByRole('button', { name: 'All (2)' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Observations (1)' }));
-    expect(screen.getByRole('region', { name: 'Observations' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Instructions' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Instructions (1)' }));
-    expect(screen.queryByRole('region', { name: 'Observations' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Instructions' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'All (2)' }));
-    expect(screen.getByRole('region', { name: 'Observations' })).toBeInTheDocument();
-  });
-
-  it('offers no filter when the role may see only one kind', () => {
-    setup({ sections: { observations: true, instructions: false } });
-    expect(screen.queryByRole('group', { name: /show entries/i })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Instructions' })).toBeNull();
-  });
-
-  it('shows where each observation came from, and an instruction\'s type and BOQ marker', () => {
-    setup();
-    expect(within(screen.getByRole('region', { name: 'Observations' })).getByText('From: Architecture')).toBeInTheDocument();
-    const order = within(screen.getByRole('region', { name: 'Instructions' }));
-    expect(order.getByText('Quality control and material testing')).toBeInTheDocument();
-    expect(order.getByText('Affects BOQ')).toBeInTheDocument();
-  });
-
-  it('says so when a kind has nothing on this page', () => {
-    setup({ observations: [], instructions: [] });
-    expect(within(screen.getByRole('region', { name: 'Observations' })).getByText(/no observations on this page that you can see/i)).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Instructions' })).getByText(/no instructions on this page that you can see/i)).toBeInTheDocument();
-  });
-
-  it('shows each entry\'s own photos under it', () => {
-    setup({ entryFiles: { o1: [file({ id: 'photo-1', originalFilename: 'wide-shot.jpg' })] } });
+  it('shows where it came from, and its photos and files below it, each openable', () => {
+    setup({ entryFiles: { o1: [file({ id: 'photo-1', originalFilename: 'wide-shot.jpg' }), file({ id: 'doc-1', originalFilename: 'test.pdf', mimeType: 'application/pdf' })] } });
     const card = screen.getByText('OBS-0001').closest('li')!;
+    expect(within(card).getByText('From: Architecture')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: /open photo wide-shot\.jpg/i })).toBeInTheDocument();
-    expect(within(screen.getByText('INS-0001').closest('li')!).queryByRole('button', { name: /open photo/i })).toBeNull();
+    expect(within(card).getByRole('button', { name: /open file test\.pdf/i })).toBeInTheDocument();
+  });
+
+  it('says so when there are none', () => {
+    setup({ observations: [] });
+    expect(within(region()).getByText(/no observations on this page that you can see/i)).toBeInTheDocument();
   });
 });
 
-describe('the paper manual is at the bottom', () => {
-  it('comes after the entries', () => {
-    setup();
-    const entries = screen.getByRole('region', { name: 'Instructions' });
-    const manual = screen.getByRole('region', { name: 'Paper manual' });
-    expect(entries.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+describe('the instructions', () => {
+  const region = () => screen.getByRole('region', { name: 'Instructions' });
+
+  it('has its own Add instruction button, the same as observations', async () => {
+    const { onAddInstruction, user } = setup();
+    await user.click(within(region()).getByRole('button', { name: /add instruction/i }));
+    expect(onAddInstruction).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the pages filed for this inspection, in page order', () => {
+  it('offers Edit on a draft and on an issued instruction, and on none the contractor has acknowledged', async () => {
+    const { onEditInstruction, user } = setup({
+      instructions: [instruction({ id: 'a', reference: 'INS-0001', status: 'draft' }), instruction({ id: 'b', reference: 'INS-0002', status: 'issued' }), instruction({ id: 'c', reference: 'INS-0003', status: 'acknowledged' }), instruction({ id: 'd', reference: 'INS-0004', status: 'completed' })],
+    });
+    expect(within(region()).getAllByRole('button', { name: /^edit instruction/i })).toHaveLength(2);
+    await user.click(within(region()).getByRole('button', { name: /edit instruction ins-0001/i }));
+    expect(onEditInstruction).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', status: 'draft' }));
+    expect(within(screen.getByText('INS-0003').closest('li')!).queryByRole('button', { name: /edit/i })).toBeNull();
+  });
+
+  it('marks an edited instruction, shows its type, and says nothing of the BOQ or a financial impact', () => {
+    setup({ instructions: [instruction({ amendmentCount: 2, instructionType: 'design_change' })] });
+    expect(within(region()).getByText(/edited \u00d72/i)).toBeInTheDocument();
+    expect(within(region()).getByText('Design change')).toBeInTheDocument();
+    expect(within(region()).queryByText(/boq|financial/i)).toBeNull();
+  });
+
+  it('shows its files below it', () => {
+    setup({ entryFiles: { i1: [file({ id: 'evidence-1', originalFilename: 'repair.jpg' })] } });
+    expect(within(screen.getByText('INS-0001').closest('li')!).getByRole('button', { name: /open photo repair\.jpg/i })).toBeInTheDocument();
+  });
+
+  it('is left out for a role that may not see instructions', () => {
+    setup({ sections: { observations: true, instructions: false } });
+    expect(screen.queryByRole('region', { name: 'Instructions' })).toBeNull();
+  });
+});
+
+describe('the paper manual is the last part', () => {
+  it('comes after the observations and the instructions', () => {
+    setup();
+    const instructions = screen.getByRole('region', { name: 'Instructions' });
+    const manual = screen.getByRole('region', { name: 'Paper manual' });
+    expect(instructions.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('holds several pages, in page order, and lists other files apart', () => {
     setup({ files: [file({ id: 'b', kind: 'sim_page', simPageNumber: 7 }), file({ id: 'a', kind: 'sim_page', simPageNumber: 2 }), file({ id: 'x', originalFilename: 'delivery.jpg' })] });
     const pages = within(screen.getByRole('list', { name: /pages of the paper manual/i })).getAllByRole('listitem');
     expect(pages.map((item) => within(item).getByText(/^Page \d/).textContent)).toEqual(['Page 2', 'Page 7']);
     expect(screen.getByText(/other files on this inspection/i)).toBeInTheDocument();
   });
 
-  it('passes the filing of pages and the correction of a page on', async () => {
-    const { onFilePages, onUpdatePage } = setup({ files: [file({ id: 'a', kind: 'sim_page', simPageNumber: 1 })] });
-    expect(onFilePages).not.toHaveBeenCalled();
-    expect(onUpdatePage).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /edit details of page 1/i })).toBeInTheDocument();
+  it('is filed by those who file it, even when they do not write on the sheet (the project manager)', () => {
+    setup({ canWrite: false, canFilePages: true, lockedReason: 'Your role can read this Site Instruction Manual page but not write on it.' });
+    expect(screen.getByRole('button', { name: /take photo/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add observation/i })).toBeNull();
   });
 });

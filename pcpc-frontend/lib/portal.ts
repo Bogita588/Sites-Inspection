@@ -123,13 +123,13 @@ export const PROJECT_SECTIONS: SectionDef[] = [
     anyOf: ['sim_page:view', 'site_visit:view', 'instruction:view'],
     matches: ['/sim', '/observations', '/instructions'],
     children: [
-      { key: 'sim', label: 'Site Instruction Manual', path: '/sim', permission: 'sim_page:view' },
+      { key: 'sim', label: 'Site Instruction Book', path: '/sim', permission: 'sim_page:view' },
       { key: 'observations', label: 'Observations', path: '/observations', permission: 'site_visit:view' },
       { key: 'instructions', label: 'Instructions', path: '/instructions', permission: 'instruction:view' },
     ],
     ready: true,
     tab: true,
-    summary: 'The Site Instruction Manual, observations and instructions.',
+    summary: 'The Site Instruction Book (every inspection\'s sheet), observations and instructions.',
   },
   {
     key: 'progress',

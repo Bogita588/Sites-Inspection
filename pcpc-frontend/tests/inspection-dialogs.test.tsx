@@ -116,6 +116,36 @@ describe('opening an inspection from the first page', () => {
   });
 });
 
+describe('the checklist when an inspection is opened', () => {
+  it('offers site report, site instructions and site incident, all optional and none ticked', () => {
+    render(<OpenInspectionDialog onConfirm={vi.fn()} onClose={() => {}} />);
+    for (const name of ['Site report', 'Site instructions', 'Site incident']) expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
+  });
+
+  it('sends what was ticked, in any combination, and nothing when nothing was', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<OpenInspectionDialog onConfirm={onConfirm} onClose={() => {}} />);
+    fill(screen.getByLabelText(/^What is it for/), 'Pre-pour inspection');
+    await user().click(screen.getByRole('button', { name: /open inspection/i }));
+    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm.mock.calls[0]![0]).not.toHaveProperty('reportKinds');
+    document.body.innerHTML = '';
+    const again = vi.fn().mockResolvedValue(undefined);
+    render(<OpenInspectionDialog onConfirm={again} onClose={() => {}} />);
+    fill(screen.getByLabelText(/^What is it for/), 'Pre-pour inspection');
+    await user().click(screen.getByRole('checkbox', { name: 'Site report' }));
+    await user().click(screen.getByRole('checkbox', { name: 'Site incident' }));
+    await user().click(screen.getByRole('button', { name: /open inspection/i }));
+    await vi.waitFor(() => expect(again).toHaveBeenCalled());
+    expect(again.mock.calls[0]![0]).toMatchObject({ reportKinds: ['site_report', 'site_incident'] });
+  });
+
+  it('says who writes on the new sheet: the consultants and the clerk of works', () => {
+    render(<OpenInspectionDialog onConfirm={vi.fn()} onClose={() => {}} />);
+    expect(screen.getByText(/the consultants and the clerk of works write on it/i)).toBeInTheDocument();
+  });
+});
+
 describe('closing an inspection', () => {
   const members = [
     { id: 'm1', userId: 'u1', fullName: 'Amina Hassan', role: 'project_manager', organisationName: 'Plenge', status: 'active' },

@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, VISIBILITIES } from '../../shared/constants/database.js';
+import { INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS } from '../../shared/constants/database.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
-import { booleanQuery } from '../../shared/utils/query-flags.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
 export const instructionParams = z.object({ projectId: z.uuid(), instructionId: z.uuid() });
@@ -13,7 +12,6 @@ export const createInstructionBody = z.object({
   /** What the instruction is for. Required. */
   instructionType: z.enum(INSTRUCTION_TYPES),
   // When left out, the type decides: a design change starts flagged for the quantity surveyor, everything else does not.
-  affectsBoq: z.boolean().optional(),
   /** Required: the clerk of works verifies before it, and it cannot be chased without one. */
   dueDate: z.iso.date(),
   /** The earlier instruction this one follows up. Used when the contractor has already acknowledged the first, which can then no longer be edited. */
@@ -22,7 +20,6 @@ export const createInstructionBody = z.object({
   observationId: z.uuid().optional(),
   disciplineKey: z.string().trim().min(2).max(60).optional(),
   assignedProjectOrganisationId: z.uuid().optional(),
-  visibility: z.enum(VISIBILITIES).default('all_parties'),
 });
 
 // Only drafts can be edited, and the caller must say which version they edited.
@@ -31,13 +28,12 @@ export const updateDraftBody = z.object({
   title: z.string().trim().min(3).max(200).optional(),
   body: z.string().trim().min(3).max(10_000).optional(),
   instructionType: z.enum(INSTRUCTION_TYPES).optional(),
-  affectsBoq: z.boolean().optional(),
   // A draft may not lose its deadline: it can be changed, not removed.
   dueDate: z.iso.date().optional(),
   assignedProjectOrganisationId: z.uuid().nullable().optional(),
 });
 
-const AMENDABLE_FIELDS = ['title', 'body', 'dueDate', 'assignedProjectOrganisationId', 'instructionType', 'affectsBoq'] as const;
+const AMENDABLE_FIELDS = ['title', 'body', 'dueDate', 'assignedProjectOrganisationId', 'instructionType'] as const;
 
 // Changing an instruction that has already been issued. A reason is required: the contractor will see it in the history.
 export const amendInstructionBody = z
@@ -51,7 +47,6 @@ export const amendInstructionBody = z
     assignedProjectOrganisationId: z.uuid().nullable().optional(),
     // Changing what an issued instruction is for is an amendment like any other: it needs the reason above.
     instructionType: z.enum(INSTRUCTION_TYPES).optional(),
-    affectsBoq: z.boolean().optional(),
   })
   .refine((value) => AMENDABLE_FIELDS.some((field) => value[field] !== undefined), { message: 'Send at least one field to change' });
 
@@ -69,7 +64,6 @@ export const listQuery = paginationQuery.extend({
   status: z.enum(INSTRUCTION_STATUSES).optional(),
   siteVisitId: z.uuid().optional(),
   instructionType: z.enum(INSTRUCTION_TYPES).optional(),
-  affectsBoq: booleanQuery.optional(),
 });
 
 export type CreateInstructionInput = z.infer<typeof createInstructionBody>;

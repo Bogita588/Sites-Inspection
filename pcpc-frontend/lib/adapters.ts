@@ -83,6 +83,7 @@ export function toSiteVisit(api: ApiSiteVisit, lookups: Lookups): SiteVisit {
     decidedAt: opt(api.decidedAt),
     decisionReason: opt(api.decisionReason),
     emergencyReason: opt(api.emergencyReason),
+    reportKinds: api.reportKinds ?? [],
     completedAt: opt(api.completedAt),
     // Older or partial responses may lack the list. A screen must never crash on that.
     attendees: (api.attendees ?? []).map((attendee) => {
@@ -159,7 +160,6 @@ export function toInstruction(api: ApiInstruction, lookups: Lookups, responses?:
     assignedOrganisation: api.assignedProjectOrganisationId ? { id: api.assignedProjectOrganisationId, name: orgName ?? 'Organisation' } : undefined,
     visibility: api.visibility,
     instructionType: api.instructionType ?? null,
-    affectsBoq: api.affectsBoq,
     createdBy: nameAndRole(directory.person(api.createdBy)),
     issuedBy: api.issuedBy ? nameAndRole(directory.person(api.issuedBy)) : undefined,
     issuedAt: opt(api.issuedAt),

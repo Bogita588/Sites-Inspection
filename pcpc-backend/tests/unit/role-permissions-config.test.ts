@@ -39,9 +39,9 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets the client read what is shared, open an inspection and record what they see, but never write or issue instructions', () => {
+  it('lets the client read what is shared and open an inspection, and write nothing in the book', () => {
     const writes = ROLE_PERMISSIONS.client_representative.filter((key) => !key.endsWith(':view'));
-    expect(writes.sort()).toEqual(['observation:create', 'sim_page:open']);
+    expect(writes.sort()).toEqual(['sim_page:open']);
   });
 
   it('gives only the administrator the right to change a project manager', () => {
@@ -49,13 +49,14 @@ describe('role permission config', () => {
     expect(holders).toEqual(['ict_admin']);
   });
 
-  it('makes the main consultant one system-wide role that sees every project, logs observations and closes projects, but never issues or verifies', () => {
+  it('makes the main consultant one system-wide role that sees every project and closes projects, but never writes, issues or verifies', () => {
     const role = ROLE_DEFINITIONS.find((definition) => definition.key === 'main_consultant');
     expect(role?.scope).toBe('system');
     for (const key of ROLE_PERMISSIONS.main_consultant) {
       expect(/:(issue|verify|assign|manage_members|submit|acknowledge|respond|amend|decide|request)/.test(key), key).toBe(false);
     }
-    expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'observation:create', 'sim_page:open', 'sim_page:view']));
+    expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'sim_page:open', 'sim_page:view']));
+    expect(ROLE_PERMISSIONS.main_consultant).not.toContain('observation:create');
   });
 
   it('has no per-project main consultant any more', () => {
@@ -71,11 +72,27 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.consultant).toContain('progress:review');
   });
 
-  it('lets every role on a project open an inspection and log an observation on it, the client included', () => {
+  it('lets every role on a project open an inspection, but only the consultants and the clerk of works write observations and instructions', () => {
     const holders = (permission: string) => Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => (keys as readonly string[]).includes(permission)).map(([role]) => role).sort();
     const everyone = ['clerk_of_works', 'client_representative', 'consultant', 'contractor_representative', 'main_consultant', 'project_manager'];
     expect(holders('sim_page:open')).toEqual(everyone);
-    expect(holders('observation:create')).toEqual(everyone);
+    const writers = ['clerk_of_works', 'consultant'];
+    for (const permission of ['observation:create', 'observation:edit', 'instruction:create', 'instruction:issue', 'instruction:amend']) expect(holders(permission), permission).toEqual(writers);
+  });
+
+  it('leaves everyone else only viewing what the consultants and the clerk of works write', () => {
+    for (const role of ['project_manager', 'main_consultant', 'contractor_representative', 'client_representative'] as const) {
+      for (const key of ['observation:create', 'observation:edit', 'instruction:create', 'instruction:issue', 'instruction:amend']) expect(ROLE_PERMISSIONS[role], `${role} ${key}`).not.toContain(key);
+    }
+  });
+
+  it('keeps the project manager verifying and closing the work that was instructed', () => {
+    expect(ROLE_PERMISSIONS.project_manager).toEqual(expect.arrayContaining(['instruction:view', 'instruction:verify', 'sim_page:close', 'sim_page:upload']));
+  });
+
+  it('lets the clerk of works verify on site as well as write instructions', () => {
+    expect(ROLE_PERMISSIONS.clerk_of_works).toEqual(expect.arrayContaining(['instruction:create', 'instruction:issue', 'instruction:verify_site']));
+    expect(ROLE_PERMISSIONS.clerk_of_works).not.toContain('instruction:verify');
   });
 
   it('lets only the project manager close an inspection, while everyone on the project can read it', () => {

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { OFFERED_VISIT_TYPES, VISIT_TYPE_LABEL } from '@/lib/format';
-import type { SiteVisitType } from '@/types/api';
+import type { SiteReportKind, SiteVisitType } from '@/types/api';
 
 export interface OpenInspectionValues {
   /** Only when the dialog was asked to let the person choose the project (the first page). */
@@ -16,6 +16,8 @@ export interface OpenInspectionValues {
   constructionStage?: string;
   scheduledAt?: string;
   emergencyReason?: string;
+  /** The optional checklist: what this sheet is. */
+  reportKinds?: SiteReportKind[];
 }
 
 /**
@@ -39,6 +41,7 @@ export function OpenInspectionDialog({
   const [stage, setStage] = useState('');
   const [when, setWhen] = useState('');
   const [note, setNote] = useState('');
+  const [kinds, setKinds] = useState<SiteReportKind[]>([]);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -58,6 +61,7 @@ export function OpenInspectionDialog({
         ...(stage.trim() ? { constructionStage: stage.trim() } : {}),
         ...(when ? { scheduledAt: new Date(when).toISOString() } : {}),
         ...(visitType === 'emergency' && note.trim() ? { emergencyReason: note.trim() } : {}),
+        ...(kinds.length > 0 ? { reportKinds: kinds } : {}),
       });
       onClose();
     } catch {
@@ -78,7 +82,7 @@ export function OpenInspectionDialog({
             </select>
           </Field>
         )}
-        <p className="text-xs text-muted-foreground">Its Site Instruction Manual page opens at once, and everyone on the project except the client can write on it. The project manager closes it when it is done.</p>
+        <p className="text-xs text-muted-foreground">Its Site Instruction Manual page opens at once. The consultants and the clerk of works write on it, everyone on the project reads it, and the project manager closes it.</p>
         <Field label="Kind of inspection" required>
           <select className="pcpc-input" value={visitType} onChange={(event) => setVisitType(event.target.value as SiteVisitType)}>
             {OFFERED_VISIT_TYPES.map((type) => <option key={type} value={type}>{VISIT_TYPE_LABEL[type]}</option>)}
@@ -103,6 +107,17 @@ export function OpenInspectionDialog({
             <textarea className="pcpc-input h-auto py-2" rows={2} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
           </Field>
         )}
+        <fieldset>
+          <legend className="pcpc-eyebrow mb-1">This sheet is a (optional)</legend>
+          <div className="flex flex-wrap gap-x-5">
+            {([['site_report', 'Site report'], ['site_instruction', 'Site instructions'], ['site_incident', 'Site incident']] as const).map(([key, label]) => (
+              <label key={key} className="flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4" checked={kinds.includes(key)} onChange={() => setKinds((current) => (current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key]))} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Cancel</button>

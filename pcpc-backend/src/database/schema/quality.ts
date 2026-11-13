@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, date, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { DEFECT_SEVERITIES, DEFECT_STATUSES, RECORD_CATEGORIES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
@@ -23,7 +23,6 @@ export const defects = pgTable(
     status: text('status').notNull().default('open'),
     visibility: text('visibility').notNull().default('contractor'),
     category: text('category').notNull().default('general'),
-    affectsBoq: boolean('affects_boq').notNull().default(false),
     siteVisitId: uuid('site_visit_id'),
     observationId: uuid('observation_id'),
     assignedProjectOrganisationId: uuid('assigned_project_organisation_id'),

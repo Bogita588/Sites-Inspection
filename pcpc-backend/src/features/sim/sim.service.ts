@@ -57,6 +57,8 @@ export async function getPage(actor: AuthContext, projectId: string, siteVisitId
     visit: access.visit,
     canWrite: access.canWrite,
     canClose: access.canClose,
+    /** May this person file or correct pages of the paper manual right now? */
+    canFilePages: access.canFilePages,
     lockedReason: access.lockedReason,
     entries: { observations, instructions },
     /** Files of each entry, by the entry's id. */

@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './site-visits.service.js';
-import type { CloseInput, ListQuery, OpenPageInput } from './site-visits.validation.js';
+import type { CloseInput, ListQuery, OpenPageInput, UpdatePageInput } from './site-visits.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -10,6 +10,10 @@ const visitId = (request: Request): string => String(request.params['siteVisitId
 
 export const open: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.openPage(getAuth(request), projectId(request), request.body as OpenPageInput, meta(request)), 201);
+};
+
+export const update: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.updatePage(getAuth(request), projectId(request), visitId(request), request.body as UpdatePageInput, meta(request)));
 };
 
 export const list: RequestHandler = async (request, response) => {

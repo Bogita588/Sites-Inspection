@@ -97,19 +97,6 @@ export const INSTRUCTION_TYPES = [
   'statutory_compliance',
 ] as const;
 
-/** A suggestion that the type pre-fills; the author can change it. A design change almost always affects the BOQ. */
-export const INSTRUCTION_TYPE_DEFAULTS: Record<(typeof INSTRUCTION_TYPES)[number], { affectsBoq: boolean }> = {
-  defect_rectification: { affectsBoq: false },
-  design_clarification: { affectsBoq: false },
-  design_change: { affectsBoq: true },
-  hse_compliance: { affectsBoq: false },
-  quality_testing: { affectsBoq: false },
-  work_sequence: { affectsBoq: false },
-  suspension_hold: { affectsBoq: false },
-  site_logistics: { affectsBoq: false },
-  statutory_compliance: { affectsBoq: false },
-};
-
 // ---- Stage 4: defects and evidence ----------------------------------------
 
 export const DEFECT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
@@ -140,7 +127,6 @@ export const DOCUMENT_CATEGORIES = [
   'structural_drawing',
   'services_drawing',
   'specification',
-  'boq',
   'contract',
   'tender_document',
   'test_certificate',
@@ -148,8 +134,6 @@ export const DOCUMENT_CATEGORIES = [
   'contractor_submission',
   'cow_report',
   'meeting_minutes',
-  'variation_document',
-  'valuation_document',
   'completion_document',
   'other',
 ] as const;
@@ -185,6 +169,10 @@ export type RecordType = (typeof RECORD_TYPES)[number];
 export type Visibility = (typeof VISIBILITIES)[number];
 export type SiteVisitType = (typeof SITE_VISIT_TYPES)[number];
 export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
+
+/** What a page of the Site Instruction Manual is ticked as being: a site report, site instructions, a site incident. Optional, any combination. */
+export const SITE_REPORT_KINDS = ['site_report', 'site_instruction', 'site_incident'] as const;
+export type SiteReportKind = (typeof SITE_REPORT_KINDS)[number];
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];
 export type InstructionType = (typeof INSTRUCTION_TYPES)[number];

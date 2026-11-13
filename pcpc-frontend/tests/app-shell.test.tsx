@@ -138,19 +138,19 @@ describe('a project\'s sidebar', () => {
     expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).not.toHaveTextContent(/\d/);
   });
 
-  it('opens Site inspection to its screens: the Site Instruction Manual, Observations and Instructions', () => {
+  it('opens Site inspection to its screens: the Site Instruction Book, Observations and Instructions', () => {
     open('/projects/p1/observations');
     const screens = within(sidebar()).getByRole('list', { name: /site inspection screens/i });
-    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Site Instruction Manual', 'Observations', 'Instructions']);
+    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Site Instruction Book', 'Observations', 'Instructions']);
     expect(within(screens).getByRole('link', { name: 'Observations' })).toHaveAttribute('aria-current', 'page');
-    expect(within(screens).getByRole('link', { name: 'Site Instruction Manual' })).not.toHaveAttribute('aria-current');
-    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveAttribute('aria-current', 'page');
+    expect(within(screens).getByRole('link', { name: 'Site Instruction Book' })).not.toHaveAttribute('aria-current');
+    expect(within(sidebar()).getByRole('link', { name: /^site inspection(?! book)/i })).toHaveAttribute('aria-current', 'page');
   });
 
   it('sends a person who opens a specific inspection to Site inspection in the menu', () => {
     open('/projects/p1/sim/abc-123');
-    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveAttribute('aria-current', 'page');
-    expect(within(sidebar()).getByRole('link', { name: 'Site Instruction Manual' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: /^site inspection(?! book)/i })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: 'Site Instruction Book' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebar()).getByRole('link', { name: /^progress/i })).not.toHaveAttribute('aria-current');
   });
 

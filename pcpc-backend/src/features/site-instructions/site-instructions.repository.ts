@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
@@ -26,8 +26,8 @@ export async function findInstruction(projectId: string, id: string, executor: D
 
 export async function listInstructions(
   projectId: string,
-  scope: { visibilities: Visibility[]; includeDrafts: boolean },
-  filter: { status?: InstructionStatus | undefined; instructionType?: string | undefined; affectsBoq?: boolean | undefined; siteVisitId?: string | undefined },
+  scope: { visibilities: Visibility[]; includeDrafts: boolean; authorId?: string },
+  filter: { status?: InstructionStatus | undefined; instructionType?: string | undefined; siteVisitId?: string | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<InstructionRow[]> {
@@ -40,11 +40,10 @@ export async function listInstructions(
         eq(instructions.projectId, projectId),
         isNull(instructions.deletedAt),
         inArray(instructions.visibility, scope.visibilities),
-        scope.includeDrafts ? undefined : ne(instructions.status, 'draft'),
+        scope.includeDrafts ? undefined : or(ne(instructions.status, 'draft'), scope.authorId ? eq(instructions.createdBy, scope.authorId) : undefined),
         filter.status ? eq(instructions.status, filter.status) : undefined,
         filter.instructionType ? eq(instructions.instructionType, filter.instructionType) : undefined,
         filter.siteVisitId ? eq(instructions.siteVisitId, filter.siteVisitId) : undefined,
-        filter.affectsBoq === undefined ? undefined : eq(instructions.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(instructions.createdAt), desc(instructions.id))
@@ -166,7 +165,7 @@ export async function listResponses(instructionId: string, executor: DbExecutor 
 }
 
 /** How many records each visit has, among those the viewer may see. Records not tied to a visit are not counted. */
-export async function countBySiteVisit(projectId: string, visibilities: Visibility[], filter: { includeDrafts: boolean }, executor: DbExecutor = db): Promise<Record<string, number>> {
+export async function countBySiteVisit(projectId: string, visibilities: Visibility[], filter: { includeDrafts: boolean; authorId?: string }, executor: DbExecutor = db): Promise<Record<string, number>> {
   if (visibilities.length === 0) return {};
   const rows = await executor
     .select({ siteVisitId: instructions.siteVisitId, total: sql<number>`count(*)::int` })
@@ -177,7 +176,7 @@ export async function countBySiteVisit(projectId: string, visibilities: Visibili
         isNull(instructions.deletedAt),
         isNotNull(instructions.siteVisitId),
         inArray(instructions.visibility, visibilities),
-        filter.includeDrafts ? undefined : ne(instructions.status, 'draft'),
+        filter.includeDrafts ? undefined : or(ne(instructions.status, 'draft'), filter.authorId ? eq(instructions.createdBy, filter.authorId) : undefined),
       ),
     )
     .groupBy(instructions.siteVisitId);

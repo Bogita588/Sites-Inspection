@@ -9,7 +9,7 @@ import type { AuthContext } from '../../shared/types/express-auth.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
-import { assertSimWriter } from '../site-visits/index.js';
+import { assertSimOpen, assertSimWriter } from '../site-visits/index.js';
 import { BYTES_PER_MB, isVideo } from './attachments.constants.js';
 import * as repo from './attachments.repository.js';
 import type { ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
@@ -78,10 +78,13 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   // A report or a request belongs to the person who wrote it, and is closed to files once it has been sent or decided.
   if (parent.lockedReason) throw new ConflictError(parent.lockedReason);
   if (parent.ownerOnlyWrites && parent.ownerUserId !== actor.userId) throw new ForbiddenError('Only the person who wrote this can add files to it');
-  // Files on a visit follow the SIM page: only while it is open, and only for the people who may write on it.
-  if (input.entityType === 'site_visit') await assertSimWriter(actor, projectId, input.entityId);
-  // Filing a page of the Site Instruction Manual is a right of the people who file it (consultants, PM, clerk of works).
+  // Filing a page of the paper manual is a right of the people who file it (consultants, the project manager, the clerk of works), while the
+  // inspection is open. Other files on an inspection follow who writes on its page.
   if (input.kind === 'sim_page' && !(await can(actor.userId, 'sim_page:upload', { projectId }))) throw new ForbiddenError();
+  if (input.entityType === 'site_visit') {
+    if (input.kind === 'sim_page') await assertSimOpen(projectId, input.entityId);
+    else await assertSimWriter(actor, projectId, input.entityId);
+  }
 
   const id = newId();
   // The key never contains the user's filename, so nothing user-controlled reaches the storage path.
@@ -215,7 +218,7 @@ export async function updatePage(actor: AuthContext, projectId: string, id: stri
   if (!current) throw new NotFoundError('Attachment not found');
   if (current.kind !== 'sim_page') throw new ConflictError('Only a page of the paper manual has a page number and a signatory');
   if (!(await can(actor.userId, 'sim_page:upload', { projectId }))) throw new ForbiddenError();
-  if (current.entityType === 'site_visit') await assertSimWriter(actor, projectId, current.entityId);
+  if (current.entityType === 'site_visit') await assertSimOpen(projectId, current.entityId);
 
   const changes: Record<string, string | number | null> = {};
   const previous: Record<string, unknown> = {};

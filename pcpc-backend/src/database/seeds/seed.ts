@@ -1,9 +1,9 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { DbExecutor } from '../transaction.js';
 import { disciplines } from '../schema/disciplines.js';
 import { permissions, rolePermissions, roles } from '../schema/access-control.js';
 import { projectMembers } from '../schema/projects.js';
-import { instructions, siteVisits } from '../schema/site-operations.js';
+import { instructions, observations, siteVisits } from '../schema/site-operations.js';
 import { LEGACY_CLOSED_VISIT_STATUSES, LEGACY_OPEN_VISIT_STATUSES, RETIRED_PROJECT_ROLE_KEYS } from '../../shared/constants/database.js';
 import { ALL_PERMISSIONS } from './config/permissions.catalog.js';
 import { ROLE_DEFINITIONS, ROLE_PERMISSIONS } from './config/role-permissions.config.js';
@@ -129,4 +129,7 @@ async function convertLegacyVisits(tx: DbExecutor): Promise<void> {
 /** "On hold" was renamed "Paused", so it is no longer confused with the instruction TYPE "Suspension / Hold Work". Safe to repeat. */
 async function convertLegacyInstructions(tx: DbExecutor): Promise<void> {
   await tx.update(instructions).set({ status: 'paused' }).where(eq(instructions.status, 'on_hold'));
+  // There is no audience to choose any more: everything in the Site Instruction Book is read by every party. Safe to repeat.
+  await tx.update(instructions).set({ visibility: 'all_parties' }).where(ne(instructions.visibility, 'all_parties'));
+  await tx.update(observations).set({ visibility: 'all_parties' }).where(ne(observations.visibility, 'all_parties'));
 }

@@ -36,16 +36,29 @@ describe('the clerk of works works for PLENG and sits on the client\'s side', ()
     expect(client.id).toBeTruthy();
   });
 
-  it('sees what the client sees: instructions for all parties, never PLENG\'s internal ones or drafts', async () => {
-    const make = (over: object) => f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'Do what is described here', ...over });
-    const shared = (await make({ visibility: 'all_parties' })).body.data.id as string;
-    const internal = (await make({ visibility: 'internal' })).body.data.id as string;
-    const draft = (await make({ visibility: 'all_parties' })).body.data.id as string;
-    for (const id of [shared, internal]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
+  it('sees what the client sees: every issued instruction, and never a draft, whatever audience a device sends', async () => {
+    const make = (over: object = {}) => f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'Do what is described here', ...over });
+    const shared = (await make()).body.data.id as string;
+    const sentAsInternal = (await make({ visibility: 'internal' })).body.data;
+    const draft = (await make()).body.data.id as string;
+    expect(sentAsInternal.visibility).toBe('all_parties');
+    for (const id of [shared, sentAsInternal.id as string]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
     const seen = ((await f.get('cow', `${P()}/instructions`)).body.data as { id: string }[]).map((i) => i.id);
     expect(seen).toContain(shared);
-    expect(seen).not.toContain(internal);
+    expect(seen).toContain(sentAsInternal.id);
     expect(seen).not.toContain(draft);
+  });
+
+  it('edits a draft it wrote directly, with no reason and no mark, and cannot edit one the contractor could not yet see', async () => {
+    const draft = await f.post('cow', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'First wording of the draft' });
+    expect(draft.status).toBe(201);
+    expect(draft.body.data.status).toBe('draft');
+    const edited = await f.patch('cow', `${P()}/instructions/${draft.body.data.id}`, { expectedVersion: draft.body.data.version, body: 'Corrected wording of the draft', dueDate: '2027-02-10' });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data).toMatchObject({ body: 'Corrected wording of the draft', dueDate: '2027-02-10', amendmentCount: 0 });
+    // Nobody but PLENG and the author can see a draft, so nobody else can change it.
+    expect((await f.patch('contractor', `${P()}/instructions/${draft.body.data.id}`, { expectedVersion: edited.body.data.version, body: 'Contractor wording' })).status).toBe(403);
+    expect((await f.patch('pm', `${P()}/instructions/${draft.body.data.id}`, { expectedVersion: edited.body.data.version, body: 'PM wording' })).status).toBe(403);
   });
 
   it('may be added from PLENG, but only under the client\'s organisation', async () => {
@@ -169,12 +182,15 @@ describe('a follow-up instruction', () => {
     expect(refused.status).toBe(400);
   });
 
-  it('can be issued by the project manager as well as a consultant, and the contractor reads both', async () => {
-    const first = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'The first instruction', visibility: 'all_parties' });
-    await f.post('pm', `${P()}/instructions/${first.body.data.id}/transitions`, { to: 'issued' });
-    const second = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'The follow-up', followsInstructionId: first.body.data.id, visibility: 'all_parties' });
-    await f.post('pm', `${P()}/instructions/${second.body.data.id}/transitions`, { to: 'issued' });
+  it('can be issued by the clerk of works as well as a consultant, and the contractor reads both: the project manager does not write instructions', async () => {
+    const first = await f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'The first instruction', visibility: 'all_parties' });
+    await f.post('consultant', `${P()}/instructions/${first.body.data.id}/transitions`, { to: 'issued' });
+    const second = await f.post('cow', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'The follow-up', followsInstructionId: first.body.data.id, visibility: 'all_parties' });
+    expect(second.status).toBe(201);
+    expect((await f.post('cow', `${P()}/instructions/${second.body.data.id}/transitions`, { to: 'issued' })).status).toBe(200);
     const seen = (await f.get('contractor', `${P()}/instructions`)).body.data as { id: string; followsInstructionId: string | null }[];
     expect(seen.find((i) => i.id === second.body.data.id)?.followsInstructionId).toBe(first.body.data.id);
+    const refused = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'A follow-up from the PM', followsInstructionId: first.body.data.id });
+    expect(refused.status).toBe(403);
   });
 });

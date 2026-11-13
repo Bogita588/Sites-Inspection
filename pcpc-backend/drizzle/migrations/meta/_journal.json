@@ -92,6 +92,13 @@
       "when": 1794554448580,
       "tag": "0012_skinny_bug",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794574994003,
+      "tag": "0013_chunky_ultimo",
+      "breakpoints": true
     }
   ]
 }
