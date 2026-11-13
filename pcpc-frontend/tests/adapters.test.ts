@@ -19,7 +19,7 @@ const DISCIPLINES = [{ id: 'd-civ', key: 'civil_structural', name: 'Civil & Stru
 const visit = (over: Partial<ApiSiteVisit> = {}): ApiSiteVisit => ({
   id: 'sv-1', projectId: 'p', reference: 'SV-0001', visitType: 'routine', status: 'requested', purpose: 'Pre-pour check',
   locationText: null, constructionStage: null, scheduledAt: null, requestedBy: 'u-cow', decidedBy: null, decidedAt: null,
-  decisionReason: null, completedAt: null, createdAt: '2026-11-09T10:00:00Z', updatedAt: '2026-11-09T10:00:00Z', version: 1,
+  decisionReason: null, reportKinds: [], completedAt: null, createdAt: '2026-11-09T10:00:00Z', updatedAt: '2026-11-09T10:00:00Z', version: 1,
   attendees: [], ...over,
 });
 const observation = (over: Partial<ApiObservation> = {}): ApiObservation => ({

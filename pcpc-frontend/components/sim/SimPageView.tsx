@@ -1,22 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 
 import { PaperManual } from '@/components/sim/PaperManual';
 import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { InstructionEntry, ObservationEntry } from '@/components/sim/SimEntries';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
-import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate, formatDateTime } from '@/lib/format';
-import { paperPages, type PendingPage } from '@/lib/paper';
-import type { ApiAttachment } from '@/types/api';
+import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate } from '@/lib/format';
+import type { PendingPage } from '@/lib/paper';
+import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
 import type { Observation, SiteInstruction, SiteVisit } from '@/types/view';
+
+const REPORT_KINDS: { key: SiteReportKind; label: string }[] = [
+  { key: 'site_report', label: 'Site report' },
+  { key: 'site_instruction', label: 'Site instructions' },
+  { key: 'site_incident', label: 'Site incident' },
+];
 
 interface Props {
   projectId: string;
+  project: { name: string; organisations: ProjectOrganisation[] };
   visit: SiteVisit;
-  /** May this person write on the page right now? */
+  /** May this person write observations and instructions here right now (a consultant or the clerk of works, while the page is open)? */
   canWrite: boolean;
   /** May this person close the inspection (the project manager, while it is open)? */
   canClose: boolean;
@@ -24,7 +30,7 @@ interface Props {
   lockedReason: string | null;
   observations: Observation[];
   instructions: SiteInstruction[];
-  /** Where a note came from, as words, for a source key (the author's discipline, or their role). */
+  /** Where a note came from, as words, for a source key. */
   sourceOf: (sourceKey: string | undefined) => string | null;
   /** Everything attached to the inspection itself: the pages of the paper manual, and any other files. */
   files: ApiAttachment[];
@@ -32,37 +38,50 @@ interface Props {
   entryFiles?: Record<string, ApiAttachment[]>;
   /** Which sections this person's role may see at all. */
   sections: { observations: boolean; instructions: boolean };
-  /** May this person file pages of the paper manual right now (they file the manual, and the inspection is open)? */
+  /** May this person file pages of the paper manual right now? */
   canFilePages: boolean;
-  /** Opens the entry form. */
-  onAdd: () => void;
-  /** Opens the dialog that closes the inspection. */
+  /** Opens the same dialog as the Observations page, with this inspection already chosen. */
+  onAddObservation: () => void;
+  /** Opens the same dialog as the Instructions page, with this inspection already chosen. */
+  onAddInstruction: () => void;
+  onEditObservation: (observation: Observation) => void;
+  onEditInstruction: (instruction: SiteInstruction) => void;
+  /** Ticks or unticks the checklist. Throws (after telling the person) when it fails. */
+  onSetReportKinds: (kinds: SiteReportKind[]) => Promise<void>;
   onCloseInspection: () => void;
-  /** Files pages of the paper manual. Resolves with the positions of the ones that failed (they stay to be tried again). */
   onFilePages: (items: PendingPage[]) => Promise<number[]>;
-  /** Corrects a filed page. Throws (after telling the person) when it fails. */
   onUpdatePage: (id: string, changes: PageChanges) => Promise<void>;
 }
 
-type Filter = 'all' | 'observations' | 'instructions';
+/** A labelled fact in the header. */
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="pcpc-eyebrow">{label}</dt>
+      <dd className="mt-0.5 text-sm font-semibold break-words">{children}</dd>
+    </div>
+  );
+}
 
-function Tile({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
+function Tile({ label, value, children }: { label: string; value: number | string; children?: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-2.5">
       <p className="text-xl font-bold leading-none">{value}</p>
       <p className="mt-1 text-2xs font-bold tracking-wide text-muted-foreground uppercase">{label}</p>
-      {hint && <p className="mt-0.5 text-2xs text-muted-foreground">{hint}</p>}
+      {children}
     </div>
   );
 }
 
 /**
- * One inspection's page of the Site Instruction Manual. At the top, what the inspection is and the main actions; then a summary, then
- * everything recorded on it that this person may see (with filters); and at the bottom the paper manual: the signed pages, photographed
- * on site.
+ * One inspection's page of the Site Instruction Manual, laid out as the people who use it asked: what the sheet is (company, project,
+ * date, number, reported by, and an optional checklist); its figures; the observations, each with its photos and files; the
+ * instructions the same way; and last the paper manual, which can have several pages. Observations and instructions are added with
+ * the same dialogs as on their own pages, and only the consultants and the clerk of works add or edit them.
  */
 export function SimPageView({
   projectId,
+  project,
   visit,
   canWrite,
   canClose,
@@ -74,64 +93,70 @@ export function SimPageView({
   entryFiles = {},
   sections,
   canFilePages,
-  onAdd,
+  onAddObservation,
+  onAddInstruction,
+  onEditObservation,
+  onEditInstruction,
+  onSetReportKinds,
   onCloseInspection,
   onFilePages,
   onUpdatePage,
 }: Props) {
-  const [filter, setFilter] = useState<Filter>('all');
-  const pages = paperPages(files);
-  const both = sections.observations && sections.instructions;
-  const showObservations = sections.observations && (filter === 'all' || filter === 'observations');
-  const showInstructions = sections.instructions && (filter === 'all' || filter === 'instructions');
   const present = visit.attendees.filter((attendee) => attendee.attendance === 'attended');
+  const contractors = project.organisations.filter((organisation) => organisation.projectRole === 'contractor').map((organisation) => organisation.organisationName);
+  // Reported by: whoever issued the instructions listed on this sheet. With none, the person who opened the inspection.
+  const issuers = [...new Set(instructions.map((instruction) => (instruction.issuedBy ?? instruction.createdBy).fullName))];
+  const reportedBy = issuers.length > 0 ? issuers.join(', ') : visit.requestedBy.fullName;
 
-  const chips: { key: Filter; label: string; count: number }[] = [
-    { key: 'all', label: 'All', count: (sections.observations ? observations.length : 0) + (sections.instructions ? instructions.length : 0) },
-    ...(sections.observations ? [{ key: 'observations' as const, label: 'Observations', count: observations.length }] : []),
-    ...(sections.instructions ? [{ key: 'instructions' as const, label: 'Instructions', count: instructions.length }] : []),
-  ];
+  function toggle(kind: SiteReportKind) {
+    const next = visit.reportKinds.includes(kind) ? visit.reportKinds.filter((entry) => entry !== kind) : [...visit.reportKinds, kind];
+    void onSetReportKinds(next).catch(() => {});
+  }
 
-  const primary = 'pcpc-btn pcpc-btn-primary min-h-11 text-sm';
   const secondary = 'pcpc-btn pcpc-btn-secondary min-h-11 text-sm';
+  const primary = 'pcpc-btn pcpc-btn-primary min-h-11 text-sm';
 
   return (
-    <div className="space-y-5 pb-20 md:pb-0">
+    <div className="space-y-5">
       <Link href={`/projects/${projectId}/sim`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
         <Icon name="back" className="size-4" />
-        Site Instruction Manual
+        Site Instruction Book
       </Link>
 
-      <header className="pcpc-card space-y-3 p-4 md:p-5">
+      {/* 1. What this sheet is */}
+      <header aria-label="Site Instruction Manual sheet" className="pcpc-card space-y-4 p-4 md:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="pcpc-eyebrow">{visit.reference}</span>
+              <span className="pcpc-eyebrow">Site Instruction Manual</span>
               <Badge tone={SIM_STATE_TONE[visit.status]}>{SIM_STATE_LABEL[visit.status]}</Badge>
               <Badge>{VISIT_TYPE_LABEL[visit.visitType]}</Badge>
             </div>
             <h1 className="text-xl font-bold leading-tight md:text-2xl">{visit.purpose}</h1>
-            <p className="text-xs text-muted-foreground">
-              {[visit.locationText, visit.constructionStage, visit.scheduledAt ? formatDateTime(visit.scheduledAt) : null, `Opened by ${visit.requestedBy.fullName}`, visit.completedAt ? `Closed ${formatDate(visit.completedAt)}` : null].filter(Boolean).join(' \u00b7 ')}
-            </p>
+            {(visit.locationText || visit.constructionStage) && <p className="text-xs text-muted-foreground">{[visit.locationText, visit.constructionStage].filter(Boolean).join(' \u00b7 ')}</p>}
           </div>
-          {/* The main actions: on a phone they are in the bar at the bottom of the screen instead. */}
-          <div className="hidden flex-wrap gap-2 md:flex">
-            {canWrite && (
-              <button type="button" className={primary} onClick={onAdd}>
-                <Icon name="plus" className="size-4" />
-                Add to this page
-              </button>
-            )}
-            {canFilePages && (
-              <a href="#paper-manual" className={secondary}>
-                <Icon name="camera" className="size-4" />
-                Paper manual
-              </a>
-            )}
-            {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
-          </div>
+          {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
         </div>
+
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
+          <Fact label="Company (contractor)">{contractors.length > 0 ? contractors.join(', ') : 'No contractor on this project'}</Fact>
+          <Fact label="Project">{project.name}</Fact>
+          <Fact label="Date">{formatDate(visit.scheduledAt ?? visit.createdAt)}</Fact>
+          <Fact label="Number">{visit.reference}</Fact>
+          <Fact label="Reported by">{reportedBy}</Fact>
+        </dl>
+
+        <fieldset className="border-t border-border pt-3" disabled={!canWrite}>
+          <legend className="pcpc-eyebrow mb-1 pr-2">This sheet is a (optional)</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {REPORT_KINDS.map((kind) => (
+              <label key={kind.key} className="flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4" checked={visit.reportKinds.includes(kind.key)} onChange={() => toggle(kind.key)} />
+                {kind.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         {visit.visitType === 'emergency' && visit.emergencyReason && (
           <div className="rounded-md border border-danger/30 bg-danger-soft p-3">
@@ -139,106 +164,78 @@ export function SimPageView({
             <p className="mt-1 text-xs">{visit.emergencyReason}</p>
           </div>
         )}
-
-        {visit.attendees.length > 0 && (
-          <div>
-            <div className="pcpc-eyebrow mb-1">Present at this inspection</div>
-            <ul className="flex flex-wrap gap-1.5">
-              {visit.attendees.map((attendee) => (
-                <li key={attendee.userId}><Badge tone={ATTENDANCE_TONE[attendee.attendance]}>{`${attendee.fullName} (${ATTENDANCE_LABEL[attendee.attendance]})`}</Badge></li>
-              ))}
-            </ul>
-          </div>
-        )}
       </header>
 
       {!canWrite && lockedReason && <p role="status" className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">{lockedReason}</p>}
-      {!canWrite && !lockedReason && null}
-      {canWrite && <p className="rounded-lg border border-success/30 bg-success/10 p-3 text-xs">This page is open. You can add observations and instructions, and file the pages of the paper manual.</p>}
-      {!canWrite && canClose && (
-        <div className="md:hidden">
-          <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>
-        </div>
-      )}
 
-      <div role="group" aria-label="Summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* 2. The figures */}
+      <div role="group" aria-label="Summary" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {sections.observations && <Tile label="Observations" value={observations.length} />}
         {sections.instructions && <Tile label="Instructions" value={instructions.length} />}
-        <Tile label="Paper pages" value={pages.length} />
-        <Tile label="Present" value={present.length} {...(present.length === 0 && visit.status === 'open' ? { hint: 'Recorded at closing' } : {})} />
+        <Tile label="Present at the site visit" value={present.length}>
+          {present.length > 0 ? (
+            <ul className="mt-1 flex flex-wrap gap-1">
+              {present.map((attendee) => (
+                <li key={attendee.userId}><Badge tone={ATTENDANCE_TONE[attendee.attendance]}>{`${attendee.fullName} (${ATTENDANCE_LABEL[attendee.attendance]})`}</Badge></li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-0.5 text-2xs text-muted-foreground">{visit.status === 'open' ? 'Recorded when the inspection is closed' : 'Nobody was recorded'}</p>
+          )}
+        </Tile>
       </div>
 
-      {(sections.observations || sections.instructions) && (
-        <section aria-label="Entries" className="space-y-3">
+      {/* 3. Observations */}
+      {sections.observations && (
+        <section role="region" aria-label="Observations" className="pcpc-card space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Entries</h2>
-            {both && (
-              <div role="group" aria-label="Show entries" className="flex flex-wrap gap-1.5">
-                {chips.map((chip) => (
-                  <button
-                    key={chip.key}
-                    type="button"
-                    aria-pressed={filter === chip.key}
-                    onClick={() => setFilter(chip.key)}
-                    className={`pcpc-btn min-h-11 text-xs ${filter === chip.key ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}
-                  >
-                    {`${chip.label} (${chip.count})`}
-                  </button>
-                ))}
-              </div>
+            <h2 className="text-lg font-bold">Observations <span className="text-sm font-normal text-muted-foreground">({observations.length})</span></h2>
+            {canWrite && (
+              <button type="button" className={primary} onClick={onAddObservation}>
+                <Icon name="plus" className="size-4" />
+                Add observation
+              </button>
             )}
           </div>
-
-          {showObservations && (
-            <div role="region" aria-label="Observations" className="space-y-2">
-              <h3 className="text-sm font-bold">Observations <span className="font-normal text-muted-foreground">({observations.length})</span></h3>
-              {observations.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No observations on this page that you can see.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {observations.map((observation) => (
-                    <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} sourceText={sourceOf(observation.sourceKey)} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-          {showInstructions && (
-            <div role="region" aria-label="Instructions" className="space-y-2">
-              <h3 className="text-sm font-bold">Instructions <span className="font-normal text-muted-foreground">({instructions.length})</span></h3>
-              {instructions.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No instructions on this page that you can see.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {instructions.map((instruction) => (
-                    <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} />
-                  ))}
-                </ul>
-              )}
-            </div>
+          {observations.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No observations on this page that you can see.</p>
+          ) : (
+            <ul className="space-y-2">
+              {observations.map((observation) => (
+                <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} sourceText={sourceOf(observation.sourceKey)} {...(canWrite ? { onEdit: () => onEditObservation(observation) } : {})} />
+              ))}
+            </ul>
           )}
         </section>
       )}
 
-      <PaperManual projectId={projectId} files={files} canFile={canFilePages} onFile={onFilePages} onUpdate={onUpdatePage} />
-
-      {/* On a phone, the two actions people use on site stay within reach, above the bottom menu. */}
-      {(canWrite || canFilePages) && (
-        <div className="pb-safe fixed inset-x-0 bottom-14 z-20 flex gap-2 border-t border-border bg-card p-2 md:hidden">
-          {canWrite && (
-            <button type="button" className={`${primary} flex-1`} onClick={onAdd}>
-              <Icon name="plus" className="size-4" />
-              Add entry
-            </button>
+      {/* 4. Instructions */}
+      {sections.instructions && (
+        <section role="region" aria-label="Instructions" className="pcpc-card space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Instructions <span className="text-sm font-normal text-muted-foreground">({instructions.length})</span></h2>
+            {canWrite && (
+              <button type="button" className={primary} onClick={onAddInstruction}>
+                <Icon name="plus" className="size-4" />
+                Add instruction
+              </button>
+            )}
+          </div>
+          {instructions.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No instructions on this page that you can see.</p>
+          ) : (
+            <ul className="space-y-2">
+              {instructions.map((instruction) => (
+                // A draft, or an issued instruction the contractor has not yet acknowledged, can be edited; after that a follow-up is issued.
+                <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
+              ))}
+            </ul>
           )}
-          {canFilePages && (
-            <a href="#paper-manual" className={`${secondary} flex-1`}>
-              <Icon name="camera" className="size-4" />
-              Paper page
-            </a>
-          )}
-        </div>
+        </section>
       )}
+
+      {/* 5. The paper manual: several pages */}
+      <PaperManual projectId={projectId} files={files} canFile={canFilePages} onFile={onFilePages} onUpdate={onUpdatePage} />
     </div>
   );
 }

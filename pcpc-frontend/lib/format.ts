@@ -255,7 +255,6 @@ export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = {
   structural_drawing: 'Structural drawing',
   services_drawing: 'Services drawing',
   specification: 'Specification',
-  boq: 'Bill of quantities',
   contract: 'Contract',
   tender_document: 'Tender document',
   test_certificate: 'Test certificate',
@@ -263,8 +262,6 @@ export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = {
   contractor_submission: 'Contractor submission',
   cow_report: 'Clerk of Works report',
   meeting_minutes: 'Meeting minutes',
-  variation_document: 'Variation document',
-  valuation_document: 'Valuation document',
   completion_document: 'Completion document',
   other: 'Other',
 };

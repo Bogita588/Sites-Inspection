@@ -15,7 +15,6 @@ export interface InstructionEdit {
   body?: string;
   instructionType?: InstructionType;
   dueDate?: string;
-  affectsBoq?: boolean;
 }
 
 /**
@@ -27,10 +26,11 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
   const [title, setTitle] = useState(instruction.title);
   const [type, setType] = useState<InstructionType | ''>(instruction.instructionType ?? '');
   const [dueDate, setDueDate] = useState(instruction.dueDate ?? '');
-  const [affectsBoq, setAffectsBoq] = useState(Boolean(instruction.affectsBoq));
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // A draft has not been issued, so it is edited directly. An issued one needs a reason, which the contractor reads.
+  const isDraft = instruction.status === 'draft';
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -40,10 +40,9 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
     if (title.trim() !== instruction.title) changes.title = title.trim();
     if (type && type !== instruction.instructionType) changes.instructionType = type;
     if (dueDate && dueDate !== instruction.dueDate) changes.dueDate = dueDate;
-    if (affectsBoq !== Boolean(instruction.affectsBoq)) changes.affectsBoq = affectsBoq;
     if (body.trim().length < 3) return setProblem('Say what the contractor must do.');
     if (Object.keys(changes).length === 0) return setProblem('Change something first.');
-    if (reason.trim().length < 5) return setProblem('Say why it is being changed. The contractor reads this.');
+    if (!isDraft && reason.trim().length < 5) return setProblem('Say why it is being changed. The contractor reads this.');
     setProblem(null);
     setSaving(true);
     try {
@@ -57,11 +56,12 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
   }
 
   return (
-    <Modal title={`Edit ${instruction.reference}`} onClose={onClose}>
+    <Modal title={isDraft ? `Edit draft ${instruction.reference}` : `Edit ${instruction.reference}`} onClose={onClose}>
       <form noValidate onSubmit={submit} className="space-y-4">
         <p className="text-xs text-muted-foreground">
-          The contractor has not acknowledged this yet, so it can still be edited. Once they acknowledge it, it can no longer be edited: you would
-          issue a follow-up instead. The history keeps the original wording.
+          {isDraft
+            ? 'This draft has not been issued, so it is edited directly.'
+            : 'The contractor has not acknowledged this yet, so it can still be edited. Once they acknowledge it, it can no longer be edited: you would issue a follow-up instead. The history keeps the original wording.'}
         </p>
         <Field label="What the contractor must do" required>
           <textarea className="pcpc-input h-auto py-2" rows={4} value={body} onChange={(event) => setBody(event.target.value)} />
@@ -80,13 +80,11 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
             <input type="date" className="pcpc-input" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
           </Field>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" checked={affectsBoq} onChange={(event) => setAffectsBoq(event.target.checked)} />
-          Affects the BOQ / has a financial impact
-        </label>
-        <Field label="Why is it being changed?" required>
-          <textarea className="pcpc-input h-auto py-2" rows={2} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
-        </Field>
+        {!isDraft && (
+          <Field label="Why is it being changed?" required>
+            <textarea className="pcpc-input h-auto py-2" rows={2} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
+          </Field>
+        )}
         {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Cancel</button>

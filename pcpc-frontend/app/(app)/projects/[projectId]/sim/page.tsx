@@ -25,8 +25,8 @@ export default function SimIndexPage() {
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState<ApiSimIndexEntry | null>(null);
 
-  if (pages.isPending) return <LoadingBlock label="Loading the Site Instruction Manual" />;
-  if (pages.isError) return <LoadFailed what="the Site Instruction Manual" onRetry={() => void pages.refetch()} />;
+  if (pages.isPending) return <LoadingBlock label="Loading the Site Instruction Book" />;
+  if (pages.isError) return <LoadFailed what="the Site Instruction Book" onRetry={() => void pages.refetch()} />;
 
   return (
     <>

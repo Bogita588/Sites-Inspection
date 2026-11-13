@@ -96,6 +96,9 @@ export type SiteVisitType =
 export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
+/** What a page of the Site Instruction Manual is ticked as being (optional, any combination). */
+export type SiteReportKind = 'site_report' | 'site_instruction' | 'site_incident';
+
 // The contractor submits finished work; the clerk of works verifies it on site (site_verified); the project manager closes it (completed).
 // 'paused' is the instruction itself being paused. 'on_hold' is the old name, kept so old rows still read.
 export type InstructionStatus =
@@ -145,6 +148,8 @@ export interface ApiSiteVisit {
   decisionReason: string | null;
   /** Why an emergency visit cannot wait. Present only for emergency visits. */
   emergencyReason?: string | null;
+  /** The optional checklist at the top of the page. */
+  reportKinds: SiteReportKind[];
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -186,8 +191,6 @@ export interface ApiInstruction {
   followsInstructionId?: string | null;
   /** Null only on an instruction written before types existed. */
   instructionType?: InstructionType | null;
-  /** Marked for the quantity surveyor: affects the BOQ / has a financial impact. */
-  affectsBoq?: boolean;
   createdBy: string;
   issuedBy: string | null;
   issuedAt: string | null;
@@ -306,9 +309,9 @@ export interface InviteResult {
 /* -------------------------------------------------------------------------- */
 
 export type DocumentCategory =
-  | 'architectural_drawing' | 'structural_drawing' | 'services_drawing' | 'specification' | 'boq'
+  | 'architectural_drawing' | 'structural_drawing' | 'services_drawing' | 'specification'
   | 'contract' | 'tender_document' | 'test_certificate' | 'laboratory_report' | 'contractor_submission'
-  | 'cow_report' | 'meeting_minutes' | 'variation_document' | 'valuation_document' | 'completion_document' | 'other';
+  | 'cow_report' | 'meeting_minutes' | 'completion_document' | 'other';
 export type RevisionStatus = 'for_review' | 'approved' | 'superseded' | 'rejected';
 
 export interface ApiDocumentRevision {
@@ -366,6 +369,8 @@ export interface ApiSimPage {
   visit: ApiSiteVisit;
   canWrite: boolean;
   canClose: boolean;
+  /** May this person file or correct pages of the paper manual right now? */
+  canFilePages: boolean;
   /** Why the page cannot be written on right now. Null when it can. */
   lockedReason: string | null;
   entries: { observations: ApiObservation[]; instructions: ApiInstruction[] };

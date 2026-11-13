@@ -13,13 +13,14 @@ import {
   roleLabel,
 } from '@/lib/format';
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
+import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
-import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES, instructionTypeLabel } from '@/lib/instruction-types';
+import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import { useToast } from '@/lib/toast';
 import type { Persona } from '@/lib/persona';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
-import type { InstructionStatus, InstructionType, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
+import type { InstructionStatus, ProjectDetail, ResponseKind } from '@/types/api';
 
 /**
  * The same instructions, seen from two places:
@@ -45,23 +46,7 @@ interface InstructionsViewProps {
   onSelectObservation?: (obs: Observation) => void;
   initialObservationToInstruct?: Observation | null;
   onClearInitialObservationToInstruct?: () => void;
-  onCreateInstruction: (data: {
-    /** Optional: the server takes it from the first line of the instruction. */
-    title?: string;
-    body: string;
-    instructionType: InstructionType;
-    affectsBoq: boolean;
-    /** The earlier instruction this one follows up. */
-    followsInstructionId?: string;
-    /** Required: the clerk of works verifies before it. */
-    dueDate: string;
-    disciplineId?: string;
-    siteVisitId?: string;
-    observationId?: string;
-    assignedProjectOrganisationId?: string;
-    visibility?: Visibility;
-    issueImmediately?: boolean;
-  }) => void | Promise<void>;
+  onCreateInstruction: (data: InstructionFormData) => void | Promise<void>;
   /** Edits an instruction the contractor has not acknowledged yet. */
   onAmendInstruction: (id: string, edit: InstructionEdit) => Promise<void>;
   onTransitionInstruction: (
@@ -117,22 +102,9 @@ export function InstructionsView({
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-
-  // Form state for creating instruction
-  const [newTitle, setNewTitle] = useState('');
-  const [newBody, setNewBody] = useState('');
-  const [newFollowsId, setNewFollowsId] = useState('');
+  // The instruction being written, and where it started from: an observation, an inspection, or an earlier instruction it follows up.
+  const [creating, setCreating] = useState<{ observationId?: string; visitId?: string; followsId?: string; initial?: { title?: string; body?: string; disciplineId?: string } } | null>(null);
   const [editing, setEditing] = useState(false);
-  const [newType, setNewType] = useState<InstructionType | ''>('');
-  const [newAffectsBoq, setNewAffectsBoq] = useState(false);
-  const [newDueDate, setNewDueDate] = useState('');
-  const [newDisciplineId, setNewDisciplineId] = useState<string>('');
-  const [newSiteVisitId, setNewSiteVisitId] = useState<string>('');
-  const [newObservationId, setNewObservationId] = useState<string>('');
-  const [newIssueImmediately, setNewIssueImmediately] = useState<boolean>(true);
-  const [newAssignedOrgId, setNewAssignedOrgId] = useState<string>('');
-  const contractorOrganisations = project.organisations.filter((o) => o.projectRole === 'contractor');
 
   // Opening the form from an observation fills it in once. State is adjusted while rendering
   // (not in an effect), so the empty form never flashes first.
@@ -140,15 +112,17 @@ export function InstructionsView({
   if (initialObservationToInstruct && initialObservationToInstruct.id !== prefilledFrom) {
     const o = initialObservationToInstruct;
     setPrefilledFrom(o.id);
-    setNewTitle(`Rectify condition: ${o.description.slice(0, 50)}`);
-    setNewBody(
-      `Following site observation ${o.reference} (${o.locationText || 'Site'}):\n\nContractor is instructed to rectify the condition observed and submit photographic verification upon completion.`
-    );
-    setNewObservationId(o.id);
-    if (o.siteVisitId) setNewSiteVisitId(o.siteVisitId);
     const found = disciplines.find((d) => d.id === o.disciplineId || d.key === o.disciplineKey);
-    if (found) setNewDisciplineId(found.id);
-    setIsCreateModalOpen(true);
+    setCreating({
+      observationId: o.id,
+      ...(o.siteVisitId ? { visitId: o.siteVisitId } : {}),
+      initial: {
+        title: `Rectify condition: ${o.description.slice(0, 50)}`,
+        body:
+        `Following site observation ${o.reference} (${o.locationText || 'Site'}):\n\nContractor is instructed to rectify the condition observed and submit photographic verification upon completion.`,
+        ...(found ? { disciplineId: found.id } : {}),
+      },
+    });
   }
   useEffect(() => {
     if (initialObservationToInstruct) onClearInitialObservationToInstruct?.();
@@ -212,47 +186,11 @@ export function InstructionsView({
 
   const followsReference = selectedIns?.followsInstructionId ? (instructions.find((i) => i.id === selectedIns.followsInstructionId)?.reference ?? null) : null;
   const followUps = selectedIns ? instructions.filter((i) => i.followsInstructionId === selectedIns.id) : [];
-  // Only the person who wrote it, or the project manager, edits an instruction.
-  const mayEditSelected = selectedIns ? selectedIns.createdBy.userId === activePersona.session.user.userId || hasVerify : false;
+  // Anyone who writes instructions (a consultant or the clerk of works) may edit one, before the contractor acknowledges it.
+  const mayEditSelected = Boolean(selectedIns) && canAmend;
 
-  const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string, followsId?: string) => {
-    setNewTitle('');
-    setNewBody('');
-    setNewFollowsId(followsId ?? '');
-    setNewType('');
-    setNewAffectsBoq(false);
-    // Default due date to 5 days from today
-    const d = new Date();
-    d.setDate(d.getDate() + 5);
-    setNewDueDate(d.toISOString().slice(0, 10));
-    setNewDisciplineId('');
-    setNewSiteVisitId(preselectedVisitId || '');
-    setNewObservationId(preselectedObsId || '');
-    setNewIssueImmediately(true);
-    setNewAssignedOrgId(contractorOrganisations.length === 1 ? contractorOrganisations[0]!.id : '');
-    setIsCreateModalOpen(true);
-  };
-
-  const handleCreateSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBody.trim() || !newType || !newDueDate) return;
-    const ok = await attempt(() =>
-      onCreateInstruction({
-        ...(newTitle.trim() ? { title: newTitle.trim() } : {}),
-        body: newBody.trim(),
-        instructionType: newType,
-        affectsBoq: newAffectsBoq,
-        ...(newFollowsId ? { followsInstructionId: newFollowsId } : {}),
-        dueDate: newDueDate,
-        disciplineId: newDisciplineId || undefined,
-        siteVisitId: newSiteVisitId || undefined,
-        observationId: newObservationId || undefined,
-        assignedProjectOrganisationId: newAssignedOrgId || undefined,
-        issueImmediately: newIssueImmediately,
-      })
-    );
-    if (ok) setIsCreateModalOpen(false);
-  };
+  const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string, followsId?: string) =>
+    setCreating({ ...(preselectedObsId ? { observationId: preselectedObsId } : {}), ...(preselectedVisitId ? { visitId: preselectedVisitId } : {}), ...(followsId ? { followsId } : {}) });
 
   const handleExecuteTransition = async (toStatus: InstructionStatus, comment?: string) => {
     if (!selectedIns) return;
@@ -527,7 +465,6 @@ export function InstructionsView({
                   {INSTRUCTION_STATUS_LABEL[selectedIns.status]}
                 </Badge>
                 {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
-                {selectedIns.affectsBoq && <Badge tone="warning">Affects BOQ</Badge>}
                 {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
               </div>
               <button
@@ -707,7 +644,7 @@ export function InstructionsView({
                 )}
 
                 {/* EDIT (until the contractor acknowledges it) or FOLLOW UP (after) */}
-                {canAmend && selectedIns.status === 'issued' && mayEditSelected && (
+                {((canAmend && selectedIns.status === 'issued' && mayEditSelected) || (canCreate && selectedIns.status === 'draft')) && (
                   <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
                     Edit instruction
                   </button>
@@ -718,8 +655,6 @@ export function InstructionsView({
                       type="button"
                       onClick={() => {
                         handleOpenCreateModal(undefined, undefined, selectedIns.id);
-                        if (selectedIns.instructionType) setNewType(selectedIns.instructionType);
-                        setNewAffectsBoq(Boolean(selectedIns.affectsBoq));
                       }}
                       className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs"
                     >
@@ -986,200 +921,24 @@ export function InstructionsView({
         />
       )}
 
-      {isCreateModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="pcpc-card w-full max-w-xl max-h-[92vh] flex flex-col bg-card shadow-lg overflow-hidden border border-border">
-            <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
-              <div className="flex items-center gap-2">
-                <Icon name="clipboard" className="size-5 text-primary" />
-                <h3 className="font-bold text-foreground">Issue Site Instruction</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCreateModalOpen(false)}
-                className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
-              >
-                <Icon name="close" className="size-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4">
-              <div>
-                <label htmlFor="new-instruction-type" className="pcpc-eyebrow block mb-1">What is it for? *</label>
-                <select
-                  id="new-instruction-type"
-                  value={newType}
-                  onChange={(e) => {
-                    const type = e.target.value as InstructionType | '';
-                    setNewType(type);
-                    // The type suggests whether it affects the BOQ. That can still be changed.
-                    if (type) setNewAffectsBoq(INSTRUCTION_TYPE_INFO[type].affectsBoq);
-                  }}
-                  className="pcpc-input text-xs"
-                  required
-                >
-                  <option value="">Choose a type</option>
-                  {INSTRUCTION_TYPES.map((type) => <option key={type} value={type}>{INSTRUCTION_TYPE_INFO[type].label}</option>)}
-                </select>
-                <p className="text-2xs text-muted-foreground mt-1 italic">Fixed once the instruction is issued.</p>
-              </div>
-
-              {newFollowsId && (
-                <p className="rounded border border-info/30 bg-info-soft/30 p-2 text-2xs text-muted-foreground">
-                  {`This is a follow-up to ${instructions.find((i) => i.id === newFollowsId)?.reference ?? 'an earlier instruction'}. The contractor has already acknowledged that one, so it stays as it is.`}
-                </p>
-              )}
-
-              <div>
-                <label className="pcpc-eyebrow block mb-1">Detailed Technical Directive *</label>
-                <textarea
-                  rows={4}
-                  value={newBody}
-                  onChange={(e) => setNewBody(e.target.value)}
-                  placeholder="Specify exact contractual instructions, drawings, required rectification standards, and conditions to be met..."
-                  className="pcpc-input text-xs py-2 h-auto"
-                  required
-                />
-                <p className="text-2xs text-muted-foreground mt-1 italic">
-                  Once issued to the contractor, this text can no longer be edited.
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="new-instruction-title" className="pcpc-eyebrow block mb-1">Title (optional)</label>
-                <input
-                  id="new-instruction-title"
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Left empty, it is taken from the first line above"
-                  className="pcpc-input text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="new-instruction-due" className="pcpc-eyebrow block mb-1">Deadline *</label>
-                  <input
-                    id="new-instruction-due"
-                    type="date"
-                    value={newDueDate}
-                    onChange={(e) => setNewDueDate(e.target.value)}
-                    className="pcpc-input text-xs"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="pcpc-eyebrow block mb-1">Engineering Discipline</label>
-                <select
-                  value={newDisciplineId}
-                  onChange={(e) => setNewDisciplineId(e.target.value)}
-                  className="pcpc-input text-xs"
-                >
-                  <option value="">Not specified</option>
-                  {disciplines.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.code} — {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="pcpc-eyebrow block mb-1">Assigned Contractor</label>
-                <select
-                  value={newAssignedOrgId}
-                  onChange={(e) => setNewAssignedOrgId(e.target.value)}
-                  className="pcpc-input text-xs"
-                >
-                  <option value="">Not assigned yet</option>
-                  {contractorOrganisations.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.organisationName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Link to Site Visit & Observation */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="pcpc-eyebrow block mb-1">Link to Site Visit</label>
-                  <select
-                    value={newSiteVisitId}
-                    onChange={(e) => setNewSiteVisitId(e.target.value)}
-                    className="pcpc-input text-xs"
-                  >
-                    <option value="">None (Independent Instruction)</option>
-                    {siteVisits.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.reference} — {v.purpose.slice(0, 30)}...
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="pcpc-eyebrow block mb-1">Link to Observation</label>
-                  <select
-                    value={newObservationId}
-                    onChange={(e) => setNewObservationId(e.target.value)}
-                    className="pcpc-input text-xs"
-                  >
-                    <option value="">None (General Directive)</option>
-                    {observations.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.reference} — {o.description.slice(0, 30)}...
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="pt-2 space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer text-xs">
-                  <input
-                    type="checkbox"
-                    checked={newAffectsBoq}
-                    onChange={(e) => setNewAffectsBoq(e.target.checked)}
-                    className="rounded border-input text-primary focus:ring-primary size-4"
-                  />
-                  <span className="font-semibold text-foreground">Affects the BOQ / has a financial impact</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-xs">
-                  <input
-                    type="checkbox"
-                    checked={newIssueImmediately}
-                    onChange={(e) => setNewIssueImmediately(e.target.checked)}
-                    className="rounded border-input text-primary focus:ring-primary size-4"
-                  />
-                  <span className="font-semibold text-foreground">
-                    Issue immediately to contractor (skip draft status)
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="pcpc-btn pcpc-btn-secondary text-xs"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="pcpc-btn pcpc-btn-primary text-xs">
-                  {newIssueImmediately ? 'Issue Instruction' : 'Save as Draft'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {creating && (
+        <NewInstructionDialog
+          disciplines={disciplines}
+          organisations={project.organisations}
+          siteVisits={siteVisits.filter((visit) => visit.status === 'open')}
+          observations={observations}
+          instructions={instructions}
+          {...(creating.visitId ? { initialVisitId: creating.visitId } : {})}
+          {...(creating.observationId ? { initialObservationId: creating.observationId } : {})}
+          {...(creating.initial ? { initial: creating.initial } : {})}
+          {...(creating.followsId ? { followsInstructionId: creating.followsId } : {})}
+          onClose={() => setCreating(null)}
+          onSave={async (data) => {
+            const ok = await attempt(() => onCreateInstruction(data));
+            // Throwing keeps the dialog open with what was typed.
+            if (!ok) throw new Error('The instruction was not saved');
+          }}
+        />
       )}
     </div>
   );

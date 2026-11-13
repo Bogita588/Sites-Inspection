@@ -54,8 +54,9 @@ function setup(permissions: string[], selected: SiteInstruction | null, extra: S
   return { onTransition, onCreate, onAmend, user: userEvent.setup({ delay: null }) };
 }
 
-const COW = ['instruction:view', 'instruction:verify_site'];
-const PM = ['instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify'];
+const COW = ['instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify_site'];
+// The project manager reads what the consultants and the clerk of works write, and verifies and closes the work.
+const PM = ['instruction:view', 'instruction:verify'];
 const CONTRACTOR = ['instruction:view', 'instruction:acknowledge', 'instruction:respond'];
 const CONSULTANT = ['instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend'];
 
@@ -161,10 +162,10 @@ describe('the new statuses and the type', () => {
     expect(screen.queryByText(/on hold/i)).toBeNull();
   });
 
-  it('shows the type and the BOQ flag next to the reference', () => {
-    setup(PM, instruction('issued', { instructionType: 'design_change', affectsBoq: true }));
-    expect(screen.getByText('Design change / variation')).toBeInTheDocument();
-    expect(screen.getByText('Affects BOQ')).toBeInTheDocument();
+  it('shows the type next to the reference, and nothing about the BOQ or a financial impact', () => {
+    setup(PM, instruction('issued', { instructionType: 'design_change' }));
+    expect(screen.getByText('Design change')).toBeInTheDocument();
+    expect(screen.queryByText(/boq|financial/i)).toBeNull();
   });
 });
 
@@ -179,21 +180,23 @@ describe('writing an instruction', () => {
     await openDialog();
     const type = screen.getByLabelText(/what is it for/i);
     expect(within(type).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['', 'defect_rectification', 'design_clarification', 'design_change', 'hse_compliance', 'quality_testing', 'work_sequence', 'suspension_hold', 'site_logistics', 'statutory_compliance']);
-    expect(type).toBeRequired();
-    expect(screen.getByLabelText(/deadline/i)).toBeRequired();
+    expect(screen.getByLabelText(/deadline/i)).toBeInTheDocument();
     expect(screen.getByText(/fixed once the instruction is issued/i)).toBeInTheDocument();
   });
 
-  it('lets the type suggest the BOQ flag, and has no priority', async () => {
-    const { user } = await openDialog();
-    expect(screen.queryByText('Contractual Priority')).toBeNull();
-    await user.selectOptions(screen.getByLabelText(/what is it for/i), 'hse_compliance');
-    expect(screen.getByRole('checkbox', { name: /affects the boq/i })).not.toBeChecked();
-    await user.selectOptions(screen.getByLabelText(/what is it for/i), 'design_change');
-    expect(screen.getByRole('checkbox', { name: /affects the boq/i })).toBeChecked();
+  it('is the shared dialog, the same as the one on a Site Instruction Manual page', async () => {
+    await openDialog();
+    expect(screen.getByRole('dialog', { name: /issue site instruction/i })).toBeInTheDocument();
   });
 
-  it('needs no title, and sends the type, the deadline and the flag with the directive', async () => {
+  it('has no priority and no BOQ or financial line: variations are settled before an instruction is given', async () => {
+    await openDialog();
+    expect(screen.queryByText('Contractual Priority')).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /boq|financial/i })).toBeNull();
+    expect(screen.queryByText(/boq|financial/i)).toBeNull();
+  });
+
+  it('needs no title, and sends the type and the deadline with the directive', async () => {
     const { onCreate, user } = await openDialog();
     expect(screen.getByLabelText(/title \(optional\)/i)).not.toBeRequired();
     fill(screen.getByPlaceholderText(/specify exact contractual instructions/i), 'Increase the slab thickness to 200 mm');
@@ -203,7 +206,7 @@ describe('writing an instruction', () => {
     await user.selectOptions(screen.getByLabelText(/what is it for/i), 'design_change');
     await user.click(screen.getByRole('button', { name: /^issue instruction$/i }));
     const sent = onCreate.mock.calls[0]![0] as Record<string, unknown>;
-    expect(sent).toMatchObject({ body: 'Increase the slab thickness to 200 mm', instructionType: 'design_change', affectsBoq: true, dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), issueImmediately: true });
+    expect(sent).toMatchObject({ body: 'Increase the slab thickness to 200 mm', instructionType: 'design_change', dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), issueImmediately: true });
     expect(sent).not.toHaveProperty('title');
     expect(sent).not.toHaveProperty('priority');
   });
@@ -219,16 +222,16 @@ describe('editing an instruction, and following it up', () => {
     expect(screen.queryByRole('button', { name: /issue a follow-up/i })).toBeNull();
   });
 
-  it('cannot be edited by a consultant who did not write it, but can by the project manager', () => {
-    setup(MINE, instruction('issued'));
-    expect(screen.queryByRole('button', { name: /edit instruction/i })).toBeNull();
-    document.body.innerHTML = '';
-    setup(PM, instruction('issued'));
-    expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
+  it('can be edited by anyone who writes instructions, not only the one who wrote it: a consultant or the clerk of works', () => {
+    for (const permissions of [CONSULTANT, COW]) {
+      document.body.innerHTML = '';
+      setup(permissions, instruction('issued'));
+      expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
+    }
   });
 
-  it('is never offered to the contractor, the clerk of works or the client', () => {
-    for (const permissions of [CONTRACTOR, COW, ['instruction:view']]) {
+  it('is never offered to the project manager, the contractor or the client, who only read', () => {
+    for (const permissions of [PM, CONTRACTOR, ['instruction:view']]) {
       document.body.innerHTML = '';
       setup(permissions, instruction('issued'));
       expect(screen.queryByRole('button', { name: /edit instruction|issue a follow-up/i })).toBeNull();
@@ -309,8 +312,8 @@ describe('instructions are written in Site inspection and acted on in Progress',
     expect(screen.queryByRole('button', { name: /issue a follow-up/i })).toBeNull();
   });
 
-  it('lets the author write in Site inspection, where an issued instruction can be edited', () => {
-    setup(PM, instruction('issued'));
+  it('lets those who write instructions write in Site inspection, where an issued instruction can be edited', () => {
+    setup(CONSULTANT, instruction('issued'));
     expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /issue (site instruction|first instruction)/i }).length).toBeGreaterThan(0);
   });

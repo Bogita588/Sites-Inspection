@@ -19,6 +19,7 @@ import type {
   ApiAttachment,
   ApiDiscipline,
   ApiOverview,
+  SiteReportKind,
   ApiDocument,
   ApiDocumentRevision,
   ApiOrganisation,
@@ -170,9 +171,20 @@ function useRefresh(projectId: string) {
 export function useCreateObservation(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
-    mutationFn: (body: { description: string; locationText?: string; disciplineKey?: string; visibility: Visibility; siteVisitId?: string }) =>
+    mutationFn: (body: { description: string; locationText?: string; disciplineKey?: string; siteVisitId?: string }) =>
       api<ApiObservation>(`/projects/${projectId}/observations`, { method: 'POST', body }),
-    onSuccess: () => refresh('observations'),
+    // The Site Instruction Manual pages list observations too, so they are refreshed with the observations.
+    onSuccess: () => Promise.all([refresh('observations'), refresh('sim')]),
+  });
+}
+
+/** Edits an observation: it is marked as edited, and the change is recorded. A reason is needed only for a closed inspection's. */
+export function useUpdateObservation(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; reason?: string; description?: string; locationText?: string | null; disciplineKey?: string | null }) =>
+      api<ApiObservation>(`/projects/${projectId}/observations/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => Promise.all([refresh('observations'), refresh('sim')]),
   });
 }
 
@@ -180,10 +192,10 @@ export function useCreateInstruction(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
     mutationFn: (body: {
-      title?: string; body: string; instructionType: InstructionType; affectsBoq?: boolean; dueDate: string; disciplineKey?: string;
-      followsInstructionId?: string; siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string; visibility?: Visibility;
+      title?: string; body: string; instructionType: InstructionType; dueDate: string; disciplineKey?: string;
+      followsInstructionId?: string; siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string;
     }) => api<ApiInstruction>(`/projects/${projectId}/instructions`, { method: 'POST', body }),
-    onSuccess: () => refresh('instructions'),
+    onSuccess: () => Promise.all([refresh('instructions'), refresh('sim')]),
   });
 }
 
@@ -191,9 +203,19 @@ export function useCreateInstruction(projectId: string) {
 export function useAmendInstruction(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; reason: string; title?: string; body?: string; instructionType?: InstructionType; dueDate?: string; affectsBoq?: boolean; assignedProjectOrganisationId?: string }) =>
+    mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; reason: string; title?: string; body?: string; instructionType?: InstructionType; dueDate?: string; assignedProjectOrganisationId?: string }) =>
       api<ApiInstruction>(`/projects/${projectId}/instructions/${id}/amendments`, { method: 'POST', body }),
-    onSuccess: () => refresh('instructions'),
+    onSuccess: () => Promise.all([refresh('instructions'), refresh('sim')]),
+  });
+}
+
+/** Edits a draft instruction directly: it has not been issued, so nothing is marked and no reason is needed. */
+export function useUpdateInstructionDraft(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; title?: string; body?: string; instructionType?: InstructionType; dueDate?: string }) =>
+      api<ApiInstruction>(`/projects/${projectId}/instructions/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => Promise.all([refresh('instructions'), refresh('sim')]),
   });
 }
 
@@ -202,7 +224,7 @@ export function useTransitionInstruction(projectId: string) {
   return useMutation({
     mutationFn: ({ instructionId, to, comment }: { instructionId: string; to: InstructionStatus; comment?: string }) =>
       api<ApiInstruction>(`/projects/${projectId}/instructions/${instructionId}/transitions`, { method: 'POST', body: { to, comment } }),
-    onSuccess: (_data, vars) => Promise.all([refresh('instructions'), refresh('instruction', vars.instructionId)]),
+    onSuccess: (_data, vars) => Promise.all([refresh('instructions'), refresh('instruction', vars.instructionId), refresh('sim')]),
   });
 }
 
@@ -509,7 +531,7 @@ export function useMyOverview({ enabled = true }: Gate = {}) {
 export function useOpenInspection() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
+    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: (_visit, variables) =>
       Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
@@ -636,8 +658,14 @@ export function useVisitActions(projectId: string) {
   const done = () => Promise.all([refresh('site-visits'), refresh('sim')]);
   return {
     open: useMutation({
-      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
+      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
         api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    /** Ticks or unticks the checklist at the top of the page: site report, site instructions, site incident. */
+    setReportKinds: useMutation({
+      mutationFn: ({ visitId, reportKinds }: { visitId: string; reportKinds: SiteReportKind[] }) =>
+        api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}`, { method: 'PATCH', body: { reportKinds } }),
       onSuccess: done,
     }),
     close: useMutation({

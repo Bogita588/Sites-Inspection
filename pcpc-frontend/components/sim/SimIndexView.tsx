@@ -32,7 +32,7 @@ interface Props {
   onClosePage: (page: ApiSimIndexEntry) => void;
 }
 
-/** A project's Site Instruction Manual: one page for every inspection. */
+/** A project's Site Instruction Book: one Site Instruction Manual sheet for every inspection. */
 export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const shown = sortPages(pages).filter(MATCHES[filter]);
@@ -48,14 +48,14 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold">Site Instruction Manual</h1>
+          <h1 className="text-lg font-bold">Site Instruction Book</h1>
           <p className="text-xs text-muted-foreground">One page for every inspection. Everyone on the project can read it; each entry is shown only to its audience.</p>
         </div>
         {newButton}
       </div>
 
       {pages.length === 0 ? (
-        <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its page in the Site Instruction Manual is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
+        <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its Site Instruction Manual sheet is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
       ) : (
         <>
           <div role="group" aria-label="Show pages" className="flex flex-wrap gap-2">

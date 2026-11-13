@@ -7,20 +7,16 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { ObservationsView } from '@/components/inspection/ObservationsView';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useObservationDetail } from '@/lib/inspection-data';
-import { errorMessage } from '@/lib/errors';
 import { sourceLabel } from '@/lib/format';
 import { usePersona } from '@/lib/persona';
-import { useCreateObservation, useUploadEvidence } from '@/lib/queries';
-import { useSave } from '@/lib/use-save';
+import { useRecordActions } from '@/lib/record';
 
 export default function ObservationsPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const router = useRouter();
   const persona = usePersona(projectId);
   const data = useInspectionData(projectId);
-  const save = useSave();
-  const createObservation = useCreateObservation(projectId);
-  const upload = useUploadEvidence(projectId);
+  const record = useRecordActions(projectId, data.disciplines);
 
   // The open observation is chosen here so its photos can be fetched for it alone.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -42,24 +38,8 @@ export default function ObservationsPage() {
       onSelectVisit={() => router.push(`/projects/${projectId}/sim`)}
       onDraftInstruction={(observation) => router.push(`/projects/${projectId}/instructions?observation=${observation.id}`)}
       sourceOf={(key) => sourceLabel(key, key ? data.disciplines.find((discipline) => discipline.key === key)?.name : undefined)}
-      onCreateObservation={({ description, disciplineId, locationText, visibility, siteVisitId, photo }) =>
-        save(async () => {
-          const created = await createObservation.mutateAsync({
-            description,
-            locationText,
-            visibility,
-            siteVisitId,
-            disciplineKey: data.disciplines.find((d) => d.id === disciplineId)?.key,
-          });
-          if (photo) {
-            try {
-              await upload.mutateAsync({ entityType: 'observation', entityId: created.id, file: photo });
-            } catch (error) {
-              return { warning: `${created.reference} was saved, but its photo did not upload. ${errorMessage(error)}` };
-            }
-          }
-        }, 'Observation recorded.')
-      }
+      onCreateObservation={record.logObservation}
+      onEditObservation={record.editObservation}
     />
   );
 }

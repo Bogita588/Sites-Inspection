@@ -1,0 +1,92 @@
+'use client';
+
+import type { InstructionFormData } from '@/components/inspection/NewInstructionDialog';
+import type { ObservationFormData } from '@/components/inspection/NewObservationDialog';
+import { errorMessage } from '@/lib/errors';
+import type { InstructionEdit } from '@/components/inspection/EditInstructionDialog';
+import { useAmendInstruction, useCreateInstruction, useCreateObservation, useTransitionInstruction, useUpdateInstructionDraft, useUpdateObservation, useUploadEvidence } from '@/lib/queries';
+import { useSave } from '@/lib/use-save';
+import type { Discipline, Observation, SiteInstruction } from '@/types/view';
+
+/**
+ * Writing in the Site Instruction Book: logging and editing observations, issuing instructions. One set of actions, used by the
+ * Observations page, the Instructions page and a Site Instruction Manual page, so the same dialog does the same thing wherever it opens.
+ * Each action says what happened and, when it fails, throws so the dialog stays open with everything typed.
+ */
+export function useRecordActions(projectId: string, disciplines: Discipline[]) {
+  const save = useSave();
+  const createObservation = useCreateObservation(projectId);
+  const updateObservation = useUpdateObservation(projectId);
+  const createInstruction = useCreateInstruction(projectId);
+  const transition = useTransitionInstruction(projectId);
+  const amend = useAmendInstruction(projectId);
+  const updateDraft = useUpdateInstructionDraft(projectId);
+  const upload = useUploadEvidence(projectId);
+  const keyOf = (disciplineId: string | undefined) => (disciplineId ? disciplines.find((discipline) => discipline.id === disciplineId)?.key : undefined);
+
+  return {
+    logObservation: ({ description, disciplineId, locationText, siteVisitId, photo }: ObservationFormData) =>
+      save(async () => {
+        const created = await createObservation.mutateAsync({
+          description,
+          ...(locationText ? { locationText } : {}),
+          ...(siteVisitId ? { siteVisitId } : {}),
+          ...(keyOf(disciplineId) ? { disciplineKey: keyOf(disciplineId)! } : {}),
+        });
+        if (photo) {
+          try {
+            await upload.mutateAsync({ entityType: 'observation', entityId: created.id, file: photo });
+          } catch (error) {
+            return { warning: `${created.reference} was saved, but its photo did not upload. ${errorMessage(error)}` };
+          }
+        }
+      }, 'Observation recorded.'),
+
+    /** Edits an observation. It is marked as edited, and the change is kept in its history. */
+    editObservation: (observation: Observation, { description, disciplineId, locationText, reason }: ObservationFormData) =>
+      save(
+        async () =>
+          void (await updateObservation.mutateAsync({
+            id: observation.id,
+            expectedVersion: observation.version,
+            description,
+            locationText: locationText ?? null,
+            disciplineKey: keyOf(disciplineId) ?? null,
+            ...(reason ? { reason } : {}),
+          })),
+        'Observation edited.',
+      ),
+
+    /** Edits an instruction: a draft directly, an issued one (not yet acknowledged) with a reason, and it is marked as edited. */
+    editInstruction: (instruction: SiteInstruction, { reason, expectedVersion, ...fields }: InstructionEdit) =>
+      save(
+        async () =>
+          void (instruction.status === 'draft'
+            ? await updateDraft.mutateAsync({ id: instruction.id, expectedVersion, ...fields })
+            : await amend.mutateAsync({ id: instruction.id, expectedVersion, reason, ...fields })),
+        instruction.status === 'draft' ? 'Draft saved.' : 'Instruction edited. The contractor sees what changed and why.',
+      ),
+
+    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, issueImmediately }: InstructionFormData) =>
+      save(async () => {
+        const created = await createInstruction.mutateAsync({
+          body,
+          instructionType,
+          dueDate,
+          ...(title ? { title } : {}),
+          ...(followsInstructionId ? { followsInstructionId } : {}),
+          ...(siteVisitId ? { siteVisitId } : {}),
+          ...(observationId ? { observationId } : {}),
+          ...(assignedProjectOrganisationId ? { assignedProjectOrganisationId } : {}),
+          ...(keyOf(disciplineId) ? { disciplineKey: keyOf(disciplineId)! } : {}),
+        });
+        if (issueImmediately) {
+          try {
+            await transition.mutateAsync({ instructionId: created.id, to: 'issued' });
+          } catch {
+            return { warning: `${created.reference} was saved as a draft, but could not be issued. Open it and issue it again.` };
+          }
+        }
+      }, issueImmediately ? 'Instruction issued.' : 'Draft saved.'),
+  };
+}

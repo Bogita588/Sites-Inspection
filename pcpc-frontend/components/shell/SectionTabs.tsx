@@ -7,7 +7,7 @@ import { inSection, onScreen, sectionsFor } from '@/lib/portal';
 import { useSession } from '@/lib/session';
 
 /**
- * The screens inside the section the person is in (Site inspection: Site Instruction Manual, Observations, Instructions; Progress: Instructions, Field
+ * The screens inside the section the person is in (Site inspection: Site Instruction Book, Observations, Instructions; Progress: Instructions, Field
  * reports and time) as tabs across the top. The wide sidebar lists the same screens under the section, so these show on phones and
  * tablets, where the menu has no room for them.
  */

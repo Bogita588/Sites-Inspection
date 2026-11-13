@@ -3,35 +3,43 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { EditInstructionDialog } from '@/components/inspection/EditInstructionDialog';
+import { NewInstructionDialog } from '@/components/inspection/NewInstructionDialog';
+import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
-import { SimEntryForm } from '@/components/sim/SimEntryForm';
+import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { SimPageView } from '@/components/sim/SimPageView';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { toInstruction, toObservation, toSiteVisit } from '@/lib/adapters';
 import { errorMessage } from '@/lib/errors';
 import { sourceLabel } from '@/lib/format';
 import { useInspectionData } from '@/lib/inspection-data';
+import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { usePersona } from '@/lib/persona';
 import { canDo } from '@/lib/portal';
-import { useSaveSimEntries, useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
-import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
-import { buildPayload, describeSaved, uploadsFor, writableKinds, type Draft } from '@/lib/sim';
+import { useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
+import { useRecordActions } from '@/lib/record';
 import { useSave } from '@/lib/use-save';
-import type { PageChanges } from '@/components/sim/PageDetailsDialog';
-import type { SimSaveResult } from '@/types/api';
+import type { Observation, SiteInstruction } from '@/types/view';
 
+type Open = { kind: 'observation' } | { kind: 'instruction' } | { kind: 'edit-observation'; observation: Observation } | { kind: 'edit-instruction'; instruction: SiteInstruction } | null;
+
+/**
+ * One inspection's page of the Site Instruction Manual. Observations and instructions are written with the SAME dialogs as on the
+ * Observations and Instructions pages, with this inspection already chosen.
+ */
 export default function SimPageRoute() {
   const { projectId, visitId } = useParams<{ projectId: string; visitId: string }>();
   const persona = usePersona(projectId);
   const data = useInspectionData(projectId);
   const page = useSimPage(projectId, visitId);
-  const saveEntries = useSaveSimEntries(projectId, visitId);
+  const record = useRecordActions(projectId, data.disciplines);
   const upload = useUploadEvidence(projectId);
   const visits = useVisitActions(projectId);
   const updatePaper = useUpdatePaperPage(projectId);
   const save = useSave();
-  const [formOpen, setFormOpen] = useState(false);
+  const [open, setOpen] = useState<Open>(null);
   const [closing, setClosing] = useState(false);
 
   if (data.isPending || page.isPending || !persona) return <LoadingBlock label="Loading the Site Instruction Manual page" />;
@@ -39,25 +47,10 @@ export default function SimPageRoute() {
 
   const lookups = data.lookups;
   const session = persona.session;
-  const { kinds, mayIssue } = writableKinds(session, projectId);
   const disciplineNames = new Map(data.disciplines.map((discipline) => [discipline.key, discipline.name]));
-
-  /** Saves the whole entry, then sends each card's files to the record created from it. A failed file never undoes the entry. */
-  async function saveDrafts(drafts: Draft[]): Promise<void> {
-    let result: SimSaveResult | null = null;
-    await save(async () => {
-      result = await saveEntries.mutateAsync(buildPayload(drafts));
-      const failed: string[] = [];
-      for (const pending of uploadsFor(drafts, result)) {
-        try {
-          await upload.mutateAsync({ entityType: pending.entityType, entityId: pending.entityId, file: pending.file });
-        } catch (error) {
-          failed.push(`${pending.reference}: ${pending.file.name} (${errorMessage(error)})`);
-        }
-      }
-      if (failed.length > 0) return { warning: `${describeSaved(result)} But ${failed.length === 1 ? 'a file' : `${failed.length} files`} did not upload: ${failed.join('; ')}.` };
-    }, () => (result ? describeSaved(result) : 'Saved to the Site Instruction Manual.'));
-  }
+  const visit = toSiteVisit(page.data.visit, lookups);
+  const observations = page.data.entries.observations.map((entry) => toObservation(entry, lookups));
+  const instructions = page.data.entries.instructions.map((entry) => toInstruction(entry, lookups));
 
   /**
    * Files the pages of the paper manual, one after the other. A page that fails to upload does not undo the others: its position is
@@ -88,32 +81,57 @@ export default function SimPageRoute() {
     <>
       <SimPageView
         projectId={projectId}
-        visit={toSiteVisit(page.data.visit, lookups)}
+        project={{ name: data.project.name, organisations: data.project.organisations }}
+        visit={visit}
         canWrite={page.data.canWrite}
         canClose={page.data.canClose}
         lockedReason={page.data.lockedReason}
-        observations={page.data.entries.observations.map((entry) => toObservation(entry, lookups))}
-        instructions={page.data.entries.instructions.map((entry) => toInstruction(entry, lookups))}
+        observations={observations}
+        instructions={instructions}
         sourceOf={(key) => sourceLabel(key, key ? disciplineNames.get(key) : undefined)}
         files={page.data.files}
         entryFiles={page.data.attachments ?? {}}
         sections={{ observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId) }}
-        onAdd={() => setFormOpen(true)}
+        canFilePages={page.data.canFilePages}
+        onAddObservation={() => setOpen({ kind: 'observation' })}
+        onAddInstruction={() => setOpen({ kind: 'instruction' })}
+        onEditObservation={(observation) => setOpen({ kind: 'edit-observation', observation })}
+        onEditInstruction={(instruction) => setOpen({ kind: 'edit-instruction', instruction })}
+        onSetReportKinds={async (reportKinds) => save(async () => void (await visits.setReportKinds.mutateAsync({ visitId, reportKinds })), 'Saved.')}
         onCloseInspection={() => setClosing(true)}
-        canFilePages={page.data.canWrite && canDo(session, 'sim_page:upload', projectId)}
         onFilePages={filePages}
         onUpdatePage={updatePage}
       />
-      {formOpen && (
-        <SimEntryForm
-          visitReference={page.data.visit.reference}
-          defaultLocation={page.data.visit.locationText ?? ''}
-          kinds={kinds}
-          mayIssue={mayIssue}
+
+      {open?.kind === 'observation' && (
+        <NewObservationDialog disciplines={data.disciplines} siteVisits={[visit]} fixedVisitId={visitId} onSave={record.logObservation} onClose={() => setOpen(null)} />
+      )}
+      {open?.kind === 'edit-observation' && (
+        <NewObservationDialog
+          mode="edit"
+          disciplines={data.disciplines}
+          siteVisits={[visit]}
+          observation={open.observation}
+          onSave={(values) => record.editObservation(open.observation, values)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'instruction' && (
+        <NewInstructionDialog
           disciplines={data.disciplines}
           organisations={data.project.organisations}
-          onSave={saveDrafts}
-          onClose={() => setFormOpen(false)}
+          siteVisits={[visit]}
+          observations={observations}
+          fixedVisitId={visitId}
+          onSave={record.issueInstruction}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'edit-instruction' && (
+        <EditInstructionDialog
+          instruction={open.instruction}
+          onClose={() => setOpen(null)}
+          onConfirm={(edit) => record.editInstruction(open.instruction, edit)}
         />
       )}
       {closing && (
