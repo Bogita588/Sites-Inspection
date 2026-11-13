@@ -10,7 +10,7 @@ if you can: pasted text sometimes carries an invisible character that makes a co
 |---|---|---|---|
 | 1 | File storage on Contabo | 30 min | the self-test ends with "All storage checks passed" |
 | 2 | Nightly backup | 20 min | a manual backup prints "backup ok" and the schedule is listed |
-| 3 | Showcase accounts and demo project | 15 min | the script prints six sign-ins and "SHOWCASE READY" |
+| 3 | Showcase accounts and demo project | 15 min | the script prints five sign-ins and "SHOWCASE READY" |
 | 4 | Dry run on a real phone and tablet | 45 min | every row of the checklist below is ticked |
 | 5 | The evening before | 15 min | a fresh showcase is set up and the checks pass |
 | 6 | The showcase | 15 min | you follow the demo script |
@@ -68,47 +68,68 @@ server$ ./showcase.sh                       # asks for your admin login, your em
 ```
 
 Answer **y** to sample files only after step 1 passes. The script creates two organisations, the project
-`PRJ-SHOW-001`, one account per role with a generated password, and a small story. It prints the six sign-ins **once**:
-copy them straight into a password manager. It does nothing if the project or any of the six addresses already exists.
+a project called "Showcase Office Block" (its reference, such as PRJ-0001, is generated), five accounts (project manager, consultant, clerk of works, contractor, client) with generated passwords, and a
+small story. It prints the five sign-ins **once**: copy them straight into a password manager. It does nothing if the project or
+any of the five addresses already exists.
+
+**The main consultant** is a system-wide role with no project, so the script does not create one. If you want one in the demo:
+`./create-admin.sh main_consultant` (it asks for an email, a name and a password). They then see every project, including the
+showcase, without being added to it.
 
 The accounts are made from your own address with a tag (`you+pm@gmail.com`). The app sends no email, so these all arrive
 in your inbox, and nothing needs to be sent.
 
 ### What each account sees (checked against the real backend)
 
-Visibility is an **audience**, not a level: `internal` is PLENG only, `contractor` is PLENG and the contractor, `client`
-is PLENG and the client. **A record shared with the client is not shown to the contractor**, and the reverse.
+Everything written on the Site Instruction Manual is **shared with all parties by default**. `internal` keeps a record to PLENG, and a draft
+instruction (not yet issued) is also PLENG's alone. The client and the clerk of works are on the client's side. (The clerk of works works for PLENG, and is placed under the client's organisation on the project.)
 
 | Account | Sees |
 |---|---|
-| Project manager, consultant, main consultant engineer, clerk of works | Everything: 3 observations, 1 instruction, 3 defects, 2 documents, 2 site visits |
-| Contractor representative | Only what is shared with the contractor: 1 observation, the instruction, 3 defects, the specification |
-| Client representative | Only what is shared with the client: 1 progress note and 1 progress summary document |
+| Project manager, consultant | Everything: 2 inspections, 4 observations (one internal), 4 instructions (one a draft), 2 documents |
+| Clerk of works, client representative | Everything shared with all parties: 2 inspections, 3 observations, 3 instructions, the client summary document |
+| Contractor representative | 2 inspections, 3 observations, 3 instructions, the concrete specification |
+| Main consultant (if you add one) | Everything, on every project |
 | Administrator (you) | Administration, projects and the team; no work screens, by design |
 
+The story: one **closed** inspection (with who was present recorded), one **open** one; observations from the clerk of works, the
+contractor and the consultant, each labelled with where it came from; four instructions of different types (a defect
+rectification, a design change flagged for the BOQ, an HSE compliance, a draft); the HSE instruction already **finished, verified
+on site by the clerk of works with a photo, and closed by the project manager** (with sample files).
+
 If the script stops partway, read its message. To make a second, separate set (for example the evening before):
-`SHOWCASE_REFERENCE=PRJ-SHOW-002 SHOWCASE_TAG=2 ./showcase.sh`.
+`SHOWCASE_PROJECT_NAME="Showcase Office Block 2" SHOWCASE_TAG=2 ./showcase.sh`.
 
 ## 4. Dry run on a real phone and tablet
 
 Use **mobile data**, not the office Wi-Fi. Use two devices: a phone, and a tablet (try both portrait and landscape).
-Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device and what you tapped.
+Do this on the showcase project. Write down anything odd with a screenshot, the device and what you tapped.
 
 | Check | Expected | OK |
 |---|---|---|
-| Sign in as each of the six accounts on the phone | All six reach the projects page; the client sees little | |
-| Consultant: open defect DEF-0001 | Its photo shows | |
+| Sign in as each of the five accounts on the phone | All five reach the projects page | |
+| Any person: sign in and look at the first page | Project cards, your schedule (today's inspection flagged), and what is waiting on you. The dark mode button is there but does nothing yet | |
+| Consultant: **New site inspection** from the first page, scheduled for today | It opens its Site Instruction Manual page at once; back on the first page it is flagged TODAY | |
+| Consultant: open the open inspection's page (Site inspection > Site Instruction Manual) | Observations and instructions show, each observation with a "From:" label | |
+| Consultant: **Add to this page**, write what you saw, **Save and add another** | The form stays open for the next note, in the same place | |
+| Consultant: open the photo of an observation | It opens full size; the arrow keys and Escape work | |
+| Consultant: at the bottom, **Take photo** of a page of the paper manual; open "Who signed it?" and fill it in; **File** | The page is numbered, shows who signed it, and opens full size | |
+| Anyone: open the Site Instruction Manual list | Each inspection shows a cover photo and its page count | |
 | Consultant: record an observation with **Take photo** | The camera opens; the photo uploads and shows | |
-| Clerk of works: request a site visit | It appears as Requested | |
-| Project manager (tablet): open the visit, choosing who may write on its SIM page | It becomes Open and its SIM page can be written on | |
-| Consultant: write the SIM page (an observation, a defect, an instruction, with photos), then complete the visit | The entries appear on the page; after completing, the page is locked | |
-| Contractor: open the instruction, acknowledge, ask a question | The thread shows it; the consultant can reply | |
-| Contractor: start work on a defect and submit proof with a photo | Sent for verification; the consultant sees the photo | |
-| Consultant: verify and close it | Closed; the history lists every step with names | |
+| Contractor: open a **New inspection** (try Emergency) | It opens at once. Nothing to request, nobody to approve | |
+| Contractor: add an observation to it | It shows "From: Contractor". The form offers no instruction | |
+| Clerk of works: add an observation to the same page | It shows "From: Clerk of works" | |
+| Project manager (tablet): **Close inspection**, tick who was present | The page locks, and shows who was present | |
+| Consultant: write an instruction, choosing a **type** and a **deadline** | Both are required; a design change starts flagged for the BOQ | |
+| Contractor: under **Progress > Instructions**, open the instruction, acknowledge, ask a question | The thread shows it; the consultant can reply | |
+| Contractor: under Progress, start work, then **submit it as finished** | It waits for the clerk of works | |
+| Clerk of works: under Progress, attach a photo, then **Verify on site** with what was checked | It shows "Verified on site"; the contractor sees who and when | |
+| Project manager: under Progress, **Verify and close** | Closed; the history lists every step with names | |
+| Project manager: on another finished instruction, close it without the clerk of works | The app asks why; it will not close without a reason | |
 | Documents: upload a PDF, approve it, download it on the phone | In force; the file downloads | |
 | Documents: try a CAD (.dwg) file | A clear message to export it to PDF | |
-| Client: open the work screens | Only the two shared items | |
-| Administrator (tablet): invite a person, open the link on another device | They set a password and sign in | |
+| Client: open the Site Instruction Manual, open a New inspection and record an observation | Everything shared is readable. The client can add observations, but is offered no way to write instructions or close | |
+| Administrator (tablet): invite a person; open **Disciplines** and add one | The invitation link works; the new discipline is offered on forms | |
 | Change a password | You are taken to sign-in with a notice; the new password works | |
 | Leave the phone idle for 20 minutes, then tap | Still signed in (or a clean redirect to sign-in) | |
 | Layout | Nothing cut off or overlapping; the bottom tab bar on the phone; the side rail on the tablet | |
@@ -118,8 +139,8 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 
 1. `server$ docker compose ps` shows `db` and `api` healthy, and `curl -i https://pcpc-api.pleng.net/api/v1/health` gives 200.
 2. `server$ df -h /` has room; `tail ~/pcpc-backup.log` shows last night's "backup ok".
-3. The dry run changed `PRJ-SHOW-001`. For a clean start, set up a fresh set:
-   `SHOWCASE_REFERENCE=PRJ-SHOW-002 SHOWCASE_TAG=2 ./showcase.sh`, and use that one for the meeting.
+3. The dry run changed the showcase project. For a clean start, set up a fresh set:
+   `SHOWCASE_PROJECT_NAME="Showcase Office Block 2" SHOWCASE_TAG=2 ./showcase.sh`, and use that one for the meeting.
 4. Passwords are in a password manager and on your phone. Keep a **backup plan**: a short screen recording of the demo,
    in case the connection fails. Bring a hotspot.
 5. Make no changes to the server or the app in the last 24 hours.
@@ -128,17 +149,18 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 
 | Who, on what | Do | Say |
 |---|---|---|
-| Administrator, laptop | Show Administration: people, organisations, the project's team | "This is how a project is set up. People get a link; no shared passwords." |
-| Clerk of works, phone | Request a site visit | "Site staff request visits from the field." |
-| Project manager, tablet | Open the visit and choose who may write on its SIM page | "The PM opens a visit and decides who writes on it. Every decision is recorded." |
-| Consultant, phone | Open the visit's SIM page and write one entry: an observation with a photo, a defect raised from it, an instruction. Save | "One form, three kinds of record, saved together or not at all." |
-| Contractor, phone | See the assigned defect, start work, submit proof | "Evidence is not verification." |
-| Consultant | Verify and close; open the history | "Closed only through verification. Everything is traceable." |
-| Consultant, then contractor | Issue an instruction; the contractor acknowledges and asks a question | "An instruction never changes the contract sum by itself." |
+| Administrator, laptop | Show Administration: people, organisations, disciplines, the project's team | "This is how a project is set up. People get a link; no shared passwords." |
+| Contractor, phone | Open a New inspection and log an observation with a photo | "Anyone on site can open an inspection and record what they see. There is nothing to approve." |
+| Clerk of works, phone | Add an observation to the same page | "Every note says where it came from. The system sets that, so it cannot be faked." |
+| Consultant, phone | Add an observation and an instruction together (choose its type and deadline) | "An observation records fact. An instruction is an order, and it has a type and a deadline." |
+| Contractor, phone | Acknowledge, start work, submit it as finished | "Finished is not verified." |
+| Clerk of works | Attach a photo and verify on site | "The client's eyes on site, with evidence." |
+| Project manager, tablet | Verify and close; open the history | "Closed only through verification. Everything is traceable." |
+| Project manager, tablet | Close the inspection, ticking who was present | "The page locks, and the record shows who was there." |
 | Consultant | Upload a document, approve it, download it | "Only the approved revision is in force." |
-| Client, phone | Show the two shared items only | "The client sees only what is shared with them." |
+| Client, phone | Open the Site Instruction Manual | "The client reads everything shared with them, and can record what they see. They never write instructions." |
 
-Be upfront about these: the approval rules are **proposals, not approved PLENG policy**; there is no email yet (links are sent
+Be upfront about these: the rules (who may issue, who verifies, who closes) are **decisions by the product owner, not yet confirmed by PLENG**; there is no email yet (links are sent
 by hand); drawings must be PDF; offline mode, meetings and the commercial modules are later phases.
 
 ## 7. Afterwards
@@ -171,3 +193,13 @@ Disable the demo accounts (Administration, People, Disable), including the secon
 | Photos or documents fail | Run the storage self-test (step 1) |
 | Everything is slow | `docker stats --no-stream`; tell your partner if the other apps are busy |
 | A page is blank | Reload; check the browser console and tell me what it says |
+
+## Where things are now (Drop 4)
+
+- **First page:** project cards (Show details adds location, status and your role), a schedule of your open inspections with today's flagged, and "Waiting on you".
+- **Inside a project:** Overview, **Site inspection** (Site Instruction Manual, Observations, Instructions: where instructions are written and edited, everyone else only views them), **Progress** (Instructions: where they are acted on, plus field reports and time), Reports (coming), Docs, Team.
+- The contractor and Clerk of works act on instructions under **Progress**, not under Site inspection.
+
+## The paper manual (Drop 5)
+
+At the bottom of each inspection's page. The consultants, the project manager and the Clerk of Works can photograph or upload pages while the inspection is open. Everyone on the project can open them. Pages are numbered in order, and who signed a page (name, organisation, role, date) is optional. Closing the inspection locks the manual.

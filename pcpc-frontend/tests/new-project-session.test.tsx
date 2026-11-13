@@ -1,11 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NewProjectDialog } from '@/components/admin/NewProjectDialog';
 import { SESSION_KEY } from '@/lib/session';
 import { ToastProvider } from '@/lib/toast';
+
+// A slow computer (a dev server running in another window, say) must never turn into a false failure.
+vi.setConfig({ testTimeout: 30_000 });
+
+/** Sets a field in one step. Typing a sentence key by key re-renders the whole form for every key, which is slow when the machine is busy. */
+const fill = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
@@ -26,10 +32,9 @@ describe('starting a project', () => {
     await client.fetchQuery({ queryKey: SESSION_KEY, queryFn: sessionLoads, staleTime: 5 * 60_000 });
     expect(sessionLoads).toHaveBeenCalledTimes(1);
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<QueryClientProvider client={client}><ToastProvider><NewProjectDialog onClose={() => {}} /></ToastProvider></QueryClientProvider>);
-    await user.type(screen.getByLabelText(/^Reference/), 'PRJ-2026-050');
-    await user.type(screen.getByLabelText(/^Project name/), 'Karen Villas');
+    fill(screen.getByLabelText(/^Project name/), 'Karen Villas');
     await user.click(screen.getByRole('button', { name: /create project/i }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new-project/team'));

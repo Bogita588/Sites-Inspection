@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, date, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { ATTACHMENT_ENTITY_TYPES, ATTACHMENT_KINDS, ATTACHMENT_STATUSES } from '../../shared/constants/database.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -26,6 +26,12 @@ export const attachments = pgTable(
     // 'sim_page' marks a photo of a page of the physical Site Instruction Manual.
     kind: text('kind').notNull().default('evidence'),
     simPageNumber: integer('sim_page_number'),
+    // Who signed a page of the paper manual: all optional, and only for a SIM page. The name, the organisation and the role as written
+    // on the page, and the date of the signature or acknowledgement.
+    signatoryName: text('signatory_name'),
+    signatoryOrganisation: text('signatory_organisation'),
+    signatoryRole: text('signatory_role'),
+    signedOn: date('signed_on'),
     uploadedBy: uuid('uploaded_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),

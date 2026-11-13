@@ -1,0 +1,199 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AppShell } from '@/components/shell/AppShell';
+import type { ApiOverview, Membership, Session } from '@/types/api';
+
+let pathname = '/projects';
+let params: { projectId?: string } = {};
+const replace = vi.fn();
+const push = vi.fn();
+const logout = vi.fn().mockResolvedValue(undefined);
+let session: Session;
+let overview: ApiOverview = { projects: [], inspections: [] };
+
+vi.mock('next/navigation', () => ({ useParams: () => params, usePathname: () => pathname, useRouter: () => ({ replace, push }) }));
+vi.mock('@/lib/session', () => ({ useSession: () => ({ session, logout }), SESSION_KEY: ['session'] }));
+vi.mock('@/lib/queries', () => ({
+  useProject: (id: string | undefined) => ({ data: id ? { id, name: 'Karen Villas', reference: 'PRJ-0001' } : undefined }),
+  useProjects: () => ({ data: [{ id: 'p1', name: 'Karen Villas', reference: 'PRJ-0001' }, { id: 'p2', name: 'Westlands Tower', reference: 'PRJ-0002' }, { id: 'p3', name: 'Lakeside Hotel', reference: 'PRJ-0003' }] }),
+  useMyOverview: () => ({ data: overview }),
+}));
+vi.setConfig({ testTimeout: 30_000 });
+
+const ALL = ['project:view', 'sim_page:view', 'site_visit:view', 'instruction:view', 'progress:view', 'document:view'];
+const as = (permissions: string[], extra: Partial<Session['access']> = {}): Session => ({
+  user: { userId: 'u1', organisationId: 'o1', email: 'a@x.test', fullName: 'Wanjiru Kamau' },
+  access: { systemRoles: [], systemPermissions: [], memberships: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', permissions } as Membership], ...extra },
+});
+
+const sidebar = () => screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+const names = () => within(sidebar()).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim());
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  pathname = '/projects';
+  params = {};
+  overview = { projects: [], inspections: [] };
+  session = as(ALL);
+});
+
+describe('the first page\'s sidebar', () => {
+  it('has Projects at the top and the person\'s settings below', () => {
+    render(<AppShell>page</AppShell>);
+    expect(names()).toEqual(['Projects']);
+    const settings = screen.getByLabelText('Your settings');
+    expect(within(settings).getByRole('button', { name: /dark mode/i })).toBeInTheDocument();
+    expect(within(settings).getByRole('link', { name: /my account/i })).toHaveAttribute('href', '/account');
+    expect(within(settings).getByRole('button', { name: /sign out/i })).toBeInTheDocument();
+    expect(within(settings).getByText(/wanjiru kamau/i)).toBeInTheDocument();
+  });
+
+  it('has a dark mode button that does nothing yet: no class, no storage, no navigation', async () => {
+    const before = document.documentElement.className;
+    render(<AppShell>page</AppShell>);
+    const button = within(screen.getByLabelText('Your settings')).getByRole('button', { name: /dark mode/i });
+    await userEvent.setup({ delay: null }).click(button);
+    fireEvent.keyDown(button, { key: 'Enter' });
+    expect(document.documentElement.className).toBe(before);
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('signs the person out and goes to the sign-in page', async () => {
+    render(<AppShell>page</AppShell>);
+    await userEvent.setup({ delay: null }).click(within(screen.getByLabelText('Your settings')).getByRole('button', { name: /sign out/i }));
+    expect(logout).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+  });
+
+  it('offers Administration to an administrator only', () => {
+    const first = render(<AppShell>page</AppShell>);
+    expect(names()).not.toContain('Administration');
+    first.unmount();
+    session = as([], { systemRoles: ['ict_admin'], memberships: [] });
+    render(<AppShell>page</AppShell>);
+    expect(names()).toEqual(['Projects', 'Administration']);
+  });
+
+  it('has no project menu: no Overview, Site inspection or Progress', () => {
+    render(<AppShell>page</AppShell>);
+    for (const gone of ['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team']) expect(names()).not.toContain(gone);
+  });
+});
+
+describe('a project\'s sidebar', () => {
+  const open = (path = '/projects/p1') => {
+    params = { projectId: 'p1' };
+    pathname = path;
+    return render(<AppShell>page</AppShell>);
+  };
+
+  it('lists, in your order: Overview, Site inspection, Progress, Reports, Docs, Team, then All projects at the bottom', () => {
+    open();
+    expect(names()).toEqual(['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team']);
+    const last = within(sidebar().parentElement!).getByRole('link', { name: /all projects/i });
+    expect(last).toHaveAttribute('href', '/projects');
+  });
+
+  it('shows the project\'s name at the top, with a way to switch to another project', async () => {
+    open();
+    const switcher = screen.getByRole('button', { name: /switch project/i });
+    expect(switcher).toHaveTextContent('Karen Villas');
+    expect(switcher).toHaveTextContent('PRJ-0001');
+    await userEvent.setup({ delay: null }).click(switcher);
+    const list = screen.getByRole('listbox', { name: /your projects/i });
+    expect(within(list).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Westlands TowerPRJ-0002', '/projects/p2'],
+      ['Lakeside HotelPRJ-0003', '/projects/p3'],
+    ]);
+    expect(within(list).queryByText('Karen Villas')).toBeNull();
+  });
+
+  it('closes the switcher with Escape', async () => {
+    open();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: /switch project/i }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('flags Site inspection with how many inspections are open, and flags nothing when none is', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 3, awaitingYou: 0 }], inspections: [] };
+    const first = open();
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveTextContent('3');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+    first.unmount();
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 0 }], inspections: [] };
+    open();
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).not.toHaveTextContent(/\d/);
+  });
+
+  it('flags only the open inspections of THIS project', () => {
+    overview = { projects: [{ projectId: 'p2', role: 'consultant', organisationRole: 'consultant', openInspections: 5, awaitingYou: 0 }], inspections: [] };
+    open();
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).not.toHaveTextContent(/\d/);
+  });
+
+  it('opens Site inspection to its screens: the Site Instruction Manual, Observations and Instructions', () => {
+    open('/projects/p1/observations');
+    const screens = within(sidebar()).getByRole('list', { name: /site inspection screens/i });
+    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Site Instruction Manual', 'Observations', 'Instructions']);
+    expect(within(screens).getByRole('link', { name: 'Observations' })).toHaveAttribute('aria-current', 'page');
+    expect(within(screens).getByRole('link', { name: 'Site Instruction Manual' })).not.toHaveAttribute('aria-current');
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('sends a person who opens a specific inspection to Site inspection in the menu', () => {
+    open('/projects/p1/sim/abc-123');
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: 'Site Instruction Manual' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: /^progress/i })).not.toHaveAttribute('aria-current');
+  });
+
+  it('opens Progress to its screens, and keeps the two apart', () => {
+    open('/projects/p1/progress/instructions');
+    const screens = within(sidebar()).getByRole('list', { name: /progress screens/i });
+    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Instructions', 'Field reports and time']);
+    expect(within(screens).getByRole('link', { name: 'Instructions' })).toHaveAttribute('aria-current', 'page');
+    expect(within(screens).getByRole('link', { name: /field reports/i })).not.toHaveAttribute('aria-current');
+    expect(within(sidebar()).queryByRole('list', { name: /site inspection screens/i })).toBeNull();
+  });
+
+  it('keeps the person in Progress on a field report', () => {
+    open('/projects/p1/progress/report-9');
+    expect(within(sidebar()).getByRole('link', { name: /field reports/i })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('marks the Overview as current only on the overview', () => {
+    open('/projects/p1');
+    expect(within(sidebar()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    document.body.innerHTML = '';
+    open('/projects/p1/team');
+    expect(within(sidebar()).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+    expect(within(sidebar()).getByRole('link', { name: 'Team' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows each person only the sections and screens their role allows', () => {
+    session = as(['project:view', 'instruction:view']);
+    open();
+    expect(names()).toEqual(['Overview', 'Site inspection', 'Team']);
+  });
+
+  it('puts Overview, Site inspection, Progress and Docs on the phone\'s bottom bar, and the rest under More', () => {
+    open();
+    const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
+    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim())).toEqual(['Overview', 'Site inspection', 'Progress', 'Docs']);
+    expect(within(bar).getByRole('button', { name: /more/i })).toBeInTheDocument();
+  });
+
+  it('shows the flag on the phone\'s Site inspection tab too', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 2, awaitingYou: 0 }], inspections: [] };
+    open();
+    const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
+    expect(within(bar).getByRole('link', { name: /site inspection/i })).toHaveTextContent('2');
+  });
+});

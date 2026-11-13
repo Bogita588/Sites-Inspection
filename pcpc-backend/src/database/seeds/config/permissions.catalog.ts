@@ -2,13 +2,16 @@
 // The only place permissions are defined. Keys are `resource:action`.
 
 export const PERMISSION_CATALOG = {
-  project: ['view', 'create', 'edit', 'manage_members', 'close'],
+  // 'change_manager' puts someone else in charge of a project. Only the administrator holds it.
+  project: ['view', 'create', 'edit', 'manage_members', 'change_manager', 'close'],
   // Inspections are not requested or approved: this site does not handle visit logistics. 'view' is the base right to read them.
   site_visit: ['view'],
   // 'open' starts an inspection's SIM page (anyone but the client); 'close' ends it and records who was present (the PM).
   sim_page: ['open', 'close', 'upload', 'view'],
   // 'amend' changes an instruction that has already been issued; every amendment is audited with its reason.
-  instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify'],
+  // Verification has two steps: 'verify_site' (the clerk of works checks the work on site, with evidence) then 'verify' (the project
+  // manager closes it). Nobody else verifies; consultants advise outside the platform.
+  instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify_site', 'verify'],
   defect: ['view', 'create', 'edit', 'assign', 'respond', 'verify'],
   // 'create' = log a factual note (everyone but the client); 'edit' = staff may correct any note.
   observation: ['create', 'edit'],

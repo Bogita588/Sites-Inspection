@@ -1,11 +1,7 @@
-import { AttachmentImage } from '@/components/ui/AttachmentImage';
+import { FileGallery } from '@/components/ui/FileGallery';
 import { Badge } from '@/components/ui/Badge';
-import { Icon } from '@/components/ui/Icon';
-import { api } from '@/lib/api';
+import { instructionTypeLabel } from '@/lib/instruction-types';
 import {
-  CATEGORY_LABEL,
-  INSTRUCTION_PRIORITY_LABEL,
-  INSTRUCTION_PRIORITY_TONE,
   INSTRUCTION_STATUS_LABEL,
   INSTRUCTION_STATUS_TONE,
   VISIBILITY_SHORT,
@@ -13,15 +9,15 @@ import {
   formatDate,
   formatDateTime,
 } from '@/lib/format';
-import type { ApiAttachment, DownloadTicket } from '@/types/api';
+import type { ApiAttachment } from '@/types/api';
 import type { Observation, SiteInstruction } from '@/types/view';
 
 /** Who can see it, and (for an instruction) what it is about and whether it matters for the BOQ. The same chips on both kinds of entry. */
-function Chips({ visibility, category, affectsBoq }: { visibility: Observation['visibility']; category?: SiteInstruction['category']; affectsBoq?: boolean | undefined }) {
+function Chips({ visibility, instructionType, affectsBoq }: { visibility: Observation['visibility']; instructionType?: SiteInstruction['instructionType']; affectsBoq?: boolean | undefined }) {
   return (
     <>
       <Badge tone={VISIBILITY_TONE[visibility]}>{VISIBILITY_SHORT[visibility]}</Badge>
-      {category && category !== 'general' && <Badge>{CATEGORY_LABEL[category]}</Badge>}
+      {instructionType && <Badge>{instructionTypeLabel(instructionType)}</Badge>}
       {affectsBoq && <Badge tone="warning">Affects BOQ</Badge>}
     </>
   );
@@ -29,30 +25,9 @@ function Chips({ visibility, category, affectsBoq }: { visibility: Observation['
 
 const card = 'rounded-lg border border-border bg-card p-3';
 
-async function openFile(projectId: string, attachmentId: string) {
-  const ticket = await api<DownloadTicket>(`/projects/${projectId}/attachments/${attachmentId}/download`);
-  window.open(ticket.url, '_blank', 'noopener,noreferrer');
-}
-
-/** An entry's own photos, videos and PDFs, small, under its text. Photos show; anything else opens on request. */
+/** The files of one entry. A photo opens full size; other files open in a new tab. */
 export function EntryFiles({ projectId, files }: { projectId: string; files?: ApiAttachment[] }) {
-  if (!files || files.length === 0) return null;
-  return (
-    <ul className="mt-2 flex flex-wrap gap-2" aria-label="Files">
-      {files.map((file) =>
-        file.mimeType.startsWith('image/') ? (
-          <li key={file.id}><AttachmentImage projectId={projectId} attachmentId={file.id} alt={file.originalFilename} className="size-20 rounded-md border border-border object-cover" /></li>
-        ) : (
-          <li key={file.id}>
-            <button type="button" className="flex size-20 flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1 text-2xs font-bold" onClick={() => void openFile(projectId, file.id)}>
-              <Icon name={file.mimeType.startsWith('video/') ? 'clock' : 'file'} className="size-5 text-muted-foreground" />
-              <span className="w-full truncate text-center">{file.mimeType.startsWith('video/') ? 'Video' : 'Open'}</span>
-            </button>
-          </li>
-        ),
-      )}
-    </ul>
-  );
+  return <FileGallery projectId={projectId} {...(files ? { files } : {})} />;
 }
 
 export function ObservationEntry({ observation, projectId, files, sourceText }: { observation: Observation; projectId: string; files?: ApiAttachment[]; sourceText?: string | null }) {
@@ -77,9 +52,8 @@ export function InstructionEntry({ instruction, projectId, files }: { instructio
     <li className={card}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="pcpc-eyebrow">{instruction.reference}</span>
-        <Badge tone={INSTRUCTION_PRIORITY_TONE[instruction.priority]}>{INSTRUCTION_PRIORITY_LABEL[instruction.priority]}</Badge>
         <Badge tone={INSTRUCTION_STATUS_TONE[instruction.status]}>{INSTRUCTION_STATUS_LABEL[instruction.status]}</Badge>
-        <Chips visibility={instruction.visibility} category={instruction.category} affectsBoq={instruction.affectsBoq} />
+        <Chips visibility={instruction.visibility} instructionType={instruction.instructionType} affectsBoq={instruction.affectsBoq} />
       </div>
       <h4 className="mt-1 text-sm font-bold">{instruction.title}</h4>
       <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{instruction.body}</p>

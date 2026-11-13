@@ -27,7 +27,7 @@ export async function findInstruction(projectId: string, id: string, executor: D
 export async function listInstructions(
   projectId: string,
   scope: { visibilities: Visibility[]; includeDrafts: boolean },
-  filter: { status?: InstructionStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined; siteVisitId?: string | undefined },
+  filter: { status?: InstructionStatus | undefined; instructionType?: string | undefined; affectsBoq?: boolean | undefined; siteVisitId?: string | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<InstructionRow[]> {
@@ -42,7 +42,7 @@ export async function listInstructions(
         inArray(instructions.visibility, scope.visibilities),
         scope.includeDrafts ? undefined : ne(instructions.status, 'draft'),
         filter.status ? eq(instructions.status, filter.status) : undefined,
-        filter.category ? eq(instructions.category, filter.category) : undefined,
+        filter.instructionType ? eq(instructions.instructionType, filter.instructionType) : undefined,
         filter.siteVisitId ? eq(instructions.siteVisitId, filter.siteVisitId) : undefined,
         filter.affectsBoq === undefined ? undefined : eq(instructions.affectsBoq, filter.affectsBoq),
       ),

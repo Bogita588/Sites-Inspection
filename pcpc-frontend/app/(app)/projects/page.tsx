@@ -1,90 +1,85 @@
 'use client';
 
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { NewProjectDialog } from '@/components/admin/NewProjectDialog';
-import { Badge } from '@/components/ui/Badge';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
-import { LoadingBlock } from '@/components/ui/Spinner';
-import { PHASE_LABEL, STATUS_LABEL, STATUS_TONE, roleLabel } from '@/lib/format';
-import { canCreateProject, isAdmin, membershipsFor, systemRoleLabel } from '@/lib/portal';
-import { useProjects } from '@/lib/queries';
+import { AttentionPanel } from '@/components/home/AttentionPanel';
+import { ProjectsPanel } from '@/components/home/ProjectsPanel';
+import { SchedulePanel } from '@/components/home/SchedulePanel';
+import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
+import { roleLabel } from '@/lib/format';
+import { canCreateProject, canDo, membershipsFor, systemRoleLabel } from '@/lib/portal';
+import { useMyOverview, useOpenInspection, useProjects } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { useSave } from '@/lib/use-save';
 import type { Project } from '@/types/api';
 
+/**
+ * The first page. A big panel of project cards (with buttons to start a project or open an inspection), and below it the person's
+ * schedule of open inspections and what is waiting on them.
+ */
 export default function ProjectsPage() {
+  const router = useRouter();
   const { session } = useSession();
-  const { data, isPending, isError, refetch } = useProjects();
+  const projects = useProjects();
+  const overview = useMyOverview();
+  const openInspection = useOpenInspection();
+  const save = useSave();
   const [creating, setCreating] = useState(false);
-  const mayCreate = canCreateProject(session);
+  const [opening, setOpening] = useState(false);
 
+  const mayCreate = canCreateProject(session);
+  // An inspection can be opened on the projects where the person's role allows it.
+  const inspectable = (projects.data ?? []).filter((project) => canDo(session, 'sim_page:open', project.id));
   const roleOn = (project: Project): string => {
     const membership = membershipsFor(session, project.id)[0];
     return membership ? roleLabel(membership.role) : systemRoleLabel(session);
   };
-
-  const columns: Column<Project>[] = [
-    { header: 'Project', cell: (p) => p.name },
-    { header: 'Reference', cell: (p) => <span className="pcpc-code">{p.reference}</span> },
-    { header: 'Location', cell: (p) => p.locationText ?? '' },
-    { header: 'Phase', cell: (p) => PHASE_LABEL[p.lifecyclePhase] },
-    { header: 'Status', cell: (p) => <Badge tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</Badge> },
-    { header: 'Your role', cell: roleOn },
-  ];
+  const firstName = session?.user.fullName.split(' ')[0] ?? '';
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl md:text-2xl">Projects</h1>
-          <p className="mt-1 text-sm text-muted-foreground">The projects you can work on.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isAdmin(session) && (
-            <Link href="/administration" className="pcpc-btn pcpc-btn-secondary min-h-11">Administration</Link>
-          )}
-          {mayCreate && (
-            <button type="button" onClick={() => setCreating(true)} className="pcpc-btn pcpc-btn-primary min-h-11">New project</button>
-          )}
-        </div>
+      <div className="mb-4">
+        <h1 className="text-xl md:text-2xl">{firstName ? `Hello, ${firstName}` : 'Your projects'}</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground">{today}</p>
       </div>
 
-      {isPending ? (
-        <LoadingBlock label="Loading projects" />
-      ) : isError ? (
-        <EmptyState title="Could not load projects" action={<button type="button" className="pcpc-btn pcpc-btn-secondary" onClick={() => void refetch()}>Try again</button>}>
-          Check your connection and try again.
-        </EmptyState>
-      ) : data.length === 0 ? (
-        <EmptyState title="No projects yet">{mayCreate ? 'Create the first project with the New project button.' : 'You have not been added to a project. Ask an administrator to add you.'}</EmptyState>
-      ) : (
-        <ResponsiveList
-          label="Projects"
-          rows={data}
-          rowKey={(p) => p.id}
-          href={(p) => `/projects/${p.id}`}
-          columns={columns}
-          renderCard={(p) => (
-            <div className="space-y-2">
-              <div className="flex items-start justify-between gap-3">
-                <p className="font-bold">{p.name}</p>
-                <Badge tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</Badge>
-              </div>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                <span className="pcpc-code">{p.reference}</span>
-                {p.locationText && <span>{p.locationText}</span>}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {PHASE_LABEL[p.lifecyclePhase]}
-                {roleOn(p) && <> &middot; {roleOn(p)}</>}
-              </p>
-            </div>
-          )}
+      <ProjectsPanel
+        projects={projects.data}
+        loading={projects.isPending}
+        failed={projects.isError}
+        onRetry={() => void projects.refetch()}
+        counts={overview.data?.projects ?? []}
+        roleOn={roleOn}
+        {...(mayCreate ? { onNewProject: () => setCreating(true) } : {})}
+        {...(inspectable.length > 0 ? { onNewInspection: () => setOpening(true) } : {})}
+      />
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <SchedulePanel inspections={overview.data?.inspections ?? []} />
+        </div>
+        <AttentionPanel projects={projects.data ?? []} counts={overview.data?.projects ?? []} />
+      </div>
+
+      {creating && <NewProjectDialog onClose={() => setCreating(false)} />}
+      {opening && (
+        <OpenInspectionDialog
+          projects={inspectable.map((project) => ({ id: project.id, label: `${project.name} (${project.reference})` }))}
+          onClose={() => setOpening(false)}
+          onConfirm={async ({ projectId, ...values }) => {
+            let target = '';
+            await save(async () => {
+              const visit = await openInspection.mutateAsync({ projectId: projectId!, ...values });
+              target = `/projects/${projectId}/sim/${visit.id}`;
+            }, 'Inspection opened.');
+            // Straight to its page, which is open and ready to write on.
+            if (target) router.push(target);
+          }}
         />
       )}
-      {creating && <NewProjectDialog onClose={() => setCreating(false)} />}
     </>
   );
 }

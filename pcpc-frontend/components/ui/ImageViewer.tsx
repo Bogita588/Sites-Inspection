@@ -1,0 +1,113 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+
+import { Icon } from '@/components/ui/Icon';
+import { api } from '@/lib/api';
+import type { DownloadTicket } from '@/types/api';
+
+export interface ViewerItem {
+  id: string;
+  name: string;
+  /** A line under the photo (for example "Page 3 · signed by Peter Mwangi"). */
+  caption?: string;
+}
+
+/**
+ * Shows a photo at full size, over the page. Steps through the other photos of the same record, zooms, and opens the original in a new
+ * tab. It asks for a FRESH link every time it opens, so a page left open for hours never shows a broken photo.
+ */
+export function ImageViewer({ projectId, items, index, onIndexChange, onClose }: { projectId: string; items: ViewerItem[]; index: number; onIndexChange: (index: number) => void; onClose: () => void }) {
+  const current = items[index];
+  const [zoomed, setZoomed] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const triedAgain = useRef(false);
+
+  const ticket = useQuery({
+    queryKey: ['attachment-viewer', current?.id],
+    queryFn: () => api<DownloadTicket>(`/projects/${projectId}/attachments/${current!.id}/download`),
+    enabled: Boolean(current),
+    staleTime: 0,
+    gcTime: 30_000,
+    refetchOnMount: 'always',
+  });
+
+  const go = (step: number) => {
+    if (items.length < 2) return;
+    setZoomed(false);
+    triedAgain.current = false;
+    onIndexChange((index + step + items.length) % items.length);
+  };
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      else if (event.key === 'ArrowLeft') go(-1);
+      else if (event.key === 'ArrowRight') go(1);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, items.length, onClose]);
+
+  if (!current) return null;
+  const failed = ticket.isError;
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] flex flex-col bg-black/90 text-white">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <p className="min-w-0 flex-1 truncate text-sm font-bold">{current.name}</p>
+        {items.length > 1 && <p className="text-xs opacity-80" aria-live="polite">{`${index + 1} of ${items.length}`}</p>}
+        <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className="min-h-11 rounded-md px-3 text-sm font-bold hover:bg-white/10">
+          {zoomed ? 'Fit to screen' : 'Zoom in'}
+        </button>
+        {ticket.data && (
+          <a href={ticket.data.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center rounded-md px-3 text-sm font-bold hover:bg-white/10">
+            Open original
+          </a>
+        )}
+        <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md hover:bg-white/10">
+          <Icon name="close" />
+        </button>
+      </div>
+
+      <div className={`relative flex min-h-0 flex-1 items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'}`} onClick={(event) => event.target === event.currentTarget && onClose()}>
+        {failed ? (
+          <div className="space-y-3 text-center">
+            <p className="text-sm font-bold">This photo could not be loaded.</p>
+            <button type="button" onClick={() => void ticket.refetch()} className="pcpc-btn pcpc-btn-secondary min-h-11">Try again</button>
+          </div>
+        ) : !ticket.data ? (
+          <p role="status" className="text-sm opacity-80">Loading the photo...</p>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={ticket.data.url}
+            alt={current.name}
+            onClick={() => setZoomed((value) => !value)}
+            onError={() => {
+              if (triedAgain.current) return;
+              triedAgain.current = true;
+              void ticket.refetch();
+            }}
+            className={zoomed ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'}
+          />
+        )}
+        {items.length > 1 && (
+          <>
+            <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-2 flex size-12 items-center justify-center rounded-full bg-black/50 hover:bg-black/70">
+              <Icon name="back" />
+            </button>
+            <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 flex size-12 rotate-180 items-center justify-center rounded-full bg-black/50 hover:bg-black/70">
+              <Icon name="back" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {current.caption && <p className="px-4 py-3 text-center text-sm">{current.caption}</p>}
+    </div>
+  );
+}

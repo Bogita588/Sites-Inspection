@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INSTRUCTION_PRIORITIES, RECORD_CATEGORIES, VISIBILITIES } from '../../shared/constants/database.js';
+import { INSTRUCTION_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
 export const pageParams = z.object({ projectId: z.uuid(), siteVisitId: z.uuid() });
@@ -20,16 +20,19 @@ const observationItem = z.object({
 
 const instructionItem = z.object({
   ref: ref.optional(),
-  title: z.string().trim().min(3).max(200),
+  /** Optional: taken from the first line of what the contractor must do when left out. */
+  title: z.string().trim().max(200).optional(),
   body: z.string().trim().min(3).max(10_000),
-  priority: z.enum(INSTRUCTION_PRIORITIES).optional(),
-  dueDate: z.iso.date().optional(),
+  /** What the instruction is for. Required. */
+  instructionType: z.enum(INSTRUCTION_TYPES),
+  /** Required: the clerk of works verifies before it. */
+  dueDate: z.iso.date(),
   disciplineKey: discipline,
   assignedProjectOrganisationId: z.uuid().optional(),
   // Every party on the project can read an instruction by default.
   visibility: z.enum(VISIBILITIES).default('all_parties'),
-  category: z.enum(RECORD_CATEGORIES).default('general'),
-  affectsBoq: z.boolean().default(false),
+  // Left out, the type decides (a design change starts flagged for the quantity surveyor).
+  affectsBoq: z.boolean().optional(),
   // Off by default: a draft can be reviewed before the contractor sees it.
   issueNow: z.boolean().default(false),
   observationRef: ref.optional(),

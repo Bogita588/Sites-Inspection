@@ -1,0 +1,180 @@
+import { eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/database/index.js';
+import { auditLogs } from '../../src/database/schema/cross-cutting.js';
+import { organisations } from '../../src/database/schema/organisations.js';
+import { users } from '../../src/database/schema/users.js';
+import { buildFixture, type Fixture } from '../setup/fixture.js';
+
+let f: Fixture;
+beforeAll(async () => {
+  f = await buildFixture();
+});
+
+const P = () => `/projects/${f.projectId}`;
+type Org = { id: string; organisationId: string; projectRole: string };
+type Member = { id: string; userId: string; role: string; status: string };
+const orgs = async () => (await f.get('ict', P())).body.data.organisations as Org[];
+const members = async () => (await f.get('ict', `${P()}/members`)).body.data as Member[];
+
+/** A new person at PLENG (or elsewhere), who is not yet on the project. */
+async function newPerson(name: string, type: 'pleng' | 'contractor' | 'client' = 'pleng'): Promise<string> {
+  const [org] = await db.select({ id: organisations.id }).from(organisations).where(eq(organisations.type, type));
+  const [row] = await db.insert(users).values({ organisationId: org!.id, email: `${name}@test.local`, passwordHash: 'x', fullName: name, status: 'active' }).returning({ id: users.id });
+  return row!.id;
+}
+
+describe('the clerk of works works for PLENG and sits on the client\'s side', () => {
+  it('is a PLENG employee, placed under the client\'s organisation on the project', async () => {
+    const [row] = await db.select({ type: organisations.type }).from(users).innerJoin(organisations, eq(organisations.id, users.organisationId)).where(eq(users.id, f.ids['cow']!));
+    expect(row!.type).toBe('pleng');
+    const team = await members();
+    expect(team.find((m) => m.userId === f.ids['cow'])?.role).toBe('clerk_of_works');
+    const client = (await orgs()).find((o) => o.projectRole === 'client')!;
+    const entry = (await f.get('ict', `${P()}/members`)).body.data.find((m: { userId: string }) => m.userId === f.ids['cow']);
+    expect(entry.organisationRole).toBe('client');
+    expect(client.id).toBeTruthy();
+  });
+
+  it('sees what the client sees: instructions for all parties, never PLENG\'s internal ones or drafts', async () => {
+    const make = (over: object) => f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'Do what is described here', ...over });
+    const shared = (await make({ visibility: 'all_parties' })).body.data.id as string;
+    const internal = (await make({ visibility: 'internal' })).body.data.id as string;
+    const draft = (await make({ visibility: 'all_parties' })).body.data.id as string;
+    for (const id of [shared, internal]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
+    const seen = ((await f.get('cow', `${P()}/instructions`)).body.data as { id: string }[]).map((i) => i.id);
+    expect(seen).toContain(shared);
+    expect(seen).not.toContain(internal);
+    expect(seen).not.toContain(draft);
+  });
+
+  it('may be added from PLENG, but only under the client\'s organisation', async () => {
+    const person = await newPerson('plenga-clerk');
+    const all = await orgs();
+    const client = all.find((o) => o.projectRole === 'client')!;
+    const consultantOrg = all.find((o) => o.projectRole === 'consultant')!;
+    const refused = await f.post('ict', `${P()}/members`, { userId: person, roleKey: 'clerk_of_works', projectOrganisationId: consultantOrg.id });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toMatch(/client/i);
+    const added = await f.post('ict', `${P()}/members`, { userId: person, roleKey: 'clerk_of_works', projectOrganisationId: client.id });
+    expect(added.status).toBe(201);
+  });
+
+  it('may still be someone from the client\'s own organisation', async () => {
+    const person = await newPerson('client-clerk', 'client');
+    const client = (await orgs()).find((o) => o.projectRole === 'client')!;
+    expect((await f.post('ict', `${P()}/members`, { userId: person, roleKey: 'clerk_of_works', projectOrganisationId: client.id })).status).toBe(201);
+  });
+
+  it('is not someone from the contractor, and no other role is placed across organisations', async () => {
+    const all = await orgs();
+    const client = all.find((o) => o.projectRole === 'client')!;
+    const contractorPerson = await newPerson('builder-clerk', 'contractor');
+    expect((await f.post('ict', `${P()}/members`, { userId: contractorPerson, roleKey: 'clerk_of_works', projectOrganisationId: client.id })).status).toBe(400);
+    const plengPerson = await newPerson('plenga-consultant');
+    const refused = await f.post('ict', `${P()}/members`, { userId: plengPerson, roleKey: 'consultant', projectOrganisationId: client.id });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toMatch(/does not belong/i);
+  });
+});
+
+describe('the administrator changes the project manager', () => {
+  const change = (who: string, userId: string, reason = 'The project manager is on leave') => f.post(who, `${P()}/project-manager`, { userId, reason });
+  const managers = async () => (await members()).filter((m) => m.status === 'active' && m.role === 'project_manager').map((m) => m.userId);
+
+  it('is the administrator\'s alone', async () => {
+    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client', 'mce']) expect((await change(who, f.ids['consultant']!)).status, who).toBe(403);
+    expect(await managers()).toEqual([f.ids['pm']]);
+  });
+
+  it('puts the chosen consultant in charge, keeps the previous manager as a consultant, and records why', async () => {
+    const changed = await change('ict', f.ids['consultant']!);
+    expect(changed.status).toBe(200);
+    expect(await managers()).toEqual([f.ids['consultant']]);
+    const team = await members();
+    expect(team.find((m) => m.userId === f.ids['pm'])).toMatchObject({ role: 'consultant', status: 'active' });
+    const [entry] = await db.select().from(auditLogs).where(eq(auditLogs.action, 'project.manager_changed'));
+    expect(entry).toMatchObject({ actorUserId: f.ids['ict'], reason: 'The project manager is on leave', entityId: f.projectId });
+  });
+
+  it('hands over what a project manager does: the new one edits the project and closes inspections, the previous one no longer does', async () => {
+    const project = (await f.get('consultant', P())).body.data;
+    const edit = (who: string) => f.patch(who, P(), { expectedVersion: project.version, reason: 'Checking who may edit', description: `Edited by ${who}` });
+    expect((await edit('pm')).status).toBe(403);
+    expect((await edit('consultant')).status).toBe(200);
+  });
+
+  it('can hand it back again, so a project manager returning from leave takes over again', async () => {
+    expect((await change('ict', f.ids['pm']!, 'The project manager is back')).status).toBe(200);
+    expect(await managers()).toEqual([f.ids['pm']]);
+  });
+
+  it('refuses the wrong choices: no reason, someone not on the project, a contractor, or the person already in charge', async () => {
+    expect((await f.post('ict', `${P()}/project-manager`, { userId: f.ids['consultant'], reason: 'ok' })).status).toBe(400);
+    expect((await f.post('ict', `${P()}/project-manager`, { userId: f.ids['consultant'] })).status).toBe(400);
+    expect((await change('ict', await newPerson('not-on-project'))).status).toBe(400);
+    expect((await change('ict', f.ids['contractor']!)).status).toBe(400);
+    expect((await change('ict', f.ids['cow']!)).status).toBe(400);
+    expect((await change('ict', f.ids['pm']!)).status).toBe(409);
+    expect(await managers()).toEqual([f.ids['pm']]);
+  });
+});
+
+describe('an instruction needs no title', () => {
+  const make = (over: object) => f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', ...over });
+
+  it('takes its title from the first line of what the contractor must do', async () => {
+    const made = await make({ body: 'Break out and repair the honeycombed concrete at column C4.\nUse non-shrink grout.' });
+    expect(made.status).toBe(201);
+    expect(made.body.data.title).toBe('Break out and repair the honeycombed concrete at column C4.');
+  });
+
+  it('skips blank lines, and shortens a very long first line', async () => {
+    expect((await make({ body: '\n\n  Install edge protection  \nBefore any slab work.' })).body.data.title).toBe('Install edge protection');
+    const long = (await make({ body: 'x'.repeat(200) })).body.data.title as string;
+    expect(long.length).toBeLessThanOrEqual(80);
+    expect(long.endsWith('\u2026')).toBe(true);
+  });
+
+  it('keeps a title that was given', async () => {
+    expect((await make({ title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete' })).body.data.title).toBe('Repair column C4');
+  });
+});
+
+describe('an instruction has no priority', () => {
+  it('is not stored, returned or accepted: the deadline is the only measure of urgency', async () => {
+    const made = await f.post('consultant', `${P()}/instructions`, { instructionType: 'hse_compliance', dueDate: '2027-02-01', body: 'Install edge protection now', priority: 'critical' });
+    expect(made.status).toBe(201);
+    expect(made.body.data).not.toHaveProperty('priority');
+    expect(made.body.data.dueDate).toBe('2027-02-01');
+  });
+});
+
+describe('a follow-up instruction', () => {
+  it('goes with an issued instruction, and shows which one it follows', async () => {
+    const first = await f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'Pour the slab on Friday' });
+    const id = first.body.data.id as string;
+    const early = await f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-02', body: 'Pour on Monday instead', followsInstructionId: id });
+    expect(early.status).toBe(400);
+    await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' });
+    const followUp = await f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-02', body: 'Pour on Monday instead', followsInstructionId: id });
+    expect(followUp.status).toBe(201);
+    expect(followUp.body.data.followsInstructionId).toBe(id);
+    const original = await f.get('consultant', `${P()}/instructions/${id}`);
+    expect(original.body.data.status).toBe('issued');
+  });
+
+  it('cannot follow an instruction that does not exist on this project', async () => {
+    const refused = await f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-02', body: 'Follows nothing', followsInstructionId: '00000000-0000-4000-8000-000000000000' });
+    expect(refused.status).toBe(400);
+  });
+
+  it('can be issued by the project manager as well as a consultant, and the contractor reads both', async () => {
+    const first = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'The first instruction', visibility: 'all_parties' });
+    await f.post('pm', `${P()}/instructions/${first.body.data.id}/transitions`, { to: 'issued' });
+    const second = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'The follow-up', followsInstructionId: first.body.data.id, visibility: 'all_parties' });
+    await f.post('pm', `${P()}/instructions/${second.body.data.id}/transitions`, { to: 'issued' });
+    const seen = (await f.get('contractor', `${P()}/instructions`)).body.data as { id: string; followsInstructionId: string | null }[];
+    expect(seen.find((i) => i.id === second.body.data.id)?.followsInstructionId).toBe(first.body.data.id);
+  });
+});

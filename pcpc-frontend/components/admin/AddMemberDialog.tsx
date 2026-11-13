@@ -27,7 +27,8 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
     // Start from the organisation the person already belongs to, if it is on this project.
     const person = people.find((u) => u.id === id);
     const match = project.organisations.find((o) => o.organisationId === person?.organisationId);
-    if (match) setProjectOrganisationId(match.id);
+    // The clerk of works is placed under the CLIENT's organisation whatever organisation they work for, so that choice stays.
+    if (match && roleKey !== 'clerk_of_works') setProjectOrganisationId(match.id);
   }
 
   async function submit(event: React.FormEvent) {
@@ -74,8 +75,18 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
             ))}
           </select>
         </Field>
-        <Field label="Role" required hint="What they may do comes from the role.">
-          <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)} className="pcpc-input">
+        <Field label="Role" required hint={roleKey === 'clerk_of_works' ? "The clerk of works works for PLENG and is placed under the client's organisation: the client's eyes on site." : 'What they may do comes from the role.'}>
+          <select
+            value={roleKey}
+            onChange={(e) => {
+              setRoleKey(e.target.value);
+              if (e.target.value === 'clerk_of_works') {
+                const client = project.organisations.find((o) => o.projectRole === 'client');
+                if (client) setProjectOrganisationId(client.id);
+              }
+            }}
+            className="pcpc-input"
+          >
             {ASSIGNABLE_ROLES.map((r) => (
               <option key={r.key} value={r.key}>{r.label}</option>
             ))}

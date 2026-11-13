@@ -8,12 +8,12 @@
  * An observation is a plain factual note. An instruction is an order to the contractor.
  */
 
+import { INSTRUCTION_TYPE_INFO } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import type {
   ApiAttachment,
   AttachmentEntityType,
-  InstructionPriority,
-  RecordCategory,
+  InstructionType,
   Session,
   SimInstructionPayload,
   SimObservationPayload,
@@ -44,9 +44,9 @@ export interface InstructionDraft extends BaseDraft {
   kind: 'instruction';
   title: string;
   body: string;
-  category: RecordCategory;
+  /** What the instruction is for. Must be chosen; empty until it is. */
+  instructionType: InstructionType | '';
   affectsBoq: boolean;
-  priority: InstructionPriority | '';
   dueDate: string;
   assignedOrganisationId: string;
   /** Off by default: a draft can be reviewed before the contractor sees it. */
@@ -63,8 +63,8 @@ export const KIND_PLURAL: Record<ItemKind, string> = { observation: 'observation
 /** Every party on the project may read an observation or an instruction by default. "Internal" keeps one to PLENG. */
 export const DEFAULT_VISIBILITY: Record<ItemKind, Visibility> = { observation: 'all_parties', instruction: 'all_parties' };
 
-/** Health and safety matters start as high priority unless the person chooses otherwise. */
-export const defaultPriority = (category: RecordCategory): InstructionPriority => (category === 'health_safety' ? 'high' : 'medium');
+/** Whether a type usually affects the BOQ: a design change does. */
+export const defaultAffectsBoq = (type: InstructionType | ''): boolean => (type ? INSTRUCTION_TYPE_INFO[type].affectsBoq : false);
 
 /** The next free name for a kind of item: o1, o2, o3... */
 function nextKey(kind: ItemKind, existing: Draft[]): string {
@@ -75,16 +75,21 @@ function nextKey(kind: ItemKind, existing: Draft[]): string {
   }
 }
 
-export function newDraft(kind: ItemKind, existing: Draft[] = []): Draft {
+/** Starting values for a new card: the place of the inspection, so it need not be typed again for every note. */
+export interface DraftDefaults {
+  locationText?: string;
+}
+
+export function newDraft(kind: ItemKind, existing: Draft[] = [], defaults: DraftDefaults = {}): Draft {
   const base = {
     key: nextKey(kind, existing),
     visibility: DEFAULT_VISIBILITY[kind],
     disciplineKey: '',
-    locationText: '',
+    locationText: kind === 'observation' ? (defaults.locationText ?? '') : '',
     files: [] as File[],
   };
   if (kind === 'observation') return { ...base, kind, description: '' };
-  return { ...base, kind, title: '', body: '', category: 'general', affectsBoq: false, priority: '', dueDate: '', assignedOrganisationId: '', issueNow: false, observationKey: '' };
+  return { ...base, kind, title: '', body: '', instructionType: '', affectsBoq: false, dueDate: '', assignedOrganisationId: '', issueNow: false, observationKey: '' };
 }
 
 const MIN_TEXT = 3;
@@ -93,7 +98,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** True when nothing has been typed or attached, so the card can be ignored when saving rather than reported as an error. */
 export function isEmptyDraft(draft: Draft): boolean {
-  if (draft.files.length > 0 || has(draft.locationText)) return false;
+  // The place is filled in for the person (the inspection's), so it does not count as something typed.
+  if (draft.files.length > 0) return false;
   if (draft.kind === 'observation') return !has(draft.description);
   return !has(draft.title) && !has(draft.body);
 }
@@ -102,9 +108,10 @@ export function isEmptyDraft(draft: Draft): boolean {
 export function draftProblem(draft: Draft): string | null {
   const short = (text: string) => text.trim().length < MIN_TEXT;
   if (draft.kind === 'observation') return short(draft.description) ? 'Describe what you saw.' : null;
-  if (short(draft.title)) return 'Give the instruction a short title.';
   if (short(draft.body)) return 'Write what the contractor must do.';
-  if (draft.dueDate && !DATE.test(draft.dueDate)) return 'The deadline is not a valid date.';
+  if (!draft.instructionType) return 'Choose what the instruction is for.';
+  if (!draft.dueDate) return 'Give the instruction a deadline.';
+  if (!DATE.test(draft.dueDate)) return 'The deadline is not a valid date.';
   return null;
 }
 
@@ -146,12 +153,13 @@ export function buildPayload(drafts: Draft[]): SimSavePayload {
     } else {
       instructions.push({
         ...common(draft, false),
-        title: draft.title.trim(),
+        // The title is optional: when it is left out, the server takes it from the first line of the instruction.
+        ...(text(draft.title) ? { title: text(draft.title) } : {}),
         body: draft.body.trim(),
-        category: draft.category,
+        // The form checks both before it saves; the cast only satisfies the type of an unchecked draft.
+        instructionType: draft.instructionType as InstructionType,
         affectsBoq: draft.affectsBoq,
-        ...(draft.priority ? { priority: draft.priority } : {}),
-        ...(draft.dueDate ? { dueDate: draft.dueDate } : {}),
+        dueDate: draft.dueDate,
         ...(draft.assignedOrganisationId ? { assignedProjectOrganisationId: draft.assignedOrganisationId } : {}),
         issueNow: draft.issueNow,
         ...(observationKeys.has(draft.observationKey) ? { observationRef: draft.observationKey } : {}),

@@ -1,7 +1,8 @@
 /**
  * Phone cameras produce 4-10 MB photos. Sending them as they are wastes data and time on site
  * connections, so photos are scaled down on the device first (the longest side to 2000px).
- * Anything that cannot be scaled (for example HEIC in some browsers) is sent unchanged.
+ * HEIC photos (from iPhones) are converted to JPEG where the browser can read them, because most browsers cannot display HEIC.
+ * Anything that cannot be converted is sent unchanged.
  */
 
 const MAX_SIDE = 2000;
@@ -21,8 +22,17 @@ export function photoProblem(file: File): string | null {
   return null;
 }
 
+/** HEIC and HEIF are what iPhones store. Most browsers cannot display them, so they are converted when this device can, and never trusted to show. */
+export const isHeic = (type: string): boolean => type === 'image/heic' || type === 'image/heif';
+
+/** Whether any browser can show this kind of image in a page. A HEIC photo that could not be converted is stored, but cannot be shown. */
+export const canShowInBrowser = (mimeType: string): boolean => mimeType.startsWith('image/') && !isHeic(mimeType);
+
 export async function prepareImage(file: File): Promise<File> {
-  if (!file.type.startsWith('image/') || file.type === 'image/heic' || file.size < SKIP_BELOW_BYTES) return file;
+  if (!file.type.startsWith('image/')) return file;
+  const heic = isHeic(file.type);
+  // A photo that is already small and in a format every browser shows is sent as it is. A HEIC photo is always converted if it can be.
+  if (!heic && file.size < SKIP_BELOW_BYTES) return file;
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -33,9 +43,11 @@ export async function prepareImage(file: File): Promise<File> {
     canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-    if (!blob || blob.size >= file.size) return file;
+    // A converted HEIC photo is kept even when it is larger: being able to show it matters more than its size.
+    if (!blob || (!heic && blob.size >= file.size)) return file;
     return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
   } catch {
+    // This browser cannot read the photo (HEIC in most browsers): it is sent as it is, and shown as a file to open.
     return file;
   }
 }

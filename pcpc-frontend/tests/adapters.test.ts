@@ -98,7 +98,7 @@ describe('toObservation', () => {
 
 describe('toInstruction and its replies', () => {
   const api: ApiInstruction = {
-    id: 'in-1', projectId: 'p', reference: 'INS-0001', siteVisitId: 'sv-1', observationId: 'ob-1', title: 'Fix', body: 'Do it', priority: 'high',
+    id: 'in-1', projectId: 'p', reference: 'INS-0001', siteVisitId: 'sv-1', observationId: 'ob-1', title: 'Fix', body: 'Do it',
     dueDate: '2026-11-20', status: 'issued', disciplineId: 'd-civ', assignedProjectOrganisationId: 'po-1', visibility: 'contractor',
     createdBy: 'u-cons', issuedBy: 'u-cons', issuedAt: '2026-11-09T11:00:00Z', createdAt: '2026-11-09T10:00:00Z', updatedAt: '2026-11-09T11:00:00Z', version: 2, isOverdue: false,
   };

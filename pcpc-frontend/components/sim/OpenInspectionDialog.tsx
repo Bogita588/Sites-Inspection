@@ -8,6 +8,8 @@ import { OFFERED_VISIT_TYPES, VISIT_TYPE_LABEL } from '@/lib/format';
 import type { SiteVisitType } from '@/types/api';
 
 export interface OpenInspectionValues {
+  /** Only when the dialog was asked to let the person choose the project (the first page). */
+  projectId?: string;
   visitType: SiteVisitType;
   purpose: string;
   locationText?: string;
@@ -20,7 +22,17 @@ export interface OpenInspectionValues {
  * Opens an inspection's SIM page. There is nothing to request and nobody to approve: anyone on the project except the client may
  * open one, of any kind, and as many as the project needs.
  */
-export function OpenInspectionDialog({ onConfirm, onClose }: { onConfirm: (values: OpenInspectionValues) => Promise<void>; onClose: () => void }) {
+export function OpenInspectionDialog({
+  onConfirm,
+  onClose,
+  projects,
+}: {
+  onConfirm: (values: OpenInspectionValues) => Promise<void>;
+  onClose: () => void;
+  /** When given, the person chooses which project the inspection is for (the first page). Inside a project it is left out. */
+  projects?: { id: string; label: string }[];
+}) {
+  const [projectId, setProjectId] = useState(projects?.length === 1 ? projects[0]!.id : '');
   const [visitType, setVisitType] = useState<SiteVisitType>('routine');
   const [purpose, setPurpose] = useState('');
   const [place, setPlace] = useState('');
@@ -33,11 +45,13 @@ export function OpenInspectionDialog({ onConfirm, onClose }: { onConfirm: (value
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
+    if (projects && !projectId) return setProblem('Choose the project.');
     if (purpose.trim().length < 3) return setProblem('Say what the inspection is for.');
     setProblem(null);
     setSaving(true);
     try {
       await onConfirm({
+        ...(projects ? { projectId } : {}),
         visitType,
         purpose: purpose.trim(),
         ...(place.trim() ? { locationText: place.trim() } : {}),
@@ -56,7 +70,15 @@ export function OpenInspectionDialog({ onConfirm, onClose }: { onConfirm: (value
   return (
     <Modal title="New inspection" onClose={onClose}>
       <form noValidate onSubmit={submit} className="space-y-4">
-        <p className="text-xs text-muted-foreground">Its SIM page opens at once, and everyone on the project except the client can write on it. The project manager closes it when it is done.</p>
+        {projects && (
+          <Field label="Which project?" required>
+            <select className="pcpc-input" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+              <option value="">Choose a project</option>
+              {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+            </select>
+          </Field>
+        )}
+        <p className="text-xs text-muted-foreground">Its Site Instruction Manual page opens at once, and everyone on the project except the client can write on it. The project manager closes it when it is done.</p>
         <Field label="Kind of inspection" required>
           <select className="pcpc-input" value={visitType} onChange={(event) => setVisitType(event.target.value as SiteVisitType)}>
             {OFFERED_VISIT_TYPES.map((type) => <option key={type} value={type}>{VISIT_TYPE_LABEL[type]}</option>)}

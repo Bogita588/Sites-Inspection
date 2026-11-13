@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canDo, isAdmin, portalForProject, sectionsFor } from '@/lib/portal';
+import { canDo, inSection, isAdmin, onScreen, portalForProject, sectionsFor } from '@/lib/portal';
 import type { Membership, Session } from '@/types/api';
 
 const ALL = ['project:view', 'site_visit:view', 'instruction:view', 'document:view', 'meeting:view', 'sim_page:view'];
@@ -51,39 +51,72 @@ describe('canDo', () => {
   });
 });
 
+const keysFor = (permissions: string[]) => sectionsFor(session([member({ permissions })]), 'A').map((section) => section.key);
+const childKeys = (permissions: string[], section: string) => sectionsFor(session([member({ permissions })]), 'A').find((entry) => entry.key === section)?.children?.map((child) => child.key);
+
 describe('sectionsFor', () => {
-  it('shows every section to a member who can see everything', () => {
-    const keys = sectionsFor(session([member({})]), 'A').map((section) => section.key);
-    expect(keys).toEqual(['overview', 'sim', 'observations', 'instructions', 'documents', 'meetings', 'team']);
+  it('lists the menu in the order you asked for: Overview, Site inspection, Progress, Reports, Docs, Team', () => {
+    expect(keysFor([...ALL, 'progress:view'])).toEqual(['overview', 'site-inspection', 'progress', 'reports', 'documents', 'team']);
   });
 
-  it('hides sections the person has no permission for', () => {
-    const keys = sectionsFor(session([member({ permissions: ['project:view', 'instruction:view'] })]), 'A').map((section) => section.key);
-    expect(keys).toEqual(['overview', 'instructions', 'team']);
+  it('has no Meetings, SIM, Observations or Instructions of their own: they are screens inside Site inspection', () => {
+    const keys = keysFor([...ALL, 'progress:view']);
+    for (const gone of ['meetings', 'sim', 'observations', 'instructions', 'site-visits', 'defects']) expect(keys, gone).not.toContain(gone);
   });
 
-  it('puts the four daily-work screens on the phone tab bar, in the order work happens: the SIM, observations, instructions, progress', () => {
+  it('puts the SIMs, Observations and Instructions inside Site inspection', () => {
+    expect(childKeys(ALL, 'site-inspection')).toEqual(['sim', 'observations', 'instructions']);
+  });
+
+  it('puts working through instructions, and the field reports, inside Progress', () => {
+    expect(childKeys([...ALL, 'progress:view'], 'progress')).toEqual(['progress-instructions', 'progress-reports']);
+  });
+
+  it('shows each person only the screens they may open', () => {
+    expect(childKeys(['project:view', 'instruction:view'], 'site-inspection')).toEqual(['instructions']);
+    expect(childKeys(['project:view', 'sim_page:view', 'site_visit:view'], 'site-inspection')).toEqual(['sim', 'observations']);
+    expect(childKeys(['project:view', 'progress:view'], 'progress')).toEqual(['progress-reports']);
+  });
+
+  it('hides a section the person has no permission for', () => {
+    expect(keysFor(['project:view'])).toEqual(['overview', 'team']);
+    expect(keysFor(['project:view', 'document:view'])).toEqual(['overview', 'documents', 'team']);
+  });
+
+  it('shows Site inspection to anyone who may see any of its screens', () => {
+    for (const permission of ['sim_page:view', 'site_visit:view', 'instruction:view']) expect(keysFor(['project:view', permission]), permission).toContain('site-inspection');
+  });
+
+  it('puts Overview, Site inspection, Progress and Docs on the phone tab bar, and leaves Reports and Team for More', () => {
     const tabs = sectionsFor(session([member({ permissions: [...ALL, 'progress:view'] })]), 'A').filter((section) => section.tab).map((section) => section.key);
-    expect(tabs).toEqual(['sim', 'observations', 'instructions', 'progress']);
+    expect(tabs).toEqual(['overview', 'site-inspection', 'progress', 'documents']);
+  });
+});
+
+describe('which section and screen a path belongs to', () => {
+  const sections = sectionsFor(session([member({ permissions: [...ALL, 'progress:view'] })]), 'A');
+  const section = (key: string) => sections.find((entry) => entry.key === key)!;
+
+  it('keeps the person in Site inspection on any of its screens, including one inspection\'s page', () => {
+    for (const path of ['/sim', '/sim/abc', '/observations', '/instructions']) expect(inSection(section('site-inspection'), path), path).toBe(true);
+    for (const path of ['', '/progress', '/documents', '/team', '/reports']) expect(inSection(section('site-inspection'), path), path).toBe(false);
   });
 
-  it('has no Site visits or Defects section: inspections are opened and closed on the SIM, and defects are instructions', () => {
-    const keys = sectionsFor(session([member({ permissions: [...ALL, 'progress:view', 'defect:view'] })]), 'A').map((section) => section.key);
-    expect(keys).not.toContain('site-visits');
-    expect(keys).not.toContain('defects');
+  it('keeps the person in Progress on its screens and on a field report', () => {
+    for (const path of ['/progress', '/progress/instructions', '/progress/report-1']) expect(inSection(section('progress'), path), path).toBe(true);
+    expect(inSection(section('progress'), '/instructions')).toBe(false);
   });
 
-  it('gives everyone who may read the SIM its own section, right after the overview', () => {
-    const keys = sectionsFor(session([member({ permissions: ['project:view', 'sim_page:view'] })]), 'A').map((section) => section.key);
-    expect(keys).toEqual(['overview', 'sim', 'team']);
-    const without = sectionsFor(session([member({ permissions: ['project:view'] })]), 'A').map((section) => section.key);
-    expect(without).not.toContain('sim');
+  it('is the Overview only on the overview itself', () => {
+    expect(inSection(section('overview'), '')).toBe(true);
+    expect(inSection(section('overview'), '/sim')).toBe(false);
   });
 
-  it('gives everyone who may view progress a Progress section, after the instructions', () => {
-    const keys = sectionsFor(session([member({ permissions: ['project:view', 'instruction:view', 'progress:view'] })]), 'A').map((section) => section.key);
-    expect(keys).toEqual(['overview', 'instructions', 'progress', 'team']);
-    const without = sectionsFor(session([member({ permissions: ['project:view'] })]), 'A').map((section) => section.key);
-    expect(without).not.toContain('progress');
+  it('does not let Field reports claim the instructions screen of Progress', () => {
+    const [instructions, reports] = section('progress').children!;
+    expect(onScreen(instructions!, '/progress/instructions')).toBe(true);
+    expect(onScreen(reports!, '/progress/instructions')).toBe(false);
+    expect(onScreen(reports!, '/progress')).toBe(true);
+    expect(onScreen(reports!, '/progress/report-1')).toBe(true);
   });
 });

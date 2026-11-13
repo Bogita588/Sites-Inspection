@@ -14,6 +14,7 @@ export default function AdministrationPage() {
   const tiles = [
     { href: '/administration/users', icon: 'users' as const, title: 'People', text: 'Invite people, reset passwords, disable accounts.' },
     { href: '/administration/organisations', icon: 'briefcase' as const, title: 'Organisations', text: 'PLENG, clients and contractors.' },
+    { href: '/administration/disciplines', icon: 'list' as const, title: 'Disciplines', text: 'The disciplines people and records are tagged with, and which may lead a project.' },
     { href: '/projects', icon: 'folder' as const, title: 'Projects', text: 'Create projects, then add organisations and people from each project\u2019s Team page.' },
   ];
 

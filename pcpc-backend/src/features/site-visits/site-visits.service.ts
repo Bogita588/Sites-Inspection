@@ -114,8 +114,8 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
 // project manager closes it. Who may write is decided here, in one place, for the SIM feature and for the page's own files.
 // ---------------------------------------------------------------------------------------------------------------------
 
-const CLOSED_MESSAGE = 'This inspection is closed, so its SIM page is locked.';
-const READ_ONLY_MESSAGE = 'Your role can read this SIM page but not write on it.';
+const CLOSED_MESSAGE = 'This inspection is closed, so its Site Instruction Manual page is locked.';
+const READ_ONLY_MESSAGE = 'Your role can read this Site Instruction Manual page but not write on it.';
 
 export interface SimAccess {
   visit: Awaited<ReturnType<typeof getVisit>>;
@@ -140,6 +140,6 @@ export async function getSimAccess(actor: AuthContext, projectId: string, visitI
 export async function assertSimWriter(actor: AuthContext, projectId: string, visitId: string): Promise<void> {
   const access = await getSimAccess(actor, projectId, visitId);
   if (access.canWrite) return;
-  const message = access.lockedReason ?? 'This SIM page cannot be written on.';
+  const message = access.lockedReason ?? 'This Site Instruction Manual page cannot be written on.';
   throw access.lockedKind === 'closed' ? new ConflictError(message) : new ForbiddenError(message);
 }

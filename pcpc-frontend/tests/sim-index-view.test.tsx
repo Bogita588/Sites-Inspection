@@ -5,12 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimIndexView, sortPages } from '@/components/sim/SimIndexView';
 import type { ApiSimIndexEntry, SiteVisitStatus } from '@/types/api';
 
+vi.mock('@/components/ui/AttachmentImage', () => ({
+  AttachmentImage: ({ attachmentId, alt }: { attachmentId: string; alt: string }) => <div role="img" aria-label={alt} data-attachment={attachmentId} />,
+}));
 vi.setConfig({ testTimeout: 30_000 });
 
 const page = (id: string, status: SiteVisitStatus, over: Partial<ApiSimIndexEntry> = {}): ApiSimIndexEntry =>
   ({
     id, reference: `SV-000${id}`, visitType: 'routine', status, purpose: `Purpose of inspection ${id}`, locationText: null, scheduledAt: null, completedAt: null,
-    createdAt: `2026-11-0${id}T08:00:00Z`, counts: { observations: 2, instructions: 1 }, canWrite: false, canClose: false, attendees: [], ...over,
+    createdAt: `2026-11-0${id}T08:00:00Z`, counts: { observations: 2, instructions: 1, pages: 0 }, coverAttachmentId: null, canWrite: false, canClose: false, attendees: [], ...over,
   }) as unknown as ApiSimIndexEntry;
 
 function setup(pages: ApiSimIndexEntry[], over: Partial<React.ComponentProps<typeof SimIndexView>> = {}) {
@@ -36,7 +39,7 @@ describe('the list of a project\'s inspections', () => {
     setup([page('1', 'open'), page('2', 'closed')]);
     const open = screen.getByText('Purpose of inspection 1').closest('li')!;
     expect(within(open).getByText('Open')).toBeInTheDocument();
-    expect(within(open).getByText('2 observations · 1 instructions')).toBeInTheDocument();
+    expect(within(open).getByText('2 observations · 1 instructions · 0 paper pages')).toBeInTheDocument();
     expect(within(screen.getByText('Purpose of inspection 2').closest('li')!).getByText('Closed')).toBeInTheDocument();
     expect(screen.queryByText(/defects|waiting for the pm|approve/i)).toBeNull();
   });
@@ -83,5 +86,20 @@ describe('the list of a project\'s inspections', () => {
     unmount();
     render(<SimIndexView projectId="p" pages={[]} mayOpen={false} onOpen={() => {}} onClosePage={() => {}} />);
     expect(screen.getByText(/when an inspection is opened, its page appears here/i)).toBeInTheDocument();
+  });
+
+  it('shows the first photo of the paper manual as each inspection\'s cover, and says when there is none', () => {
+    setup([page('1', 'open', { coverAttachmentId: 'photo-1', counts: { observations: 0, instructions: 0, pages: 3 } }), page('2', 'open')]);
+    const withCover = screen.getByText('Purpose of inspection 1').closest('li')!;
+    expect(within(withCover).getByRole('img', { name: /first page of the paper manual for sv-0001/i })).toHaveAttribute('data-attachment', 'photo-1');
+    const without = screen.getByText('Purpose of inspection 2').closest('li')!;
+    expect(within(without).queryByRole('img')).toBeNull();
+    expect(within(without).getByText(/no paper pages yet/i)).toBeInTheDocument();
+  });
+
+  it('counts the paper pages, in the singular for one', () => {
+    setup([page('1', 'open', { counts: { observations: 1, instructions: 0, pages: 1 } }), page('2', 'open', { counts: { observations: 1, instructions: 0, pages: 4 } })]);
+    expect(within(screen.getByText('Purpose of inspection 1').closest('li')!).getByText('1 observations · 0 instructions · 1 paper page')).toBeInTheDocument();
+    expect(within(screen.getByText('Purpose of inspection 2').closest('li')!).getByText('1 observations · 0 instructions · 4 paper pages')).toBeInTheDocument();
   });
 });

@@ -22,6 +22,8 @@ describe('role permission config', () => {
       'project:create',
       'project:edit',
       'project:manage_members',
+      // Only the administrator can put someone else in charge of a project (the manager is on leave, or has left).
+      'project:change_manager',
       'organisation:create',
       'settings:view',
       'settings:manage',
@@ -37,8 +39,14 @@ describe('role permission config', () => {
     }
   });
 
-  it('limits the client role to viewing: the client reads what is shared and writes nothing', () => {
-    for (const key of ROLE_PERMISSIONS.client_representative) expect(key.endsWith(':view'), key).toBe(true);
+  it('lets the client read what is shared, open an inspection and record what they see, but never write or issue instructions', () => {
+    const writes = ROLE_PERMISSIONS.client_representative.filter((key) => !key.endsWith(':view'));
+    expect(writes.sort()).toEqual(['observation:create', 'sim_page:open']);
+  });
+
+  it('gives only the administrator the right to change a project manager', () => {
+    const holders = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => (keys as readonly string[]).includes('project:change_manager')).map(([role]) => role);
+    expect(holders).toEqual(['ict_admin']);
   });
 
   it('makes the main consultant one system-wide role that sees every project, logs observations and closes projects, but never issues or verifies', () => {
@@ -63,11 +71,11 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.consultant).toContain('progress:review');
   });
 
-  it('lets everyone except the client open an inspection and log an observation on it', () => {
+  it('lets every role on a project open an inspection and log an observation on it, the client included', () => {
     const holders = (permission: string) => Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => (keys as readonly string[]).includes(permission)).map(([role]) => role).sort();
-    const everyoneButTheClient = ['clerk_of_works', 'consultant', 'contractor_representative', 'main_consultant', 'project_manager'];
-    expect(holders('sim_page:open')).toEqual(everyoneButTheClient);
-    expect(holders('observation:create')).toEqual(everyoneButTheClient);
+    const everyone = ['clerk_of_works', 'client_representative', 'consultant', 'contractor_representative', 'main_consultant', 'project_manager'];
+    expect(holders('sim_page:open')).toEqual(everyone);
+    expect(holders('observation:create')).toEqual(everyone);
   });
 
   it('lets only the project manager close an inspection, while everyone on the project can read it', () => {

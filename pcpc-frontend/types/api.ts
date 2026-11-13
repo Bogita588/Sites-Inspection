@@ -96,10 +96,15 @@ export type SiteVisitType =
 export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
-export type InstructionPriority = 'low' | 'medium' | 'high' | 'critical';
+// The contractor submits finished work; the clerk of works verifies it on site (site_verified); the project manager closes it (completed).
+// 'paused' is the instruction itself being paused. 'on_hold' is the old name, kept so old rows still read.
 export type InstructionStatus =
-  | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification'
-  | 'completed' | 'on_hold' | 'withdrawn' | 'reopened';
+  | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification' | 'site_verified'
+  | 'completed' | 'paused' | 'on_hold' | 'withdrawn' | 'reopened';
+/** What an instruction is for. Required when one is written. */
+export type InstructionType =
+  | 'defect_rectification' | 'design_clarification' | 'design_change' | 'hse_compliance' | 'quality_testing'
+  | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
 export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
@@ -113,6 +118,10 @@ export interface ApiDiscipline {
   id: string;
   key: string;
   name: string;
+  /** A short code for labels and filters, for example ARCH. */
+  shortCode?: string | null;
+  /** Only in the administrator's list: false once it is no longer offered. */
+  isActive?: boolean;
 }
 
 export interface ApiSiteVisitAttendee {
@@ -168,13 +177,15 @@ export interface ApiInstruction {
   observationId: string | null;
   title: string;
   body: string;
-  priority: InstructionPriority;
   dueDate: string | null;
   status: InstructionStatus;
   disciplineId: string | null;
   assignedProjectOrganisationId: string | null;
   visibility: Visibility;
-  category?: RecordCategory;
+  /** The earlier instruction this one follows up. */
+  followsInstructionId?: string | null;
+  /** Null only on an instruction written before types existed. */
+  instructionType?: InstructionType | null;
   /** Marked for the quantity surveyor: affects the BOQ / has a financial impact. */
   affectsBoq?: boolean;
   createdBy: string;
@@ -215,6 +226,12 @@ export interface ApiAttachment {
   entityType: AttachmentEntityType;
   kind?: AttachmentKind;
   simPageNumber?: number | null;
+  /** Who signed a page of the paper manual, as written on it. All optional. */
+  signatoryName?: string | null;
+  signatoryOrganisation?: string | null;
+  signatoryRole?: string | null;
+  /** The date of the signature or acknowledgement (YYYY-MM-DD). */
+  signedOn?: string | null;
   entityId: string;
   originalFilename: string;
   mimeType: string;
@@ -335,7 +352,9 @@ export interface ApiDocument {
 
 /** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
-  counts: { observations: number; instructions: number };
+  counts: { observations: number; instructions: number; pages: number };
+  /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
+  coverAttachmentId: string | null;
   /** Whether THIS person may write on the page right now. */
   canWrite: boolean;
   /** Whether THIS person may close the inspection right now (the project manager, while it is open). */
@@ -366,14 +385,14 @@ export interface SimObservationPayload {
 
 export interface SimInstructionPayload {
   ref?: string;
-  title: string;
+  /** Optional: taken from the first line of the instruction when left out. */
+  title?: string;
   body: string;
-  priority?: InstructionPriority;
-  dueDate?: string;
+  dueDate: string;
   disciplineKey?: string;
   assignedProjectOrganisationId?: string;
   visibility: Visibility;
-  category: RecordCategory;
+  instructionType: InstructionType;
   affectsBoq: boolean;
   issueNow: boolean;
   observationRef?: string;
@@ -485,4 +504,38 @@ export interface ApiProgressSummary {
   reported: { reportId: string; reference: string; percent: number | null; periodEnd: string; submittedAt: string | null } | null;
   verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null } | null;
   extension: { grantedDays: number; extendedEndDate: string | null; /** Null for people who may not see requests. */ pending: number | null };
+}
+
+/* ------------------------------ the first page: schedule and what waits on me ------------------------------ */
+
+/** One open inspection on the person's schedule, with the project it belongs to. */
+export interface ApiOverviewInspection {
+  id: string;
+  projectId: string;
+  projectName: string;
+  projectReference: string;
+  reference: string;
+  visitType: SiteVisitType;
+  status: SiteVisitStatus;
+  purpose: string;
+  locationText: string | null;
+  /** Null when the inspection has no date: it is simply open. */
+  scheduledAt: string | null;
+  createdAt: string;
+}
+
+/** What the first page needs to know about one project: the person's role there, and what is open or waiting on them. */
+export interface ApiOverviewProject {
+  projectId: string;
+  /** Null for someone who sees the project without being on it (the main consultant). */
+  role: string | null;
+  organisationRole: OrganisationRole | null;
+  openInspections: number;
+  /** Instructions waiting on THIS person, by their role: the contractor to act, the clerk of works to verify, the project manager to close. */
+  awaitingYou: number;
+}
+
+export interface ApiOverview {
+  projects: ApiOverviewProject[];
+  inspections: ApiOverviewInspection[];
 }

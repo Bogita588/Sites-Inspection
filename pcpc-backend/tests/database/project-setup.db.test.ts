@@ -12,24 +12,27 @@ beforeAll(async () => {
 
 const orgOf = async (userKey: string) => (await db.select({ id: users.organisationId }).from(users).where(eq(users.id, fx.ids[userKey]!)))[0]!.id;
 const members = async (who: string, projectId: string) => (await fx.get(who, `/projects/${projectId}/members`)).body.data as { id: string; userId: string; role: string; status: string }[];
+let consultantRef = '';
 const names = (rows: { name?: string; reference?: string }[]) => rows.map((row) => row.reference ?? row.name);
 
 describe('a consultant starts a project', () => {
   let own: string;
 
   it('and becomes its project manager', async () => {
-    const created = await fx.post('consultant', '/projects', { reference: 'PRJ-C-1', name: 'Consultant-led tower', lifecyclePhase: 'scoping' });
+    const created = await fx.post('consultant', '/projects', { name: 'Consultant-led tower', lifecyclePhase: 'scoping' });
     expect(created.status).toBe(201);
     own = created.body.data.id;
+    consultantRef = created.body.data.reference as string;
+    expect(consultantRef).toMatch(/^PRJ-\d{4}$/);
     const team = await members('consultant', own);
     expect(team.find((member) => member.userId === fx.ids['consultant'])?.role).toBe('project_manager');
   });
 
   it('is private to the people on it', async () => {
     const references = async (who: string) => names((await fx.get(who, '/projects')).body.data);
-    expect(await references('consultant')).toContain('PRJ-C-1');
-    for (const who of ['pm', 'contractor', 'client', 'cow']) expect(await references(who), who).not.toContain('PRJ-C-1');
-    expect(await references('ict')).toContain('PRJ-C-1');
+    expect(await references('consultant')).toContain(consultantRef);
+    for (const who of ['pm', 'contractor', 'client', 'cow']) expect(await references(who), who).not.toContain(consultantRef);
+    expect(await references('ict')).toContain(consultantRef);
   });
 
   it('can then look people and organisations up, as every project manager can', async () => {
@@ -45,7 +48,7 @@ describe('a consultant starts a project', () => {
     expect(added.status).toBe(201);
     expect((await members('consultant', own)).map((member) => member.userId)).toContain(fx.ids['client']);
     // The client now sees the project, and only that one new thing about it.
-    expect(names((await fx.get('client', '/projects')).body.data)).toContain('PRJ-C-1');
+    expect(names((await fx.get('client', '/projects')).body.data)).toContain(consultantRef);
   });
 
   it('is not open to the clerk of works, the contractor or the client', async () => {

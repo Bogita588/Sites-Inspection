@@ -18,6 +18,7 @@ import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
   ApiDiscipline,
+  ApiOverview,
   ApiDocument,
   ApiDocumentRevision,
   ApiOrganisation,
@@ -47,7 +48,7 @@ import type {
   SimSavePayload,
   SimSaveResult,
   WorkItem,
-  InstructionPriority,
+  InstructionType,
   InstructionStatus,
   Project,
   ProjectDetail,
@@ -155,7 +156,11 @@ export function useAttachments(projectId: string | undefined, entityType: Attach
 
 function useRefresh(projectId: string) {
   const client = useQueryClient();
-  return (...parts: string[]) => client.invalidateQueries({ queryKey: [...base(projectId), ...parts] });
+  // The first page's schedule and counts depend on what happens inside any project, so they are refreshed along with it.
+  return (...parts: string[]) => {
+    void client.invalidateQueries({ queryKey: OVERVIEW_KEY });
+    return client.invalidateQueries({ queryKey: [...base(projectId), ...parts] });
+  };
 }
 
 
@@ -175,9 +180,19 @@ export function useCreateInstruction(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
     mutationFn: (body: {
-      title: string; body: string; priority: InstructionPriority; dueDate?: string; disciplineKey?: string;
-      siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string; visibility?: Visibility;
+      title?: string; body: string; instructionType: InstructionType; affectsBoq?: boolean; dueDate: string; disciplineKey?: string;
+      followsInstructionId?: string; siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string; visibility?: Visibility;
     }) => api<ApiInstruction>(`/projects/${projectId}/instructions`, { method: 'POST', body }),
+    onSuccess: () => refresh('instructions'),
+  });
+}
+
+/** Edits an instruction the contractor has not acknowledged yet. A reason is required, and it is recorded in the history. */
+export function useAmendInstruction(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; expectedVersion: number; reason: string; title?: string; body?: string; instructionType?: InstructionType; dueDate?: string; affectsBoq?: boolean; assignedProjectOrganisationId?: string }) =>
+      api<ApiInstruction>(`/projects/${projectId}/instructions/${id}/amendments`, { method: 'POST', body }),
     onSuccess: () => refresh('instructions'),
   });
 }
@@ -216,6 +231,11 @@ export interface UploadOptions {
   /** 'sim_page' marks a photo of a page of the physical Site Instruction Manual. */
   kind?: AttachmentKind;
   simPageNumber?: number;
+  /** Who signed the page, as written on it (only for a page of the paper manual). */
+  signatoryName?: string;
+  signatoryOrganisation?: string;
+  signatoryRole?: string;
+  signedOn?: string;
 }
 
 export async function uploadEvidence(
@@ -238,6 +258,10 @@ export async function uploadEvidence(
       clientId: crypto.randomUUID(),
       ...(options.kind ? { kind: options.kind } : {}),
       ...(options.simPageNumber ? { simPageNumber: options.simPageNumber } : {}),
+      ...(options.signatoryName ? { signatoryName: options.signatoryName } : {}),
+      ...(options.signatoryOrganisation ? { signatoryOrganisation: options.signatoryOrganisation } : {}),
+      ...(options.signatoryRole ? { signatoryRole: options.signatoryRole } : {}),
+      ...(options.signedOn ? { signedOn: options.signedOn } : {}),
     },
   });
 
@@ -267,6 +291,16 @@ export function useUploadEvidence(projectId: string) {
   });
 }
 
+/** Corrects a page of the paper manual after it was filed: its number, and who signed it. Null or empty clears a detail. */
+export function useUpdatePaperPage(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; simPageNumber?: number | null; signatoryName?: string | null; signatoryOrganisation?: string | null; signatoryRole?: string | null; signedOn?: string | null }) =>
+      api<ApiAttachment>(`/projects/${projectId}/attachments/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => refresh('sim'),
+  });
+}
+
 /* ------------------------- administration: organisations ------------------------- */
 
 export function useOrganisations({ enabled = true }: Gate = {}) {
@@ -284,6 +318,29 @@ export function useCreateOrganisation() {
       api<ApiOrganisation>('/organisations', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['organisations'] }),
   });
+}
+
+/* ----------------------------- administration: disciplines ----------------------------- */
+
+/** Every discipline, including those no longer offered: for the administrator. */
+export function useAllDisciplines({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['disciplines', 'all'], queryFn: () => api<ApiDiscipline[]>('/admin/disciplines'), enabled });
+}
+
+export function useDisciplineActions() {
+  const client = useQueryClient();
+  const done = () => client.invalidateQueries({ queryKey: ['disciplines'] });
+  return {
+    create: useMutation({
+      mutationFn: (body: { name: string; shortCode?: string }) => api<ApiDiscipline>('/admin/disciplines', { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; name?: string; shortCode?: string | null; isActive?: boolean }) =>
+        api<ApiDiscipline>(`/admin/disciplines/${id}`, { method: 'PATCH', body }),
+      onSuccess: done,
+    }),
+  };
 }
 
 /* ----------------------------- administration: users ----------------------------- */
@@ -333,7 +390,7 @@ export function useChangePassword() {
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { reference: string; name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
+    mutationFn: (body: { name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
       api<Project>('/projects', { method: 'POST', body }),
     // Whoever creates a project becomes its project manager. What a person may do comes from their session, so it is fetched
     // again before they are sent to the new project's Team page; otherwise the page would hide the buttons they just earned.
@@ -368,6 +425,15 @@ export function useAddMember(projectId: string) {
     mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string }) =>
       api<{ id: string }>(`/projects/${projectId}/members`, { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+/** The administrator puts someone else in charge of a project (the project manager is on leave, or has left). */
+export function useChangeProjectManager(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { userId: string; reason: string }) => api<ProjectMember[]>(`/projects/${projectId}/project-manager`, { method: 'POST', body }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.refetchQueries({ queryKey: SESSION_KEY })]),
   });
 }
 
@@ -431,6 +497,24 @@ export function fetchDownloadLink(projectId: string, attachmentId: string) {
 
 
 /* ------------------------- the Site Instruction Manual (SIM) ------------------------- */
+
+export const OVERVIEW_KEY = ['overview'] as const;
+
+/** The first page: the person's open inspections across projects, and per project what is open and what waits on them. */
+export function useMyOverview({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<ApiOverview>('/me/overview'), enabled, staleTime: 30_000 });
+}
+
+/** Opens an inspection on any project: the first page lets the person choose the project. */
+export function useOpenInspection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
+      api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
+    onSuccess: (_visit, variables) =>
+      Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
+  });
+}
 
 /** A project's SIM: one page per visit, with how much was recorded on each (counted for this person's audience). */
 export function useSimPages(projectId: string | undefined, { enabled = true }: Gate = {}) {

@@ -19,7 +19,7 @@ beforeAll(async () => {
   fx = await buildFixture();
   const defect = await fx.post('contractor', `/projects/${fx.projectId}/defects`, { title: 'Cracked pavement slab', description: 'Slab cracked near the gate', visibility: 'all_parties' });
   defectId = defect.body.data.id;
-  const instruction = await fx.post('consultant', `/projects/${fx.projectId}/instructions`, { title: 'Replace the cracked slab', body: 'Break out and replace the cracked slab' });
+  const instruction = await fx.post('consultant', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Replace the cracked slab', body: 'Break out and replace the cracked slab' });
   await fx.post('consultant', `/projects/${fx.projectId}/instructions/${instruction.body.data.id}/transitions`, { to: 'issued' });
   instructionId = instruction.body.data.id;
   const observation = await fx.post('consultant', `/projects/${fx.projectId}/observations`, { description: 'Slab looks cracked', visibility: 'contractor' });

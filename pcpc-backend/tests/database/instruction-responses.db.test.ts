@@ -9,7 +9,7 @@ const respond = (who: string, kind: string, body: string) => f.post(who, `${base
 
 beforeAll(async () => {
   f = await buildFixture();
-  const draft = await f.post('consultant', `/projects/${f.projectId}/instructions`, { title: 'Replace cracked lintel', body: 'Remove and replace the lintel above door D4.' });
+  const draft = await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Replace cracked lintel', body: 'Remove and replace the lintel above door D4.' });
   instructionId = draft.body.data.id as string;
 });
 
@@ -43,7 +43,7 @@ describe('instruction responses', () => {
   });
 
   it('keeps a contractor-only instruction, and its conversation, from the client', async () => {
-    const hidden = await f.post('consultant', `/projects/${f.projectId}/instructions`, { title: 'Contractor-only note', body: 'Between PLENG and the contractor only.', visibility: 'contractor' });
+    const hidden = await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Contractor-only note', body: 'Between PLENG and the contractor only.', visibility: 'contractor' });
     await f.post('consultant', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/transitions`, { to: 'issued' });
     expect((await f.get('client', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/responses`)).status).toBe(404);
     expect((await f.get('contractor', `/projects/${f.projectId}/instructions/${hidden.body.data.id}/responses`)).status).toBe(200);

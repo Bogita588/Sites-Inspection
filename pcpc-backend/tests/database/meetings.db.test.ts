@@ -82,7 +82,7 @@ describe('holding the meeting', () => {
   });
 
   it('records a link to a formal instruction without creating or changing one', async () => {
-    const draft = await f.post('consultant', `/projects/${f.projectId}/instructions`, { title: 'Re-programme the slab pour', body: 'Pour on Friday after inspection.' });
+    const draft = await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Re-programme the slab pour', body: 'Pour on Friday after inspection.' });
     instructionId = draft.body.data.id as string;
     const linked = await f.post('consultant', `${meetings()}/${meetingId}/items`, { kind: 'decision', description: 'Formalised by instruction', linkedInstructionId: instructionId });
     expect(linked.status).toBe(201);

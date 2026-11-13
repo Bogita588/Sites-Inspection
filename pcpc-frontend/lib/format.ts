@@ -4,7 +4,6 @@ import type {
   OrganisationType,
   RevisionStatus,
   UserStatus,
-  InstructionPriority,
   InstructionStatus,
   OrganisationRole,
   ProjectPhase,
@@ -12,7 +11,6 @@ import type {
   ResponseKind,
   ExtensionStatus,
   RecommendationStance,
-  RecordCategory,
   ReportStatus,
   SiteVisitStatus,
   SiteVisitType,
@@ -166,28 +164,16 @@ export const VISIBILITY_TONE: Record<Visibility, Tone> = {
 // INSTRUCTION FORMATTERS (Phase F3)
 // ---------------------------------------------------------------------------
 
-export const INSTRUCTION_PRIORITY_LABEL: Record<InstructionPriority, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  critical: 'Critical',
-};
-
-export const INSTRUCTION_PRIORITY_TONE: Record<InstructionPriority, Tone> = {
-  low: 'neutral',
-  medium: 'info',
-  high: 'warning',
-  critical: 'danger',
-};
-
 export const INSTRUCTION_STATUS_LABEL: Record<InstructionStatus, string> = {
   draft: 'Draft',
   issued: 'Issued',
   acknowledged: 'Acknowledged',
   in_progress: 'In Progress',
-  submitted_for_verification: 'Under Verification',
+  submitted_for_verification: 'Submitted: awaiting the clerk of works',
+  site_verified: 'Verified on site: awaiting the PM',
   completed: 'Verified & Completed',
-  on_hold: 'On Hold',
+  paused: 'Paused',
+  on_hold: 'Paused',
   withdrawn: 'Withdrawn',
   reopened: 'Reopened',
 };
@@ -198,7 +184,9 @@ export const INSTRUCTION_STATUS_TONE: Record<InstructionStatus, Tone> = {
   acknowledged: 'info',
   in_progress: 'warning',
   submitted_for_verification: 'info',
+  site_verified: 'brand',
   completed: 'success',
+  paused: 'neutral',
   on_hold: 'neutral',
   withdrawn: 'danger',
   reopened: 'warning',
@@ -295,15 +283,6 @@ export const REVISION_STATUS_TONE: Record<RevisionStatus, Tone> = {
 };
 
 /* ------------------------------ the SIM ------------------------------ */
-
-export const CATEGORY_LABEL: Record<RecordCategory, string> = {
-  general: 'General',
-  quality: 'Quality',
-  health_safety: 'Health and safety',
-  design: 'Design',
-  progress: 'Progress',
-  other: 'Other',
-};
 
 /** What an inspection's SIM page is doing, in the words people use: open for writing, or closed and locked. */
 export const SIM_STATE_LABEL = VISIT_STATUS_LABEL;

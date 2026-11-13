@@ -83,8 +83,8 @@ async function main(): Promise<void> {
     const team = [
       { key: 'pm', name: 'Demo PM', org: pleng, role: 'project_manager', projectOrg: consultantOrg },
       { key: 'consultant', name: 'Demo Consultant', org: pleng, role: 'consultant', projectOrg: consultantOrg },
-      // The Clerk of Works is the client's eyes and ears on site: they belong to the client's organisation and report to the PM.
-      { key: 'cow', name: 'Demo Clerk of Works', org: clientOrg, role: 'clerk_of_works', projectOrg: clientProjectOrg },
+      // The clerk of works works for PLENG, and is placed under the client's organisation: the client's eyes on site.
+      { key: 'cow', name: 'Demo Clerk of Works', org: pleng, role: 'clerk_of_works', projectOrg: clientProjectOrg },
       { key: 'contractor', name: 'Demo Contractor Rep', org: builder, role: 'contractor_representative', projectOrg: contractorOrg },
       { key: 'client', name: 'Demo Client Rep', org: clientOrg, role: 'client_representative', projectOrg: clientProjectOrg },
     ];

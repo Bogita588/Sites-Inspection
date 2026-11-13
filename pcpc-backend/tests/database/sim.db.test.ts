@@ -33,7 +33,7 @@ async function open(purpose = 'Pre-pour inspection of the Level 3 slab', who = '
 }
 const close = (visitId: string, attended: string[] = ['consultant']) => fx.post('pm', `${P()}/site-visits/${visitId}/close`, { attendedUserIds: attended.map((key) => fx.ids[key]) });
 const OBS = (over: object = {}) => ({ description: 'Honeycombing at the base of column C4', ...over });
-const INS = (over: object = {}) => ({ title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', ...over });
+const INS = (over: object = {}) => ({ title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', instructionType: 'defect_rectification', dueDate: '2026-12-01', ...over });
 
 async function addUser(key: string, systemRoleKey?: string): Promise<void> {
   const [pleng] = await db.select({ id: organisations.id }).from(organisations).where(eq(organisations.type, 'pleng')).limit(1);
@@ -65,20 +65,20 @@ describe('who may write on an inspection\'s SIM page, and when', () => {
     }
   });
 
-  it('is read-only for the client, who is told why, and closed to people who are not on the project', async () => {
+  it('lets the client record observations, but never instructions, and is closed to people who are not on the project', async () => {
     const visit = await open();
     const page = await fx.get('client', sim(visit));
     expect(page.status).toBe(200);
-    expect(page.body.data.canWrite).toBe(false);
-    expect(page.body.data.lockedReason).toMatch(/can read this sim page but not write/i);
-    expect((await fx.post('client', `${sim(visit)}/entries`, { observations: [OBS()] })).status).toBe(403);
+    expect(page.body.data.canWrite).toBe(true);
+    expect((await fx.post('client', `${sim(visit)}/entries`, { observations: [OBS({ description: 'Seen by the client' })] })).status).toBe(201);
+    expect((await fx.post('client', `${sim(visit)}/entries`, { instructions: [INS()] })).status).toBe(403);
     for (const who of ['outsider', 'ict']) expect((await fx.get(who, sim(visit))).status, who).toBe(403);
   });
 
   it('is nobody once the project manager has closed it: the page locks for everyone', async () => {
     const visit = await open();
     expect((await close(visit)).status).toBe(200);
-    for (const who of ['pm', 'consultant', 'cow', 'contractor']) {
+    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
       expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS()] })).status, who).toBe(409);
       const page = await fx.get(who, sim(visit));
       expect(page.body.data.canWrite, who).toBe(false);
@@ -115,7 +115,7 @@ describe('the index of a project\'s SIM pages', () => {
     const row = async (who: string) => ((await fx.get(who, sim())).body.data as { id: string; counts: { observations: number; instructions: number }; canWrite: boolean; canClose: boolean }[]).find((entry) => entry.id === visit)!;
     expect(await row('pm')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: true, canClose: true });
     expect(await row('contractor')).toMatchObject({ counts: { observations: 1, instructions: 1 }, canWrite: true, canClose: false });
-    expect(await row('client')).toMatchObject({ counts: { observations: 1, instructions: 0 }, canWrite: false, canClose: false });
+    expect(await row('client')).toMatchObject({ counts: { observations: 1, instructions: 0 }, canWrite: true, canClose: false });
     expect(await row('cow')).toMatchObject({ counts: { observations: 1, instructions: 0 }, canWrite: true, canClose: false });
   });
 });
@@ -125,7 +125,7 @@ describe('saving a whole entry at once', () => {
     const visit = await open();
     const saved = await fx.post('consultant', `${sim(visit)}/entries`, {
       observations: [{ ref: 'o1', description: 'Honeycombing at the base of column C4', locationText: 'Level 3' }],
-      instructions: [{ ref: 'i1', title: 'Repair column C4', body: 'Break out and repair', observationRef: 'o1', issueNow: true, dueDate: '2026-12-01' }],
+      instructions: [{ ref: 'i1', title: 'Repair column C4', body: 'Break out and repair', instructionType: 'defect_rectification', observationRef: 'o1', issueNow: true, dueDate: '2026-12-01' }],
     });
     expect(saved.status).toBe(201);
     const { observations: [observation], instructions: [instruction] } = saved.body.data.created;

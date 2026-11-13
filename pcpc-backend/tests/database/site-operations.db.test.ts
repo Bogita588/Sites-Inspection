@@ -115,12 +115,14 @@ describe('projects and membership', () => {
     expect((await request(app).get('/api/v1/projects')).status).toBe(401);
   });
 
-  it('keeps project creation to administrators and consultants, and rejects duplicate references', async () => {
+  it('keeps project creation to administrators and consultants, and generates the reference', async () => {
     for (const who of ['cow', 'contractor', 'client']) {
       expect((await post(jar[who]!, '/projects', { reference: 'PRJ-X-1', name: 'Nope' })).status, who).toBe(403);
     }
-    expect((await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' })).status).toBe(409);
-    expect((await post(jar['consultant']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' })).status).toBe(409);
+    // A reference is generated, so a typed one is ignored and cannot collide.
+    const made = await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' });
+    expect(made.status).toBe(201);
+    expect(made.body.data.reference).toMatch(/^PRJ-\d{4}$/);
   });
 
   it('rejects a member from the wrong organisation', async () => {
@@ -152,11 +154,10 @@ describe('inspections: opened by anyone but the client, closed by the project ma
     visitId = response.body.data.id as string;
   });
 
-  it('lets everyone but the client open one: nothing is requested and nobody approves', async () => {
-    for (const who of ['pm', 'consultant', 'mce', 'contractor']) {
+  it('lets everyone on the project open one, the client included: nothing is requested and nobody approves', async () => {
+    for (const who of ['pm', 'consultant', 'mce', 'contractor', 'cow', 'client']) {
       expect((await post(jar[who]!, `/projects/${projectId}/site-visits`, { purpose: `Opened by ${who}` })).status, who).toBe(201);
     }
-    expect((await post(jar['client']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the client' })).status).toBe(403);
     expect((await post(jar['ict']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the administrator' })).status).toBe(403);
     // The old routes are gone.
     expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/decision`, { decision: 'approve' })).status).toBe(404);
@@ -222,12 +223,16 @@ describe('observations and visibility', () => {
     expect((await get(jar['consultant']!, `/projects/${projectId}/observations`)).body.data).toHaveLength(2);
   });
 
-  it('lets a contractor record an observation, labelled as coming from the contractor, but not the client', async () => {
+  it('lets a contractor record an observation, labelled as coming from the contractor, and the client record theirs', async () => {
     const mine = await post(jar['contractor']!, `/projects/${projectId}/observations`, { description: 'Access to grid C is blocked by a delivery' });
     expect(mine.status).toBe(201);
     expect(mine.body.data.sourceKey).toBe('contractor_representative');
     expect(mine.body.data.visibility).toBe('all_parties');
-    expect((await post(jar['client']!, `/projects/${projectId}/observations`, { description: 'The client may only read' })).status).toBe(403);
+    const theirs = await post(jar['client']!, `/projects/${projectId}/observations`, { description: 'The client noticed the hoarding has moved' });
+    expect(theirs.status).toBe(201);
+    expect(theirs.body.data.sourceKey).toBe('client_representative');
+    // ... but the client never writes instructions.
+    expect((await post(jar['client']!, `/projects/${projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', body: 'The client may not order work' })).status).toBe(403);
   });
 });
 
@@ -238,6 +243,7 @@ describe('instruction lifecycle', () => {
   it('creates a draft that contractors cannot see', async () => {
     const response = await post(jar['consultant']!, base(), {
       title: 'Increase cover to slab bars',
+      instructionType: 'quality_testing',
       body: 'Provide 40mm cover. Re-fix chairs before the pour.',
       priority: 'high',
       dueDate: '2020-01-01',
@@ -294,23 +300,28 @@ describe('instruction lifecycle', () => {
     expect((await move('contractor', 'completed')).status).toBe(403);
   });
 
-  it('sends rejected verification back to work, then completes after re-submission', async () => {
-    expect((await move('consultant', 'in_progress', 'Cover still 30mm at gridline C')).status).toBe(200);
+  it('sends rejected verification back to work with a reason, then completes after re-submission', async () => {
+    // Only the verifiers send work back: the project manager here (consultants advise outside the platform).
+    expect((await move('consultant', 'in_progress', 'Cover still 30mm at gridline C')).status).toBe(403);
+    expect((await move('pm', 'in_progress')).status).toBe(400);
+    expect((await move('pm', 'in_progress', 'Cover still 30mm at gridline C')).status).toBe(200);
     expect((await move('contractor', 'submitted_for_verification')).status).toBe(200);
-    const done = await move('consultant', 'completed', 'Verified on site');
+    // Consultants do not verify. The project manager does; with a clerk of works on the project, directly only with a reason.
+    expect((await move('consultant', 'completed', 'Verified on site')).status).toBe(403);
+    expect((await move('pm', 'completed')).status).toBe(400);
+    const done = await move('pm', 'completed', 'Verified in person at the pour; the clerk of works was away');
     expect(done.status).toBe(200);
     expect(done.body.data.isOverdue).toBe(false);
     expect((await move('consultant', 'issued')).status).toBe(409);
   });
 
-  it('reopens while keeping the full history', async () => {
-    expect((await move('consultant', 'reopened', 'Defect found at pour')).status).toBe(200);
+  it('reopens while keeping the full history, which people outside PLENG read from the issue onwards', async () => {
+    expect((await move('consultant', 'reopened', 'Defect found at pour')).status).toBe(403);
+    expect((await move('pm', 'reopened', 'Defect found at pour')).status).toBe(200);
     const history = await get(jar['contractor']!, `${base()}/${instructionId}/history`);
     expect(history.status).toBe(200);
     const actions = (history.body.data as { action: string }[]).map((entry) => entry.action);
     expect(actions).toEqual([
-      'instruction.created',
-      'instruction.draft_updated',
       'instruction.issued',
       'instruction.acknowledged',
       'instruction.in_progress',
@@ -322,18 +333,21 @@ describe('instruction lifecycle', () => {
     ]);
     const last = history.body.data.at(-1) as { from: string; to: string; comment: string };
     expect(last).toMatchObject({ from: 'completed', to: 'reopened', comment: 'Defect found at pour' });
+    // PLENG, who wrote it, still sees the drafting too.
+    const own = (await get(jar['consultant']!, `${base()}/${instructionId}/history`)).body.data as { action: string }[];
+    expect(own.slice(0, 2).map((entry) => entry.action)).toEqual(['instruction.created', 'instruction.draft_updated']);
   });
 
   it('answers 409 to the loser when two people move the same instruction at once', async () => {
-    const created = await post(jar['consultant']!, base(), { title: 'Second instruction', body: 'Clear debris from the stair core.' });
+    const created = await post(jar['consultant']!, base(), { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Second instruction', body: 'Clear debris from the stair core.' });
     expect(created.body.data.reference).toBe('INS-0002');
     const id = created.body.data.id as string;
     for (const [who, to] of [['consultant', 'issued'], ['contractor', 'acknowledged'], ['contractor', 'in_progress']] as const) {
       expect((await post(jar[who]!, `${base()}/${id}/transitions`, { to })).status).toBe(200);
     }
     const race = await Promise.all([
-      post(jar['consultant']!, `${base()}/${id}/transitions`, { to: 'on_hold' }),
-      post(jar['pm']!, `${base()}/${id}/transitions`, { to: 'on_hold' }),
+      post(jar['consultant']!, `${base()}/${id}/transitions`, { to: 'paused' }),
+      post(jar['pm']!, `${base()}/${id}/transitions`, { to: 'paused' }),
     ]);
     expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
   });
