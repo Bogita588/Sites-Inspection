@@ -40,7 +40,6 @@ const jar: Record<string, Cookies> = {};
 let projectId = '';
 let visitId = '';
 let internalObservationId = '';
-let contractorObservationId = '';
 let instructionId = '';
 
 beforeAll(async () => {
@@ -212,27 +211,24 @@ describe('observations and visibility', () => {
     internalObservationId = internal.body.data.id as string;
     const shared = await post(jar['consultant']!, `/projects/${projectId}/observations`, { siteVisitId: visitId, description: 'Site tidy-up needed', visibility: 'contractor' });
     expect(shared.body.data.reference).toBe('OBS-0002');
-    contractorObservationId = shared.body.data.id as string;
   });
 
-  it('hides internal observations from the contractor and client', async () => {
-    const list = await get(jar['contractor']!, `/projects/${projectId}/observations`);
-    expect(list.body.data.map((o: { id: string }) => o.id)).toEqual([contractorObservationId]);
-    expect((await get(jar['contractor']!, `/projects/${projectId}/observations/${internalObservationId}`)).status).toBe(404);
-    expect((await get(jar['client']!, `/projects/${projectId}/observations`)).body.data).toHaveLength(0);
-    expect((await get(jar['consultant']!, `/projects/${projectId}/observations`)).body.data).toHaveLength(2);
+  it('shows every observation to every party, the contractor and the client included', async () => {
+    const everyone = ['contractor', 'client', 'consultant'] as const;
+    const mineAll = (await get(jar['consultant']!, `/projects/${projectId}/observations`)).body.data.map((o: { id: string }) => o.id).sort();
+    for (const who of everyone) expect((await get(jar[who]!, `/projects/${projectId}/observations`)).body.data.map((o: { id: string }) => o.id).sort(), who).toEqual(mineAll);
+    expect((await get(jar['contractor']!, `/projects/${projectId}/observations/${internalObservationId}`)).status).toBe(200);
   });
 
-  it('lets a contractor record an observation, labelled as coming from the contractor, and the client record theirs', async () => {
-    const mine = await post(jar['contractor']!, `/projects/${projectId}/observations`, { description: 'Access to grid C is blocked by a delivery' });
+  it('lets the clerk of works record an observation, labelled as coming from the clerk of works, and refuses the contractor and the client', async () => {
+    const mine = await post(jar['cow']!, `/projects/${projectId}/observations`, { description: 'Access to grid C is blocked by a delivery' });
     expect(mine.status).toBe(201);
-    expect(mine.body.data.sourceKey).toBe('contractor_representative');
+    expect(mine.body.data.sourceKey).toBe('clerk_of_works');
     expect(mine.body.data.visibility).toBe('all_parties');
-    const theirs = await post(jar['client']!, `/projects/${projectId}/observations`, { description: 'The client noticed the hoarding has moved' });
-    expect(theirs.status).toBe(201);
-    expect(theirs.body.data.sourceKey).toBe('client_representative');
-    // ... but the client never writes instructions.
-    expect((await post(jar['client']!, `/projects/${projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', body: 'The client may not order work' })).status).toBe(403);
+    for (const who of ['contractor', 'client', 'pm']) {
+      expect((await post(jar[who]!, `/projects/${projectId}/observations`, { description: 'Not for me to write' })).status, who).toBe(403);
+      expect((await post(jar[who]!, `/projects/${projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', body: 'Not for me to order' })).status, who).toBe(403);
+    }
   });
 });
 
@@ -347,7 +343,7 @@ describe('instruction lifecycle', () => {
     }
     const race = await Promise.all([
       post(jar['consultant']!, `${base()}/${id}/transitions`, { to: 'paused' }),
-      post(jar['pm']!, `${base()}/${id}/transitions`, { to: 'paused' }),
+      post(jar['cow']!, `${base()}/${id}/transitions`, { to: 'paused' }),
     ]);
     expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
   });

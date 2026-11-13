@@ -114,22 +114,24 @@ describe('the main consultant is a system role', () => {
     expect(ids.length).toBeGreaterThan(1);
   });
 
-  it('sees internal records that a contractor cannot see', async () => {
-    const recorded = await fx.post('consultant', `/projects/${fx.projectId}/observations`, { description: 'Confidential note about the slab', visibility: 'internal' });
-    expect(recorded.status).toBe(201);
-    const smce = await fx.get('smce', `/projects/${fx.projectId}/observations`);
-    expect((smce.body.data as { id: string }[]).map((o) => o.id)).toContain(recorded.body.data.id);
-    const contractor = await fx.get('contractor', `/projects/${fx.projectId}/observations`);
-    expect((contractor.body.data as { id: string }[]).map((o) => o.id)).not.toContain(recorded.body.data.id);
+  it('sees what every party sees, and the drafts that only those who write can see', async () => {
+    const note = await fx.post('consultant', `/projects/${fx.projectId}/observations`, { description: 'A note about the slab' });
+    expect(note.status).toBe(201);
+    const draft = await fx.post('consultant', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'A draft that is not yet issued' });
+    for (const who of ['smce', 'contractor']) expect(((await fx.get(who, `/projects/${fx.projectId}/observations`)).body.data as { id: string }[]).map((o) => o.id), who).toContain(note.body.data.id);
+    const drafts = async (who: string) => ((await fx.get(who, `/projects/${fx.projectId}/instructions`)).body.data as { id: string }[]).map((i) => i.id);
+    expect(await drafts('contractor')).not.toContain(draft.body.data.id);
   });
 
-  it('can open an inspection and log an observation on any project, labelled as the main consultant, but cannot close one', async () => {
+  it('can open an inspection on any project and read its page, but writes nothing in it and cannot close one', async () => {
     const opened = await fx.post('smce', `/projects/${fx.projectId}/site-visits`, { purpose: 'Review of the Level 3 slab before the pour' });
     expect(opened.status).toBe(201);
     expect(opened.body.data.status).toBe('open');
+    const page = await fx.get('smce', `/projects/${fx.projectId}/sim/${opened.body.data.id}`);
+    expect(page.status).toBe(200);
+    expect(page.body.data.canWrite).toBe(false);
     const note = await fx.post('smce', `/projects/${fx.projectId}/observations`, { description: 'Formwork looks complete', siteVisitId: opened.body.data.id });
-    expect(note.status).toBe(201);
-    expect(note.body.data.sourceKey).toBe('main_consultant');
+    expect(note.status).toBe(403);
     const closing = await fx.post('smce', `/projects/${fx.projectId}/site-visits/${opened.body.data.id}/close`, { attendedUserIds: [fx.ids['consultant']] });
     expect(closing.status).toBe(403);
   });

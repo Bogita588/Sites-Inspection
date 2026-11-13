@@ -28,7 +28,7 @@ export async function findDefect(projectId: string, id: string, executor: DbExec
 export async function listDefects(
   projectId: string,
   visibilities: Visibility[],
-  filter: { status?: DefectStatus | undefined; category?: string | undefined; affectsBoq?: boolean | undefined; siteVisitId?: string | undefined },
+  filter: { status?: DefectStatus | undefined; category?: string | undefined; siteVisitId?: string | undefined },
   page: { limit: number; offset: number },
   executor: DbExecutor = db,
 ): Promise<DefectRow[]> {
@@ -44,7 +44,6 @@ export async function listDefects(
         filter.status ? eq(defects.status, filter.status) : undefined,
         filter.category ? eq(defects.category, filter.category) : undefined,
         filter.siteVisitId ? eq(defects.siteVisitId, filter.siteVisitId) : undefined,
-        filter.affectsBoq === undefined ? undefined : eq(defects.affectsBoq, filter.affectsBoq),
       ),
     )
     .orderBy(desc(defects.createdAt), desc(defects.id))

@@ -20,7 +20,7 @@ describe('editing an observation', () => {
   let version: number;
 
   it('creates a new version, and records before and after with the reason', async () => {
-    const created = await fx.post('consultant', `${P()}/observations`, { description: 'Crack at the base of column C4', visibility: 'contractor', locationText: 'Level 3' });
+    const created = await fx.post('consultant', `${P()}/observations`, { description: 'Crack at the base of column C4', visibility: 'all_parties', locationText: 'Level 3' });
     id = created.body.data.id;
     version = created.body.data.version;
 
@@ -45,20 +45,20 @@ describe('editing an observation', () => {
   });
 
   it('refuses a stale version instead of overwriting someone else\'s change', async () => {
-    const stale = await fx.patch('pm', `${P()}/observations/${id}`, { expectedVersion: version - 1, description: 'An older view of the same crack' });
+    const stale = await fx.patch('cow', `${P()}/observations/${id}`, { expectedVersion: version - 1, description: 'An older view of the same crack' });
     expect(stale.status).toBe(409);
     const fresh = await fx.get('consultant', `${P()}/observations/${id}`);
     expect(fresh.body.data.description).toBe('Crack, 2 mm wide, at the base of column C4');
   });
 
-  it('lets staff edit a colleague\'s record, and clear a field with null', async () => {
-    const byMce = await fx.patch('pm', `${P()}/observations/${id}`, { expectedVersion: version, locationText: null });
-    expect(byMce.status).toBe(200);
-    expect(byMce.body.data.locationText).toBeNull();
+  it('lets anyone who writes observations edit a colleague\'s record (the clerk of works edits a consultant\'s), and clear a field with null', async () => {
+    const byCow = await fx.patch('cow', `${P()}/observations/${id}`, { expectedVersion: version, locationText: null });
+    expect(byCow.status).toBe(200);
+    expect(byCow.body.data.locationText).toBeNull();
   });
 
-  it('is refused for people who are neither the author nor staff', async () => {
-    for (const who of ['contractor', 'client']) {
+  it('is refused for everyone who only reads: the project manager, the main consultant, the contractor and the client', async () => {
+    for (const who of ['pm', 'mce', 'contractor', 'client']) {
       const response = await fx.patch(who, `${P()}/observations/${id}`, { expectedVersion: 1, description: 'Trying to change this' });
       expect([403, 404], who).toContain(response.status);
     }
@@ -176,18 +176,16 @@ describe('amending an issued instruction', () => {
     expect(stale.status).toBe(409);
   });
 
-  it('belongs to the person who wrote it and the project manager, not the contractor, the client or the clerk of works', async () => {
-    for (const who of ['contractor', 'client', 'cow']) {
+  it('belongs to those who write instructions (a consultant or the clerk of works), not the project manager, the contractor or the client', async () => {
+    for (const who of ['contractor', 'client', 'pm', 'mce']) {
       const response = await fx.post(who, `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Trying to change it', title: 'Changed by the wrong role' });
       expect(response.status, who).toBe(403);
     }
-    // A consultant who did not write it may not edit it either.
-    const other = await fx.post('mce', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Not mine to change', title: 'Changed by someone else' });
-    expect(other.status).toBeGreaterThanOrEqual(403);
-    const byPm = await fx.post('pm', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Programme change agreed with the client', dueDate: '2030-07-01' });
-    expect(byPm.status).toBe(200);
-    expect(byPm.body.data.amendmentCount).toBe(2);
-    instruction.version = byPm.body.data.version;
+    // The clerk of works writes instructions too, so may edit one a consultant wrote. The edit is counted and marked.
+    const byCow = await fx.post('cow', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Programme change agreed with the client', dueDate: '2030-07-01' });
+    expect(byCow.status).toBe(200);
+    expect(byCow.body.data.amendmentCount).toBe(2);
+    instruction.version = byCow.body.data.version;
   });
 
   it('is no longer possible once the contractor has acknowledged it: a follow-up is issued instead', async () => {
@@ -196,7 +194,7 @@ describe('amending an issued instruction', () => {
     const refused = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: current.version, reason: 'Trying to change it after the contractor acknowledged', body: 'Provide 35 mm cover to all slab reinforcement' });
     expect(refused.status).toBe(409);
     expect(refused.body.error.message).toMatch(/follow-up/i);
-    expect((await fx.post('pm', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: current.version, reason: 'Even the project manager cannot', body: 'Provide 35 mm cover to all slab reinforcement' })).status).toBe(409);
+    expect((await fx.post('cow', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: current.version, reason: 'Nor can the clerk of works', body: 'Provide 35 mm cover to all slab reinforcement' })).status).toBe(409);
 
     const followUp = await fx.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2030-08-01', body: 'Provide 35 mm cover instead, as follow-up to the earlier instruction', followsInstructionId: instruction.id });
     expect(followUp.status).toBe(201);
@@ -215,13 +213,18 @@ describe('amending an issued instruction', () => {
   });
 });
 
-describe('the project manager files site instructions, labelled with a discipline', () => {
-  it('can create and issue an instruction (it was refused before)', async () => {
-    const created = await fx.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Relocate the temporary site office', body: 'Move the site office clear of the excavation zone', disciplineKey: 'civil_structural' });
+describe('the clerk of works writes site instructions, labelled with a discipline, and the project manager does not', () => {
+  it('lets the clerk of works create and issue an instruction', async () => {
+    const created = await fx.post('cow', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Relocate the temporary site office', body: 'Move the site office clear of the excavation zone', disciplineKey: 'architecture' });
     expect(created.status).toBe(201);
     expect(created.body.data.disciplineId).toBeTruthy();
-    const issued = await fx.post('pm', `${P()}/instructions/${created.body.data.id}/transitions`, { to: 'issued' });
+    const issued = await fx.post('cow', `${P()}/instructions/${created.body.data.id}/transitions`, { to: 'issued' });
     expect(issued.status).toBe(200);
     expect(issued.body.data.status).toBe('issued');
+  });
+
+  it('refuses the project manager: the project manager verifies and closes what the others write', async () => {
+    const refused = await fx.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Not the PM\'s to write', body: 'The project manager reads and verifies' });
+    expect(refused.status).toBe(403);
   });
 });

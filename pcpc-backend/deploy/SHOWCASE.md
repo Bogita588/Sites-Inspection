@@ -111,7 +111,9 @@ Do this on the showcase project. Write down anything odd with a screenshot, the 
 | Any person: sign in and look at the first page | Project cards, your schedule (today's inspection flagged), and what is waiting on you. The dark mode button is there but does nothing yet | |
 | Consultant: **New site inspection** from the first page, scheduled for today | It opens its Site Instruction Manual page at once; back on the first page it is flagged TODAY | |
 | Consultant: open the open inspection's page (Site inspection > Site Instruction Manual) | Observations and instructions show, each observation with a "From:" label | |
-| Consultant: **Add to this page**, write what you saw, **Save and add another** | The form stays open for the next note, in the same place | |
+| Consultant or clerk of works: on the sheet, **Add observation**, write what you saw, add a photo | The same dialog as on the Observations page, with the inspection already chosen. It appears with its photo below it | |
+| Same person: **Edit** the observation | It is marked **Edited** | |
+| Same person: **Add instruction**, once issued and once as a draft; **Edit** the draft | A draft is edited with no reason; an issued one needs a reason and is marked **Edited ×1** | |
 | Consultant: open the photo of an observation | It opens full size; the arrow keys and Escape work | |
 | Consultant: at the bottom, **Take photo** of a page of the paper manual; open "Who signed it?" and fill it in; **File** | The page is numbered, shows who signed it, and opens full size | |
 | Anyone: open the Site Instruction Manual list | Each inspection shows a cover photo and its page count | |
@@ -203,3 +205,7 @@ Disable the demo accounts (Administration, People, Disable), including the secon
 ## The paper manual (Drop 5)
 
 At the bottom of each inspection's page. The consultants, the project manager and the Clerk of Works can photograph or upload pages while the inspection is open. Everyone on the project can open them. Pages are numbered in order, and who signed a page (name, organisation, role, date) is optional. Closing the inspection locks the manual.
+
+## Who writes in the book (Drop 6)
+
+Only the **consultants and the clerk of works** add and edit observations and instructions. The project manager, the main consultant, the contractor and the client **read** them. The project manager still opens and closes inspections, files the pages of the paper manual, and verifies and closes the work. Everything in the book is read by every party; there is no audience to choose. There is nothing about the BOQ or a financial impact anywhere.

@@ -57,29 +57,47 @@ beforeAll(async () => {
 afterAll(() => overrideStorage(null));
 
 describe('who may write on an inspection\'s SIM page, and when', () => {
-  it('is everyone on the project except the client, while the page is open', async () => {
+  it('is the consultants and the clerk of works, while the page is open: everyone else only reads it', async () => {
     const visit = await open();
-    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'mce']) {
+    for (const who of ['consultant', 'cow']) {
       expect((await fx.get(who, sim(visit))).body.data.canWrite, who).toBe(true);
       expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS({ description: `Seen by ${who}` })] })).status, who).toBe(201);
     }
+    for (const who of ['pm', 'contractor', 'mce', 'client']) {
+      const page = await fx.get(who, sim(visit));
+      expect(page.status, who).toBe(200);
+      expect(page.body.data.canWrite, who).toBe(false);
+      expect(page.body.data.lockedReason, who).toMatch(/can read this site instruction manual page but not write/i);
+      expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS()] })).status, who).toBe(403);
+    }
   });
 
-  it('lets the client record observations, but never instructions, and is closed to people who are not on the project', async () => {
+  it('lets the client read the page and write nothing in it, and is closed to people who are not on the project', async () => {
     const visit = await open();
     const page = await fx.get('client', sim(visit));
     expect(page.status).toBe(200);
-    expect(page.body.data.canWrite).toBe(true);
-    expect((await fx.post('client', `${sim(visit)}/entries`, { observations: [OBS({ description: 'Seen by the client' })] })).status).toBe(201);
+    expect(page.body.data.canWrite).toBe(false);
+    expect((await fx.post('client', `${sim(visit)}/entries`, { observations: [OBS({ description: 'Seen by the client' })] })).status).toBe(403);
     expect((await fx.post('client', `${sim(visit)}/entries`, { instructions: [INS()] })).status).toBe(403);
     for (const who of ['outsider', 'ict']) expect((await fx.get(who, sim(visit))).status, who).toBe(403);
+  });
+
+  it('lets the people who file the paper manual file it, the project manager included, who is not a writer', async () => {
+    const visit = await open();
+    for (const [who, expected] of [['pm', true], ['consultant', true], ['cow', true], ['contractor', false], ['client', false], ['mce', false]] as const) {
+      expect((await fx.get(who, sim(visit))).body.data.canFilePages, who).toBe(expected);
+    }
+    expect((await close(visit)).status).toBe(200);
+    expect((await fx.get('pm', sim(visit))).body.data.canFilePages).toBe(false);
   });
 
   it('is nobody once the project manager has closed it: the page locks for everyone', async () => {
     const visit = await open();
     expect((await close(visit)).status).toBe(200);
-    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
+    for (const who of ['consultant', 'cow']) {
       expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS()] })).status, who).toBe(409);
+    }
+    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
       const page = await fx.get(who, sim(visit));
       expect(page.body.data.canWrite, who).toBe(false);
       expect(page.body.data.canClose, who).toBe(false);
@@ -97,7 +115,7 @@ describe('who may write on an inspection\'s SIM page, and when', () => {
     const first = await open('Morning inspection');
     const second = await open('Afternoon inspection, emergency', 'cow', 'emergency');
     await fx.post('consultant', `${sim(first)}/entries`, { observations: [OBS({ description: 'Seen in the morning' })] });
-    await fx.post('contractor', `${sim(second)}/entries`, { observations: [OBS({ description: 'Seen in the afternoon' })] });
+    await fx.post('cow', `${sim(second)}/entries`, { observations: [OBS({ description: 'Seen in the afternoon' })] });
     const one = (await fx.get('pm', sim(first))).body.data.entries.observations.map((o: { description: string }) => o.description);
     const two = (await fx.get('pm', sim(second))).body.data.entries.observations.map((o: { description: string }) => o.description);
     expect(one).toEqual(['Seen in the morning']);
@@ -109,14 +127,16 @@ describe('the index of a project\'s SIM pages', () => {
   it('lists every inspection with what each viewer may see of it, and what they may do', async () => {
     const visit = await open('Counting what is recorded');
     await fx.post('consultant', `${sim(visit)}/entries`, {
-      observations: [OBS({ description: 'For everyone' }), OBS({ description: 'For PLENG only', visibility: 'internal' })],
-      instructions: [INS({ visibility: 'contractor', issueNow: true })],
+      observations: [OBS({ description: 'First note' }), OBS({ description: 'Second note' })],
+      instructions: [INS({ issueNow: true })],
     });
     const row = async (who: string) => ((await fx.get(who, sim())).body.data as { id: string; counts: { observations: number; instructions: number }; canWrite: boolean; canClose: boolean }[]).find((entry) => entry.id === visit)!;
-    expect(await row('pm')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: true, canClose: true });
-    expect(await row('contractor')).toMatchObject({ counts: { observations: 1, instructions: 1 }, canWrite: true, canClose: false });
-    expect(await row('client')).toMatchObject({ counts: { observations: 1, instructions: 0 }, canWrite: true, canClose: false });
-    expect(await row('cow')).toMatchObject({ counts: { observations: 1, instructions: 0 }, canWrite: true, canClose: false });
+    expect(await row('pm')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canClose: true });
+    expect(await row('pm')).toMatchObject({ canWrite: false });
+    // Every party reads the same sheet. Only the consultants and the clerk of works write on it.
+    expect(await row('contractor')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: false, canClose: false });
+    expect(await row('client')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: false, canClose: false });
+    expect(await row('cow')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: true, canClose: false });
   });
 });
 
@@ -145,11 +165,11 @@ describe('saving a whole entry at once', () => {
     expect((await fx.get('pm', sim(visit))).body.data.entries.observations).toEqual([]);
   });
 
-  it('lets those who may issue instructions issue them, and keeps everyone else to observations', async () => {
+  it('lets the consultants and the clerk of works write and issue instructions, and nobody else write them', async () => {
     const visit = await open();
-    expect((await fx.post('pm', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: true })] })).body.data.created.instructions[0].status).toBe('issued');
+    expect((await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: true })] })).body.data.created.instructions[0].status).toBe('issued');
     expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] })).body.data.created.instructions[0].status).toBe('draft');
-    for (const who of ['cow', 'contractor', 'mce']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
+    for (const who of ['pm', 'contractor', 'mce', 'client']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
   });
 
   it('has no defects: they are an instruction now, so a save of defects alone is refused and defects in a mixed save are not kept', async () => {
@@ -173,10 +193,7 @@ describe('where a note came from', () => {
   it('is the author\'s discipline, or their role when they have none, and is worked out by the system', async () => {
     const visit = await open();
     expect(await sourceOf('consultant', visit)).toBe('consultant');
-    expect(await sourceOf('pm', visit)).toBe('project_manager');
     expect(await sourceOf('cow', visit)).toBe('clerk_of_works');
-    expect(await sourceOf('contractor', visit)).toBe('contractor_representative');
-    expect(await sourceOf('mce', visit)).toBe('main_consultant');
 
     const [architecture] = await db.select({ id: disciplines.id }).from(disciplines).where(eq(disciplines.key, 'architecture'));
     await db.update(projectMembers).set({ disciplineId: architecture!.id }).where(and(eq(projectMembers.projectId, fx.projectId), eq(projectMembers.userId, fx.ids['consultant']!)));
@@ -185,8 +202,8 @@ describe('where a note came from', () => {
 
   it('cannot be set by the author: a label sent with the note is ignored', async () => {
     const visit = await open();
-    const made = await fx.post('contractor', `${sim(visit)}/entries`, { observations: [{ description: 'Trying to pass as the architect', sourceKey: 'architecture' }] });
-    expect(made.body.data.created.observations[0].sourceKey).toBe('contractor_representative');
+    const made = await fx.post('cow', `${sim(visit)}/entries`, { observations: [{ description: 'Trying to pass as the architect', sourceKey: 'architecture' }] });
+    expect(made.body.data.created.observations[0].sourceKey).toBe('clerk_of_works');
   });
 });
 
@@ -201,24 +218,40 @@ describe('every party reads the page, each entry to its audience', () => {
     }
   });
 
-  it('keeps an internal observation to PLENG, and a contractor-only instruction from the client side', async () => {
+  it('shows every party the same sheet, whatever audience a device sends: there is none to choose', async () => {
     const visit = await open();
     await fx.post('consultant', `${sim(visit)}/entries`, {
-      observations: [OBS({ description: 'PLENG only', visibility: 'internal' })],
+      observations: [OBS({ description: 'Sent as PLENG only', visibility: 'internal' })],
       instructions: [INS({ visibility: 'contractor', issueNow: true })],
     });
     const seen = async (who: string) => { const e = (await fx.get(who, sim(visit))).body.data.entries; return [e.observations.length, e.instructions.length]; };
-    expect(await seen('pm')).toEqual([1, 1]);
-    expect(await seen('contractor')).toEqual([0, 1]);
-    expect(await seen('client')).toEqual([0, 0]);
-    expect(await seen('cow')).toEqual([0, 0]);
+    for (const who of ['pm', 'consultant', 'contractor', 'client', 'cow']) expect(await seen(who), who).toEqual([1, 1]);
   });
 
-  it('keeps an instruction that has not been issued to PLENG: a draft is not yet an order', async () => {
+  it('keeps an instruction that has not been issued to PLENG and its author: a draft is not yet an order', async () => {
     const visit = await open();
     await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] });
     expect((await fx.get('pm', sim(visit))).body.data.entries.instructions).toHaveLength(1);
     for (const who of ['contractor', 'client', 'cow']) expect((await fx.get(who, sim(visit))).body.data.entries.instructions, who).toHaveLength(0);
+  });
+
+  it('lets the clerk of works, who writes from the client\'s side, see and issue their own draft, though nobody else on that side does', async () => {
+    const visit = await open();
+    const saved = await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ title: 'The clerk of works\' draft' })] });
+    expect(saved.status).toBe(201);
+    const id = saved.body.data.created.instructions[0].id as string;
+    expect((await fx.get('cow', sim(visit))).body.data.entries.instructions.map((i: { id: string }) => i.id)).toEqual([id]);
+    expect((await fx.get('client', sim(visit))).body.data.entries.instructions).toHaveLength(0);
+    expect((await fx.post('cow', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
+    expect((await fx.get('client', sim(visit))).body.data.entries.instructions).toHaveLength(1);
+  });
+
+  it('lets the clerk of works write on the sheet like a consultant: nothing is narrowed to an audience that leaves them out', async () => {
+    const visit = await open();
+    for (const visibility of ['internal', 'contractor', 'client']) {
+      expect((await fx.post('cow', `${sim(visit)}/entries`, { observations: [OBS({ visibility })] })).status, visibility).toBe(201);
+      expect((await fx.post('cow', `${P()}/observations`, { description: 'Seen on site', visibility })).body.data.visibility, visibility).toBe('all_parties');
+    }
   });
 });
 
@@ -247,18 +280,13 @@ describe('the files of each entry come with the page', () => {
     expect(page.body.data.attachments[i.id].map((file: { id: string }) => file.id)).toEqual([instructionPhoto]);
   });
 
-  it('shows each party the files of the entries they may see, and no others', async () => {
-    const visit = await open('Files and audiences');
-    const saved = await fx.post('consultant', `${sim(visit)}/entries`, {
-      observations: [OBS({ description: 'For everyone', visibility: 'all_parties' }), OBS({ description: 'PLENG only', visibility: 'internal' }), OBS({ description: 'Client only', visibility: 'client' })],
-    });
-    const [everyone, internal, clientOnly] = saved.body.data.created.observations;
-    for (const entry of [everyone, internal, clientOnly]) await attach('observation', entry.id, `${entry.reference}.jpg`);
+  it('shows every party the files of every entry on the page', async () => {
+    const visit = await open('Files for everyone');
+    const saved = await fx.post('consultant', `${sim(visit)}/entries`, { observations: [OBS({ description: 'First' }), OBS({ description: 'Second' })] });
+    const entries = saved.body.data.created.observations as { id: string; reference: string }[];
+    for (const entry of entries) await attach('observation', entry.id, `${entry.reference}.jpg`);
     const keys = async (who: string) => Object.keys((await fx.get(who, sim(visit))).body.data.attachments as Record<string, unknown[]>).sort();
-    expect(await keys('contractor')).toEqual([everyone.id]);
-    expect(await keys('client')).toEqual([everyone.id, clientOnly.id].sort());
-    expect(await keys('cow')).toEqual([everyone.id, clientOnly.id].sort());
-    expect(await keys('consultant')).toHaveLength(3);
+    for (const who of ['contractor', 'client', 'cow', 'consultant', 'pm']) expect(await keys(who), who).toEqual(entries.map((entry) => entry.id).sort());
   });
 
   it('is empty for a page with no files', async () => {
@@ -289,16 +317,18 @@ describe('files on the inspection itself', () => {
   it('is filed by those who file the manual; anyone who writes on the page may add ordinary evidence', async () => {
     const visit = await open();
     expect((await fx.post('contractor', `${P()}/attachments`, file({ entityId: visit, kind: 'sim_page' }))).status).toBe(403);
-    expect((await fx.post('contractor', `${P()}/attachments`, file({ entityId: visit, filename: 'delivery.jpg' }))).status).toBe(201);
+    expect((await fx.post('contractor', `${P()}/attachments`, file({ entityId: visit, filename: 'delivery.jpg' }))).status).toBe(403);
+    expect((await fx.post('consultant', `${P()}/attachments`, file({ entityId: visit, filename: 'delivery.jpg' }))).status).toBe(201);
     expect((await fx.post('pm', `${P()}/attachments`, file({ entityId: visit, kind: 'sim_page', simPageNumber: 1 }))).status).toBe(201);
     expect((await fx.post('cow', `${P()}/attachments`, file({ entityId: visit, kind: 'sim_page', simPageNumber: 2 }))).status).toBe(201);
   });
 
-  it('cannot be added by the client, or by anyone once the inspection is closed', async () => {
+  it('cannot be added by the client, or by anyone once the inspection is closed, pages of the paper manual included', async () => {
     const visit = await open();
     expect((await fx.post('client', `${P()}/attachments`, file({ entityId: visit }))).status).toBe(403);
     await close(visit);
     expect((await fx.post('consultant', `${P()}/attachments`, file({ entityId: visit }))).status).toBe(409);
+    expect((await fx.post('pm', `${P()}/attachments`, file({ entityId: visit, kind: 'sim_page', simPageNumber: 1 }))).status).toBe(409);
   });
 });
 

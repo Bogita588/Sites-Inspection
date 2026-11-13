@@ -11,7 +11,7 @@ import { recordAudit } from '../audit-logs/index.js';
 import { can } from '../authorization/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-visits.repository.js';
-import type { CloseInput, ListQuery, OpenPageInput } from './site-visits.validation.js';
+import type { CloseInput, ListQuery, OpenPageInput, UpdatePageInput } from './site-visits.validation.js';
 import { SITE_VISIT_WORKFLOW } from './site-visits.workflow.js';
 
 export interface RequestMeta {
@@ -41,6 +41,7 @@ export async function openPage(actor: AuthContext, projectId: string, input: Ope
         constructionStage: input.constructionStage ?? null,
         scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
         emergencyReason: input.emergencyReason ?? null,
+        reportKinds: [...new Set(input.reportKinds ?? [])],
         // The column keeps its old name: it now holds whoever opened the inspection.
         requestedBy: actor.userId,
       },
@@ -122,6 +123,8 @@ export interface SimAccess {
   canWrite: boolean;
   /** Whether this person may close the page right now (the project manager, while it is open). */
   canClose: boolean;
+  /** Whether this person may file or correct pages of the paper manual right now (the people who file it, while the page is open). */
+  canFilePages: boolean;
   /** Why the page cannot be written on right now; null when it can. */
   lockedReason: string | null;
   /** 'closed' = the inspection is closed (a state); 'read_only' = it is open but this role cannot write; null = writable. */
@@ -130,10 +133,14 @@ export interface SimAccess {
 
 export async function getSimAccess(actor: AuthContext, projectId: string, visitId: string): Promise<SimAccess> {
   const visit = await getVisit(projectId, visitId);
-  if (visit.status !== 'open') return { visit, canWrite: false, canClose: false, lockedReason: CLOSED_MESSAGE, lockedKind: 'closed' };
-  const [writer, closer] = await Promise.all([can(actor.userId, 'observation:create', { projectId }), can(actor.userId, 'sim_page:close', { projectId })]);
-  if (writer) return { visit, canWrite: true, canClose: closer, lockedReason: null, lockedKind: null };
-  return { visit, canWrite: false, canClose: closer, lockedReason: READ_ONLY_MESSAGE, lockedKind: 'read_only' };
+  if (visit.status !== 'open') return { visit, canWrite: false, canClose: false, canFilePages: false, lockedReason: CLOSED_MESSAGE, lockedKind: 'closed' };
+  const [writer, closer, filer] = await Promise.all([
+    can(actor.userId, 'observation:create', { projectId }),
+    can(actor.userId, 'sim_page:close', { projectId }),
+    can(actor.userId, 'sim_page:upload', { projectId }),
+  ]);
+  if (writer) return { visit, canWrite: true, canClose: closer, canFilePages: filer, lockedReason: null, lockedKind: null };
+  return { visit, canWrite: false, canClose: closer, canFilePages: filer, lockedReason: READ_ONLY_MESSAGE, lockedKind: 'read_only' };
 }
 
 /** Throws unless the actor may write on this inspection's SIM page right now. */
@@ -142,4 +149,33 @@ export async function assertSimWriter(actor: AuthContext, projectId: string, vis
   if (access.canWrite) return;
   const message = access.lockedReason ?? 'This Site Instruction Manual page cannot be written on.';
   throw access.lockedKind === 'closed' ? new ConflictError(message) : new ForbiddenError(message);
+}
+
+/** Throws unless this inspection's page is still open. Closing locks it for everyone: the paper manual can no longer be filed or corrected. */
+export async function assertSimOpen(projectId: string, visitId: string): Promise<void> {
+  const visit = await getVisit(projectId, visitId);
+  if (visit.status !== 'open') throw new ConflictError(CLOSED_MESSAGE);
+}
+
+/** Ticks or unticks what this page is: a site report, site instructions, a site incident. For those who write on the page, while it is open. */
+export async function updatePage(actor: AuthContext, projectId: string, id: string, input: UpdatePageInput, meta: RequestMeta) {
+  await assertSimWriter(actor, projectId, id);
+  const current = await getVisit(projectId, id);
+  const next = [...new Set(input.reportKinds)];
+  if (next.length === current.reportKinds.length && next.every((kind) => current.reportKinds.includes(kind))) return current;
+  return withTransaction(async (tx) => {
+    const row = await repo.updateReportKinds(projectId, id, next, tx);
+    if (!row) throw new NotFoundError('Site visit not found');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'site_visit.report_kinds_changed',
+      entityType: 'site_visit',
+      entityId: id,
+      projectId,
+      previousValue: { reportKinds: current.reportKinds },
+      newValue: { reportKinds: row.reportKinds },
+      requestId: meta.requestId,
+    });
+    return publicRecord(row);
+  });
 }

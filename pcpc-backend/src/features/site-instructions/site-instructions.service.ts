@@ -1,5 +1,5 @@
 import { withTransaction, type Tx } from '../../database/transaction.js';
-import { INSTRUCTION_TYPE_DEFAULTS, type InstructionStatus, type Visibility } from '../../shared/constants/database.js';
+import { type InstructionStatus, type Visibility } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
@@ -33,8 +33,9 @@ function present(row: repo.InstructionRow) {
 
 async function viewerScope(actor: AuthContext, projectId: string) {
   const visibilities = await getVisibleVisibilities(actor.userId, 'instruction:view', projectId);
-  // Drafts are the consultants' working copy. Only organisations that see internal records see them.
-  return { visibilities, includeDrafts: visibilities.includes('internal') };
+  // Drafts are PLENG's working copy: the organisations that see internal records see them, and the person who wrote a draft always sees their own
+  // (the clerk of works writes instructions from the client's side, and must be able to issue what they wrote).
+  return { visibilities, includeDrafts: visibilities.includes('internal'), authorId: actor.userId };
 }
 
 /** A record the viewer may not see looks the same as one that does not exist. */
@@ -43,7 +44,7 @@ async function getVisibleOrThrow(actor: AuthContext, projectId: string, id: stri
   if (!row) throw new NotFoundError('Instruction not found');
   const scope = await viewerScope(actor, projectId);
   const allowed =
-    scope.visibilities.includes(row.visibility as Visibility) && (row.status !== 'draft' || scope.includeDrafts);
+    scope.visibilities.includes(row.visibility as Visibility) && (row.status !== 'draft' || scope.includeDrafts || row.createdBy === scope.authorId);
   if (!allowed) throw new NotFoundError('Instruction not found');
   return row;
 }
@@ -78,6 +79,7 @@ async function checkLinks(
 }
 
 export async function createInstruction(actor: AuthContext, projectId: string, input: CreateInstructionInput, meta: RequestMeta, outer?: Tx, options?: { issueNow?: boolean }) {
+  // Nobody writes a record that they themselves could not read: the clerk of works, who is on the client's side, cannot choose PLENG-only or contractor-only.
   await checkLinks(projectId, input, outer);
   const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey, outer) : null;
   if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
@@ -94,11 +96,11 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
         body: input.body,
         followsInstructionId: input.followsInstructionId ?? null,
         instructionType: input.instructionType,
-        affectsBoq: input.affectsBoq ?? INSTRUCTION_TYPE_DEFAULTS[input.instructionType].affectsBoq,
         dueDate: input.dueDate,
         disciplineId: discipline?.id ?? null,
         assignedProjectOrganisationId: input.assignedProjectOrganisationId ?? null,
-        visibility: input.visibility,
+        // Everything in the Site Instruction Book is read by every party, all the time.
+        visibility: 'all_parties',
         createdBy: actor.userId,
       },
       tx,
@@ -109,7 +111,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       entityType: 'instruction',
       entityId: row.id,
       projectId,
-      newValue: { reference, status: row.status, instructionType: row.instructionType, followsInstructionId: row.followsInstructionId, affectsBoq: row.affectsBoq, dueDate: row.dueDate },
+      newValue: { reference, status: row.status, instructionType: row.instructionType, followsInstructionId: row.followsInstructionId, dueDate: row.dueDate },
       requestId: meta.requestId,
     });
     if (!options?.issueNow) return present(row);
@@ -168,9 +170,9 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
   if (current.status !== 'issued') {
     throw new ConflictError('The contractor has already acknowledged this instruction, so it can no longer be edited. Issue a follow-up instruction instead.');
   }
-  // Only the person who issued it, or the project manager, edits it.
-  const mayEdit = current.createdBy === actor.userId || (await can(actor.userId, 'instruction:verify', { projectId, visibility: current.visibility as Visibility }));
-  if (!mayEdit) throw new ForbiddenError('Only the person who wrote this instruction, or the project manager, can edit it');
+  // Anyone who writes instructions (a consultant or the clerk of works) may edit it. The edit is never silent: it is marked on the instruction.
+  const mayEdit = await can(actor.userId, 'instruction:amend', { projectId, visibility: current.visibility as Visibility });
+  if (!mayEdit) throw new ForbiddenError('Only the people who write instructions can edit one');
   if (input.assignedProjectOrganisationId) await checkLinks(projectId, { assignedProjectOrganisationId: input.assignedProjectOrganisationId });
 
   const { changes, previous, next } = diffRecord(current, {
@@ -179,7 +181,6 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
     dueDate: input.dueDate,
     assignedProjectOrganisationId: input.assignedProjectOrganisationId,
     instructionType: input.instructionType,
-    affectsBoq: input.affectsBoq,
   });
   if (Object.keys(changes).length === 0) throw new ValidationError('Nothing would change. Change at least one field.');
 
@@ -203,7 +204,7 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
 
 export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
   const scope = await viewerScope(actor, projectId);
-  const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, affectsBoq: query.affectsBoq, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
 }
 
@@ -334,5 +335,5 @@ export async function listResponses(actor: AuthContext, projectId: string, id: s
 
 export async function countInstructionsByVisit(actor: AuthContext, projectId: string) {
   const scope = await viewerScope(actor, projectId);
-  return repo.countBySiteVisit(projectId, scope.visibilities, { includeDrafts: scope.includeDrafts });
+  return repo.countBySiteVisit(projectId, scope.visibilities, { includeDrafts: scope.includeDrafts, authorId: scope.authorId });
 }

@@ -105,7 +105,7 @@ describe('correcting a page after it was filed', () => {
 
   it('is only for a page of the manual, not ordinary evidence', async () => {
     const visit = await open();
-    const evidence = await f.post('contractor', `${P()}/attachments`, { entityType: 'site_visit', entityId: visit, filename: 'delivery.jpg', mimeType: 'image/jpeg', sizeBytes: 2000 });
+    const evidence = await f.post('consultant', `${P()}/attachments`, { entityType: 'site_visit', entityId: visit, filename: 'delivery.jpg', mimeType: 'image/jpeg', sizeBytes: 2000 });
     const refused = await change('pm', evidence.body.data.attachment.id, { simPageNumber: 2 });
     expect(refused.status).toBe(409);
   });
@@ -159,10 +159,10 @@ describe('the list of inspections shows the paper manual', () => {
 
   it('does not count the ordinary evidence on an inspection as a page of the manual', async () => {
     const visit = await open();
-    const evidence = await f.post('contractor', `${P()}/attachments`, { entityType: 'site_visit', entityId: visit, filename: 'delivery.jpg', mimeType: 'image/jpeg', sizeBytes: 2000 });
+    const evidence = await f.post('consultant', `${P()}/attachments`, { entityType: 'site_visit', entityId: visit, filename: 'delivery.jpg', mimeType: 'image/jpeg', sizeBytes: 2000 });
     const [row0] = await db.select().from(attachments).where(eq(attachments.id, evidence.body.data.attachment.id));
     storage.simulateUpload(row0!.storageKey, 2000);
-    await f.post('contractor', `${P()}/attachments/${evidence.body.data.attachment.id}/confirm`);
+    await f.post('consultant', `${P()}/attachments/${evidence.body.data.attachment.id}/confirm`);
     expect(await row('pm', visit)).toMatchObject({ counts: { pages: 0 }, coverAttachmentId: null });
   });
 });

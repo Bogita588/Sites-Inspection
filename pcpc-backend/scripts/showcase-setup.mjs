@@ -185,13 +185,14 @@ await step('sign in as each of the five', async () => {
 const id = (key) => PEOPLE.find((p) => p.key === key).id;
 const P = `/projects/${project.id}`;
 
-await step('inspection: opened by the clerk of works, written on, closed by the project manager', async () => {
+await step('inspection: opened by the clerk of works, written on by the clerk of works and a consultant, closed by the project manager', async () => {
   const opened = await who.cow.call('POST', `${P}/site-visits`, { visitType: 'stage_inspection', purpose: 'Pre-pour inspection of the Level 3 slab reinforcement', locationText: 'Level 3, Grid B3-B5', constructionStage: 'Superstructure' });
   await who.cow.call('POST', `${P}/sim/${opened.id}/entries`, {
-    observations: [{ description: 'Level 3 slab formwork is complete and the reinforcement inspection has been held. The pour is planned for next week.', locationText: 'Level 3', visibility: 'all_parties' }],
+    observations: [{ description: 'Level 3 slab formwork is complete and the reinforcement inspection has been held. The pour is planned for next week.', locationText: 'Level 3' }],
   });
-  await who.contractor.call('POST', `${P}/sim/${opened.id}/entries`, {
-    observations: [{ description: 'Reinforcement for the Level 3 slab has been delivered and stored on timber bearers.', locationText: 'Level 3 store', visibility: 'all_parties' }],
+  // Only the consultants and the clerk of works write in the book; the contractor reads it.
+  await who.consultant.call('POST', `${P}/sim/${opened.id}/entries`, {
+    observations: [{ description: 'Reinforcement for the Level 3 slab has been delivered and stored on timber bearers.', locationText: 'Level 3 store' }],
   });
   await who.pm.call('POST', `${P}/site-visits/${opened.id}/close`, { attendedUserIds: [id('pm'), id('consultant'), id('cow')] });
   return opened;
@@ -201,8 +202,8 @@ const visit = await step('inspection: one still open, with observations and inst
   const opened = await who.consultant.call('POST', `${P}/site-visits`, { visitType: 'routine', purpose: 'Routine inspection of the Level 3 columns', locationText: 'Level 3', constructionStage: 'Superstructure' });
   await who.consultant.call('POST', `${P}/sim/${opened.id}/entries`, {
     observations: [
-      { ref: 'o1', description: 'Honeycombing visible at the base of column C4', locationText: 'Column C4, Level 3', disciplineKey: 'civil_structural', visibility: 'all_parties' },
-      { description: 'Rebar cover looks below specification at the slab edge. To be measured before raising anything.', locationText: 'Slab edge, Level 3', disciplineKey: 'civil_structural', visibility: 'internal' },
+      { ref: 'o1', description: 'Honeycombing visible at the base of column C4', locationText: 'Column C4, Level 3', disciplineKey: 'civil_structural' },
+      { description: 'Rebar cover looks below specification at the slab edge. To be measured before raising anything.', locationText: 'Slab edge, Level 3', disciplineKey: 'civil_structural' },
     ],
     instructions: [
       { ref: 'i1', title: 'Break out and repair the honeycombed concrete at column C4', body: 'Break out the defective concrete to sound material, clean, and repair with non-shrink structural grout. Submit photographs before and after.', instructionType: 'defect_rectification', dueDate: day(7), disciplineKey: 'civil_structural', observationRef: 'o1', assignedProjectOrganisationId: projectOrgs.contractor.id, issueNow: true },
@@ -239,11 +240,11 @@ await step('a second instruction taken all the way: finished, verified on site b
 
 if (WITH_FILES) {
   await step('documents: a specification and a client summary, with files, approved', async () => {
-    const created = await who.consultant.call('POST', `${P}/documents`, { category: 'specification', title: 'Concrete works specification', revisionLabel: 'A', disciplineKey: 'civil_structural', visibility: 'contractor' });
+    const created = await who.consultant.call('POST', `${P}/documents`, { category: 'specification', title: 'Concrete works specification', revisionLabel: 'A', disciplineKey: 'civil_structural' });
     const revision = created.revisions[0];
     await attach(who.consultant, project.id, 'document_revision', revision.id, 'concrete-works-specification.pdf', 'application/pdf', pdfBytes());
     await who.consultant.call('POST', `${P}/documents/${created.id}/revisions/${revision.id}/decision`, { decision: 'approve', comment: 'Checked against the structural drawings.' });
-    const summary = await who.consultant.call('POST', `${P}/documents`, { category: 'other', title: 'Monthly progress summary for the client', revisionLabel: 'A', visibility: 'client' });
+    const summary = await who.consultant.call('POST', `${P}/documents`, { category: 'other', title: 'Monthly progress summary for the client', revisionLabel: 'A' });
     const summaryRevision = summary.revisions[0];
     await attach(who.consultant, project.id, 'document_revision', summaryRevision.id, 'progress-summary.pdf', 'application/pdf', pdfBytes());
     await who.consultant.call('POST', `${P}/documents/${summary.id}/revisions/${summaryRevision.id}/decision`, { decision: 'approve', comment: 'Approved for the client.' });

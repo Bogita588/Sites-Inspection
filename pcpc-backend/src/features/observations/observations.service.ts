@@ -35,7 +35,7 @@ export async function createObservation(actor: AuthContext, projectId: string, i
         description: input.description,
         locationText: input.locationText ?? null,
         disciplineId: discipline?.id ?? null,
-        visibility: input.visibility,
+        visibility: 'all_parties',
         sourceKey,
         recordedBy: actor.userId,
       },
@@ -85,9 +85,6 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
   }
   const staff = await can(actor.userId, 'observation:edit', { projectId, visibility: row.visibility as 'internal' });
   if (row.recordedBy !== actor.userId && !staff) throw new ForbiddenError();
-  if (input.visibility !== undefined && input.visibility !== row.visibility && !staff) {
-    throw new ForbiddenError('Only staff can change who can see a record');
-  }
 
   let disciplineId: string | null | undefined;
   if (input.disciplineKey !== undefined) {
@@ -103,7 +100,6 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
     description: input.description,
     locationText: input.locationText,
     disciplineId,
-    visibility: input.visibility,
   });
   if (Object.keys(changes).length === 0) return publicRecord(row);
 

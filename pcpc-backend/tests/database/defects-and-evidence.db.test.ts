@@ -187,14 +187,16 @@ describe('evidence uploads', () => {
     expect((await f.get('client', `${files()}/${attachmentId}/download`)).status).toBe(404);
   });
 
-  it('follows the parent record: drafts and internal records stay private', async () => {
+  it('follows the parent record: a draft stays private to those who write it', async () => {
     const draftId = (await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Draft only', body: 'Not issued yet.' })).body.data.id as string;
     const mine = await f.post('consultant', files(), photo({ entityType: 'instruction', entityId: draftId, filename: 'markup.pdf', mimeType: 'application/pdf' }));
     expect(mine.status).toBe(201);
     expect((await f.post('contractor', files(), photo({ entityType: 'instruction', entityId: draftId }))).status).toBe(404);
     expect((await f.get('contractor', `${files()}?entityType=instruction&entityId=${draftId}`)).status).toBe(404);
 
-    const internal = (await f.post('consultant', `/projects/${f.projectId}/observations`, { description: 'Internal note', visibility: 'internal' })).body.data.id as string;
-    expect((await f.post('contractor', files(), photo({ entityType: 'observation', entityId: internal }))).status).toBe(404);
+    // An observation is read by every party, so the contractor sees it, but nobody writes on it except those who write observations.
+    const note = (await f.post('consultant', `/projects/${f.projectId}/observations`, { description: 'A note everyone reads', visibility: 'internal' })).body.data;
+    expect(note.visibility).toBe('all_parties');
+    expect((await f.get('contractor', `${files()}?entityType=observation&entityId=${note.id}`)).status).toBe(200);
   });
 });

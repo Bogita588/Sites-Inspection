@@ -23,6 +23,16 @@ export async function findSiteVisit(projectId: string, id: string, executor: DbE
   return row ?? null;
 }
 
+/** Ticks or unticks the checklist at the top of an open page. */
+export async function updateReportKinds(projectId: string, id: string, reportKinds: string[], executor: DbExecutor = db): Promise<SiteVisitRow | null> {
+  const [row] = await executor
+    .update(siteVisits)
+    .set({ reportKinds, updatedAt: new Date() })
+    .where(and(eq(siteVisits.projectId, projectId), eq(siteVisits.id, id), isNull(siteVisits.deletedAt)))
+    .returning();
+  return row ?? null;
+}
+
 export async function listSiteVisits(
   projectId: string,
   filter: { status?: SiteVisitStatus | undefined },

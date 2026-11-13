@@ -77,6 +77,20 @@
 | 39 | An observation should not be a burden to write: it asks **what was seen**, and the location, discipline and audience are folded away and already filled in |
 | 40 | **Photos must be openable everywhere** |
 
+## 5a. Decisions after real users saw it (built in Drop 6)
+
+| # | Decision |
+|---|---|
+| 41 | The **Site Instruction Manual** is one **sheet** of paper, and the **Site Instruction Book** is the larger book that holds every sheet |
+| 42 | A sheet's page has five parts: what the sheet is (company, project, date, number, reported by, and an optional checklist of site report, site instructions, site incident); its figures; the observations; the instructions; the paper manual |
+| 43 | **Observations and instructions are added with separate buttons** in their own sections, using the **same dialogs** as on the Observations and Instructions pages. From a sheet the inspection is fixed; elsewhere it is left open to choose |
+| 44 | **Only the consultants and the clerk of works add and edit** observations and instructions. Everyone else views |
+| 45 | **Edits are allowed and marked** (Edited, or Edited ×n). An instruction cannot be edited after the contractor acknowledges it: a follow-up is issued instead. A draft is edited directly |
+| 46 | **Reported by** is whoever issued the instructions on the sheet, or whoever opened the inspection when there are none |
+| 47 | **BOQ and financial impact are removed from the system**, including the BOQ document category and the variation and valuation document categories: variations are settled before instructions are given |
+| 48 | **There is no audience to choose**: everything in the book is read by every party, all the time. Drafts remain private to those who write them |
+| 49 | The paper manual input is unchanged: several pages, optional signatory |
+
 ## 6. Decisions made while building Drop 2 (not yet confirmed by the product owner)
 
 | Decision | Reason |

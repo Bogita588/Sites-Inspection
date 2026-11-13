@@ -58,9 +58,10 @@ describe('what an instruction is for', () => {
     }
   });
 
-  it('is the project manager\'s to write as well, with the same type and due date', async () => {
-    expect((await f.post('pm', `${P()}/instructions`, draft())).status).toBe(201);
-    expect((await f.post('pm', `${P()}/instructions`, draft({ dueDate: undefined }))).status).toBe(400);
+  it('is the clerk of works\' to write as well, with the same type and due date, and not the project manager\'s', async () => {
+    expect((await f.post('cow', `${P()}/instructions`, draft())).status).toBe(201);
+    expect((await f.post('cow', `${P()}/instructions`, draft({ dueDate: undefined }))).status).toBe(400);
+    expect((await f.post('pm', `${P()}/instructions`, draft())).status).toBe(403);
   });
 
   it('keeps its deadline: a draft can have it changed, never removed', async () => {
