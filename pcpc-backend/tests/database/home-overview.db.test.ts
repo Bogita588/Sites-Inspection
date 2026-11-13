@@ -1,0 +1,112 @@
+import { eq } from 'drizzle-orm';
+import request from 'supertest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/database/index.js';
+import { instructions } from '../../src/database/schema/site-operations.js';
+import { buildFixture, type Fixture } from '../setup/fixture.js';
+
+let f: Fixture;
+beforeAll(async () => {
+  f = await buildFixture();
+});
+
+const P = () => `/projects/${f.projectId}`;
+type Inspection = { id: string; projectId: string; projectName: string; projectReference: string; reference: string; scheduledAt: string | null; status: string };
+type Entry = { projectId: string; role: string | null; organisationRole: string | null; openInspections: number; awaitingYou: number };
+const overview = async (who: string) => {
+  const response = await f.get(who, '/me/overview');
+  expect(response.status, who).toBe(200);
+  return response.body.data as { projects: Entry[]; inspections: Inspection[] };
+};
+const open = (who: string, over: object = {}) => f.post(who, `${P()}/site-visits`, { purpose: 'Inspection', ...over });
+const mine = (data: { projects: Entry[] }) => data.projects.find((p) => p.projectId === f.projectId)!;
+
+describe('the schedule: open inspections across a person\'s projects', () => {
+  let scheduledSoon = '';
+  let scheduledLater = '';
+  let unscheduled = '';
+  let closed = '';
+
+  beforeAll(async () => {
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+    scheduledLater = (await open('pm', { purpose: 'Later inspection', scheduledAt: day(5) })).body.data.id;
+    scheduledSoon = (await open('consultant', { purpose: 'Soon inspection', scheduledAt: day(1) })).body.data.id;
+    unscheduled = (await open('contractor', { purpose: 'Unscheduled inspection' })).body.data.id;
+    closed = (await open('pm', { purpose: 'Closed inspection', scheduledAt: day(0) })).body.data.id;
+    expect((await f.post('pm', `${P()}/site-visits/${closed}/close`, { attendedUserIds: [f.ids['pm']] })).status).toBe(200);
+  });
+
+  it('lists the open ones with their project, soonest date first and the undated ones after', async () => {
+    const { inspections } = await overview('pm');
+    const ids = inspections.map((i) => i.id);
+    expect(ids).toEqual([scheduledSoon, scheduledLater, unscheduled]);
+    expect(inspections[0]).toMatchObject({ projectId: f.projectId, projectName: expect.any(String), projectReference: expect.any(String), status: 'open' });
+    expect(inspections[2]!.scheduledAt).toBeNull();
+  });
+
+  it('leaves out closed inspections', async () => {
+    expect((await overview('pm')).inspections.map((i) => i.id)).not.toContain(closed);
+  });
+
+  it('shows everyone on the project the same schedule, the client side included', async () => {
+    for (const who of ['consultant', 'contractor', 'cow', 'client']) expect((await overview(who)).inspections.map((i) => i.id), who).toEqual([scheduledSoon, scheduledLater, unscheduled]);
+  });
+
+  it('shows nothing to the administrator, who has no work screens and is on no project', async () => {
+    const data = await overview('ict');
+    expect(data.inspections).toEqual([]);
+    expect(data.projects).toEqual([]);
+  });
+
+  it('shows the main consultant every project\'s inspections without being a member', async () => {
+    const data = await overview('mce');
+    expect(data.inspections.map((i) => i.id)).toEqual([scheduledSoon, scheduledLater, unscheduled]);
+    expect(mine(data)).toMatchObject({ role: null, openInspections: 3 });
+  });
+
+  it('counts the open inspections of each project', async () => {
+    for (const who of ['pm', 'consultant', 'contractor']) expect(mine(await overview(who)).openInspections, who).toBe(3);
+  });
+
+  it('tells each person their role on the project', async () => {
+    expect(mine(await overview('pm'))).toMatchObject({ role: 'project_manager', organisationRole: 'consultant' });
+    expect(mine(await overview('cow'))).toMatchObject({ role: 'clerk_of_works', organisationRole: 'client' });
+    expect(mine(await overview('contractor'))).toMatchObject({ role: 'contractor_representative', organisationRole: 'contractor' });
+  });
+
+  it('requires a signed-in person', async () => {
+    expect((await request(f.app).get('/api/v1/me/overview')).status).toBe(401);
+  });
+});
+
+describe('what is waiting on me', () => {
+  const make = (over: object = {}) => f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'Do the work described here', ...over });
+  const setStatus = (id: string, status: string) => db.update(instructions).set({ status }).where(eq(instructions.id, id));
+
+  beforeAll(async () => {
+    const issued = (await make()).body.data.id as string; // waits on the contractor
+    const submitted = (await make()).body.data.id as string; // waits on the clerk of works
+    const verified = (await make()).body.data.id as string; // waits on the project manager
+    const internal = (await make({ visibility: 'internal' })).body.data.id as string; // the contractor never sees it
+    await make(); // a draft: waits on nobody
+    for (const id of [issued, submitted, verified, internal]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
+    await setStatus(submitted, 'submitted_for_verification');
+    await setStatus(verified, 'site_verified');
+  });
+
+  it('counts, for the contractor, the issued instructions they act on, and not those they cannot see', async () => {
+    expect(mine(await overview('contractor')).awaitingYou).toBe(1);
+  });
+
+  it('counts, for the clerk of works, the finished work waiting for them to verify on site', async () => {
+    expect(mine(await overview('cow')).awaitingYou).toBe(1);
+  });
+
+  it('counts, for the project manager, only what the clerk of works has verified while the project has a clerk of works', async () => {
+    expect(mine(await overview('pm')).awaitingYou).toBe(1);
+  });
+
+  it('counts nothing for consultants, the client or the main consultant: nothing waits on them here', async () => {
+    for (const who of ['consultant', 'client', 'mce']) expect(mine(await overview(who)).awaitingYou, who).toBe(0);
+  });
+});

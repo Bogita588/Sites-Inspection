@@ -53,7 +53,20 @@
 | 25 | An instruction is **edited only before the contractor acknowledges it**, by the person who wrote it or the project manager, with a reason, and it shows as edited. **After acknowledgement it is never edited**: a **follow-up instruction**, linked to the first, is issued instead. |
 | 26 | The **client** may open an inspection and record observations. They never write instructions. |
 
-## 4. Decisions made while building Drop 2 (not yet confirmed by the product owner)
+## 4. Decisions of 13 November 2026 (the new layout, built in Drop 4)
+
+| # | Decision |
+|---|---|
+| 27 | The **first page** is a sidebar with **Projects** at the top and the person's **settings** (dark mode, account, sign out) at the bottom; a large scrolling area of **project cards**; and below it a **schedule** and a **waiting on you** list |
+| 28 | The card area has **New project** and **New site inspection** buttons. "Show details" expands each card with location, status and the person's role |
+| 29 | The **schedule is a summary of the person's open inspections**, each flagged: **TODAY** (strongest), a date when scheduled, "was <date>" when still open after its day, **OPEN** when it has no date |
+| 30 | **Dark mode** is a button with **no function** for now |
+| 31 | A project's menu is, in order: **project name (with a switcher to other projects), Overview, Site inspection, Progress, Reports, Docs, Team**, and **All projects** at the bottom. There is no Meetings item |
+| 32 | **Site inspection** holds the **SIMs, Observations and Instructions**, and carries a flag while an inspection is open. Opening a specific inspection selects it |
+| 33 | **Instructions are written and edited in Site inspection** (everyone else only views them there) and **acted on in Progress**: the contractor acknowledges, works and submits; the Clerk of Works verifies on site; the project manager verifies and closes. The people who wrote them only view them in Progress |
+| 34 | **Reports** has its place in the menu; its content comes **after the first release** |
+
+## 5. Decisions made while building Drop 2 (not yet confirmed by the product owner)
 
 | Decision | Reason |
 |---|---|
@@ -63,7 +76,7 @@
 | Old instructions may have no type | So they keep working |
 | "May be PM" is enforced when someone is added as PM | It is the only place a PM is chosen |
 
-## 5. Still open
+## 6. Still open
 
 | Question | Today |
 |---|---|

@@ -108,17 +108,19 @@ Do this on the showcase project. Write down anything odd with a screenshot, the 
 | Check | Expected | OK |
 |---|---|---|
 | Sign in as each of the five accounts on the phone | All five reach the projects page | |
-| Consultant: open the open inspection's SIM page | Observations and instructions show, each observation with a "From:" label | |
+| Any person: sign in and look at the first page | Project cards, your schedule (today's inspection flagged), and what is waiting on you. The dark mode button is there but does nothing yet | |
+| Consultant: **New site inspection** from the first page, scheduled for today | It opens its SIM page at once; back on the first page it is flagged TODAY | |
+| Consultant: open the open inspection's SIM page (Site inspection > SIMs) | Observations and instructions show, each observation with a "From:" label | |
 | Consultant: record an observation with **Take photo** | The camera opens; the photo uploads and shows | |
 | Contractor: open a **New inspection** (try Emergency) | It opens at once. Nothing to request, nobody to approve | |
 | Contractor: add an observation to it | It shows "From: Contractor". The form offers no instruction | |
 | Clerk of works: add an observation to the same page | It shows "From: Clerk of works" | |
 | Project manager (tablet): **Close inspection**, tick who was present | The page locks, and shows who was present | |
 | Consultant: write an instruction, choosing a **type** and a **deadline** | Both are required; a design change starts flagged for the BOQ | |
-| Contractor: open the instruction, acknowledge, ask a question | The thread shows it; the consultant can reply | |
-| Contractor: start work, then **submit it as finished** | It waits for the clerk of works | |
-| Clerk of works: attach a photo, then **Verify on site** with what was checked | It shows "Verified on site"; the contractor sees who and when | |
-| Project manager: **Verify and close** | Closed; the history lists every step with names | |
+| Contractor: under **Progress > Instructions**, open the instruction, acknowledge, ask a question | The thread shows it; the consultant can reply | |
+| Contractor: under Progress, start work, then **submit it as finished** | It waits for the clerk of works | |
+| Clerk of works: under Progress, attach a photo, then **Verify on site** with what was checked | It shows "Verified on site"; the contractor sees who and when | |
+| Project manager: under Progress, **Verify and close** | Closed; the history lists every step with names | |
 | Project manager: on another finished instruction, close it without the clerk of works | The app asks why; it will not close without a reason | |
 | Documents: upload a PDF, approve it, download it on the phone | In force; the file downloads | |
 | Documents: try a CAD (.dwg) file | A clear message to export it to PDF | |
@@ -187,3 +189,9 @@ Disable the demo accounts (Administration, People, Disable), including the secon
 | Photos or documents fail | Run the storage self-test (step 1) |
 | Everything is slow | `docker stats --no-stream`; tell your partner if the other apps are busy |
 | A page is blank | Reload; check the browser console and tell me what it says |
+
+## Where things are now (Drop 4)
+
+- **First page:** project cards (Show details adds location, status and your role), a schedule of your open inspections with today's flagged, and "Waiting on you".
+- **Inside a project:** Overview, **Site inspection** (SIMs, Observations, Instructions: where instructions are written and edited, everyone else only views them), **Progress** (Instructions: where they are acted on, plus field reports and time), Reports (coming), Docs, Team.
+- The contractor and Clerk of works act on instructions under **Progress**, not under Site inspection.
