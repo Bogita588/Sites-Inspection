@@ -140,11 +140,10 @@ describe('amending an issued instruction', () => {
     instruction = { id: created.body.data.id, version: issued.body.data.version };
   });
 
-  it('changes the instruction, counts the amendment, and records the reason with before and after', async () => {
-    const response = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Structural engineer revised the cover', body: 'Provide 30 mm cover to all slab reinforcement', priority: 'high', dueDate: '2030-05-15' });
+  it('changes the instruction before it is acknowledged, counts the amendment, and records the reason with before and after', async () => {
+    const response = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Structural engineer revised the cover', body: 'Provide 30 mm cover to all slab reinforcement' });
     expect(response.status).toBe(200);
     expect(response.body.data.body).toBe('Provide 30 mm cover to all slab reinforcement');
-    expect(response.body.data.priority).toBe('high');
     expect(response.body.data.amendmentCount).toBe(1);
     expect(response.body.data.status).toBe('issued');
     instruction.version = response.body.data.version;
@@ -156,13 +155,11 @@ describe('amending an issued instruction', () => {
   });
 
   it('is visible to the contractor in the instruction\'s history, with the reason', async () => {
-    await fx.post('contractor', `${P()}/instructions/${instruction.id}/transitions`, { to: 'acknowledged' });
     const history = await fx.get('contractor', `${P()}/instructions/${instruction.id}/history`);
     expect(history.status).toBe(200);
     const text = JSON.stringify(history.body.data);
     expect(text).toContain('instruction.amended');
     expect(text).toContain('Structural engineer revised the cover');
-    instruction.version = (await fx.get('consultant', `${P()}/instructions/${instruction.id}`)).body.data.version;
   });
 
   it('needs a real reason and a real change', async () => {
@@ -170,7 +167,7 @@ describe('amending an issued instruction', () => {
     expect((await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { ...base, title: 'No reason given here' })).status).toBe(400);
     expect((await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { ...base, reason: 'ok', title: 'Reason too short' })).status).toBe(400);
     expect((await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { ...base, reason: 'A proper reason but no change' })).status).toBe(400);
-    const same = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { ...base, reason: 'Sending the same text again', priority: 'high' });
+    const same = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { ...base, reason: 'Sending the same text again', body: 'Provide 30 mm cover to all slab reinforcement' });
     expect(same.status).toBe(400);
   });
 
@@ -179,14 +176,31 @@ describe('amending an issued instruction', () => {
     expect(stale.status).toBe(409);
   });
 
-  it('belongs to people who may issue instructions, not the contractor, the client or the clerk of works', async () => {
+  it('belongs to the person who wrote it and the project manager, not the contractor, the client or the clerk of works', async () => {
     for (const who of ['contractor', 'client', 'cow']) {
       const response = await fx.post(who, `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Trying to change it', title: 'Changed by the wrong role' });
       expect(response.status, who).toBe(403);
     }
+    // A consultant who did not write it may not edit it either.
+    const other = await fx.post('mce', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Not mine to change', title: 'Changed by someone else' });
+    expect(other.status).toBeGreaterThanOrEqual(403);
     const byPm = await fx.post('pm', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Programme change agreed with the client', dueDate: '2030-07-01' });
     expect(byPm.status).toBe(200);
     expect(byPm.body.data.amendmentCount).toBe(2);
+    instruction.version = byPm.body.data.version;
+  });
+
+  it('is no longer possible once the contractor has acknowledged it: a follow-up is issued instead', async () => {
+    expect((await fx.post('contractor', `${P()}/instructions/${instruction.id}/transitions`, { to: 'acknowledged' })).status).toBe(200);
+    const current = (await fx.get('consultant', `${P()}/instructions/${instruction.id}`)).body.data;
+    const refused = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: current.version, reason: 'Trying to change it after the contractor acknowledged', body: 'Provide 35 mm cover to all slab reinforcement' });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toMatch(/follow-up/i);
+    expect((await fx.post('pm', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: current.version, reason: 'Even the project manager cannot', body: 'Provide 35 mm cover to all slab reinforcement' })).status).toBe(409);
+
+    const followUp = await fx.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2030-08-01', body: 'Provide 35 mm cover instead, as follow-up to the earlier instruction', followsInstructionId: instruction.id });
+    expect(followUp.status).toBe(201);
+    expect(followUp.body.data.followsInstructionId).toBe(instruction.id);
   });
 
   it('is not possible for a draft (edit it directly) or for a completed instruction', async () => {

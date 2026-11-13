@@ -39,6 +39,9 @@ describe('a project manager creates and runs projects', () => {
     const created = await fx.post('pm', '/projects', { reference: 'PRJ-PM-1', name: 'Built by the PM', lifecyclePhase: 'implementation' });
     expect(created.status).toBe(201);
     newProjectId = created.body.data.id as string;
+    // Nobody types a reference: the system generates it, and ignores one that is sent.
+    expect(created.body.data.reference).toMatch(/^PRJ-\d{4}$/);
+    expect(created.body.data.reference).not.toBe('PRJ-PM-1');
 
     const members = await fx.get('pm', `/projects/${newProjectId}/members`);
     expect(members.status).toBe(200);
@@ -59,20 +62,24 @@ describe('a project manager creates and runs projects', () => {
     for (const entry of entries) expect(entry.actor).toBe(fx.ids['pm']);
   });
 
-  it('refuses a duplicate reference and leaves nothing half-created', async () => {
-    const again = await fx.post('pm', '/projects', { reference: 'PRJ-PM-1', name: 'Same reference', lifecyclePhase: 'implementation' });
-    expect(again.status).toBe(409);
-    const mine = await fx.get('pm', '/projects');
-    expect((mine.body.data as { reference: string }[]).filter((p) => p.reference === 'PRJ-PM-1')).toHaveLength(1);
+  it('gives every project its own generated reference, in order, so two projects can never share one', async () => {
+    const first = await fx.post('pm', '/projects', { name: 'Same name', lifecyclePhase: 'implementation' });
+    const second = await fx.post('pm', '/projects', { name: 'Same name', lifecyclePhase: 'implementation' });
+    expect([first.status, second.status]).toEqual([201, 201]);
+    const [a, b] = [first.body.data.reference as string, second.body.data.reference as string];
+    expect(a).toMatch(/^PRJ-\d{4}$/);
+    expect(b).toMatch(/^PRJ-\d{4}$/);
+    expect(Number(b.slice(4))).toBeGreaterThan(Number(a.slice(4)));
   });
 
+  let elsewhereId = '';
   it('sees their own projects only, not every project', async () => {
-    await fx.post('ict', '/projects', { reference: 'PRJ-ELSEWHERE', name: 'Not the PM\'s', lifecyclePhase: 'implementation' });
+    elsewhereId = (await fx.post('ict', '/projects', { name: 'Not the PM\'s', lifecyclePhase: 'implementation' })).body.data.id as string;
     const mine = await fx.get('pm', '/projects');
-    const references = (mine.body.data as { reference: string }[]).map((p) => p.reference);
-    expect(references).toContain('PRJ-PM-1');
-    expect(references).toContain('PRJ-T-001');
-    expect(references).not.toContain('PRJ-ELSEWHERE');
+    const ids = (mine.body.data as { id: string }[]).map((p) => p.id);
+    expect(ids).toContain(newProjectId);
+    expect(ids).toContain(fx.projectId);
+    expect(ids).not.toContain(elsewhereId);
   });
 
   it('can look up people and organisations to add them, which was refused before', async () => {
@@ -102,8 +109,9 @@ describe('the main consultant is a system role', () => {
   it('sees every project without being a member of any', async () => {
     const response = await fx.get('smce', '/projects');
     expect(response.status).toBe(200);
-    const references = (response.body.data as { reference: string }[]).map((p) => p.reference);
-    expect(references).toEqual(expect.arrayContaining(['PRJ-T-001', 'PRJ-PM-1', 'PRJ-ELSEWHERE']));
+    const ids = (response.body.data as { id: string }[]).map((p) => p.id);
+    expect(ids).toContain(fx.projectId);
+    expect(ids.length).toBeGreaterThan(1);
   });
 
   it('sees internal records that a contractor cannot see', async () => {

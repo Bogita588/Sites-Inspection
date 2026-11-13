@@ -68,7 +68,7 @@ server$ ./showcase.sh                       # asks for your admin login, your em
 ```
 
 Answer **y** to sample files only after step 1 passes. The script creates two organisations, the project
-`PRJ-SHOW-001`, five accounts (project manager, consultant, clerk of works, contractor, client) with generated passwords, and a
+a project called "Showcase Office Block" (its reference, such as PRJ-0001, is generated), five accounts (project manager, consultant, clerk of works, contractor, client) with generated passwords, and a
 small story. It prints the five sign-ins **once**: copy them straight into a password manager. It does nothing if the project or
 any of the five addresses already exists.
 
@@ -82,7 +82,7 @@ in your inbox, and nothing needs to be sent.
 ### What each account sees (checked against the real backend)
 
 Everything written on the SIM is **shared with all parties by default**. `internal` keeps a record to PLENG, and a draft
-instruction (not yet issued) is also PLENG's alone. The client and the clerk of works are on the client's side.
+instruction (not yet issued) is also PLENG's alone. The client and the clerk of works are on the client's side. (The clerk of works works for PLENG, and is placed under the client's organisation on the project.)
 
 | Account | Sees |
 |---|---|
@@ -98,12 +98,12 @@ rectification, a design change flagged for the BOQ, an HSE compliance, a draft);
 on site by the clerk of works with a photo, and closed by the project manager** (with sample files).
 
 If the script stops partway, read its message. To make a second, separate set (for example the evening before):
-`SHOWCASE_REFERENCE=PRJ-SHOW-002 SHOWCASE_TAG=2 ./showcase.sh`.
+`SHOWCASE_PROJECT_NAME="Showcase Office Block 2" SHOWCASE_TAG=2 ./showcase.sh`.
 
 ## 4. Dry run on a real phone and tablet
 
 Use **mobile data**, not the office Wi-Fi. Use two devices: a phone, and a tablet (try both portrait and landscape).
-Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device and what you tapped.
+Do this on the showcase project. Write down anything odd with a screenshot, the device and what you tapped.
 
 | Check | Expected | OK |
 |---|---|---|
@@ -122,7 +122,7 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 | Project manager: on another finished instruction, close it without the clerk of works | The app asks why; it will not close without a reason | |
 | Documents: upload a PDF, approve it, download it on the phone | In force; the file downloads | |
 | Documents: try a CAD (.dwg) file | A clear message to export it to PDF | |
-| Client: open the SIM | Everything shared, read-only; no button to write or close | |
+| Client: open the SIM, open a New inspection and record an observation | Everything shared is readable. The client can add observations, but is offered no way to write instructions or close | |
 | Administrator (tablet): invite a person; open **Disciplines** and add one | The invitation link works; the new discipline is offered on forms | |
 | Change a password | You are taken to sign-in with a notice; the new password works | |
 | Leave the phone idle for 20 minutes, then tap | Still signed in (or a clean redirect to sign-in) | |
@@ -133,8 +133,8 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 
 1. `server$ docker compose ps` shows `db` and `api` healthy, and `curl -i https://pcpc-api.pleng.net/api/v1/health` gives 200.
 2. `server$ df -h /` has room; `tail ~/pcpc-backup.log` shows last night's "backup ok".
-3. The dry run changed `PRJ-SHOW-001`. For a clean start, set up a fresh set:
-   `SHOWCASE_REFERENCE=PRJ-SHOW-002 SHOWCASE_TAG=2 ./showcase.sh`, and use that one for the meeting.
+3. The dry run changed the showcase project. For a clean start, set up a fresh set:
+   `SHOWCASE_PROJECT_NAME="Showcase Office Block 2" SHOWCASE_TAG=2 ./showcase.sh`, and use that one for the meeting.
 4. Passwords are in a password manager and on your phone. Keep a **backup plan**: a short screen recording of the demo,
    in case the connection fails. Bring a hotspot.
 5. Make no changes to the server or the app in the last 24 hours.
@@ -152,7 +152,7 @@ Do this on `PRJ-SHOW-001`. Write down anything odd with a screenshot, the device
 | Project manager, tablet | Verify and close; open the history | "Closed only through verification. Everything is traceable." |
 | Project manager, tablet | Close the inspection, ticking who was present | "The page locks, and the record shows who was there." |
 | Consultant | Upload a document, approve it, download it | "Only the approved revision is in force." |
-| Client, phone | Open the SIM | "The client reads everything shared with them, and changes nothing." |
+| Client, phone | Open the SIM | "The client reads everything shared with them, and can record what they see. They never write instructions." |
 
 Be upfront about these: the rules (who may issue, who verifies, who closes) are **decisions by the product owner, not yet confirmed by PLENG**; there is no email yet (links are sent
 by hand); drawings must be PDF; offline mode, meetings and the commercial modules are later phases.

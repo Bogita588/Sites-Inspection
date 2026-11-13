@@ -48,9 +48,17 @@ async function getVisibleOrThrow(actor: AuthContext, projectId: string, id: stri
   return row;
 }
 
+/** The title when none was given: the first line of what the contractor must do, kept short. */
+export function titleFor(title: string | undefined, body: string): string {
+  const given = title?.trim();
+  if (given) return given;
+  const firstLine = (body.split('\n').find((line) => line.trim().length > 0) ?? body).trim();
+  return firstLine.length > 80 ? `${firstLine.slice(0, 79).trimEnd()}\u2026` : firstLine;
+}
+
 async function checkLinks(
   projectId: string,
-  input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'assignedProjectOrganisationId'>,
+  input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'assignedProjectOrganisationId' | 'followsInstructionId'>,
   executor?: Tx,
 ) {
   if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId, executor))) {
@@ -58,6 +66,11 @@ async function checkLinks(
   }
   if (input.observationId && !(await repo.observationExists(projectId, input.observationId, executor))) {
     throw new ValidationError('observationId does not belong to this project');
+  }
+  if (input.followsInstructionId) {
+    const earlier = await repo.findInstruction(projectId, input.followsInstructionId, executor);
+    if (!earlier) throw new ValidationError('followsInstructionId does not belong to this project');
+    if (earlier.status === 'draft') throw new ValidationError('A follow-up goes with an instruction that has been issued');
   }
   if (input.assignedProjectOrganisationId && !(await repo.projectOrganisationInProject(projectId, input.assignedProjectOrganisationId, executor))) {
     throw new ValidationError('assignedProjectOrganisationId does not belong to this project');
@@ -77,9 +90,9 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
         reference,
         siteVisitId: input.siteVisitId ?? null,
         observationId: input.observationId ?? null,
-        title: input.title,
+        title: titleFor(input.title, input.body),
         body: input.body,
-        priority: input.priority ?? INSTRUCTION_TYPE_DEFAULTS[input.instructionType].priority,
+        followsInstructionId: input.followsInstructionId ?? null,
         instructionType: input.instructionType,
         affectsBoq: input.affectsBoq ?? INSTRUCTION_TYPE_DEFAULTS[input.instructionType].affectsBoq,
         dueDate: input.dueDate,
@@ -96,7 +109,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       entityType: 'instruction',
       entityId: row.id,
       projectId,
-      newValue: { reference, status: row.status, priority: row.priority, instructionType: row.instructionType, affectsBoq: row.affectsBoq, dueDate: row.dueDate },
+      newValue: { reference, status: row.status, instructionType: row.instructionType, followsInstructionId: row.followsInstructionId, affectsBoq: row.affectsBoq, dueDate: row.dueDate },
       requestId: meta.requestId,
     });
     if (!options?.issueNow) return present(row);
@@ -144,26 +157,25 @@ export async function updateDraft(actor: AuthContext, projectId: string, id: str
   });
 }
 
-// An instruction that is finished, or no longer in force, is not amended: it is reopened, or replaced by a new one.
-// (The requirements also list a 'superseded' status; it has not been added to the workflow yet.)
-const NOT_AMENDABLE: readonly InstructionStatus[] = ['draft', 'completed', 'withdrawn'];
-
 /**
- * Changes an instruction that has been issued. Never silent: it needs a reason, bumps the amendment count, and the before and
+ * Changes an instruction that has been issued but not yet acknowledged. Never silent: it needs a reason, bumps the amendment count, and the before and
  * after of every changed field go into the history that the contractor can read.
  */
 export async function amendInstruction(actor: AuthContext, projectId: string, id: string, input: AmendInstructionInput, meta: RequestMeta) {
   const current = await getVisibleOrThrow(actor, projectId, id);
   if (current.status === 'draft') throw new ConflictError('A draft is edited directly. Only an issued instruction is amended.');
-  if (NOT_AMENDABLE.includes(current.status as InstructionStatus)) {
-    throw new ConflictError(`A ${current.status} instruction cannot be amended`);
+  // Once the contractor has acknowledged it, it is what they are working to: it is no longer edited, and a follow-up is issued instead.
+  if (current.status !== 'issued') {
+    throw new ConflictError('The contractor has already acknowledged this instruction, so it can no longer be edited. Issue a follow-up instruction instead.');
   }
+  // Only the person who issued it, or the project manager, edits it.
+  const mayEdit = current.createdBy === actor.userId || (await can(actor.userId, 'instruction:verify', { projectId, visibility: current.visibility as Visibility }));
+  if (!mayEdit) throw new ForbiddenError('Only the person who wrote this instruction, or the project manager, can edit it');
   if (input.assignedProjectOrganisationId) await checkLinks(projectId, { assignedProjectOrganisationId: input.assignedProjectOrganisationId });
 
   const { changes, previous, next } = diffRecord(current, {
     title: input.title,
     body: input.body,
-    priority: input.priority,
     dueDate: input.dueDate,
     assignedProjectOrganisationId: input.assignedProjectOrganisationId,
     instructionType: input.instructionType,

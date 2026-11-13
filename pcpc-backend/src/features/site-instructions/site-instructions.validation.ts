@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, VISIBILITIES } from '../../shared/constants/database.js';
+import { INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, VISIBILITIES } from '../../shared/constants/database.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
 import { booleanQuery } from '../../shared/utils/query-flags.js';
 
@@ -7,16 +7,17 @@ export const projectParams = z.object({ projectId: z.uuid() });
 export const instructionParams = z.object({ projectId: z.uuid(), instructionId: z.uuid() });
 
 export const createInstructionBody = z.object({
-  title: z.string().trim().min(3).max(200),
+  /** Optional. When left out, it is taken from the first line of what the contractor must do. */
+  title: z.string().trim().max(200).optional(),
   body: z.string().trim().min(3).max(10_000),
   /** What the instruction is for. Required. */
   instructionType: z.enum(INSTRUCTION_TYPES),
-  // When left out, the type decides: health and safety, suspension and statutory instructions start as 'high', site logistics as 'low'.
-  priority: z.enum(INSTRUCTION_PRIORITIES).optional(),
   // When left out, the type decides: a design change starts flagged for the quantity surveyor, everything else does not.
   affectsBoq: z.boolean().optional(),
   /** Required: the clerk of works verifies before it, and it cannot be chased without one. */
   dueDate: z.iso.date(),
+  /** The earlier instruction this one follows up. Used when the contractor has already acknowledged the first, which can then no longer be edited. */
+  followsInstructionId: z.uuid().optional(),
   siteVisitId: z.uuid().optional(),
   observationId: z.uuid().optional(),
   disciplineKey: z.string().trim().min(2).max(60).optional(),
@@ -29,7 +30,6 @@ export const updateDraftBody = z.object({
   expectedVersion: z.number().int().min(1),
   title: z.string().trim().min(3).max(200).optional(),
   body: z.string().trim().min(3).max(10_000).optional(),
-  priority: z.enum(INSTRUCTION_PRIORITIES).optional(),
   instructionType: z.enum(INSTRUCTION_TYPES).optional(),
   affectsBoq: z.boolean().optional(),
   // A draft may not lose its deadline: it can be changed, not removed.
@@ -37,7 +37,7 @@ export const updateDraftBody = z.object({
   assignedProjectOrganisationId: z.uuid().nullable().optional(),
 });
 
-const AMENDABLE_FIELDS = ['title', 'body', 'priority', 'dueDate', 'assignedProjectOrganisationId', 'instructionType', 'affectsBoq'] as const;
+const AMENDABLE_FIELDS = ['title', 'body', 'dueDate', 'assignedProjectOrganisationId', 'instructionType', 'affectsBoq'] as const;
 
 // Changing an instruction that has already been issued. A reason is required: the contractor will see it in the history.
 export const amendInstructionBody = z
@@ -46,7 +46,6 @@ export const amendInstructionBody = z
     reason: z.string().trim().min(5, 'Say why the instruction is being amended').max(1000),
     title: z.string().trim().min(3).max(200).optional(),
     body: z.string().trim().min(3).max(10_000).optional(),
-    priority: z.enum(INSTRUCTION_PRIORITIES).optional(),
     // The deadline can be moved, never removed.
     dueDate: z.iso.date().optional(),
     assignedProjectOrganisationId: z.uuid().nullable().optional(),

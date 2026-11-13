@@ -115,12 +115,14 @@ describe('projects and membership', () => {
     expect((await request(app).get('/api/v1/projects')).status).toBe(401);
   });
 
-  it('keeps project creation to administrators and consultants, and rejects duplicate references', async () => {
+  it('keeps project creation to administrators and consultants, and generates the reference', async () => {
     for (const who of ['cow', 'contractor', 'client']) {
       expect((await post(jar[who]!, '/projects', { reference: 'PRJ-X-1', name: 'Nope' })).status, who).toBe(403);
     }
-    expect((await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' })).status).toBe(409);
-    expect((await post(jar['consultant']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' })).status).toBe(409);
+    // A reference is generated, so a typed one is ignored and cannot collide.
+    const made = await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' });
+    expect(made.status).toBe(201);
+    expect(made.body.data.reference).toMatch(/^PRJ-\d{4}$/);
   });
 
   it('rejects a member from the wrong organisation', async () => {
@@ -152,11 +154,10 @@ describe('inspections: opened by anyone but the client, closed by the project ma
     visitId = response.body.data.id as string;
   });
 
-  it('lets everyone but the client open one: nothing is requested and nobody approves', async () => {
-    for (const who of ['pm', 'consultant', 'mce', 'contractor']) {
+  it('lets everyone on the project open one, the client included: nothing is requested and nobody approves', async () => {
+    for (const who of ['pm', 'consultant', 'mce', 'contractor', 'cow', 'client']) {
       expect((await post(jar[who]!, `/projects/${projectId}/site-visits`, { purpose: `Opened by ${who}` })).status, who).toBe(201);
     }
-    expect((await post(jar['client']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the client' })).status).toBe(403);
     expect((await post(jar['ict']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the administrator' })).status).toBe(403);
     // The old routes are gone.
     expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/decision`, { decision: 'approve' })).status).toBe(404);
@@ -222,12 +223,16 @@ describe('observations and visibility', () => {
     expect((await get(jar['consultant']!, `/projects/${projectId}/observations`)).body.data).toHaveLength(2);
   });
 
-  it('lets a contractor record an observation, labelled as coming from the contractor, but not the client', async () => {
+  it('lets a contractor record an observation, labelled as coming from the contractor, and the client record theirs', async () => {
     const mine = await post(jar['contractor']!, `/projects/${projectId}/observations`, { description: 'Access to grid C is blocked by a delivery' });
     expect(mine.status).toBe(201);
     expect(mine.body.data.sourceKey).toBe('contractor_representative');
     expect(mine.body.data.visibility).toBe('all_parties');
-    expect((await post(jar['client']!, `/projects/${projectId}/observations`, { description: 'The client may only read' })).status).toBe(403);
+    const theirs = await post(jar['client']!, `/projects/${projectId}/observations`, { description: 'The client noticed the hoarding has moved' });
+    expect(theirs.status).toBe(201);
+    expect(theirs.body.data.sourceKey).toBe('client_representative');
+    // ... but the client never writes instructions.
+    expect((await post(jar['client']!, `/projects/${projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', body: 'The client may not order work' })).status).toBe(403);
   });
 });
 

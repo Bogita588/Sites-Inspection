@@ -45,31 +45,6 @@ describe('an observation is a plain factual note', () => {
   });
 });
 
-describe('health and safety matters start as high priority', () => {
-  it('for a defect, unless a severity is chosen', async () => {
-    const safety = await fx.post('consultant', `${P()}/defects`, { title: 'Open edge on Level 4', description: 'No guard rail at the slab edge', category: 'health_safety' });
-    expect(safety.status).toBe(201);
-    expect(safety.body.data.severity).toBe('high');
-    const chosen = await fx.post('consultant', `${P()}/defects`, { title: 'Loose scaffold board', description: 'One board is loose', category: 'health_safety', severity: 'critical' });
-    expect(chosen.body.data.severity).toBe('critical');
-    const lowered = await fx.post('consultant', `${P()}/defects`, { title: 'Missing sign', description: 'Hard hat sign missing', category: 'health_safety', severity: 'low' });
-    expect(lowered.body.data.severity).toBe('low');
-    const other = await fx.post('consultant', `${P()}/defects`, { title: 'Uneven plaster', description: 'Plaster is uneven', category: 'quality' });
-    expect(other.body.data.severity).toBe('medium');
-    const none = await fx.post('consultant', `${P()}/defects`, { title: 'No category given', description: 'Nothing set' });
-    expect(none.body.data.severity).toBe('medium');
-    expect(none.body.data.category).toBe('general');
-  });
-
-  it('for an instruction, decided by its TYPE, unless a priority is chosen', async () => {
-    const make = (instructionType: string, over: object = {}) => fx.post('consultant', `${P()}/instructions`, { instructionType, dueDate: '2027-01-15', title: `A ${instructionType} instruction`, body: 'Do what is described here', ...over });
-    for (const type of ['hse_compliance', 'suspension_hold', 'statutory_compliance']) expect((await make(type)).body.data.priority, type).toBe('high');
-    expect((await make('site_logistics')).body.data.priority).toBe('low');
-    for (const type of ['defect_rectification', 'design_clarification', 'design_change', 'quality_testing', 'work_sequence']) expect((await make(type)).body.data.priority, type).toBe('medium');
-    expect((await make('hse_compliance', { priority: 'low' })).body.data.priority).toBe('low');
-  });
-});
-
 describe('the BOQ flag on instructions', () => {
   const make = (over: object = {}) => fx.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Change the slab thickness', body: 'Increase the slab thickness to 200 mm', ...over });
 

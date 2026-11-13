@@ -23,14 +23,14 @@
 |---|---|---|
 | 1 | Observations carry **no category and no BOQ flag** | Drop 1 |
 | 2 | Observations are labelled with **where they came from** (discipline, or role), set by the system | Drop 1 |
-| 3 | **Everyone except the client** may log observations | Drop 1 |
+| 3 | **Everyone on a project** may log observations, **the client included** | Drop 3 (was: everyone except the client) |
 | 4 | Observations and instructions are visible to **all parties by default**; "internal" stays for confidential PLENG notes | Drop 1 |
-| 5 | **No requesting or approval of visits at all.** This site handles requests, members, transport, food, accommodation and finance. Anyone but the client opens an inspection. | Drop 1 |
+| 5 | **No requesting or approval of visits at all.** This site handles requests, members, transport, food, accommodation and finance. Anyone on the project opens an inspection, **the client included**. | Drop 1, extended in Drop 3 |
 | 6 | Emergency is **just a kind of inspection**, like routine, random, stage, follow-up and final. It needs no approval. | Drop 1 |
 | 7 | A project can have **many inspections** | Drop 1 |
 | 8 | The **project manager closes** an inspection and records who was present | Drop 1 |
 | 9 | **One system-wide Main Consultant**: views everything, logs observations, recommends, closes projects. The per-project version is dropped. | Drop 1 |
-| 10 | The **Clerk of Works** is the client's eyes on site, belongs to the client's organisation, reports to the PM, and cannot issue instructions | Drop 1 |
+| 10 | The **Clerk of Works** works for **PLENG** and is the client's eyes on site: they are placed under the **client's organisation on the project**, which gives them the client-side view. They report to the PM and cannot issue instructions | Drop 3 (was: belonged to the client's organisation) |
 | 11 | The instruction status "On hold" is renamed **"Paused"**, to avoid confusion with the type "Suspension / Hold Work" | Drop 2 (built) |
 | 12 | An instruction has **one type**, fixed once issued (changed only by an amendment with a reason) | Drop 2 (built) |
 | 13 | A **due date is required** on an instruction | Drop 2 (built) |
@@ -41,7 +41,19 @@
 | 18 | A consultant may start a project and become its PM | already built |
 | 19 | When a project is set up, the PM adds registered people; anyone not yet registered must be added by the administrator | already built |
 
-## 3. Decisions made while building Drop 2 (not yet confirmed by the product owner)
+## 3. Decisions of 12 November 2026, evening (built in Drop 3)
+
+| # | Decision |
+|---|---|
+| 20 | A **project's reference is generated** by the system (PRJ-0001...). Nobody types one. |
+| 21 | **The administrator can change a project's project manager** (on leave, or has left), with a reason. The previous manager stays on as a consultant. |
+| 22 | **There is no "may lead a project" setting** on disciplines. |
+| 23 | An instruction's **title is optional** (taken from the first line of the instruction). |
+| 24 | **Instructions have no priority.** The deadline is the only measure of urgency. |
+| 25 | An instruction is **edited only before the contractor acknowledges it**, by the person who wrote it or the project manager, with a reason, and it shows as edited. **After acknowledgement it is never edited**: a **follow-up instruction**, linked to the first, is issued instead. |
+| 26 | The **client** may open an inspection and record observations. They never write instructions. |
+
+## 4. Decisions made while building Drop 2 (not yet confirmed by the product owner)
 
 | Decision | Reason |
 |---|---|
@@ -51,7 +63,7 @@
 | Old instructions may have no type | So they keep working |
 | "May be PM" is enforced when someone is added as PM | It is the only place a PM is chosen |
 
-## 4. Still open
+## 5. Still open
 
 | Question | Today |
 |---|---|

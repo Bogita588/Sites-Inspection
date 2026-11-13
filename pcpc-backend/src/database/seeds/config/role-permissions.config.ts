@@ -42,7 +42,7 @@ const consultant: readonly PermissionKey[] = [
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   // Administrative only: creates projects and assigns people. Never technical authority.
-  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:edit', 'project:manage_members', 'organisation:create', 'settings:view', 'settings:manage'],
+  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:change_manager', 'organisation:create', 'settings:view', 'settings:manage'],
   // System-wide: every project, every record (visibility does not limit a system permission). Deliberately no issue/verify.
   main_consultant: [
     'project:view', 'project:close',
@@ -87,6 +87,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   ],
   // Views what is shared with the client and may receive notifications. Cannot write.
   client_representative: [
-    'project:view', 'site_visit:view', 'sim_page:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view',
+    // The client may open an inspection and record what they see. They never write or issue instructions.
+    'project:view', 'site_visit:view', 'sim_page:open', 'sim_page:view', 'observation:create', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view',
   ],
 };

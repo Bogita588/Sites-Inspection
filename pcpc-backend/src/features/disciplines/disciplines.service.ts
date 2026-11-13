@@ -24,8 +24,8 @@ export async function createDiscipline(actor: AuthContext, input: CreateDiscipli
   if (key.length < 2) throw new ConflictError('Give the discipline a name with letters in it');
   if (await repo.findDisciplineByKey(key)) throw new ConflictError('A discipline with this name already exists');
   return withTransaction(async (tx) => {
-    const row = await repo.insertDiscipline({ key, name: input.name, shortCode: input.shortCode ?? null, mayBePm: input.mayBePm }, tx);
-    await recordAudit(tx, { actorUserId: actor.userId, action: 'discipline.created', entityType: 'discipline', entityId: row.id, newValue: { key, name: row.name, shortCode: row.shortCode, mayBePm: row.mayBePm }, requestId: meta.requestId });
+    const row = await repo.insertDiscipline({ key, name: input.name, shortCode: input.shortCode ?? null }, tx);
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'discipline.created', entityType: 'discipline', entityId: row.id, newValue: { key, name: row.name, shortCode: row.shortCode }, requestId: meta.requestId });
     return row;
   });
 }
@@ -36,7 +36,7 @@ export async function updateDiscipline(actor: AuthContext, id: string, input: Up
   const changes: Partial<typeof current> = {};
   const previous: Record<string, unknown> = {};
   const next: Record<string, unknown> = {};
-  const note = <K extends 'name' | 'shortCode' | 'mayBePm' | 'isActive'>(key: K, value: (typeof current)[K] | undefined) => {
+  const note = <K extends 'name' | 'shortCode' | 'isActive'>(key: K, value: (typeof current)[K] | undefined) => {
     if (value === undefined || value === current[key]) return;
     changes[key] = value;
     previous[key] = current[key];
@@ -44,7 +44,6 @@ export async function updateDiscipline(actor: AuthContext, id: string, input: Up
   };
   note('name', input.name);
   note('shortCode', input.shortCode);
-  note('mayBePm', input.mayBePm);
   note('isActive', input.isActive);
   if (Object.keys(changes).length === 0) return current;
   return withTransaction(async (tx) => {

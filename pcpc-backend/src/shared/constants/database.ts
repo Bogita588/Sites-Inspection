@@ -65,7 +65,6 @@ export const RETIRED_PROJECT_ROLE_KEYS = ['main_consultant_engineer'] as const;
 
 export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
 
-export const INSTRUCTION_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 
 // An instruction is written, issued, acknowledged and worked on by the contractor, who then submits it. The clerk of works verifies it
 // on site with evidence (site_verified), and the project manager closes it (completed). With no clerk of works, the PM verifies
@@ -98,17 +97,17 @@ export const INSTRUCTION_TYPES = [
   'statutory_compliance',
 ] as const;
 
-/** A suggestion that the type pre-fills; the author can change both. A design change almost always affects the BOQ. */
-export const INSTRUCTION_TYPE_DEFAULTS: Record<(typeof INSTRUCTION_TYPES)[number], { priority: (typeof INSTRUCTION_PRIORITIES)[number]; affectsBoq: boolean }> = {
-  defect_rectification: { priority: 'medium', affectsBoq: false },
-  design_clarification: { priority: 'medium', affectsBoq: false },
-  design_change: { priority: 'medium', affectsBoq: true },
-  hse_compliance: { priority: 'high', affectsBoq: false },
-  quality_testing: { priority: 'medium', affectsBoq: false },
-  work_sequence: { priority: 'medium', affectsBoq: false },
-  suspension_hold: { priority: 'high', affectsBoq: false },
-  site_logistics: { priority: 'low', affectsBoq: false },
-  statutory_compliance: { priority: 'high', affectsBoq: false },
+/** A suggestion that the type pre-fills; the author can change it. A design change almost always affects the BOQ. */
+export const INSTRUCTION_TYPE_DEFAULTS: Record<(typeof INSTRUCTION_TYPES)[number], { affectsBoq: boolean }> = {
+  defect_rectification: { affectsBoq: false },
+  design_clarification: { affectsBoq: false },
+  design_change: { affectsBoq: true },
+  hse_compliance: { affectsBoq: false },
+  quality_testing: { affectsBoq: false },
+  work_sequence: { affectsBoq: false },
+  suspension_hold: { affectsBoq: false },
+  site_logistics: { affectsBoq: false },
+  statutory_compliance: { affectsBoq: false },
 };
 
 // ---- Stage 4: defects and evidence ----------------------------------------
@@ -187,7 +186,6 @@ export type Visibility = (typeof VISIBILITIES)[number];
 export type SiteVisitType = (typeof SITE_VISIT_TYPES)[number];
 export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
-export type InstructionPriority = (typeof INSTRUCTION_PRIORITIES)[number];
 export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];
 export type InstructionType = (typeof INSTRUCTION_TYPES)[number];
 export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];

@@ -49,7 +49,7 @@ export async function buildFixture(): Promise<Fixture> {
   const clientOrg = await insertOrg('ClientCo', 'client');
 
   const passwordHash = await hashPassword(PASSWORD);
-  const people = [['ict', pleng], ['pm', pleng], ['consultant', pleng], ['mce', pleng], ['cow', clientOrg], ['contractor', builder], ['client', clientOrg]] as const;
+  const people = [['ict', pleng], ['pm', pleng], ['consultant', pleng], ['mce', pleng], ['cow', pleng], ['contractor', builder], ['client', clientOrg]] as const;
   for (const [key, organisationId] of people) {
     const [row] = await db
       .insert(users)
@@ -87,7 +87,8 @@ export async function buildFixture(): Promise<Fixture> {
   const members: [string, string, string][] = [
     ['pm', 'project_manager', consultantOrg],
     ['consultant', 'consultant', consultantOrg],
-    // The clerk of works is the client's eyes on site: they belong to the client's organisation, and report to the project manager.
+    // The clerk of works works for PLENG, and is the client's eyes on site: they are placed under the CLIENT's organisation on the
+    // project, so they see what the client sees, and they report to the project manager.
     ['cow', 'clerk_of_works', clientProjectOrg],
     ['contractor', 'contractor_representative', contractorOrg],
     ['client', 'client_representative', clientProjectOrg],

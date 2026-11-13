@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INSTRUCTION_PRIORITIES, INSTRUCTION_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
+import { INSTRUCTION_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
 export const pageParams = z.object({ projectId: z.uuid(), siteVisitId: z.uuid() });
@@ -20,11 +20,11 @@ const observationItem = z.object({
 
 const instructionItem = z.object({
   ref: ref.optional(),
-  title: z.string().trim().min(3).max(200),
+  /** Optional: taken from the first line of what the contractor must do when left out. */
+  title: z.string().trim().max(200).optional(),
   body: z.string().trim().min(3).max(10_000),
   /** What the instruction is for. Required. */
   instructionType: z.enum(INSTRUCTION_TYPES),
-  priority: z.enum(INSTRUCTION_PRIORITIES).optional(),
   /** Required: the clerk of works verifies before it. */
   dueDate: z.iso.date(),
   disciplineKey: discipline,

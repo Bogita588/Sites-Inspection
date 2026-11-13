@@ -12,8 +12,9 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -127,13 +128,14 @@ export const instructions = pgTable(
     observationId: uuid('observation_id'),
     title: text('title').notNull(),
     body: text('body').notNull(),
-    priority: text('priority').notNull().default('medium'),
     dueDate: date('due_date', { mode: 'string' }),
     status: text('status').notNull().default('draft'),
     disciplineId: uuid('discipline_id'),
     assignedProjectOrganisationId: uuid('assigned_project_organisation_id'),
     visibility: text('visibility').notNull().default('contractor'),
     /** What the instruction is for. Required when written; null only on instructions written before types existed. */
+    /** An instruction issued as a follow-up to an earlier one that the contractor had already acknowledged. */
+    followsInstructionId: uuid('follows_instruction_id').references((): AnyPgColumn => instructions.id),
     instructionType: text('instruction_type'),
     affectsBoq: boolean('affects_boq').notNull().default(false),
     // How many times an issued instruction has been amended (each amendment is audited with its reason).
@@ -154,13 +156,13 @@ export const instructions = pgTable(
     foreignKey({ name: 'instructions_assigned_org_fk', columns: [table.assignedProjectOrganisationId], foreignColumns: [projectOrganisations.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_created_by_fk', columns: [table.createdBy], foreignColumns: [users.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_issued_by_fk', columns: [table.issuedBy], foreignColumns: [users.id] }).onDelete('restrict'),
-    check('instructions_priority_check', sql`${table.priority} IN (${sqlValueList(INSTRUCTION_PRIORITIES)})`),
     check('instructions_status_check', sql`${table.status} IN (${sqlValueList(INSTRUCTION_STATUSES)})`),
     check('instructions_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
     check('instructions_type_check', sql`${table.instructionType} IS NULL OR ${table.instructionType} IN (${sqlValueList(INSTRUCTION_TYPES)})`),
     uniqueIndex('instructions_project_reference_unique').on(table.projectId, table.reference),
     index('instructions_project_status_idx').on(table.projectId, table.status),
     index('instructions_observation_idx').on(table.observationId),
+    index('instructions_follows_idx').on(table.followsInstructionId),
   ],
 );
 

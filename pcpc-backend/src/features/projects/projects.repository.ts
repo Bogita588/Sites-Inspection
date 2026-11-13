@@ -10,6 +10,18 @@ import { users } from '../../database/schema/users.js';
 export type ProjectRow = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 
+/** The next generated project reference: PRJ-0001, PRJ-0002... Nobody types one. */
+export async function nextProjectReference(executor: DbExecutor = db): Promise<string> {
+  const result = await executor.execute<{ n: string }>(sql`select nextval('project_reference_seq') as n`);
+  const n = Number(result.rows[0]?.n);
+  return `PRJ-${String(n).padStart(4, '0')}`;
+}
+
+/** Gives an existing member a different role on the project (used when the project manager is changed). */
+export async function setMemberRole(memberId: string, roleId: string, executor: DbExecutor = db): Promise<void> {
+  await executor.update(projectMembers).set({ roleId, updatedAt: new Date() }).where(eq(projectMembers.id, memberId));
+}
+
 export async function insertProject(values: NewProject, executor: DbExecutor = db): Promise<ProjectRow> {
   const [row] = await executor.insert(projects).values(values).returning();
   if (!row) throw new Error('Project insert returned no row');
@@ -90,8 +102,9 @@ export async function listProjectOrganisations(projectId: string, executor: DbEx
 
 export async function findUserOrganisation(userId: string, executor: DbExecutor = db) {
   const [row] = await executor
-    .select({ id: users.id, organisationId: users.organisationId })
+    .select({ id: users.id, organisationId: users.organisationId, organisationType: organisations.type })
     .from(users)
+    .innerJoin(organisations, eq(organisations.id, users.organisationId))
     .where(and(eq(users.id, userId), isNull(users.deletedAt)))
     .limit(1);
   return row ?? null;
@@ -107,7 +120,7 @@ export async function findProjectRoleByKey(key: string, executor: DbExecutor = d
 }
 
 export async function findDisciplineByKey(key: string, executor: DbExecutor = db) {
-  const [row] = await executor.select({ id: disciplines.id, mayBePm: disciplines.mayBePm, isActive: disciplines.isActive }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
+  const [row] = await executor.select({ id: disciplines.id, isActive: disciplines.isActive }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
   return row ?? null;
 }
 

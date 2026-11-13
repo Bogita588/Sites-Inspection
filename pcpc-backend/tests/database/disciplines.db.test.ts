@@ -17,7 +17,6 @@ const DEFAULTS = ['architecture', 'civil_structural', 'services_engineering', 'q
 const RETIRED = ['project_management', 'main_consultant_engineering', 'ict'];
 const tidy = async () => {
   await db.delete(disciplines).where(notInArray(disciplines.key, DEFAULTS));
-  await db.update(disciplines).set({ mayBePm: true }).where(eq(disciplines.isActive, true));
 };
 
 beforeAll(async () => {
@@ -25,7 +24,7 @@ beforeAll(async () => {
   f = await buildFixture();
 });
 
-type Entry = { id: string; key: string; name: string; shortCode: string | null; mayBePm: boolean; isActive?: boolean };
+type Entry = { id: string; key: string; name: string; shortCode: string | null; isActive?: boolean };
 
 /** A new person at PLENG, who is not yet on the project. */
 async function newPlengPerson(name: string): Promise<string> {
@@ -48,7 +47,7 @@ describe('the disciplines that are offered', () => {
     }
     const names = (await f.get('consultant', '/disciplines')).body.data.map((d: Entry) => d.name);
     expect(names).toEqual(expect.arrayContaining(['Engineer (civil and structural)', 'Services (plumbing and electrical)']));
-    expect((await f.get('consultant', '/disciplines')).body.data[0]).toEqual({ id: expect.any(String), key: expect.any(String), name: expect.any(String), shortCode: expect.any(String), mayBePm: true });
+    expect((await f.get('consultant', '/disciplines')).body.data[0]).toEqual({ id: expect.any(String), key: expect.any(String), name: expect.any(String), shortCode: expect.any(String) });
   });
 
   it('retire the ones that are no longer used: an older database still has them, so the seed makes them inactive rather than deleting them', async () => {
@@ -87,7 +86,7 @@ describe('the administrator managing the list', () => {
   it('adds a discipline: its key comes from its name, its code is upper-cased, and it is offered at once', async () => {
     const created = await f.post('ict', '/admin/disciplines', { name: 'Landscape architecture', shortCode: 'land' });
     expect(created.status).toBe(201);
-    expect(created.body.data).toMatchObject({ key: 'landscape_architecture', name: 'Landscape architecture', shortCode: 'LAND', mayBePm: true, isActive: true });
+    expect(created.body.data).toMatchObject({ key: 'landscape_architecture', name: 'Landscape architecture', shortCode: 'LAND', isActive: true });
     expect((await f.get('contractor', '/disciplines')).body.data.map((d: Entry) => d.key)).toContain('landscape_architecture');
     const [entry] = await db.select().from(auditLogs).where(eq(auditLogs.entityId, created.body.data.id));
     expect(entry).toMatchObject({ action: 'discipline.created', actorUserId: f.ids['ict'] });
@@ -101,15 +100,21 @@ describe('the administrator managing the list', () => {
     expect((await f.post('pm', '/admin/disciplines', { name: 'Interiors' })).status).toBe(403);
   });
 
-  it('renames one, changes its code, and says whether it may lead a project; each change is audited', async () => {
+  it('renames one and changes its code; each change is audited', async () => {
     const id = ((await f.get('ict', '/admin/disciplines')).body.data as Entry[]).find((d) => d.key === 'quantity_surveying')!.id;
-    const changed = await f.patch('ict', `/admin/disciplines/${id}`, { name: 'Quantity surveying and costing', shortCode: 'QSC', mayBePm: false });
+    const changed = await f.patch('ict', `/admin/disciplines/${id}`, { name: 'Quantity surveying and costing', shortCode: 'QSC' });
     expect(changed.status).toBe(200);
-    expect(changed.body.data).toMatchObject({ name: 'Quantity surveying and costing', shortCode: 'QSC', mayBePm: false });
+    expect(changed.body.data).toMatchObject({ name: 'Quantity surveying and costing', shortCode: 'QSC' });
     const [entry] = await db.select().from(auditLogs).where(eq(auditLogs.entityId, id));
-    expect(entry).toMatchObject({ action: 'discipline.updated', previousValue: { mayBePm: true, shortCode: 'QS' }, newValue: { mayBePm: false, shortCode: 'QSC' } });
+    expect(entry).toMatchObject({ action: 'discipline.updated', previousValue: { shortCode: 'QS' }, newValue: { shortCode: 'QSC' } });
     // put it back for the rest of the file
-    await f.patch('ict', `/admin/disciplines/${id}`, { name: 'Quantity surveying', shortCode: 'QS', mayBePm: true });
+    await f.patch('ict', `/admin/disciplines/${id}`, { name: 'Quantity surveying', shortCode: 'QS' });
+  });
+
+  it('has no "may be a project manager" setting: a discipline says nothing about who leads a project', async () => {
+    const [any] = (await f.get('ict', '/admin/disciplines')).body.data as Record<string, unknown>[];
+    expect(any).not.toHaveProperty('mayBePm');
+    expect((await f.post('ict', '/admin/disciplines', { name: 'Interiors', mayBePm: false })).status).toBe(400);
   });
 
   it('makes one inactive instead of deleting it, and brings it back', async () => {
@@ -130,34 +135,8 @@ describe('the administrator managing the list', () => {
   });
 });
 
-describe('which disciplines may lead a project', () => {
-  const addAsPm = async (userId: string, disciplineKey: string) => {
-    const org = (await f.get('ict', `/projects/${f.projectId}`)).body.data.organisations.find((o: { projectRole: string }) => o.projectRole === 'consultant');
-    return f.post('ict', `/projects/${f.projectId}/members`, { userId, roleKey: 'project_manager', projectOrganisationId: org.id, disciplineKey });
-  };
-
-  it('refuses a project manager whose discipline may not lead, and accepts one whose may', async () => {
-    const id = ((await f.get('ict', '/admin/disciplines')).body.data as Entry[]).find((d) => d.key === 'services_engineering')!.id;
-    await f.patch('ict', `/admin/disciplines/${id}`, { mayBePm: false });
-    const person = await newPlengPerson('services-person');
-    const refused = await addAsPm(person, 'services_engineering');
-    expect(refused.status).toBe(400);
-    expect(refused.body.error.message).toMatch(/cannot be a project manager/i);
-    await f.patch('ict', `/admin/disciplines/${id}`, { mayBePm: true });
-    expect((await addAsPm(person, 'services_engineering')).status).toBe(201);
-  });
-
-  it('still lets the same discipline be an ordinary consultant when it may not lead', async () => {
-    const id = ((await f.get('ict', '/admin/disciplines')).body.data as Entry[]).find((d) => d.key === 'architecture')!.id;
-    await f.patch('ict', `/admin/disciplines/${id}`, { mayBePm: false });
-    const person = await newPlengPerson('architect-person');
-    const org = (await f.get('ict', `/projects/${f.projectId}`)).body.data.organisations.find((o: { projectRole: string }) => o.projectRole === 'consultant');
-    const added = await f.post('ict', `/projects/${f.projectId}/members`, { userId: person, roleKey: 'consultant', projectOrganisationId: org.id, disciplineKey: 'architecture' });
-    expect(added.status).toBe(201);
-    await f.patch('ict', `/admin/disciplines/${id}`, { mayBePm: true });
-  });
-
-  it('refuses a discipline that is no longer offered', async () => {
+describe('a discipline that is no longer offered', () => {
+  it('cannot be given to someone on a project', async () => {
     const created = await f.post('ict', '/admin/disciplines', { name: 'Old discipline' });
     const id = created.body.data.id as string;
     await f.patch('ict', `/admin/disciplines/${id}`, { isActive: false });

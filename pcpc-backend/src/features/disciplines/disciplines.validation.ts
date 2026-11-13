@@ -8,8 +8,6 @@ export const createDisciplineBody = z
   .object({
     name: z.string().trim().min(2).max(80),
     shortCode: shortCode.optional(),
-    /** Whether someone of this discipline may be a project's project manager. */
-    mayBePm: z.boolean().default(true),
   })
   .strict();
 
@@ -17,7 +15,6 @@ export const updateDisciplineBody = z
   .object({
     name: z.string().trim().min(2).max(80).optional(),
     shortCode: shortCode.nullable().optional(),
-    mayBePm: z.boolean().optional(),
     /** A discipline is never deleted (old records point at it). Making it inactive stops it being offered. */
     isActive: z.boolean().optional(),
   })

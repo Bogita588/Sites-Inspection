@@ -5,7 +5,7 @@ import { disciplines } from '../../database/schema/disciplines.js';
 
 export type DisciplineRow = typeof disciplines.$inferSelect;
 
-const columns = { id: disciplines.id, key: disciplines.key, name: disciplines.name, shortCode: disciplines.shortCode, mayBePm: disciplines.mayBePm };
+const columns = { id: disciplines.id, key: disciplines.key, name: disciplines.name, shortCode: disciplines.shortCode };
 
 /** The disciplines that are offered: what forms and filters show. */
 export async function listActiveDisciplines(executor: DbExecutor = db) {
