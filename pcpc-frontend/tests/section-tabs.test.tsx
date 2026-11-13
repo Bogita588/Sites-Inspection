@@ -26,7 +26,7 @@ describe('the tabs across the top of a section (for phones and tablets)', () => 
     for (const path of ['/projects/p1/sim', '/projects/p1/sim/abc', '/projects/p1/observations', '/projects/p1/instructions']) {
       pathname = path;
       const { unmount } = render(<SectionTabs projectId="p1" />);
-      expect(tabs(), path).toEqual(['SIMs', 'Observations', 'Instructions']);
+      expect(tabs(), path).toEqual(['Site Instruction Manual', 'Observations', 'Instructions']);
       unmount();
     }
   });
@@ -35,7 +35,7 @@ describe('the tabs across the top of a section (for phones and tablets)', () => 
     pathname = '/projects/p1/observations';
     render(<SectionTabs projectId="p1" />);
     expect(screen.getByRole('link', { name: 'Observations' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'SIMs' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Site Instruction Manual' })).not.toHaveAttribute('aria-current');
   });
 
   it('show the screens of Progress, and keep Instructions and Field reports apart', () => {
@@ -54,7 +54,7 @@ describe('the tabs across the top of a section (for phones and tablets)', () => 
   it('show only the screens the person may open, and nothing when there is only one', () => {
     session = as(['project:view', 'sim_page:view', 'site_visit:view']);
     const first = render(<SectionTabs projectId="p1" />);
-    expect(tabs()).toEqual(['SIMs', 'Observations']);
+    expect(tabs()).toEqual(['Site Instruction Manual', 'Observations']);
     first.unmount();
     session = as(['project:view', 'instruction:view']);
     pathname = '/projects/p1/instructions';

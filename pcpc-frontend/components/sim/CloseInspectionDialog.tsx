@@ -45,7 +45,7 @@ export function CloseInspectionDialog({
   return (
     <Modal title={`Close ${reference}`} onClose={onClose}>
       <form noValidate onSubmit={submit} className="space-y-4">
-        <p className="text-sm">Closing locks the SIM page. Tick everyone who was present at this inspection.</p>
+        <p className="text-sm">Closing locks its Site Instruction Manual page. Tick everyone who was present at this inspection.</p>
         <fieldset className="space-y-1">
           <legend className="pcpc-eyebrow mb-1">Who was present?</legend>
           {people.length === 0 && <p className="text-xs text-muted-foreground">There is nobody on this project yet.</p>}

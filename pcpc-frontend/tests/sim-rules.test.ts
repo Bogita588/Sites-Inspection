@@ -64,10 +64,19 @@ describe('what is wrong with a draft', () => {
     expect(draftProblems([observation(), instruction()])).toEqual({});
   });
 
-  it('is no longer empty once there is text, a location or a file', () => {
+  it('is no longer empty once there is text or a file', () => {
     expect(isEmptyDraft(observation({ description: 'x' }))).toBe(false);
-    expect(isEmptyDraft(observation({ locationText: 'Level 3' }))).toBe(false);
     expect(isEmptyDraft(observation({ files: [file('a.jpg')] }))).toBe(false);
+  });
+
+  it('is still empty when only the place is filled in, because the place is pre-filled from the inspection', () => {
+    expect(isEmptyDraft(observation({ locationText: 'Level 3' }))).toBe(true);
+    expect(isEmptyDraft(newDraft('observation', [], { locationText: 'Level 3, grid B3' }))).toBe(true);
+  });
+
+  it('starts a new observation with the inspection\'s place, and an instruction without one', () => {
+    expect((newDraft('observation', [], { locationText: 'Level 3' }) as ObservationDraft).locationText).toBe('Level 3');
+    expect(newDraft('instruction', [], { locationText: 'Level 3' })).toMatchObject({ locationText: '' });
   });
 
   it('asks for the missing words, in plain language', () => {

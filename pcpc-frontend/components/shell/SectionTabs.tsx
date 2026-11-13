@@ -7,7 +7,7 @@ import { inSection, onScreen, sectionsFor } from '@/lib/portal';
 import { useSession } from '@/lib/session';
 
 /**
- * The screens inside the section the person is in (Site inspection: SIMs, Observations, Instructions; Progress: Instructions, Field
+ * The screens inside the section the person is in (Site inspection: Site Instruction Manual, Observations, Instructions; Progress: Instructions, Field
  * reports and time) as tabs across the top. The wide sidebar lists the same screens under the section, so these show on phones and
  * tablets, where the menu has no room for them.
  */
@@ -28,7 +28,7 @@ export function SectionTabs({ projectId }: { projectId: string }) {
               <Link
                 href={`${base}${child.path}`}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-11 items-center justify-center rounded-md px-3 text-center text-sm font-bold whitespace-nowrap ${active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+                className={`flex min-h-11 items-center justify-center rounded-md px-2 text-center text-xs leading-tight font-bold sm:text-sm ${active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
               >
                 {child.label}
               </Link>

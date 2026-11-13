@@ -78,7 +78,7 @@ export function OpenInspectionDialog({
             </select>
           </Field>
         )}
-        <p className="text-xs text-muted-foreground">Its SIM page opens at once, and everyone on the project except the client can write on it. The project manager closes it when it is done.</p>
+        <p className="text-xs text-muted-foreground">Its Site Instruction Manual page opens at once, and everyone on the project except the client can write on it. The project manager closes it when it is done.</p>
         <Field label="Kind of inspection" required>
           <select className="pcpc-input" value={visitType} onChange={(event) => setVisitType(event.target.value as SiteVisitType)}>
             {OFFERED_VISIT_TYPES.map((type) => <option key={type} value={type}>{VISIT_TYPE_LABEL[type]}</option>)}

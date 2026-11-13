@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
@@ -54,7 +55,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
       </div>
 
       {pages.length === 0 ? (
-        <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its SIM page is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
+        <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its page in the Site Instruction Manual is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
       ) : (
         <>
           <div role="group" aria-label="Show pages" className="flex flex-wrap gap-2">
@@ -70,26 +71,38 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
           ) : (
             <ul className="grid gap-3 md:grid-cols-2">
               {shown.map((page) => (
-                <li key={page.id} className="pcpc-card bg-card p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="pcpc-eyebrow">{page.reference}</span>
-                    <Badge tone={SIM_STATE_TONE[page.status]}>{SIM_STATE_LABEL[page.status]}</Badge>
-                    <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
-                  </div>
-                  <h2 className="mt-1 text-sm font-bold">{page.purpose}</h2>
-                  <p className="mt-0.5 text-2xs text-muted-foreground">
-                    {[page.locationText, page.completedAt ? `Closed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' · ')}
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground" aria-label="What is recorded">
-                    {`${page.counts.observations} observations · ${page.counts.instructions} instructions`}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link href={`/projects/${projectId}/sim/${page.id}`} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
-                      {page.canWrite ? 'Open and write' : 'Open page'}
-                    </Link>
-                    {page.canClose && (
-                      <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => onClosePage(page)}>Close inspection</button>
+                <li key={page.id} className="pcpc-card flex gap-3 bg-card p-4">
+                  <div className="size-20 shrink-0 overflow-hidden rounded-md border border-border bg-surface sm:size-24">
+                    {page.coverAttachmentId ? (
+                      <AttachmentImage projectId={projectId} attachmentId={page.coverAttachmentId} alt={`First page of the paper manual for ${page.reference}`} className="size-full object-cover" />
+                    ) : (
+                      <span className="flex size-full flex-col items-center justify-center gap-1 px-1 text-center text-2xs font-semibold text-muted-foreground">
+                        <Icon name="camera" className="size-5" />
+                        No paper pages yet
+                      </span>
                     )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="pcpc-eyebrow">{page.reference}</span>
+                      <Badge tone={SIM_STATE_TONE[page.status]}>{SIM_STATE_LABEL[page.status]}</Badge>
+                      <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
+                    </div>
+                    <h2 className="mt-1 text-sm font-bold">{page.purpose}</h2>
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
+                      {[page.locationText, page.completedAt ? `Closed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' \u00b7 ')}
+                    </p>
+                    <p className="mt-2 text-xs text-muted-foreground" aria-label="What is recorded">
+                      {`${page.counts.observations} observations \u00b7 ${page.counts.instructions} instructions \u00b7 ${page.counts.pages} ${page.counts.pages === 1 ? 'paper page' : 'paper pages'}`}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Link href={`/projects/${projectId}/sim/${page.id}`} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+                        {page.canWrite ? 'Open and write' : 'Open page'}
+                      </Link>
+                      {page.canClose && (
+                        <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => onClosePage(page)}>Close inspection</button>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}

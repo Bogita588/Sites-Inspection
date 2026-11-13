@@ -75,12 +75,17 @@ function nextKey(kind: ItemKind, existing: Draft[]): string {
   }
 }
 
-export function newDraft(kind: ItemKind, existing: Draft[] = []): Draft {
+/** Starting values for a new card: the place of the inspection, so it need not be typed again for every note. */
+export interface DraftDefaults {
+  locationText?: string;
+}
+
+export function newDraft(kind: ItemKind, existing: Draft[] = [], defaults: DraftDefaults = {}): Draft {
   const base = {
     key: nextKey(kind, existing),
     visibility: DEFAULT_VISIBILITY[kind],
     disciplineKey: '',
-    locationText: '',
+    locationText: kind === 'observation' ? (defaults.locationText ?? '') : '',
     files: [] as File[],
   };
   if (kind === 'observation') return { ...base, kind, description: '' };
@@ -93,7 +98,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** True when nothing has been typed or attached, so the card can be ignored when saving rather than reported as an error. */
 export function isEmptyDraft(draft: Draft): boolean {
-  if (draft.files.length > 0 || has(draft.locationText)) return false;
+  // The place is filled in for the person (the inspection's), so it does not count as something typed.
+  if (draft.files.length > 0) return false;
   if (draft.kind === 'observation') return !has(draft.description);
   return !has(draft.title) && !has(draft.body);
 }

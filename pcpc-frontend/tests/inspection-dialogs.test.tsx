@@ -126,7 +126,7 @@ describe('closing an inspection', () => {
   it('says what closing does, and lists the people on the project, but not those who have left it', () => {
     render(<CloseInspectionDialog reference="SV-0004" members={members} onConfirm={vi.fn()} onClose={() => {}} />);
     expect(screen.getByText('Close SV-0004')).toBeInTheDocument();
-    expect(screen.getByText(/closing locks the sim page/i)).toBeInTheDocument();
+    expect(screen.getByText(/closing locks its site instruction manual page/i)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /amina hassan/i })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /wanjiru kamau/i })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /left the project/i })).toBeNull();

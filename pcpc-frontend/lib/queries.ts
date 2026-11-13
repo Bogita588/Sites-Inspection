@@ -231,6 +231,11 @@ export interface UploadOptions {
   /** 'sim_page' marks a photo of a page of the physical Site Instruction Manual. */
   kind?: AttachmentKind;
   simPageNumber?: number;
+  /** Who signed the page, as written on it (only for a page of the paper manual). */
+  signatoryName?: string;
+  signatoryOrganisation?: string;
+  signatoryRole?: string;
+  signedOn?: string;
 }
 
 export async function uploadEvidence(
@@ -253,6 +258,10 @@ export async function uploadEvidence(
       clientId: crypto.randomUUID(),
       ...(options.kind ? { kind: options.kind } : {}),
       ...(options.simPageNumber ? { simPageNumber: options.simPageNumber } : {}),
+      ...(options.signatoryName ? { signatoryName: options.signatoryName } : {}),
+      ...(options.signatoryOrganisation ? { signatoryOrganisation: options.signatoryOrganisation } : {}),
+      ...(options.signatoryRole ? { signatoryRole: options.signatoryRole } : {}),
+      ...(options.signedOn ? { signedOn: options.signedOn } : {}),
     },
   });
 
@@ -279,6 +288,16 @@ export function useUploadEvidence(projectId: string) {
       // BEFORE its files finished uploading, so it must be fetched again or the new photos would only appear after a reload.
       refresh('sim');
     },
+  });
+}
+
+/** Corrects a page of the paper manual after it was filed: its number, and who signed it. Null or empty clears a detail. */
+export function useUpdatePaperPage(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; simPageNumber?: number | null; signatoryName?: string | null; signatoryOrganisation?: string | null; signatoryRole?: string | null; signedOn?: string | null }) =>
+      api<ApiAttachment>(`/projects/${projectId}/attachments/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => refresh('sim'),
   });
 }
 

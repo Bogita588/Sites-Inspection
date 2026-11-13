@@ -14,9 +14,11 @@ import { sourceLabel } from '@/lib/format';
 import { useInspectionData } from '@/lib/inspection-data';
 import { usePersona } from '@/lib/persona';
 import { canDo } from '@/lib/portal';
-import { useSaveSimEntries, useSimPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
+import { useSaveSimEntries, useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
+import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { buildPayload, describeSaved, uploadsFor, writableKinds, type Draft } from '@/lib/sim';
 import { useSave } from '@/lib/use-save';
+import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import type { SimSaveResult } from '@/types/api';
 
 export default function SimPageRoute() {
@@ -27,12 +29,13 @@ export default function SimPageRoute() {
   const saveEntries = useSaveSimEntries(projectId, visitId);
   const upload = useUploadEvidence(projectId);
   const visits = useVisitActions(projectId);
+  const updatePaper = useUpdatePaperPage(projectId);
   const save = useSave();
   const [formOpen, setFormOpen] = useState(false);
   const [closing, setClosing] = useState(false);
 
-  if (data.isPending || page.isPending || !persona) return <LoadingBlock label="Loading the SIM page" />;
-  if (page.isError || data.isError || !data.project || !data.lookups) return <LoadFailed what="this SIM page" onRetry={() => void page.refetch()} />;
+  if (data.isPending || page.isPending || !persona) return <LoadingBlock label="Loading the Site Instruction Manual page" />;
+  if (page.isError || data.isError || !data.project || !data.lookups) return <LoadFailed what="this Site Instruction Manual page" onRetry={() => void page.refetch()} />;
 
   const lookups = data.lookups;
   const session = persona.session;
@@ -53,26 +56,32 @@ export default function SimPageRoute() {
         }
       }
       if (failed.length > 0) return { warning: `${describeSaved(result)} But ${failed.length === 1 ? 'a file' : `${failed.length} files`} did not upload: ${failed.join('; ')}.` };
-    }, () => (result ? describeSaved(result) : 'Saved to the SIM page.'));
+    }, () => (result ? describeSaved(result) : 'Saved to the Site Instruction Manual.'));
   }
 
-  async function addFiles(files: File[], options: { simPage: boolean; pageNumber?: number }): Promise<void> {
+  /**
+   * Files the pages of the paper manual, one after the other. A page that fails to upload does not undo the others: its position is
+   * returned, so it stays in the tray to be tried again.
+   */
+  async function filePages(items: PendingPage[]): Promise<number[]> {
+    const failedAt: number[] = [];
     await save(async () => {
       const failed: string[] = [];
-      for (const file of files) {
+      for (const [index, item] of items.entries()) {
         try {
-          await upload.mutateAsync({
-            entityType: 'site_visit',
-            entityId: visitId,
-            file,
-            options: options.simPage ? { kind: 'sim_page', ...(options.pageNumber ? { simPageNumber: options.pageNumber } : {}) } : {},
-          });
+          await upload.mutateAsync({ entityType: 'site_visit', entityId: visitId, file: item.file, options: uploadOptionsFor(item) });
         } catch (error) {
-          failed.push(`${file.name} (${errorMessage(error)})`);
+          failedAt.push(index);
+          failed.push(`${item.file.name} (${errorMessage(error)})`);
         }
       }
-      if (failed.length > 0) return { warning: `${files.length - failed.length} of ${files.length} files attached. Did not upload: ${failed.join('; ')}.` };
-    }, files.length === 1 ? 'File attached to the page.' : 'Files attached to the page.');
+      if (failed.length > 0) return { warning: `${items.length - failed.length} of ${items.length} pages filed. Did not upload: ${failed.join('; ')}.` };
+    }, items.length === 1 ? 'Page filed in the paper manual.' : `${items.length} pages filed in the paper manual.`);
+    return failedAt;
+  }
+
+  async function updatePage(id: string, changes: PageChanges): Promise<void> {
+    await save(async () => void (await updatePaper.mutateAsync({ id, ...changes })), 'Page details saved.');
   }
 
   return (
@@ -91,11 +100,14 @@ export default function SimPageRoute() {
         sections={{ observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId) }}
         onAdd={() => setFormOpen(true)}
         onCloseInspection={() => setClosing(true)}
-        onAddFiles={addFiles}
+        canFilePages={page.data.canWrite && canDo(session, 'sim_page:upload', projectId)}
+        onFilePages={filePages}
+        onUpdatePage={updatePage}
       />
       {formOpen && (
         <SimEntryForm
           visitReference={page.data.visit.reference}
+          defaultLocation={page.data.visit.locationText ?? ''}
           kinds={kinds}
           mayIssue={mayIssue}
           disciplines={data.disciplines}

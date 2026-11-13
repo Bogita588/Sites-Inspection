@@ -226,6 +226,12 @@ export interface ApiAttachment {
   entityType: AttachmentEntityType;
   kind?: AttachmentKind;
   simPageNumber?: number | null;
+  /** Who signed a page of the paper manual, as written on it. All optional. */
+  signatoryName?: string | null;
+  signatoryOrganisation?: string | null;
+  signatoryRole?: string | null;
+  /** The date of the signature or acknowledgement (YYYY-MM-DD). */
+  signedOn?: string | null;
   entityId: string;
   originalFilename: string;
   mimeType: string;
@@ -346,7 +352,9 @@ export interface ApiDocument {
 
 /** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
-  counts: { observations: number; instructions: number };
+  counts: { observations: number; instructions: number; pages: number };
+  /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
+  coverAttachmentId: string | null;
   /** Whether THIS person may write on the page right now. */
   canWrite: boolean;
   /** Whether THIS person may close the inspection right now (the project manager, while it is open). */

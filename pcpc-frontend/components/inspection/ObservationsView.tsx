@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PhotoField } from '@/components/ui/PhotoField';
-import { AttachmentImage } from '@/components/ui/AttachmentImage';
+import { PhotoButton } from '@/components/ui/FileGallery';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
@@ -498,10 +498,11 @@ export function ObservationsView({
                     {selectedObs.attachments.map((att) => (
                       <div key={att.id} className="space-y-1.5">
                         <figure className="pcpc-drafting-frame overflow-hidden rounded-md border border-border bg-black/5">
-                          <AttachmentImage
+                          <PhotoButton
                             projectId={project.id}
                             attachmentId={att.id}
-                            alt="Site observation photo"
+                            name="Site observation photo"
+                            {...(att.caption ? { caption: att.caption } : {})}
                             className="w-full max-h-72 object-cover"
                           />
                         </figure>
