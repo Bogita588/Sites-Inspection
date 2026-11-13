@@ -48,6 +48,7 @@ import type {
   SimSaveResult,
   WorkItem,
   InstructionPriority,
+  InstructionType,
   InstructionStatus,
   Project,
   ProjectDetail,
@@ -175,7 +176,7 @@ export function useCreateInstruction(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
     mutationFn: (body: {
-      title: string; body: string; priority: InstructionPriority; dueDate?: string; disciplineKey?: string;
+      title: string; body: string; instructionType: InstructionType; affectsBoq?: boolean; priority?: InstructionPriority; dueDate: string; disciplineKey?: string;
       siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string; visibility?: Visibility;
     }) => api<ApiInstruction>(`/projects/${projectId}/instructions`, { method: 'POST', body }),
     onSuccess: () => refresh('instructions'),
@@ -284,6 +285,29 @@ export function useCreateOrganisation() {
       api<ApiOrganisation>('/organisations', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['organisations'] }),
   });
+}
+
+/* ----------------------------- administration: disciplines ----------------------------- */
+
+/** Every discipline, including those no longer offered: for the administrator. */
+export function useAllDisciplines({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['disciplines', 'all'], queryFn: () => api<ApiDiscipline[]>('/admin/disciplines'), enabled });
+}
+
+export function useDisciplineActions() {
+  const client = useQueryClient();
+  const done = () => client.invalidateQueries({ queryKey: ['disciplines'] });
+  return {
+    create: useMutation({
+      mutationFn: (body: { name: string; shortCode?: string; mayBePm: boolean }) => api<ApiDiscipline>('/admin/disciplines', { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; name?: string; shortCode?: string | null; mayBePm?: boolean; isActive?: boolean }) =>
+        api<ApiDiscipline>(`/admin/disciplines/${id}`, { method: 'PATCH', body }),
+      onSuccess: done,
+    }),
+  };
 }
 
 /* ----------------------------- administration: users ----------------------------- */

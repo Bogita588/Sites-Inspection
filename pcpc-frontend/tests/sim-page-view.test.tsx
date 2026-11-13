@@ -18,7 +18,7 @@ const visit = (over: Partial<SiteVisit> = {}): SiteVisit =>
   }) as SiteVisit;
 
 const observation = { id: 'o1', reference: 'OBS-0001', description: 'Honeycombing at column C4', visibility: 'all_parties', sourceKey: 'architecture', locationText: 'Column C4', recordedBy: { userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant' }, recordedAt: '2026-11-10T09:00:00Z' } as unknown as Observation;
-const instruction = { id: 'i1', reference: 'INS-0001', title: 'Repair column C4', body: 'Break out and repair', priority: 'high', status: 'issued', visibility: 'all_parties', category: 'quality', affectsBoq: true, createdBy: { userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant' } } as unknown as SiteInstruction;
+const instruction = { id: 'i1', reference: 'INS-0001', title: 'Repair column C4', body: 'Break out and repair', priority: 'high', status: 'issued', visibility: 'all_parties', instructionType: 'quality_testing', affectsBoq: true, createdBy: { userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant' } } as unknown as SiteInstruction;
 const file = (over: Partial<ApiAttachment>): ApiAttachment => ({ id: 'f', originalFilename: 'photo.jpg', mimeType: 'image/jpeg', sizeBytes: 2048, kind: 'evidence', simPageNumber: null, ...over }) as ApiAttachment;
 const SOURCES: Record<string, string> = { architecture: 'Architecture', clerk_of_works: 'Clerk of works', contractor_representative: 'Contractor' };
 
@@ -122,7 +122,7 @@ describe('an inspection\'s SIM page', () => {
     expect(note.queryByText('Affects BOQ')).toBeNull();
     const order = within(screen.getByRole('region', { name: /instructions/i }));
     expect(order.getByText('Affects BOQ')).toBeInTheDocument();
-    expect(order.getByText('Quality')).toBeInTheDocument();
+    expect(order.getByText('Quality control and material testing')).toBeInTheDocument();
   });
 
   it('says so when a section is empty, and hides a section the role may not see at all', () => {

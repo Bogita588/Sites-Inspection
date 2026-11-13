@@ -97,9 +97,15 @@ export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 're
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
 export type InstructionPriority = 'low' | 'medium' | 'high' | 'critical';
+// The contractor submits finished work; the clerk of works verifies it on site (site_verified); the project manager closes it (completed).
+// 'paused' is the instruction itself being paused. 'on_hold' is the old name, kept so old rows still read.
 export type InstructionStatus =
-  | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification'
-  | 'completed' | 'on_hold' | 'withdrawn' | 'reopened';
+  | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification' | 'site_verified'
+  | 'completed' | 'paused' | 'on_hold' | 'withdrawn' | 'reopened';
+/** What an instruction is for. Required when one is written. */
+export type InstructionType =
+  | 'defect_rectification' | 'design_clarification' | 'design_change' | 'hse_compliance' | 'quality_testing'
+  | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
 export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
@@ -113,6 +119,12 @@ export interface ApiDiscipline {
   id: string;
   key: string;
   name: string;
+  /** A short code for labels and filters, for example ARCH. */
+  shortCode?: string | null;
+  /** Whether someone of this discipline may be a project's project manager. */
+  mayBePm?: boolean;
+  /** Only in the administrator's list: false once it is no longer offered. */
+  isActive?: boolean;
 }
 
 export interface ApiSiteVisitAttendee {
@@ -174,7 +186,8 @@ export interface ApiInstruction {
   disciplineId: string | null;
   assignedProjectOrganisationId: string | null;
   visibility: Visibility;
-  category?: RecordCategory;
+  /** Null only on an instruction written before types existed. */
+  instructionType?: InstructionType | null;
   /** Marked for the quantity surveyor: affects the BOQ / has a financial impact. */
   affectsBoq?: boolean;
   createdBy: string;
@@ -369,11 +382,11 @@ export interface SimInstructionPayload {
   title: string;
   body: string;
   priority?: InstructionPriority;
-  dueDate?: string;
+  dueDate: string;
   disciplineKey?: string;
   assignedProjectOrganisationId?: string;
   visibility: Visibility;
-  category: RecordCategory;
+  instructionType: InstructionType;
   affectsBoq: boolean;
   issueNow: boolean;
   observationRef?: string;

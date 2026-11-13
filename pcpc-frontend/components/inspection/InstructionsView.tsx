@@ -14,11 +14,13 @@ import {
   isInstructionOverdue,
   roleLabel,
 } from '@/lib/format';
+import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
+import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES, instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import { useToast } from '@/lib/toast';
 import type { Persona } from '@/lib/persona';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
-import type { InstructionPriority, InstructionStatus, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
+import type { InstructionPriority, InstructionStatus, InstructionType, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
 
 interface InstructionsViewProps {
   project: ProjectDetail;
@@ -37,8 +39,11 @@ interface InstructionsViewProps {
   onCreateInstruction: (data: {
     title: string;
     body: string;
+    instructionType: InstructionType;
+    affectsBoq: boolean;
     priority: InstructionPriority;
-    dueDate?: string;
+    /** Required: the clerk of works verifies before it. */
+    dueDate: string;
     disciplineId?: string;
     siteVisitId?: string;
     observationId?: string;
@@ -104,6 +109,8 @@ export function InstructionsView({
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newPriority, setNewPriority] = useState<InstructionPriority>('medium');
+  const [newType, setNewType] = useState<InstructionType | ''>('');
+  const [newAffectsBoq, setNewAffectsBoq] = useState(false);
   const [newDueDate, setNewDueDate] = useState('');
   const [newDisciplineId, setNewDisciplineId] = useState<string>('');
   const [newSiteVisitId, setNewSiteVisitId] = useState<string>('');
@@ -144,16 +151,17 @@ export function InstructionsView({
   const canIssue = canDo(activePersona.session, 'instruction:issue', project.id);
   const canAcknowledge = canDo(activePersona.session, 'instruction:acknowledge', project.id);
   const canRespond = canDo(activePersona.session, 'instruction:respond', project.id);
+  // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes.
+  const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
   const canVerify = canDo(activePersona.session, 'instruction:verify', project.id);
   const userPortal = activePersona.portal;
 
   // Filter instructions
   const visibleInstructions = instructions.filter((ins) => {
-    if (userPortal === 'contractor' && ins.visibility === 'internal') return false;
-    if (userPortal === 'client' && ins.visibility !== 'client') return false;
-
     if (statusFilter === 'action_needed') {
       if (!['issued', 'acknowledged', 'in_progress', 'reopened'].includes(ins.status)) return false;
+    } else if (statusFilter === 'verification') {
+      if (!['submitted_for_verification', 'site_verified'].includes(ins.status)) return false;
     } else if (statusFilter !== 'all' && ins.status !== statusFilter) {
       return false;
     }
@@ -175,16 +183,16 @@ export function InstructionsView({
   const actionNeededCount = visibleInstructions.filter((i) =>
     ['issued', 'acknowledged', 'in_progress', 'reopened'].includes(i.status)
   ).length;
-  const underVerificationCount = visibleInstructions.filter(
-    (i) => i.status === 'submitted_for_verification'
-  ).length;
+  const underVerificationCount = visibleInstructions.filter((i) => ['submitted_for_verification', 'site_verified'].includes(i.status)).length;
   const completedCount = visibleInstructions.filter((i) => i.status === 'completed').length;
   const overdueCount = visibleInstructions.filter((i) => isInstructionOverdue(i.dueDate, i.status)).length;
 
   const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string) => {
     setNewTitle('');
     setNewBody('');
-    setNewPriority('high');
+    setNewPriority('medium');
+    setNewType('');
+    setNewAffectsBoq(false);
     // Default due date to 5 days from today
     const d = new Date();
     d.setDate(d.getDate() + 5);
@@ -199,13 +207,15 @@ export function InstructionsView({
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newBody.trim()) return;
+    if (!newTitle.trim() || !newBody.trim() || !newType || !newDueDate) return;
     const ok = await attempt(() =>
       onCreateInstruction({
         title: newTitle.trim(),
         body: newBody.trim(),
+        instructionType: newType,
+        affectsBoq: newAffectsBoq,
         priority: newPriority,
-        dueDate: newDueDate || undefined,
+        dueDate: newDueDate,
         disciplineId: newDisciplineId || undefined,
         siteVisitId: newSiteVisitId || undefined,
         observationId: newObservationId || undefined,
@@ -367,7 +377,7 @@ export function InstructionsView({
           {[
             { id: 'all', label: 'All Instructions' },
             { id: 'action_needed', label: `Action Needed (${actionNeededCount})` },
-            { id: 'submitted_for_verification', label: `Verification (${underVerificationCount})` },
+            { id: 'verification', label: `Verification (${underVerificationCount})` },
             { id: 'completed', label: `Completed (${completedCount})` },
             { id: 'draft', label: 'Drafts' },
           ].map((tab) => (
@@ -513,6 +523,8 @@ export function InstructionsView({
                 <Badge tone={INSTRUCTION_STATUS_TONE[selectedIns.status]}>
                   {INSTRUCTION_STATUS_LABEL[selectedIns.status]}
                 </Badge>
+                {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
+                {selectedIns.affectsBoq && <Badge tone="warning">Affects BOQ</Badge>}
               </div>
               <button
                 type="button"
@@ -690,47 +702,82 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {/* SUBMITTED FOR VERIFICATION -> COMPLETED / REJECTED (Consultant) */}
-                {selectedIns.status === 'submitted_for_verification' && canVerify && (
+                {/* STEP 1 OF VERIFICATION: the clerk of works checks the work on site, with evidence */}
+                {selectedIns.status === 'submitted_for_verification' && canVerifySite && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
                     <div className="flex items-center gap-2 text-info font-bold text-xs">
                       <Icon name="alert" className="size-4" />
-                      Engineering Verification Required
+                      Verify on site
                     </div>
                     <p className="text-2xs text-muted-foreground">
-                      Only a verified consultant inspection on site can formally complete and close
-                      this instruction.
+                      Check the finished work on site. Attach your own photograph of it under Evidence first, then say what you checked. The
+                      project manager then verifies and closes it.
                     </p>
                     <input
                       type="text"
                       value={transitionComment}
                       onChange={(e) => setTransitionComment(e.target.value)}
-                      placeholder="Verification notes from physical site check..."
+                      placeholder="What you checked on site..."
                       className="pcpc-input text-xs"
                     />
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleExecuteTransition('completed', transitionComment || 'Verified satisfactory on site')
-                        }
-                        className="pcpc-btn pcpc-btn-primary text-xs"
-                      >
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button type="button" onClick={() => handleExecuteTransition('site_verified', transitionComment)} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">
                         <Icon name="check" className="size-4" />
-                        Verify & Complete Closure
+                        Verify on site
                       </button>
                       <button
                         type="button"
                         onClick={() => {
-                          if (!transitionComment) {
-                            toast.error('Please state why verification failed and what remains to be fixed.');
+                          if (transitionComment.trim().length < 5) {
+                            toast.error('Say what is wrong and what must be corrected.');
                             return;
                           }
-                          handleExecuteTransition('in_progress', `Verification rejected: ${transitionComment}`);
+                          handleExecuteTransition('in_progress', transitionComment);
                         }}
-                        className="pcpc-btn pcpc-btn-danger text-xs"
+                        className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
                       >
-                        Reject & Send Back to In-Progress
+                        Send back to the contractor
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 2: the project manager verifies and closes (or closes directly, saying why, if the clerk of works has not) */}
+                {(selectedIns.status === 'site_verified' || (selectedIns.status === 'submitted_for_verification' && !canVerifySite)) && canVerify && (
+                  <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
+                    <div className="flex items-center gap-2 text-info font-bold text-xs">
+                      <Icon name="alert" className="size-4" />
+                      {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works'}
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      {selectedIns.status === 'site_verified'
+                        ? 'The clerk of works has verified this on site. Verify it yourself to close it, or send it back.'
+                        : 'The clerk of works has not verified this on site yet. If the project has one, you can still close it, but you must say why. With no clerk of works, close it directly.'}
+                    </p>
+                    <input
+                      type="text"
+                      value={transitionComment}
+                      onChange={(e) => setTransitionComment(e.target.value)}
+                      placeholder={selectedIns.status === 'site_verified' ? 'Notes (optional), or why it goes back...' : 'Why you are closing it without the clerk of works...'}
+                      className="pcpc-input text-xs"
+                    />
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button type="button" onClick={() => handleExecuteTransition('completed', transitionComment)} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">
+                        <Icon name="check" className="size-4" />
+                        Verify and close
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (transitionComment.trim().length < 5) {
+                            toast.error('Say why it goes back and what remains to be fixed.');
+                            return;
+                          }
+                          handleExecuteTransition('in_progress', transitionComment);
+                        }}
+                        className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
+                      >
+                        Send back to the contractor
                       </button>
                     </div>
                   </div>
@@ -765,6 +812,14 @@ export function InstructionsView({
                   </div>
                 )}
               </div>
+
+              {selectedIns.status !== 'draft' && (
+                <InstructionEvidence
+                  projectId={project.id}
+                  instructionId={selectedIns.id}
+                  canAttach={(canRespond || canVerifySite || canVerify) && !['withdrawn', 'completed'].includes(selectedIns.status)}
+                />
+              )}
 
               {selectedIns.history && selectedIns.history.length > 0 && (
                 <div>
@@ -908,6 +963,29 @@ export function InstructionsView({
 
             <form onSubmit={handleCreateSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4">
               <div>
+                <label htmlFor="new-instruction-type" className="pcpc-eyebrow block mb-1">What is it for? *</label>
+                <select
+                  id="new-instruction-type"
+                  value={newType}
+                  onChange={(e) => {
+                    const type = e.target.value as InstructionType | '';
+                    setNewType(type);
+                    // The type suggests a priority and whether it affects the BOQ. Both can still be changed.
+                    if (type) {
+                      setNewPriority(INSTRUCTION_TYPE_INFO[type].priority);
+                      setNewAffectsBoq(INSTRUCTION_TYPE_INFO[type].affectsBoq);
+                    }
+                  }}
+                  className="pcpc-input text-xs"
+                  required
+                >
+                  <option value="">Choose a type</option>
+                  {INSTRUCTION_TYPES.map((type) => <option key={type} value={type}>{INSTRUCTION_TYPE_INFO[type].label}</option>)}
+                </select>
+                <p className="text-2xs text-muted-foreground mt-1 italic">Fixed once the instruction is issued.</p>
+              </div>
+
+              <div>
                 <label className="pcpc-eyebrow block mb-1">Instruction Title *</label>
                 <input
                   type="text"
@@ -950,12 +1028,14 @@ export function InstructionsView({
                 </div>
 
                 <div>
-                  <label className="pcpc-eyebrow block mb-1">Compliance Due Date</label>
+                  <label htmlFor="new-instruction-due" className="pcpc-eyebrow block mb-1">Deadline *</label>
                   <input
+                    id="new-instruction-due"
                     type="date"
                     value={newDueDate}
                     onChange={(e) => setNewDueDate(e.target.value)}
                     className="pcpc-input text-xs"
+                    required
                   />
                 </div>
               </div>
@@ -1027,7 +1107,16 @@ export function InstructionsView({
                 </div>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={newAffectsBoq}
+                    onChange={(e) => setNewAffectsBoq(e.target.checked)}
+                    className="rounded border-input text-primary focus:ring-primary size-4"
+                  />
+                  <span className="font-semibold text-foreground">Affects the BOQ / has a financial impact</span>
+                </label>
                 <label className="flex items-center gap-2 cursor-pointer text-xs">
                   <input
                     type="checkbox"

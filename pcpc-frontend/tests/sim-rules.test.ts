@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildPayload,
+  defaultAffectsBoq,
   defaultPriority,
   describeSaved,
   draftProblem,
@@ -20,6 +21,8 @@ import type { ApiAttachment, Membership, Session, SimSaveResult } from '@/types/
 
 const observation = (over: Partial<ObservationDraft> = {}): ObservationDraft => ({ ...(newDraft('observation') as ObservationDraft), key: 'o1', ...over });
 const instruction = (over: Partial<InstructionDraft> = {}): InstructionDraft => ({ ...(newDraft('instruction') as InstructionDraft), key: 'i1', ...over });
+/** A finished instruction: it has its type and its deadline. */
+const complete = (over: Partial<InstructionDraft> = {}): InstructionDraft => instruction({ instructionType: 'defect_rectification', dueDate: '2026-12-01', ...over });
 const file = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
 
 describe('a new draft', () => {
@@ -48,10 +51,17 @@ describe('a new draft', () => {
   });
 });
 
-describe('health and safety', () => {
-  it('starts an instruction as high priority, everything else as medium', () => {
-    expect(defaultPriority('health_safety')).toBe('high');
-    for (const category of ['general', 'quality', 'design', 'progress', 'other'] as const) expect(defaultPriority(category)).toBe('medium');
+describe('what the type suggests', () => {
+  it('starts health and safety, suspension and statutory instructions as high priority, site logistics as low, and the rest as medium', () => {
+    for (const type of ['hse_compliance', 'suspension_hold', 'statutory_compliance'] as const) expect(defaultPriority(type), type).toBe('high');
+    expect(defaultPriority('site_logistics')).toBe('low');
+    for (const type of ['defect_rectification', 'design_clarification', 'design_change', 'quality_testing', 'work_sequence'] as const) expect(defaultPriority(type), type).toBe('medium');
+    expect(defaultPriority('')).toBe('medium');
+  });
+
+  it('flags a design change for the BOQ, and nothing else', () => {
+    expect(defaultAffectsBoq('design_change')).toBe(true);
+    for (const type of ['defect_rectification', 'hse_compliance', 'work_sequence', ''] as const) expect(defaultAffectsBoq(type), type).toBe(false);
   });
 });
 
@@ -76,8 +86,13 @@ describe('what is wrong with a draft', () => {
 
   it('accepts a complete draft, and rejects a deadline that is not a date', () => {
     expect(draftProblem(observation({ description: 'Honeycombing at C4' }))).toBeNull();
-    expect(draftProblem(instruction({ title: 'Repair it', body: 'Break out and repair', dueDate: '2026-12-01' }))).toBeNull();
-    expect(draftProblem(instruction({ title: 'Repair it', body: 'Break out and repair', dueDate: '01/12/2026' }))).toMatch(/not a valid date/i);
+    expect(draftProblem(complete({ title: 'Repair it', body: 'Break out and repair' }))).toBeNull();
+    expect(draftProblem(complete({ title: 'Repair it', body: 'Break out and repair', dueDate: '01/12/2026' }))).toMatch(/not a valid date/i);
+  });
+
+  it('will not accept an instruction without its type or its deadline', () => {
+    expect(draftProblem(instruction({ title: 'Repair it', body: 'Break out and repair', dueDate: '2026-12-01' }))).toMatch(/choose what the instruction is for/i);
+    expect(draftProblem(instruction({ title: 'Repair it', body: 'Break out and repair', instructionType: 'defect_rectification' }))).toMatch(/give the instruction a deadline/i);
   });
 
   it('reports each problem under the draft it belongs to, and leaves the empty ones alone', () => {
@@ -99,11 +114,12 @@ describe('the request the form becomes', () => {
     expect(sent).not.toHaveProperty('affectsBoq');
   });
 
-  it('sends an instruction with its choices, but only what was filled in', () => {
-    const [bare] = buildPayload([instruction({ title: 'Repair it', body: 'Break out and repair' })]).instructions;
-    expect(bare).toEqual({ ref: 'i1', title: 'Repair it', body: 'Break out and repair', visibility: 'all_parties', category: 'general', affectsBoq: false, issueNow: false });
-    const [full] = buildPayload([instruction({ title: 'Repair it', body: 'Break out and repair', priority: 'critical', dueDate: '2026-12-01', assignedOrganisationId: 'po-1', affectsBoq: true, category: 'health_safety', issueNow: true, disciplineKey: 'civil_structural' })]).instructions;
-    expect(full).toMatchObject({ priority: 'critical', dueDate: '2026-12-01', assignedProjectOrganisationId: 'po-1', affectsBoq: true, category: 'health_safety', issueNow: true, disciplineKey: 'civil_structural' });
+  it('sends an instruction with its type and deadline, and only the other choices that were made', () => {
+    const [bare] = buildPayload([complete({ title: 'Repair it', body: 'Break out and repair' })]).instructions;
+    expect(bare).toEqual({ ref: 'i1', title: 'Repair it', body: 'Break out and repair', visibility: 'all_parties', instructionType: 'defect_rectification', affectsBoq: false, dueDate: '2026-12-01', issueNow: false });
+    expect(bare).not.toHaveProperty('category');
+    const [full] = buildPayload([complete({ title: 'Repair it', body: 'Break out and repair', priority: 'critical', dueDate: '2027-01-05', assignedOrganisationId: 'po-1', affectsBoq: true, instructionType: 'design_change', issueNow: true, disciplineKey: 'civil_structural' })]).instructions;
+    expect(full).toMatchObject({ priority: 'critical', dueDate: '2027-01-05', assignedProjectOrganisationId: 'po-1', affectsBoq: true, instructionType: 'design_change', issueNow: true, disciplineKey: 'civil_structural' });
   });
 
   it('links an instruction to the observation it arose from', () => {

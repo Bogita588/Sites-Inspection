@@ -157,7 +157,7 @@ export function toInstruction(api: ApiInstruction, lookups: Lookups, responses?:
     disciplineName: discipline?.name,
     assignedOrganisation: api.assignedProjectOrganisationId ? { id: api.assignedProjectOrganisationId, name: orgName ?? 'Organisation' } : undefined,
     visibility: api.visibility,
-    category: api.category,
+    instructionType: api.instructionType ?? null,
     affectsBoq: api.affectsBoq,
     createdBy: nameAndRole(directory.person(api.createdBy)),
     issuedBy: api.issuedBy ? nameAndRole(directory.person(api.issuedBy)) : undefined,

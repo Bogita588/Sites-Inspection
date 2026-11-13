@@ -11,6 +11,7 @@ import type {
   AttendanceStatus,
   InstructionPriority,
   InstructionStatus,
+  InstructionType,
   OrganisationRole,
   ResponseKind,
   SiteVisitStatus,
@@ -157,7 +158,7 @@ export interface SiteInstruction {
     name: string;
   };
   visibility: Visibility;
-  category?: RecordCategory;
+  instructionType?: InstructionType | null;
   affectsBoq?: boolean;
   createdBy: {
     userId: string;

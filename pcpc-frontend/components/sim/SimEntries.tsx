@@ -2,8 +2,8 @@ import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api';
+import { instructionTypeLabel } from '@/lib/instruction-types';
 import {
-  CATEGORY_LABEL,
   INSTRUCTION_PRIORITY_LABEL,
   INSTRUCTION_PRIORITY_TONE,
   INSTRUCTION_STATUS_LABEL,
@@ -17,11 +17,11 @@ import type { ApiAttachment, DownloadTicket } from '@/types/api';
 import type { Observation, SiteInstruction } from '@/types/view';
 
 /** Who can see it, and (for an instruction) what it is about and whether it matters for the BOQ. The same chips on both kinds of entry. */
-function Chips({ visibility, category, affectsBoq }: { visibility: Observation['visibility']; category?: SiteInstruction['category']; affectsBoq?: boolean | undefined }) {
+function Chips({ visibility, instructionType, affectsBoq }: { visibility: Observation['visibility']; instructionType?: SiteInstruction['instructionType']; affectsBoq?: boolean | undefined }) {
   return (
     <>
       <Badge tone={VISIBILITY_TONE[visibility]}>{VISIBILITY_SHORT[visibility]}</Badge>
-      {category && category !== 'general' && <Badge>{CATEGORY_LABEL[category]}</Badge>}
+      {instructionType && <Badge>{instructionTypeLabel(instructionType)}</Badge>}
       {affectsBoq && <Badge tone="warning">Affects BOQ</Badge>}
     </>
   );
@@ -79,7 +79,7 @@ export function InstructionEntry({ instruction, projectId, files }: { instructio
         <span className="pcpc-eyebrow">{instruction.reference}</span>
         <Badge tone={INSTRUCTION_PRIORITY_TONE[instruction.priority]}>{INSTRUCTION_PRIORITY_LABEL[instruction.priority]}</Badge>
         <Badge tone={INSTRUCTION_STATUS_TONE[instruction.status]}>{INSTRUCTION_STATUS_LABEL[instruction.status]}</Badge>
-        <Chips visibility={instruction.visibility} category={instruction.category} affectsBoq={instruction.affectsBoq} />
+        <Chips visibility={instruction.visibility} instructionType={instruction.instructionType} affectsBoq={instruction.affectsBoq} />
       </div>
       <h4 className="mt-1 text-sm font-bold">{instruction.title}</h4>
       <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{instruction.body}</p>

@@ -80,8 +80,7 @@ export function ObservationsView({
   const userOrgRole = activePersona.portal;
 
   const visibleObservations = observations.filter((obs) => {
-    if (userOrgRole === 'contractor' && obs.visibility === 'internal') return false;
-    if (userOrgRole === 'client' && obs.visibility !== 'client') return false;
+    // Who may see an observation is decided by the server. This screen shows what it was sent.
 
     if (disciplineFilter !== 'all' && obs.disciplineId !== disciplineFilter) return false;
     if (visibilityFilter !== 'all' && obs.visibility !== visibilityFilter) return false;

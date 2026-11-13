@@ -6,10 +6,12 @@ import { EvidencePicker } from '@/components/sim/EvidencePicker';
 import { Field } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
-import { CATEGORY_LABEL, INSTRUCTION_PRIORITY_LABEL, VISIBILITY_LABEL } from '@/lib/format';
+import { INSTRUCTION_PRIORITY_LABEL, VISIBILITY_LABEL } from '@/lib/format';
+import { INSTRUCTION_TYPES, INSTRUCTION_TYPE_INFO } from '@/lib/instruction-types';
 import {
   KIND_LABEL,
   KIND_PLURAL,
+  defaultAffectsBoq,
   defaultPriority,
   draftProblems,
   draftsToSave,
@@ -19,7 +21,7 @@ import {
   type ItemKind,
   type ObservationDraft,
 } from '@/lib/sim';
-import type { InstructionPriority, ProjectOrganisation, RecordCategory, Visibility } from '@/types/api';
+import type { InstructionPriority, InstructionType, ProjectOrganisation, Visibility } from '@/types/api';
 import type { Discipline } from '@/types/view';
 
 interface Props {
@@ -37,7 +39,6 @@ interface Props {
   onClose: () => void;
 }
 
-const CATEGORIES = Object.keys(CATEGORY_LABEL) as RecordCategory[];
 const AUDIENCES = Object.keys(VISIBILITY_LABEL) as Visibility[];
 const PRIORITIES: InstructionPriority[] = ['low', 'medium', 'high', 'critical'];
 
@@ -191,6 +192,20 @@ function InstructionFields({
 }) {
   return (
     <>
+      <Field label="What is it for?" required hint="Fixed once the instruction is issued.">
+        <select
+          className="pcpc-input"
+          value={draft.instructionType}
+          onChange={(event) => {
+            const instructionType = event.target.value as InstructionType | '';
+            // The type suggests a priority and whether it affects the BOQ. Both can still be changed.
+            update(draft.key, { instructionType, affectsBoq: defaultAffectsBoq(instructionType), priority: '' });
+          }}
+        >
+          <option value="">Choose a type</option>
+          {INSTRUCTION_TYPES.map((type) => <option key={type} value={type}>{INSTRUCTION_TYPE_INFO[type].label}</option>)}
+        </select>
+      </Field>
       <Field label="Instruction" required>
         <input className="pcpc-input" value={draft.title} maxLength={200} placeholder="A short title" onChange={(event) => update(draft.key, { title: event.target.value })} />
       </Field>
@@ -200,17 +215,12 @@ function InstructionFields({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Priority">
           <select className="pcpc-input" value={draft.priority} onChange={(event) => update(draft.key, { priority: event.target.value as InstructionPriority | '' })}>
-            <option value="">{`Automatic (${INSTRUCTION_PRIORITY_LABEL[defaultPriority(draft.category)]})`}</option>
+            <option value="">{`Automatic (${INSTRUCTION_PRIORITY_LABEL[defaultPriority(draft.instructionType)]})`}</option>
             {PRIORITIES.map((priority) => <option key={priority} value={priority}>{INSTRUCTION_PRIORITY_LABEL[priority]}</option>)}
           </select>
         </Field>
-        <Field label="Deadline">
+        <Field label="Deadline" required hint="The clerk of works verifies before it.">
           <input type="date" className="pcpc-input" value={draft.dueDate} onChange={(event) => update(draft.key, { dueDate: event.target.value })} />
-        </Field>
-        <Field label="Category">
-          <select className="pcpc-input" value={draft.category} onChange={(event) => update(draft.key, { category: event.target.value as RecordCategory })}>
-            {CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABEL[category]}</option>)}
-          </select>
         </Field>
         {discipline}
         {audience}

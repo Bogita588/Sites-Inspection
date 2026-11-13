@@ -57,15 +57,17 @@ function InstructionsScreen() {
       selectedInstruction={selected ?? null}
       onSelectInstruction={(instruction) => setSelectedId(instruction.id)}
       onClearSelectedInstruction={() => setSelectedId(null)}
-      onSelectVisit={() => router.push(`/projects/${projectId}/site-visits`)}
+      onSelectVisit={() => router.push(`/projects/${projectId}/sim`)}
       onSelectObservation={() => router.push(`/projects/${projectId}/observations`)}
       initialObservationToInstruct={fromObservation}
       onClearInitialObservationToInstruct={clearFromObservation}
-      onCreateInstruction={({ title, body, priority, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, visibility, issueImmediately }) =>
+      onCreateInstruction={({ title, body, instructionType, affectsBoq, priority, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, visibility, issueImmediately }) =>
         save(async () => {
           const created = await createInstruction.mutateAsync({
             title,
             body,
+            instructionType,
+            affectsBoq,
             priority,
             dueDate,
             siteVisitId,

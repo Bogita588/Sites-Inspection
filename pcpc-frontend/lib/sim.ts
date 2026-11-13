@@ -8,12 +8,13 @@
  * An observation is a plain factual note. An instruction is an order to the contractor.
  */
 
+import { INSTRUCTION_TYPE_INFO } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import type {
   ApiAttachment,
   AttachmentEntityType,
   InstructionPriority,
-  RecordCategory,
+  InstructionType,
   Session,
   SimInstructionPayload,
   SimObservationPayload,
@@ -44,7 +45,8 @@ export interface InstructionDraft extends BaseDraft {
   kind: 'instruction';
   title: string;
   body: string;
-  category: RecordCategory;
+  /** What the instruction is for. Must be chosen; empty until it is. */
+  instructionType: InstructionType | '';
   affectsBoq: boolean;
   priority: InstructionPriority | '';
   dueDate: string;
@@ -63,8 +65,11 @@ export const KIND_PLURAL: Record<ItemKind, string> = { observation: 'observation
 /** Every party on the project may read an observation or an instruction by default. "Internal" keeps one to PLENG. */
 export const DEFAULT_VISIBILITY: Record<ItemKind, Visibility> = { observation: 'all_parties', instruction: 'all_parties' };
 
-/** Health and safety matters start as high priority unless the person chooses otherwise. */
-export const defaultPriority = (category: RecordCategory): InstructionPriority => (category === 'health_safety' ? 'high' : 'medium');
+/** The priority a type starts at: health and safety, suspension and statutory matters start high, site logistics low. */
+export const defaultPriority = (type: InstructionType | ''): InstructionPriority => (type ? INSTRUCTION_TYPE_INFO[type].priority : 'medium');
+
+/** Whether a type usually affects the BOQ: a design change does. */
+export const defaultAffectsBoq = (type: InstructionType | ''): boolean => (type ? INSTRUCTION_TYPE_INFO[type].affectsBoq : false);
 
 /** The next free name for a kind of item: o1, o2, o3... */
 function nextKey(kind: ItemKind, existing: Draft[]): string {
@@ -84,7 +89,7 @@ export function newDraft(kind: ItemKind, existing: Draft[] = []): Draft {
     files: [] as File[],
   };
   if (kind === 'observation') return { ...base, kind, description: '' };
-  return { ...base, kind, title: '', body: '', category: 'general', affectsBoq: false, priority: '', dueDate: '', assignedOrganisationId: '', issueNow: false, observationKey: '' };
+  return { ...base, kind, title: '', body: '', instructionType: '', affectsBoq: false, priority: '', dueDate: '', assignedOrganisationId: '', issueNow: false, observationKey: '' };
 }
 
 const MIN_TEXT = 3;
@@ -104,7 +109,9 @@ export function draftProblem(draft: Draft): string | null {
   if (draft.kind === 'observation') return short(draft.description) ? 'Describe what you saw.' : null;
   if (short(draft.title)) return 'Give the instruction a short title.';
   if (short(draft.body)) return 'Write what the contractor must do.';
-  if (draft.dueDate && !DATE.test(draft.dueDate)) return 'The deadline is not a valid date.';
+  if (!draft.instructionType) return 'Choose what the instruction is for.';
+  if (!draft.dueDate) return 'Give the instruction a deadline.';
+  if (!DATE.test(draft.dueDate)) return 'The deadline is not a valid date.';
   return null;
 }
 
@@ -148,10 +155,11 @@ export function buildPayload(drafts: Draft[]): SimSavePayload {
         ...common(draft, false),
         title: draft.title.trim(),
         body: draft.body.trim(),
-        category: draft.category,
+        // The form checks both before it saves; the cast only satisfies the type of an unchecked draft.
+        instructionType: draft.instructionType as InstructionType,
         affectsBoq: draft.affectsBoq,
         ...(draft.priority ? { priority: draft.priority } : {}),
-        ...(draft.dueDate ? { dueDate: draft.dueDate } : {}),
+        dueDate: draft.dueDate,
         ...(draft.assignedOrganisationId ? { assignedProjectOrganisationId: draft.assignedOrganisationId } : {}),
         issueNow: draft.issueNow,
         ...(observationKeys.has(draft.observationKey) ? { observationRef: draft.observationKey } : {}),
