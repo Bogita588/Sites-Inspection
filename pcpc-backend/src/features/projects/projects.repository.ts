@@ -107,8 +107,19 @@ export async function findProjectRoleByKey(key: string, executor: DbExecutor = d
 }
 
 export async function findDisciplineByKey(key: string, executor: DbExecutor = db) {
-  const [row] = await executor.select({ id: disciplines.id }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
+  const [row] = await executor.select({ id: disciplines.id, mayBePm: disciplines.mayBePm, isActive: disciplines.isActive }).from(disciplines).where(eq(disciplines.key, key)).limit(1);
   return row ?? null;
+}
+
+/** Whether the project has a clerk of works on it now. Without one, the project manager verifies completed work directly. */
+export async function hasActiveClerkOfWorks(projectId: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: projectMembers.id })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), eq(roles.key, 'clerk_of_works'), isNull(projectMembers.deletedAt)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function insertMember(

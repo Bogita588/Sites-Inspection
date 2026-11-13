@@ -67,17 +67,49 @@ export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
 
 export const INSTRUCTION_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 
+// An instruction is written, issued, acknowledged and worked on by the contractor, who then submits it. The clerk of works verifies it
+// on site with evidence (site_verified), and the project manager closes it (completed). With no clerk of works, the PM verifies
+// directly. 'paused' means the instruction itself is paused; it is not the same thing as the TYPE "Suspension / Hold Work". The old
+// name 'on_hold' stays valid only so that old rows keep working until the seed converts them.
 export const INSTRUCTION_STATUSES = [
   'draft',
   'issued',
   'acknowledged',
   'in_progress',
   'submitted_for_verification',
+  'site_verified',
   'completed',
-  'on_hold',
+  'paused',
   'withdrawn',
   'reopened',
+  'on_hold',
 ] as const;
+
+/** What an instruction is for. One must be chosen when it is written, and it is fixed once issued (an amendment, with a reason, can change it). */
+export const INSTRUCTION_TYPES = [
+  'defect_rectification',
+  'design_clarification',
+  'design_change',
+  'hse_compliance',
+  'quality_testing',
+  'work_sequence',
+  'suspension_hold',
+  'site_logistics',
+  'statutory_compliance',
+] as const;
+
+/** A suggestion that the type pre-fills; the author can change both. A design change almost always affects the BOQ. */
+export const INSTRUCTION_TYPE_DEFAULTS: Record<(typeof INSTRUCTION_TYPES)[number], { priority: (typeof INSTRUCTION_PRIORITIES)[number]; affectsBoq: boolean }> = {
+  defect_rectification: { priority: 'medium', affectsBoq: false },
+  design_clarification: { priority: 'medium', affectsBoq: false },
+  design_change: { priority: 'medium', affectsBoq: true },
+  hse_compliance: { priority: 'high', affectsBoq: false },
+  quality_testing: { priority: 'medium', affectsBoq: false },
+  work_sequence: { priority: 'medium', affectsBoq: false },
+  suspension_hold: { priority: 'high', affectsBoq: false },
+  site_logistics: { priority: 'low', affectsBoq: false },
+  statutory_compliance: { priority: 'high', affectsBoq: false },
+};
 
 // ---- Stage 4: defects and evidence ----------------------------------------
 
@@ -157,6 +189,7 @@ export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type InstructionPriority = (typeof INSTRUCTION_PRIORITIES)[number];
 export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];
+export type InstructionType = (typeof INSTRUCTION_TYPES)[number];
 export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];
 export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];

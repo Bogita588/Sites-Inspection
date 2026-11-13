@@ -127,7 +127,7 @@ describe('the main consultant is a system role', () => {
   });
 
   it('cannot issue instructions, verify work, create projects or manage people', async () => {
-    expect((await fx.post('smce', `/projects/${fx.projectId}/instructions`, { title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
+    expect((await fx.post('smce', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
     expect((await fx.post('smce', '/projects', { reference: 'PRJ-NO', name: 'No', lifecyclePhase: 'implementation' })).status).toBe(403);
     expect((await fx.get('smce', '/users')).status).toBe(403);
   });
@@ -135,7 +135,7 @@ describe('the main consultant is a system role', () => {
 
 describe('nothing else changed', () => {
   it('the administrator still has no engineering authority', async () => {
-    expect((await fx.post('ict', `/projects/${fx.projectId}/instructions`, { title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
+    expect((await fx.post('ict', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
   });
 
   it('a contractor still cannot create anything administrative', async () => {

@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, RECORD_CATEGORIES, RESPONSE_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, INSTRUCTION_PRIORITIES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -133,7 +133,8 @@ export const instructions = pgTable(
     disciplineId: uuid('discipline_id'),
     assignedProjectOrganisationId: uuid('assigned_project_organisation_id'),
     visibility: text('visibility').notNull().default('contractor'),
-    category: text('category').notNull().default('general'),
+    /** What the instruction is for. Required when written; null only on instructions written before types existed. */
+    instructionType: text('instruction_type'),
     affectsBoq: boolean('affects_boq').notNull().default(false),
     // How many times an issued instruction has been amended (each amendment is audited with its reason).
     amendmentCount: integer('amendment_count').notNull().default(0),
@@ -156,7 +157,7 @@ export const instructions = pgTable(
     check('instructions_priority_check', sql`${table.priority} IN (${sqlValueList(INSTRUCTION_PRIORITIES)})`),
     check('instructions_status_check', sql`${table.status} IN (${sqlValueList(INSTRUCTION_STATUSES)})`),
     check('instructions_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
-    check('instructions_category_check', sql`${table.category} IN (${sqlValueList(RECORD_CATEGORIES)})`),
+    check('instructions_type_check', sql`${table.instructionType} IS NULL OR ${table.instructionType} IN (${sqlValueList(INSTRUCTION_TYPES)})`),
     uniqueIndex('instructions_project_reference_unique').on(table.projectId, table.reference),
     index('instructions_project_status_idx').on(table.projectId, table.status),
     index('instructions_observation_idx').on(table.observationId),

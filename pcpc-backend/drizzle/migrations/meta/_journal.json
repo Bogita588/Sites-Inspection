@@ -71,6 +71,13 @@
       "when": 1794483300063,
       "tag": "0009_skinny_spectrum",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794547378296,
+      "tag": "0010_green_spectrum",
+      "breakpoints": true
     }
   ]
 }

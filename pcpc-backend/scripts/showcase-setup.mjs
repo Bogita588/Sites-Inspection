@@ -5,11 +5,13 @@
 // What it makes, all clearly named "Showcase":
 //   * two organisations (a contractor and a client) next to PLENG
 //   * the project PRJ-SHOW-001 with those three organisations
-//   * six people, one per role, each with a generated password that is printed ONCE at the end
-//   * a site visit that is requested, approved and completed; observations; an instruction with a clarification
-//     thread; three defects at different stages; and, with --with-files, a document and a photo
-//   * a progress note (and, with files, a progress summary) for the CLIENT. Visibility is an audience: 'client' records
-//     are seen by PLENG and the client but NOT by the contractor, so the client's screens are small on purpose
+//   * five people (project manager, consultant, clerk of works, contractor, client), each with a generated password that is
+//     printed ONCE at the end. The main consultant is a system-wide role with no project: add one with
+//     ./create-admin.sh main_consultant (see SHOWCASE.md)
+//   * two inspections: one closed (with who was present) and one open; observations from each side, labelled by source;
+//     instructions of different types at different stages, one taken all the way through verification, with a clarification
+//     thread; and, with --with-files, a document and photos
+//   * with --with-files: a specification (for the contractor), a progress summary (for the client), and photos
 //
 // It does nothing if the project or any of the six email addresses already exist.
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -84,7 +86,7 @@ class Actor {
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const password = () => randomBytes(12).toString('base64url'); // 16 characters
 let stepNumber = 0;
-const TOTAL = WITH_FILES ? 14 : 12;
+const TOTAL = WITH_FILES ? 13 : 11;
 async function step(title, work) {
   stepNumber += 1;
   process.stdout.write(`[${String(stepNumber).padStart(2)}/${TOTAL}] ${title} ... `);
@@ -128,9 +130,8 @@ const [local, domain] = BASE_EMAIL.split('@');
 const PEOPLE = [
   { key: 'pm', title: 'Project manager', name: 'Showcase PM', role: 'project_manager', team: 'consultant' },
   { key: 'consultant', title: 'Consultant', name: 'Showcase Consultant', role: 'consultant', team: 'consultant' },
-  { key: 'mce', title: 'Main consultant engineer', name: 'Showcase Main Consultant Engineer', role: 'main_consultant_engineer', team: 'consultant' },
-  // Which organisation a Clerk of Works belongs to is a pending PLENG decision; this mirrors the demo data.
-  { key: 'cow', title: 'Clerk of works', name: 'Showcase Clerk of Works', role: 'clerk_of_works', team: 'consultant' },
+  // The clerk of works is the client's eyes on site: they belong to the client's organisation and report to the project manager.
+  { key: 'cow', title: 'Clerk of works', name: 'Showcase Clerk of Works', role: 'clerk_of_works', team: 'client' },
   { key: 'contractor', title: 'Contractor representative', name: 'Showcase Contractor Rep', role: 'contractor_representative', team: 'contractor' },
   { key: 'client', title: 'Client representative', name: 'Showcase Client Rep', role: 'client_representative', team: 'client' },
 ].map((person) => ({ ...person, email: `${local}+${person.key}${TAG}@${domain}`.toLowerCase(), password: password() }));
@@ -166,7 +167,7 @@ const projectOrgs = await step('attach the three organisations to the project', 
   client: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: orgs.client.id, projectRole: 'client' }),
 }));
 
-await step('create the six accounts and put each on the project', async () => {
+await step('create the five accounts and put each on the project', async () => {
   for (const person of PEOPLE) {
     const invited = await admin.call('POST', '/users', { organisationId: orgs[person.team].id, email: person.email, fullName: person.name });
     person.id = invited.user.id;
@@ -176,52 +177,62 @@ await step('create the six accounts and put each on the project', async () => {
 });
 
 const who = {};
-await step('sign in as each of the six', async () => {
+await step('sign in as each of the five', async () => {
   for (const person of PEOPLE) who[person.key] = await new Actor(person.title).login(person.email, person.password);
 });
 const id = (key) => PEOPLE.find((p) => p.key === key).id;
 const P = `/projects/${project.id}`;
 
-const visit = await step('site visit: requested by the clerk of works, approved, completed', async () => {
-  const requested = await who.cow.call('POST', `${P}/site-visits`, { visitType: 'cow_requested', purpose: 'Pre-pour inspection of the Level 3 slab reinforcement', locationText: 'Level 3, Grid B3-B5', constructionStage: 'Superstructure' });
-  await who.mce.call('POST', `${P}/site-visits/${requested.id}/decision`, { decision: 'approve', reason: 'Proceed. Consultant to attend.', attendeeUserIds: [id('consultant'), id('cow')] });
-  await who.consultant.call('POST', `${P}/site-visits/${requested.id}/complete`, { attendedUserIds: [id('consultant'), id('cow')] });
-  return requested;
-});
-
-await step('site visit: one still waiting for approval', () =>
-  who.cow.call('POST', `${P}/site-visits`, { visitType: 'routine', purpose: 'Routine check of basement waterproofing', locationText: 'Basement level 2', constructionStage: 'Substructure' }));
-
-const observation = await step('observations (shared with the contractor, internal, and one for the client)', async () => {
-  const shared = await who.consultant.call('POST', `${P}/observations`, { description: 'Honeycombing visible at the base of column C4', locationText: 'Column C4, Level 3', disciplineKey: 'civil_structural', visibility: 'contractor', siteVisitId: visit.id });
-  await who.consultant.call('POST', `${P}/observations`, { description: 'Rebar cover looks below specification at the slab edge. To be measured before raising anything.', locationText: 'Slab edge, Level 3', disciplineKey: 'civil_structural', visibility: 'internal', siteVisitId: visit.id });
-  await who.consultant.call('POST', `${P}/observations`, { description: 'Level 3 slab formwork is complete and the reinforcement inspection has been held. The pour is planned for next week.', locationText: 'Level 3', disciplineKey: 'civil_structural', visibility: 'client', siteVisitId: visit.id });
-  return shared;
-});
-
-const instruction = await step('instruction: issued, acknowledged, with a clarification thread', async () => {
-  const created = await who.consultant.call('POST', `${P}/instructions`, {
-    title: 'Break out and repair the honeycombed concrete at column C4',
-    body: 'Break out the defective concrete to sound material, clean, and repair with non-shrink structural grout. Submit photographs before and after.',
-    priority: 'high', dueDate: day(7), disciplineKey: 'civil_structural', siteVisitId: visit.id, observationId: observation.id,
-    assignedProjectOrganisationId: projectOrgs.contractor.id, visibility: 'contractor',
+await step('inspection: opened by the clerk of works, written on, closed by the project manager', async () => {
+  const opened = await who.cow.call('POST', `${P}/site-visits`, { visitType: 'stage_inspection', purpose: 'Pre-pour inspection of the Level 3 slab reinforcement', locationText: 'Level 3, Grid B3-B5', constructionStage: 'Superstructure' });
+  await who.cow.call('POST', `${P}/sim/${opened.id}/entries`, {
+    observations: [{ description: 'Level 3 slab formwork is complete and the reinforcement inspection has been held. The pour is planned for next week.', locationText: 'Level 3', visibility: 'all_parties' }],
   });
-  await who.consultant.call('POST', `${P}/instructions/${created.id}/transitions`, { to: 'issued' });
-  await who.contractor.call('POST', `${P}/instructions/${created.id}/transitions`, { to: 'acknowledged' });
-  await who.contractor.call('POST', `${P}/instructions/${created.id}/responses`, { kind: 'clarification_request', body: 'Please confirm the grout strength required for the repair.' });
-  await who.consultant.call('POST', `${P}/instructions/${created.id}/responses`, { kind: 'clarification_reply', body: 'Minimum 40 MPa at 28 days, non-shrink. Cure for 7 days.' });
-  return created;
+  await who.contractor.call('POST', `${P}/sim/${opened.id}/entries`, {
+    observations: [{ description: 'Reinforcement for the Level 3 slab has been delivered and stored on timber bearers.', locationText: 'Level 3 store', visibility: 'all_parties' }],
+  });
+  await who.pm.call('POST', `${P}/site-visits/${opened.id}/close`, { attendedUserIds: [id('pm'), id('consultant'), id('cow')] });
+  return opened;
 });
 
-const defect = await step('defects: one in progress, one assigned, one newly found', async () => {
-  const first = await who.consultant.call('POST', `${P}/defects`, { title: 'Honeycombing on column C4', description: 'Voids and exposed reinforcement at the base of the column, about 300 mm high.', locationText: 'Column C4, Level 3', severity: 'high', dueDate: day(10), siteVisitId: visit.id, observationId: observation.id, disciplineKey: 'civil_structural', visibility: 'contractor' });
-  await who.consultant.call('POST', `${P}/defects/${first.id}/transitions`, { to: 'assigned', assignedProjectOrganisationId: projectOrgs.contractor.id, assignedToUserId: id('contractor'), comment: 'Assigned to the contractor for rectification.' });
-  await who.contractor.call('POST', `${P}/defects/${first.id}/transitions`, { to: 'in_progress', comment: 'Breaking out has started.' });
-  await who.consultant.call('POST', `${P}/defects/${first.id}/instruction-links`, { instructionId: instruction.id });
-  const second = await who.consultant.call('POST', `${P}/defects`, { title: 'Exposed reinforcement at the stair landing', description: 'Landing edge has no concrete cover over the top bars.', locationText: 'Stair 2, landing', severity: 'medium', dueDate: day(14), disciplineKey: 'civil_structural', visibility: 'contractor' });
-  await who.consultant.call('POST', `${P}/defects/${second.id}/transitions`, { to: 'assigned', assignedProjectOrganisationId: projectOrgs.contractor.id, assignedToUserId: id('contractor'), comment: 'Assigned to the contractor.' });
-  await who.consultant.call('POST', `${P}/defects`, { title: 'Curing compound missing at the slab edge', description: 'No curing compound was applied along the east edge.', locationText: 'Level 3, east edge', severity: 'low', disciplineKey: 'civil_structural', visibility: 'contractor' });
-  return first;
+const visit = await step('inspection: one still open, with observations and instructions of different types', async () => {
+  const opened = await who.consultant.call('POST', `${P}/site-visits`, { visitType: 'routine', purpose: 'Routine inspection of the Level 3 columns', locationText: 'Level 3', constructionStage: 'Superstructure' });
+  await who.consultant.call('POST', `${P}/sim/${opened.id}/entries`, {
+    observations: [
+      { ref: 'o1', description: 'Honeycombing visible at the base of column C4', locationText: 'Column C4, Level 3', disciplineKey: 'civil_structural', visibility: 'all_parties' },
+      { description: 'Rebar cover looks below specification at the slab edge. To be measured before raising anything.', locationText: 'Slab edge, Level 3', disciplineKey: 'civil_structural', visibility: 'internal' },
+    ],
+    instructions: [
+      { ref: 'i1', title: 'Break out and repair the honeycombed concrete at column C4', body: 'Break out the defective concrete to sound material, clean, and repair with non-shrink structural grout. Submit photographs before and after.', instructionType: 'defect_rectification', dueDate: day(7), disciplineKey: 'civil_structural', observationRef: 'o1', assignedProjectOrganisationId: projectOrgs.contractor.id, issueNow: true },
+      { title: 'Increase the slab thickness on the east bay to 200 mm', body: 'Revised detail S-104 rev B applies. Submit a revised quantity for the quantity surveyor.', instructionType: 'design_change', dueDate: day(14), disciplineKey: 'civil_structural', assignedProjectOrganisationId: projectOrgs.contractor.id, issueNow: true },
+      { title: 'Install edge protection on the Level 3 perimeter', body: 'Edge protection to the full perimeter before any further slab work.', instructionType: 'hse_compliance', dueDate: day(2), assignedProjectOrganisationId: projectOrgs.contractor.id, issueNow: true },
+      { title: 'Draft: confirm the curing regime for the Level 3 slab', body: 'Still being written. Not yet issued.', instructionType: 'quality_testing', dueDate: day(10), issueNow: false },
+    ],
+  });
+  return opened;
+});
+
+await step('instruction: acknowledged, with a clarification thread, then finished, verified on site and closed', async () => {
+  const list = await who.consultant.call('GET', `${P}/instructions?limit=50`);
+  const target = list.find((item) => item.title.startsWith('Break out and repair'));
+  await who.contractor.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'acknowledged' });
+  await who.contractor.call('POST', `${P}/instructions/${target.id}/responses`, { kind: 'clarification_request', body: 'Please confirm the grout strength required for the repair.' });
+  await who.consultant.call('POST', `${P}/instructions/${target.id}/responses`, { kind: 'clarification_reply', body: 'Minimum 40 MPa at 28 days, non-shrink. Cure for 7 days.' });
+  await who.contractor.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'in_progress' });
+  return target;
+});
+
+await step('a second instruction taken all the way: finished, verified on site by the clerk of works, closed by the project manager', async () => {
+  const list = await who.consultant.call('GET', `${P}/instructions?limit=50`);
+  const target = list.find((item) => item.title.startsWith('Install edge protection'));
+  await who.contractor.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'acknowledged' });
+  await who.contractor.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'in_progress' });
+  await who.contractor.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'submitted_for_verification', comment: 'Edge protection is installed on all four sides.' });
+  if (WITH_FILES) {
+    await attach(who.cow, project.id, 'instruction', target.id, 'edge-protection-checked.png', 'image/png', pngBytes());
+    await who.cow.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'site_verified', comment: 'Checked on site: continuous, secured and toe-boarded on all four sides.' });
+    await who.pm.call('POST', `${P}/instructions/${target.id}/transitions`, { to: 'completed', comment: 'Accepted.' });
+  }
 });
 
 if (WITH_FILES) {
@@ -235,7 +246,10 @@ if (WITH_FILES) {
     await attach(who.consultant, project.id, 'document_revision', summaryRevision.id, 'progress-summary.pdf', 'application/pdf', pdfBytes());
     await who.consultant.call('POST', `${P}/documents/${summary.id}/revisions/${summaryRevision.id}/decision`, { decision: 'approve', comment: 'Approved for the client.' });
   });
-  await step('photo: evidence on the honeycombing defect', () => attach(who.consultant, project.id, 'defect', defect.id, 'column-c4-honeycombing.png', 'image/png', pngBytes()));
+  await step('photo: evidence on an observation', async () => {
+    const page = await who.consultant.call('GET', `${P}/sim/${visit.id}`);
+    await attach(who.consultant, project.id, 'observation', page.entries.observations[0].id, 'column-c4-honeycombing.png', 'image/png', pngBytes());
+  });
 }
 
 console.log(`\n${'='.repeat(78)}\nSHOWCASE READY. Sign in at ${APP_URL}/login\n${'='.repeat(78)}`);
@@ -243,6 +257,7 @@ console.log('\nCOPY THESE NOW. The passwords are shown once and are stored nowhe
 const width = Math.max(...PEOPLE.map((p) => p.title.length));
 const emailWidth = Math.max(...PEOPLE.map((p) => p.email.length));
 for (const p of PEOPLE) console.log(`  ${p.title.padEnd(width)}  ${p.email.padEnd(emailWidth)}  ${p.password}`);
-console.log(`\nProject: ${REFERENCE} Showcase Office Block${WITH_FILES ? ' (with a document and a photo)' : ' (no files: storage was not used)'}`);
-console.log('The client sees only what is shared with the client (a progress note' + (WITH_FILES ? ' and a summary' : '') + '). The contractor sees what is shared with the contractor.');
+console.log(`\nProject: ${REFERENCE} Showcase Office Block${WITH_FILES ? ' (with documents, photos and a verified instruction)' : ' (no files: storage was not used, so no instruction is taken through site verification)'}`);
+console.log('Everything on the SIM is shared with all parties except one internal observation and one draft instruction, which stay with PLENG. The client only reads.');
+console.log('For a main consultant (who sees every project), run ./create-admin.sh main_consultant on the server.');
 console.log('After the showcase, disable these accounts in Administration, People.\n');

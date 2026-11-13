@@ -29,7 +29,7 @@ const consultant: readonly PermissionKey[] = [
   'project:view',
   'site_visit:view', 'sim_page:open', 'sim_page:upload', 'sim_page:view',
   'observation:create',
-  'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:verify',
+  'instruction:view', 'instruction:create', 'instruction:issue',
   // A consultant may start a project. They are placed on it as its project manager (see createProject).
   'project:create',
   'defect:view', 'defect:create', 'defect:assign', 'defect:verify', 'defect:edit',
@@ -56,7 +56,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close', 'organisation:create',
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view', 'observation:create',
-    'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend',
+    'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify',
     'defect:view', 'defect:create', 'defect:edit', 'defect:assign',
     'observation:edit',
     'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
@@ -70,7 +70,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'site_visit:view', 'sim_page:open', 'observation:create', 'observation:edit', 'defect:edit',
     'sim_page:upload', 'sim_page:view',
     // Routine corrective work only; the real limit is a pending PLENG decision.
-    'instruction:view', 'instruction:verify',
+    'instruction:view', 'instruction:verify_site',
     'defect:view', 'defect:create', 'defect:verify',
     'progress:view', 'progress:submit', 'progress:review', 'extension:view',
     'document:view', 'document:upload',

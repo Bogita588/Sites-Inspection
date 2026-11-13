@@ -33,7 +33,7 @@ async function open(purpose = 'Pre-pour inspection of the Level 3 slab', who = '
 }
 const close = (visitId: string, attended: string[] = ['consultant']) => fx.post('pm', `${P()}/site-visits/${visitId}/close`, { attendedUserIds: attended.map((key) => fx.ids[key]) });
 const OBS = (over: object = {}) => ({ description: 'Honeycombing at the base of column C4', ...over });
-const INS = (over: object = {}) => ({ title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', ...over });
+const INS = (over: object = {}) => ({ title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', instructionType: 'defect_rectification', dueDate: '2026-12-01', ...over });
 
 async function addUser(key: string, systemRoleKey?: string): Promise<void> {
   const [pleng] = await db.select({ id: organisations.id }).from(organisations).where(eq(organisations.type, 'pleng')).limit(1);
@@ -125,7 +125,7 @@ describe('saving a whole entry at once', () => {
     const visit = await open();
     const saved = await fx.post('consultant', `${sim(visit)}/entries`, {
       observations: [{ ref: 'o1', description: 'Honeycombing at the base of column C4', locationText: 'Level 3' }],
-      instructions: [{ ref: 'i1', title: 'Repair column C4', body: 'Break out and repair', observationRef: 'o1', issueNow: true, dueDate: '2026-12-01' }],
+      instructions: [{ ref: 'i1', title: 'Repair column C4', body: 'Break out and repair', instructionType: 'defect_rectification', observationRef: 'o1', issueNow: true, dueDate: '2026-12-01' }],
     });
     expect(saved.status).toBe(201);
     const { observations: [observation], instructions: [instruction] } = saved.body.data.created;

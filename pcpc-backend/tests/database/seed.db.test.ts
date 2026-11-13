@@ -23,7 +23,10 @@ describe('seedReferenceData', () => {
     await withTransaction((tx) => seedReferenceData(tx));
     expect(await counts()).toEqual(first);
 
-    expect(first.disciplines).toBe(7);
+    // A fresh database has the four disciplines that were decided. An older one may also still hold the retired ones, inactive.
+    expect(first.disciplines).toBeGreaterThanOrEqual(4);
+    const keys = (await db.select({ key: disciplines.key }).from(disciplines)).map((row) => row.key);
+    for (const key of ['architecture', 'civil_structural', 'services_engineering', 'quantity_surveying']) expect(keys).toContain(key);
     expect(first.roles).toBe(ROLE_DEFINITIONS.length);
     expect(first.permissions).toBe(ALL_PERMISSIONS.length);
     expect(first.mappings).toBe(Object.values(ROLE_PERMISSIONS).reduce((sum, keys) => sum + keys.length, 0));

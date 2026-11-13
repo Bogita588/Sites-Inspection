@@ -199,3 +199,5 @@ export async function listForVisibleRecords(projectId: string, entityType: 'obse
   for (const row of rows) (byRecord[row.entityId] ??= []).push(publicAttachment(row));
   return byRecord;
 }
+
+export const countUploadedBy = (projectId: string, entityType: 'instruction', entityId: string, userId: string): Promise<number> => repo.countUploadedBy(projectId, entityType, entityId, userId);

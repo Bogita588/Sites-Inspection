@@ -31,17 +31,27 @@
 | 8 | The **project manager closes** an inspection and records who was present | Drop 1 |
 | 9 | **One system-wide Main Consultant**: views everything, logs observations, recommends, closes projects. The per-project version is dropped. | Drop 1 |
 | 10 | The **Clerk of Works** is the client's eyes on site, belongs to the client's organisation, reports to the PM, and cannot issue instructions | Drop 1 |
-| 11 | The instruction status "On hold" is renamed **"Paused"**, to avoid confusion with the type "Suspension / Hold Work" | Drop 2 |
-| 12 | An instruction has **one type**, fixed once issued (changed only by an amendment with a reason) | Drop 2 |
-| 13 | A **due date is required** on an instruction | Drop 2 |
-| 14 | **Verification**: the contractor completes the work; the **Clerk of Works verifies on site with evidence, before the due date**; the **PM then verifies** and the instruction is closed. With no Clerk of Works on the project, **the PM verifies directly**. Consultants may **recommend**; nobody else verifies. | Drop 2 |
+| 11 | The instruction status "On hold" is renamed **"Paused"**, to avoid confusion with the type "Suspension / Hold Work" | Drop 2 (built) |
+| 12 | An instruction has **one type**, fixed once issued (changed only by an amendment with a reason) | Drop 2 (built) |
+| 13 | A **due date is required** on an instruction | Drop 2 (built) |
+| 14 | **Verification**: the contractor completes the work; the **Clerk of Works verifies on site with evidence, before the due date**; the **PM then verifies** and the instruction is closed. With no Clerk of Works on the project, **the PM verifies directly**. Consultants may **recommend**; nobody else verifies. | Drop 2 (built) |
 | 15 | Only consultants (including the PM and the QS) **issue instructions and set the BOQ flag** | Drop 1 / Drop 2 |
-| 16 | **Disciplines**: one per person per project, managed by an administrator on an admin page. Current list: Architecture (ARCH), Engineer (civil and structural), Services (plumbing and electrical), QS. A discipline tag **routes** queries and filters; it does not restrict. | Drop 2 |
-| 17 | The **client** is read-only; sees the history of the records shared with them, not PLENG's internal activity. Milestones are deferred to a later programme feature. | Drop 2 |
+| 16 | **Disciplines**: one per person per project, managed by an administrator on an admin page. Current list: Architecture (ARCH), Engineer (civil and structural), Services (plumbing and electrical), QS. A discipline tag **routes** queries and filters; it does not restrict. | Drop 2 (built) |
+| 17 | The **client** is read-only; sees the history of the records shared with them, not PLENG's internal activity. Milestones are deferred to a later programme feature. | Drop 2 (built) |
 | 18 | A consultant may start a project and become its PM | already built |
 | 19 | When a project is set up, the PM adds registered people; anyone not yet registered must be added by the administrator | already built |
 
-## 3. Still open
+## 3. Decisions made while building Drop 2 (not yet confirmed by the product owner)
+
+| Decision | Reason |
+|---|---|
+| Consultants do not recommend inside the app | The PM consults them outside the platform |
+| The Clerk of Works must attach their own evidence before verifying | Their check is distinct from the contractor's proof |
+| The PM may close without the Clerk of Works, but only with a reason, if the project has one | Keeps a record when someone is away |
+| Old instructions may have no type | So they keep working |
+| "May be PM" is enforced when someone is added as PM | It is the only place a PM is chosen |
+
+## 4. Still open
 
 | Question | Today |
 |---|---|

@@ -65,7 +65,7 @@ describe('defects', () => {
   });
 
   it('keeps defects and instructions separate: linking changes neither record', async () => {
-    const draft = await f.post('consultant', `/projects/${f.projectId}/instructions`, { title: 'Repair honeycombing', body: 'Break out, clean and patch with approved grout.' });
+    const draft = await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Repair honeycombing', body: 'Break out, clean and patch with approved grout.' });
     instructionId = draft.body.data.id as string;
     const link = await f.post('consultant', `${defects()}/${defectId}/instruction-links`, { instructionId });
     expect(link.status).toBe(201);
@@ -188,7 +188,7 @@ describe('evidence uploads', () => {
   });
 
   it('follows the parent record: drafts and internal records stay private', async () => {
-    const draftId = (await f.post('consultant', `/projects/${f.projectId}/instructions`, { title: 'Draft only', body: 'Not issued yet.' })).body.data.id as string;
+    const draftId = (await f.post('consultant', `/projects/${f.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Draft only', body: 'Not issued yet.' })).body.data.id as string;
     const mine = await f.post('consultant', files(), photo({ entityType: 'instruction', entityId: draftId, filename: 'markup.pdf', mimeType: 'application/pdf' }));
     expect(mine.status).toBe(201);
     expect((await f.post('contractor', files(), photo({ entityType: 'instruction', entityId: draftId }))).status).toBe(404);

@@ -22,6 +22,9 @@ export async function memberSourceKey(projectId: string, userId: string): Promis
   return member ? (member.disciplineKey ?? member.roleKey) : 'main_consultant';
 }
 
+/** Whether the project has a clerk of works. Without one, the project manager verifies completed work directly. */
+export const projectHasClerkOfWorks = (projectId: string): Promise<boolean> => repo.hasActiveClerkOfWorks(projectId);
+
 export interface RequestMeta {
   requestId: string;
 }
@@ -130,6 +133,9 @@ export async function addMember(actor: AuthContext, projectId: string, input: Ad
   if (!role) throw new ValidationError(`Unknown project role "${input.roleKey}"`);
   const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey) : null;
   if (input.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.disciplineKey}"`);
+  if (discipline && !discipline.isActive) throw new ValidationError('This discipline is no longer used');
+  // An administrator decides which disciplines may lead a project.
+  if (discipline && input.roleKey === 'project_manager' && !discipline.mayBePm) throw new ValidationError('A person of this discipline cannot be a project manager');
 
   return withTransaction(async (tx) => {
     const member = await repo.insertMember(

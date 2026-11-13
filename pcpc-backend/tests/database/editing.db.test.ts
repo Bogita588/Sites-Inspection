@@ -134,7 +134,7 @@ describe('amending an issued instruction', () => {
   let instruction: { id: string; version: number };
 
   beforeAll(async () => {
-    const created = await fx.post('consultant', `${P()}/instructions`, { title: 'Use 25 mm cover to the slab reinforcement', body: 'Provide 25 mm cover to all slab reinforcement', priority: 'medium', dueDate: '2030-06-01' });
+    const created = await fx.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', title: 'Use 25 mm cover to the slab reinforcement', body: 'Provide 25 mm cover to all slab reinforcement', priority: 'medium', dueDate: '2030-06-01' });
     const issued = await fx.post('consultant', `${P()}/instructions/${created.body.data.id}/transitions`, { to: 'issued' });
     expect(issued.status).toBe(200);
     instruction = { id: created.body.data.id, version: issued.body.data.version };
@@ -190,7 +190,7 @@ describe('amending an issued instruction', () => {
   });
 
   it('is not possible for a draft (edit it directly) or for a completed instruction', async () => {
-    const draft = await fx.post('consultant', `${P()}/instructions`, { title: 'A draft instruction', body: 'Still being written' });
+    const draft = await fx.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'A draft instruction', body: 'Still being written' });
     const onDraft = await fx.post('consultant', `${P()}/instructions/${draft.body.data.id}/amendments`, { expectedVersion: draft.body.data.version, reason: 'Trying to amend a draft', title: 'Not allowed here' });
     expect(onDraft.status).toBe(409);
 
@@ -203,7 +203,7 @@ describe('amending an issued instruction', () => {
 
 describe('the project manager files site instructions, labelled with a discipline', () => {
   it('can create and issue an instruction (it was refused before)', async () => {
-    const created = await fx.post('pm', `${P()}/instructions`, { title: 'Relocate the temporary site office', body: 'Move the site office clear of the excavation zone', disciplineKey: 'civil_structural' });
+    const created = await fx.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Relocate the temporary site office', body: 'Move the site office clear of the excavation zone', disciplineKey: 'civil_structural' });
     expect(created.status).toBe(201);
     expect(created.body.data.disciplineId).toBeTruthy();
     const issued = await fx.post('pm', `${P()}/instructions/${created.body.data.id}/transitions`, { to: 'issued' });

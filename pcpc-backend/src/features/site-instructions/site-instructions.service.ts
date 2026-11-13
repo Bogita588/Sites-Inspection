@@ -1,5 +1,5 @@
 import { withTransaction, type Tx } from '../../database/transaction.js';
-import type { InstructionStatus, Visibility } from '../../shared/constants/database.js';
+import { INSTRUCTION_TYPE_DEFAULTS, type InstructionStatus, type Visibility } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
@@ -9,7 +9,9 @@ import { diffRecord } from '../../shared/utils/record-changes.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { requiredPermission } from '../../shared/workflow/state-machine.js';
 import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
+import { countAttachmentsUploadedBy } from '../attachments/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
+import { projectHasClerkOfWorks } from '../projects/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
 import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput, AmendInstructionInput } from './site-instructions.validation.js';
@@ -77,10 +79,10 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
         observationId: input.observationId ?? null,
         title: input.title,
         body: input.body,
-        priority: input.priority ?? (input.category === 'health_safety' ? 'high' : 'medium'),
-        category: input.category,
-        affectsBoq: input.affectsBoq,
-        dueDate: input.dueDate ?? null,
+        priority: input.priority ?? INSTRUCTION_TYPE_DEFAULTS[input.instructionType].priority,
+        instructionType: input.instructionType,
+        affectsBoq: input.affectsBoq ?? INSTRUCTION_TYPE_DEFAULTS[input.instructionType].affectsBoq,
+        dueDate: input.dueDate,
         disciplineId: discipline?.id ?? null,
         assignedProjectOrganisationId: input.assignedProjectOrganisationId ?? null,
         visibility: input.visibility,
@@ -94,7 +96,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       entityType: 'instruction',
       entityId: row.id,
       projectId,
-      newValue: { reference, status: row.status, priority: row.priority, category: row.category, affectsBoq: row.affectsBoq },
+      newValue: { reference, status: row.status, priority: row.priority, instructionType: row.instructionType, affectsBoq: row.affectsBoq, dueDate: row.dueDate },
       requestId: meta.requestId,
     });
     if (!options?.issueNow) return present(row);
@@ -164,7 +166,7 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
     priority: input.priority,
     dueDate: input.dueDate,
     assignedProjectOrganisationId: input.assignedProjectOrganisationId,
-    category: input.category,
+    instructionType: input.instructionType,
     affectsBoq: input.affectsBoq,
   });
   if (Object.keys(changes).length === 0) throw new ValidationError('Nothing would change. Change at least one field.');
@@ -189,7 +191,7 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
 
 export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
   const scope = await viewerScope(actor, projectId);
-  const rows = await repo.listInstructions(projectId, scope, { status: query.status, category: query.category, affectsBoq: query.affectsBoq, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
+  const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, affectsBoq: query.affectsBoq, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
 }
 
@@ -197,14 +199,39 @@ export async function getInstruction(actor: AuthContext, projectId: string, id: 
   return present(await getVisibleOrThrow(actor, projectId, id));
 }
 
+const IN_VERIFICATION: readonly InstructionStatus[] = ['submitted_for_verification', 'site_verified'];
+
+/**
+ * Verification has two steps, and the workflow config says who may take each. The rules that depend on more than a role are here:
+ * either verifier can send work back (with a reason); the clerk of works must have attached their evidence and say what they checked;
+ * and the project manager closes it directly only when there is no clerk of works, or says why they are not waiting for them.
+ */
+async function applyVerificationRules(actor: AuthContext, projectId: string, id: string, from: InstructionStatus, to: InstructionStatus, comment: string): Promise<void> {
+  if (IN_VERIFICATION.includes(from) && to === 'in_progress' && comment.length < 5) throw new ValidationError('Say what must be corrected before the work goes back to the contractor');
+  if (to === 'site_verified') {
+    if (comment.length < 5) throw new ValidationError('Say what you checked on site');
+    if ((await countAttachmentsUploadedBy(projectId, 'instruction', id, actor.userId)) < 1) {
+      throw new ValidationError('Attach your evidence (a photograph of the work) before verifying on site');
+    }
+  }
+  if (from === 'submitted_for_verification' && to === 'completed' && (await projectHasClerkOfWorks(projectId)) && comment.length < 5) {
+    throw new ValidationError('The clerk of works has not verified this on site. Say why you are closing it without them');
+  }
+}
+
 export async function transition(actor: AuthContext, projectId: string, id: string, input: TransitionInput, meta: RequestMeta) {
   const current = await getVisibleOrThrow(actor, projectId, id);
   const from = current.status as InstructionStatus;
   const permission = requiredPermission(INSTRUCTION_WORKFLOW, from, input.to);
   if (!permission) throw new ConflictError(`An instruction cannot move from ${from} to ${input.to}`);
-  if (!(await can(actor.userId, permission, { projectId, visibility: current.visibility as Visibility }))) {
-    throw new ForbiddenError();
+  const visibility = current.visibility as Visibility;
+  let allowed = await can(actor.userId, permission, { projectId, visibility });
+  // Either verifier (the clerk of works, or the project manager) may send work back to the contractor.
+  if (!allowed && input.to === 'in_progress' && IN_VERIFICATION.includes(from)) {
+    allowed = (await can(actor.userId, 'instruction:verify_site', { projectId, visibility })) || (await can(actor.userId, 'instruction:verify', { projectId, visibility }));
   }
+  if (!allowed) throw new ForbiddenError();
+  await applyVerificationRules(actor, projectId, id, from, input.to, input.comment?.trim() ?? '');
 
   return withTransaction(async (tx) => {
     const issuing = input.to === 'issued';
@@ -232,18 +259,29 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
   });
 }
 
-/** Full history for one instruction, oldest first. Same visibility rule as the instruction itself. */
+/** What is only ever PLENG's own drafting: the people it was never shared with do not see it in the history. */
+const DRAFTING_ACTIONS = new Set(['instruction.created', 'instruction.draft_updated']);
+
+/**
+ * Full history for one instruction, oldest first. Same visibility rule as the instruction itself. People who cannot see PLENG's
+ * internal records (the contractor, the client, the clerk of works) read the history of the instruction as it was issued to them:
+ * the issue, the amendments, the responses, the verification. They do not see the drafting that came before.
+ */
 export async function getHistory(actor: AuthContext, projectId: string, id: string) {
   await getVisibleOrThrow(actor, projectId, id);
+  const scope = await viewerScope(actor, projectId);
   const page = await listAuditEntries({ projectId, entity: { type: 'instruction', id } }, { limit: 200, offset: 0 });
-  return [...page.items].reverse().map((entry) => ({
-    at: entry.occurredAt,
-    action: entry.action,
-    actorUserId: entry.actorUserId,
-    from: (entry.previousValue as { status?: string } | null)?.status ?? null,
-    to: (entry.newValue as { status?: string } | null)?.status ?? null,
-    comment: entry.reason,
-  }));
+  return [...page.items]
+    .reverse()
+    .filter((entry) => scope.includeDrafts || !DRAFTING_ACTIONS.has(entry.action))
+    .map((entry) => ({
+      at: entry.occurredAt,
+      action: entry.action,
+      actorUserId: entry.actorUserId,
+      from: (entry.previousValue as { status?: string } | null)?.status ?? null,
+      to: (entry.newValue as { status?: string } | null)?.status ?? null,
+      comment: entry.reason,
+    }));
 }
 
 // Responses and clarifications sit beside the issued instruction. They never change it.

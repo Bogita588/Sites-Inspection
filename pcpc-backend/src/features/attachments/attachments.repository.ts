@@ -184,3 +184,12 @@ export async function listUploadedForEntities(
     .where(and(eq(attachments.projectId, projectId), eq(attachments.entityType, entityType), inArray(attachments.entityId, entityIds), eq(attachments.status, 'uploaded'), isNull(attachments.deletedAt)))
     .orderBy(asc(attachments.createdAt), asc(attachments.id));
 }
+
+/** How many confirmed files this person has attached to a record. A verifier must have attached their evidence before verifying. */
+export async function countUploadedBy(projectId: string, entityType: AttachmentEntityType, entityId: string, userId: string, executor: DbExecutor = db): Promise<number> {
+  const [row] = await executor
+    .select({ count: sql<number>`count(*)::int` })
+    .from(attachments)
+    .where(and(eq(attachments.projectId, projectId), eq(attachments.entityType, entityType), eq(attachments.entityId, entityId), eq(attachments.uploadedBy, userId), eq(attachments.status, 'uploaded'), isNull(attachments.deletedAt)));
+  return Number(row?.count ?? 0);
+}
