@@ -13,7 +13,7 @@ export type Portal = 'internal' | 'contractor' | 'client';
 export type IconName =
   | 'home' | 'folder' | 'pin' | 'clipboard' | 'alert' | 'chart' | 'file' | 'list' | 'calendar'
   | 'settings' | 'check' | 'logout' | 'users' | 'eye' | 'more' | 'back' | 'close'
-  | 'briefcase' | 'camera' | 'clock' | 'filter' | 'plus' | 'map-pin' | 'user-check' | 'user-x';
+  | 'briefcase' | 'camera' | 'clock' | 'filter' | 'plus' | 'map-pin' | 'user-check' | 'user-x' | 'moon' | 'chevron';
 
 export function membershipsFor(session: Session | null, projectId: string | undefined): Membership[] {
   if (!session || !projectId) return [];
@@ -72,6 +72,18 @@ export function systemRoleLabel(session: Session | null): string {
   return '';
 }
 
+/** A screen inside a section, shown under it in the menu while the section is open. */
+export interface SubSectionDef {
+  key: string;
+  label: string;
+  /** Path under `/projects/:id`. */
+  path: string;
+  /** Permission needed to see it. Omitted means every member of the section sees it. */
+  permission?: string;
+  /** Paths under the project that must NOT count as this screen (a longer path belongs to a sibling). */
+  except?: string[];
+}
+
 export interface SectionDef {
   key: string;
   label: string;
@@ -80,6 +92,12 @@ export interface SectionDef {
   path: string;
   /** Permission needed to see the section. Omitted means every member sees it. */
   permission?: string;
+  /** Any one of these is enough to see the section (instead of a single permission). */
+  anyOf?: string[];
+  /** Paths under the project that make this the section the person is in. Defaults to its own path. */
+  matches?: string[];
+  /** The screens inside it. */
+  children?: SubSectionDef[];
   /** The page exists. Others show as "Soon" instead of a dead link. */
   ready: boolean;
   /** Eligible for the phone bottom bar (the first four allowed items are shown). */
@@ -87,15 +105,49 @@ export interface SectionDef {
   summary: string;
 }
 
-/** Order matters: it is the order of the menu and of the phone bottom bar. */
+/**
+ * Order matters: it is the order of the menu and of the phone bottom bar.
+ *
+ *   Site inspection   where the consultants write: the SIM pages, the observations and the instructions
+ *   Progress          where the work is acted on: the contractor and the clerk of works work through instructions, the project
+ *                     manager verifies and closes them, and the field reports and extensions of time sit beside them
+ *   Reports           displayed and received reports (after the first release)
+ */
 export const PROJECT_SECTIONS: SectionDef[] = [
-  { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, summary: 'Project details and your role.' },
-  { key: 'sim', label: 'SIM', icon: 'clipboard', path: '/sim', permission: 'sim_page:view', ready: true, tab: true, summary: 'The Site Instruction Manual: one page for every inspection, where site data goes in.' },
-  { key: 'observations', label: 'Observations', icon: 'eye', path: '/observations', permission: 'site_visit:view', ready: true, tab: true, summary: 'Findings recorded on site. New ones are written on a SIM page.' },
-  { key: 'instructions', label: 'Instructions', icon: 'clipboard', path: '/instructions', permission: 'instruction:view', ready: true, tab: true, summary: 'Issue, acknowledge and verify instructions.' },
-  { key: 'progress', label: 'Progress', icon: 'chart', path: '/progress', permission: 'progress:view', ready: true, tab: true, summary: 'Field reports, how far along the work is, and time.' },
-  { key: 'documents', label: 'Documents', icon: 'file', path: '/documents', permission: 'document:view', ready: true, summary: 'Drawings and specifications, with revisions.' },
-  { key: 'meetings', label: 'Meetings', icon: 'calendar', path: '/meetings', permission: 'meeting:view', ready: false, summary: 'Minutes, decisions and actions.' },
+  { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, tab: true, summary: 'Project details and your role.' },
+  {
+    key: 'site-inspection',
+    label: 'Site inspection',
+    icon: 'clipboard',
+    path: '/sim',
+    anyOf: ['sim_page:view', 'site_visit:view', 'instruction:view'],
+    matches: ['/sim', '/observations', '/instructions'],
+    children: [
+      { key: 'sim', label: 'SIMs', path: '/sim', permission: 'sim_page:view' },
+      { key: 'observations', label: 'Observations', path: '/observations', permission: 'site_visit:view' },
+      { key: 'instructions', label: 'Instructions', path: '/instructions', permission: 'instruction:view' },
+    ],
+    ready: true,
+    tab: true,
+    summary: 'Inspections and their SIM pages, observations and instructions.',
+  },
+  {
+    key: 'progress',
+    label: 'Progress',
+    icon: 'chart',
+    path: '/progress',
+    permission: 'progress:view',
+    matches: ['/progress'],
+    children: [
+      { key: 'progress-instructions', label: 'Instructions', path: '/progress/instructions', permission: 'instruction:view' },
+      { key: 'progress-reports', label: 'Field reports and time', path: '/progress', permission: 'progress:view', except: ['/progress/instructions'] },
+    ],
+    ready: true,
+    tab: true,
+    summary: 'Working through instructions, field reports, and how far along the work is.',
+  },
+  { key: 'reports', label: 'Reports', icon: 'list', path: '/reports', permission: 'progress:view', ready: true, summary: 'Reports displayed and received. Coming after the first release.' },
+  { key: 'documents', label: 'Docs', icon: 'file', path: '/documents', permission: 'document:view', ready: true, tab: true, summary: 'Drawings, specifications and files, with revisions.' },
   { key: 'team', label: 'Team', icon: 'users', path: '/team', permission: 'project:view', ready: true, summary: 'People and organisations on this project.' },
 ];
 
@@ -103,7 +155,23 @@ export function sectionHref(projectId: string, section: SectionDef): string {
   return `/projects/${projectId}${section.path}`;
 }
 
-/** The sections this user is allowed to see on a project. */
+/** The sections this user is allowed to see on a project, each with only the screens they may open. */
 export function sectionsFor(session: Session | null, projectId: string): SectionDef[] {
-  return PROJECT_SECTIONS.filter((section) => !section.permission || canDo(session, section.permission, projectId));
+  const allowed = (permission?: string) => !permission || canDo(session, permission, projectId);
+  return PROJECT_SECTIONS.filter((section) => (section.anyOf ? section.anyOf.some((permission) => canDo(session, permission, projectId)) : allowed(section.permission))).map((section) =>
+    section.children ? { ...section, children: section.children.filter((child) => allowed(child.permission)) } : section,
+  );
+}
+
+/** Is this path (under the project) inside the section? */
+export function inSection(section: SectionDef, pathUnderProject: string): boolean {
+  if (section.path === '' && !section.matches) return pathUnderProject === '';
+  const roots = section.matches ?? [section.path];
+  return roots.some((root) => pathUnderProject === root || pathUnderProject.startsWith(`${root}/`));
+}
+
+/** Is this path (under the project) the screen? A screen does not claim paths that belong to a sibling. */
+export function onScreen(child: SubSectionDef, pathUnderProject: string): boolean {
+  if (child.except?.some((other) => pathUnderProject === other || pathUnderProject.startsWith(`${other}/`))) return false;
+  return pathUnderProject === child.path || pathUnderProject.startsWith(`${child.path}/`);
 }

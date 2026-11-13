@@ -18,6 +18,7 @@ import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
   ApiDiscipline,
+  ApiOverview,
   ApiDocument,
   ApiDocumentRevision,
   ApiOrganisation,
@@ -155,7 +156,11 @@ export function useAttachments(projectId: string | undefined, entityType: Attach
 
 function useRefresh(projectId: string) {
   const client = useQueryClient();
-  return (...parts: string[]) => client.invalidateQueries({ queryKey: [...base(projectId), ...parts] });
+  // The first page's schedule and counts depend on what happens inside any project, so they are refreshed along with it.
+  return (...parts: string[]) => {
+    void client.invalidateQueries({ queryKey: OVERVIEW_KEY });
+    return client.invalidateQueries({ queryKey: [...base(projectId), ...parts] });
+  };
 }
 
 
@@ -473,6 +478,24 @@ export function fetchDownloadLink(projectId: string, attachmentId: string) {
 
 
 /* ------------------------- the Site Instruction Manual (SIM) ------------------------- */
+
+export const OVERVIEW_KEY = ['overview'] as const;
+
+/** The first page: the person's open inspections across projects, and per project what is open and what waits on them. */
+export function useMyOverview({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<ApiOverview>('/me/overview'), enabled, staleTime: 30_000 });
+}
+
+/** Opens an inspection on any project: the first page lets the person choose the project. */
+export function useOpenInspection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; emergencyReason?: string }) =>
+      api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
+    onSuccess: (_visit, variables) =>
+      Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
+  });
+}
 
 /** A project's SIM: one page per visit, with how much was recorded on each (counted for this person's audience). */
 export function useSimPages(projectId: string | undefined, { enabled = true }: Gate = {}) {

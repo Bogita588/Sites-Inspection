@@ -21,7 +21,17 @@ import type { Persona } from '@/lib/persona';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
 import type { InstructionStatus, InstructionType, ProjectDetail, ResponseKind, Visibility } from '@/types/api';
 
+/**
+ * The same instructions, seen from two places:
+ *   authoring  Site inspection > Instructions. Where they are WRITTEN: issued, edited, followed up. Everyone else only views them.
+ *   progress   Progress > Instructions. Where they are ACTED ON: the contractor acknowledges, works and submits; the clerk of works
+ *              verifies on site; the project manager verifies and closes. The people who wrote them only view them.
+ */
+export type InstructionsMode = 'authoring' | 'progress';
+
 interface InstructionsViewProps {
+  /** Where the screen is shown. Defaults to authoring. */
+  mode?: InstructionsMode;
   project: ProjectDetail;
   instructions: SiteInstruction[];
   siteVisits: SiteVisit[];
@@ -63,6 +73,7 @@ interface InstructionsViewProps {
 }
 
 export function InstructionsView({
+  mode = 'authoring',
   project,
   instructions,
   siteVisits,
@@ -151,18 +162,26 @@ export function InstructionsView({
   const [replyBody, setReplyBody] = useState('');
 
   // Permissions based on active role
-  const canCreate = canDo(activePersona.session, 'instruction:create', project.id);
-  const canIssue = canDo(activePersona.session, 'instruction:issue', project.id);
-  const canAcknowledge = canDo(activePersona.session, 'instruction:acknowledge', project.id);
-  const canRespond = canDo(activePersona.session, 'instruction:respond', project.id);
+  const authoring = mode === 'authoring';
+  // What a person may do depends on where they are: writing happens in Site inspection, acting happens in Progress.
+  const canCreate = authoring && canDo(activePersona.session, 'instruction:create', project.id);
+  const canIssue = authoring && canDo(activePersona.session, 'instruction:issue', project.id);
+  const canAcknowledge = !authoring && canDo(activePersona.session, 'instruction:acknowledge', project.id);
+  const mayRespond = canDo(activePersona.session, 'instruction:respond', project.id);
+  const canRespond = !authoring && mayRespond;
+  // Questions and answers go both ways: the contractor asks in Progress, and the people who write instructions answer where they write.
+  const canReply = mayRespond && (!authoring || activePersona.portal === 'internal');
   // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes.
-  const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
-  const canVerify = canDo(activePersona.session, 'instruction:verify', project.id);
-  const canAmend = canDo(activePersona.session, 'instruction:amend', project.id);
+  const canVerifySite = !authoring && canDo(activePersona.session, 'instruction:verify_site', project.id);
+  const hasVerify = canDo(activePersona.session, 'instruction:verify', project.id);
+  const canVerify = !authoring && hasVerify;
+  const canAmend = authoring && canDo(activePersona.session, 'instruction:amend', project.id);
   const userPortal = activePersona.portal;
 
   // Filter instructions
   const visibleInstructions = instructions.filter((ins) => {
+    // A draft is still being written. Nothing is acted on until it is issued, so it never appears where instructions are worked through.
+    if (!authoring && ins.status === 'draft') return false;
     if (statusFilter === 'action_needed') {
       if (!['issued', 'acknowledged', 'in_progress', 'reopened'].includes(ins.status)) return false;
     } else if (statusFilter === 'verification') {
@@ -194,7 +213,7 @@ export function InstructionsView({
   const followsReference = selectedIns?.followsInstructionId ? (instructions.find((i) => i.id === selectedIns.followsInstructionId)?.reference ?? null) : null;
   const followUps = selectedIns ? instructions.filter((i) => i.followsInstructionId === selectedIns.id) : [];
   // Only the person who wrote it, or the project manager, edits an instruction.
-  const mayEditSelected = selectedIns ? selectedIns.createdBy.userId === activePersona.session.user.userId || canVerify : false;
+  const mayEditSelected = selectedIns ? selectedIns.createdBy.userId === activePersona.session.user.userId || hasVerify : false;
 
   const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string, followsId?: string) => {
     setNewTitle('');
@@ -324,11 +343,12 @@ export function InstructionsView({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Site Instructions (INS)
+            {authoring ? 'Site Instructions (INS)' : 'Instructions to act on'}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-            Formal consultant directives issued to the contractor following site inspection findings.
-            Once issued, text is immutable.
+            {authoring
+              ? 'Formal directives written by the consultants and the project manager. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued. Everyone else views them here.'
+              : 'Work through the instructions: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes.'}
           </p>
         </div>
         {canCreate && (
@@ -898,7 +918,7 @@ export function InstructionsView({
                 </div>
 
                 {/* Add Response / Clarification Form */}
-                {canRespond && selectedIns.status !== 'completed' && selectedIns.status !== 'withdrawn' && (
+                {canReply && selectedIns.status !== 'completed' && selectedIns.status !== 'withdrawn' && selectedIns.status !== 'draft' && (
                   <form onSubmit={handlePostResponse} className="p-3 bg-sunken/40 rounded-md border border-border space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-2xs font-bold uppercase text-muted-foreground">

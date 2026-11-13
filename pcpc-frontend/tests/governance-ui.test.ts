@@ -62,7 +62,7 @@ describe('the main consultant works through a system role', () => {
 
   it('sees every project section without being a member of any project', () => {
     const keys = sectionsFor(mc, 'any-project').map((section) => section.key);
-    expect(keys).toEqual(expect.arrayContaining(['overview', 'sim', 'observations', 'instructions', 'documents', 'team']));
+    expect(keys).toEqual(expect.arrayContaining(['overview', 'site-inspection', 'progress', 'documents', 'team']));
   });
 
   it('is shown as the main consultant, not as an administrator', () => {

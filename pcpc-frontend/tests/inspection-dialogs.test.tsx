@@ -66,6 +66,56 @@ describe('opening an inspection', () => {
   });
 });
 
+describe('opening an inspection from the first page', () => {
+  const projects = [{ id: 'p1', label: 'Karen Villas (PRJ-0001)' }, { id: 'p2', label: 'Westlands Tower (PRJ-0002)' }];
+
+  it('asks which project, and offers only the ones it was given', () => {
+    render(<OpenInspectionDialog projects={projects} onConfirm={vi.fn()} onClose={() => {}} />);
+    const options = within(screen.getByLabelText(/^Which project/)).getAllByRole('option').map((option) => option.textContent);
+    expect(options).toEqual(['Choose a project', 'Karen Villas (PRJ-0001)', 'Westlands Tower (PRJ-0002)']);
+  });
+
+  it('will not open anything until a project is chosen', async () => {
+    const onConfirm = vi.fn();
+    render(<OpenInspectionDialog projects={projects} onConfirm={onConfirm} onClose={() => {}} />);
+    fill(screen.getByLabelText(/^What is it for/), 'Pre-pour inspection');
+    await user().click(screen.getByRole('button', { name: /open inspection/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/choose the project/i);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('sends the chosen project with the inspection', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(<OpenInspectionDialog projects={projects} onConfirm={onConfirm} onClose={onClose} />);
+    await user().selectOptions(screen.getByLabelText(/^Which project/), 'p2');
+    fill(screen.getByLabelText(/^What is it for/), 'Pre-pour inspection');
+    await user().click(screen.getByRole('button', { name: /open inspection/i }));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onConfirm).toHaveBeenCalledWith({ projectId: 'p2', visitType: 'routine', purpose: 'Pre-pour inspection' });
+  });
+
+  it('chooses the project for a person who has only one', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<OpenInspectionDialog projects={[projects[0]!]} onConfirm={onConfirm} onClose={() => {}} />);
+    expect(screen.getByLabelText(/^Which project/)).toHaveValue('p1');
+    fill(screen.getByLabelText(/^What is it for/), 'Walk-round');
+    await user().click(screen.getByRole('button', { name: /open inspection/i }));
+    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }));
+  });
+
+  it('does not ask for a project inside a project, and sends none', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<OpenInspectionDialog onConfirm={onConfirm} onClose={() => {}} />);
+    expect(screen.queryByLabelText(/^Which project/)).toBeNull();
+    fill(screen.getByLabelText(/^What is it for/), 'Walk-round');
+    await user().click(screen.getByRole('button', { name: /open inspection/i }));
+    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm.mock.calls[0]![0]).not.toHaveProperty('projectId');
+  });
+});
+
 describe('closing an inspection', () => {
   const members = [
     { id: 'm1', userId: 'u1', fullName: 'Amina Hassan', role: 'project_manager', organisationName: 'Plenge', status: 'active' },

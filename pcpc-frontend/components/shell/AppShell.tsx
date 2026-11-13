@@ -5,7 +5,7 @@
  *
  * One shell, three layouts, chosen by screen size (not by user type):
  *
- *   phone   (< 768px)     top bar + thumb-reach bottom tab bar (first four sections + "More")
+ *   phone   (< 768px)     top bar + thumb-reach bottom tab bar (the first four sections + "More")
  *   tablet  (768-1023px)  top bar + slim icon rail on the left (portrait iPad / Android tablet)
  *   wide    (>= 1024px)   top bar + full labelled sidebar (tablet landscape and desktop)
  *
@@ -17,12 +17,21 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { ProjectSwitcher } from '@/components/shell/ProjectSwitcher';
+import { SectionTabs } from '@/components/shell/SectionTabs';
 import { BrandMark } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { initials, roleLabel } from '@/lib/format';
-import { isAdmin, membershipsFor, portalForProject, sectionHref, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
-import { useProject } from '@/lib/queries';
+import { inSection, isAdmin, membershipsFor, onScreen, portalForProject, sectionHref, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
+import { useMyOverview, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+
+interface NavChild {
+  key: string;
+  label: string;
+  href: string;
+  active: boolean;
+}
 
 interface NavItem {
   key: string;
@@ -31,24 +40,31 @@ interface NavItem {
   href: string;
   ready: boolean;
   tab: boolean;
-  /** Match only this exact path (the overview), not everything beneath it. */
-  exact: boolean;
+  /** The person is in this section now. */
+  active: boolean;
+  /** A flag: how many things in this section need a look (for example inspections that are open). */
+  badge?: number;
+  /** The screens inside the section, listed under it while it is the active one. */
+  children?: NavChild[];
 }
 
-function isActive(pathname: string, item: NavItem): boolean {
-  return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
-}
-
-function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
+function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  const flag = item.badge ? (
+    <>
+      <span aria-label={`${item.badge} open`} className="ml-auto rounded-full bg-portal px-1.5 text-2xs font-bold text-white md:hidden lg:inline">{item.badge}</span>
+      <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-portal md:block lg:hidden" />
+    </>
+  ) : null;
   const content = (
     <>
       <Icon name={item.icon} />
       <span className="md:sr-only lg:not-sr-only">{item.label}</span>
+      {flag}
       {!item.ready && <span className="ml-auto text-2xs font-bold tracking-wide uppercase md:hidden lg:inline">Soon</span>}
     </>
   );
   return item.ready ? (
-    <Link href={item.href} aria-current={isActive(pathname, item) ? 'page' : undefined} title={item.label} onClick={onNavigate} className="pcpc-nav-item md:justify-center lg:justify-start">
+    <Link href={item.href} aria-current={item.active ? 'page' : undefined} title={item.label} onClick={onNavigate} className="pcpc-nav-item relative md:justify-center lg:justify-start">
       {content}
     </Link>
   ) : (
@@ -114,7 +130,7 @@ function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => 
 }
 
 /** Slides up from the bottom on phones. Holds the sections that do not fit in the tab bar. */
-function MoreSheet({ items, pathname, onClose, onSignOut, showAdmin }: { items: NavItem[]; pathname: string; onClose: () => void; onSignOut: () => void; showAdmin: boolean }) {
+function MoreSheet({ items, onClose, onSignOut, showAdmin }: { items: NavItem[]; onClose: () => void; onSignOut: () => void; showAdmin: boolean }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -137,7 +153,7 @@ function MoreSheet({ items, pathname, onClose, onSignOut, showAdmin }: { items: 
           {items.map((item) => (
             <li key={item.key}>
               {item.ready ? (
-                <Link href={item.href} onClick={onClose} aria-current={isActive(pathname, item) ? 'page' : undefined} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent aria-[current=page]:bg-accent">
+                <Link href={item.href} onClick={onClose} aria-current={item.active ? 'page' : undefined} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent aria-[current=page]:bg-accent">
                   <Icon name={item.icon} />
                   {item.label}
                 </Link>
@@ -193,6 +209,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const portal = portalForProject(session, projectId);
 
+  const overview = useMyOverview({ enabled: Boolean(session) });
+  const base = projectId ? `/projects/${projectId}` : '';
+  const under = projectId && pathname.startsWith(base) ? pathname.slice(base.length) : '';
+  const openInspections = overview.data?.projects.find((entry) => entry.projectId === projectId)?.openInspections ?? 0;
+
   const items: NavItem[] = projectId
     ? sectionsFor(session, projectId).map((section) => ({
         key: section.key,
@@ -201,11 +222,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         href: sectionHref(projectId, section),
         ready: section.ready,
         tab: Boolean(section.tab),
-        exact: section.path === '',
+        active: inSection(section, under),
+        // A flag on Site inspection while an inspection is open: that is where there is something to write on.
+        ...(section.key === 'site-inspection' && openInspections > 0 ? { badge: openInspections } : {}),
+        ...(section.children ? { children: section.children.map((child) => ({ key: child.key, label: child.label, href: `${base}${child.path}`, active: onScreen(child, under) })) } : {}),
       }))
     : [
-        { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, exact: false },
-        ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: false, exact: false }] : []),
+        { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, active: pathname === '/projects' || pathname.startsWith('/projects/'), children: undefined },
+        ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: false, active: pathname.startsWith('/administration') }] : []),
       ];
 
   const tabItems = items.filter((item) => item.tab).slice(0, 4);
@@ -238,21 +262,56 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="mt-1 block text-2xs leading-none font-bold tracking-[0.08em] uppercase opacity-60">Project control</span>
           </span>
         </Link>
+        {projectId && (
+          <div className="hidden lg:block">
+            <ProjectSwitcher project={project} currentId={projectId} />
+          </div>
+        )}
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 pb-4 lg:px-3">
           <ul className="space-y-0.5">
             {items.map((item) => (
               <li key={item.key}>
-                <NavLink item={item} pathname={pathname} />
+                <NavLink item={item} />
+                {item.active && item.children && item.children.length > 0 && (
+                  <ul aria-label={`${item.label} screens`} className="mt-0.5 mb-1 ml-6 hidden space-y-0.5 border-l border-sidebar-border pl-2 lg:block">
+                    {item.children.map((child) => (
+                      <li key={child.key}>
+                        <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
+                          {child.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
         </nav>
-        {projectId && (
+        {projectId ? (
           <div className="border-t border-sidebar-border p-2 lg:p-3">
             <Link href="/projects" title="All projects" className="pcpc-nav-item md:justify-center lg:justify-start">
               <Icon name="folder" />
               <span className="md:sr-only lg:not-sr-only">All projects</span>
             </Link>
+          </div>
+        ) : (
+          <div aria-label="Your settings" className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
+            {/* Dark mode has no behaviour yet: the button is here so the place is settled, and will work in a later release. */}
+            <button type="button" title="Dark mode" className="pcpc-nav-item w-full md:justify-center lg:justify-start">
+              <Icon name="moon" />
+              <span className="md:sr-only lg:not-sr-only">Dark mode</span>
+            </button>
+            <Link href="/account" title="My account" className="pcpc-nav-item md:justify-center lg:justify-start">
+              <Icon name="settings" />
+              <span className="md:sr-only lg:not-sr-only">My account</span>
+            </Link>
+            <button type="button" title="Sign out" onClick={signOut} className="pcpc-nav-item w-full md:justify-center lg:justify-start">
+              <Icon name="logout" />
+              <span className="md:sr-only lg:not-sr-only">Sign out</span>
+            </button>
+            {session && (
+              <p className="hidden truncate px-3 pt-2 text-2xs font-bold tracking-wide uppercase opacity-60 lg:block">{`${session.user.fullName} \u00b7 ${roleText || 'PLENG'}`}</p>
+            )}
           </div>
         )}
       </aside>
@@ -285,6 +344,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main" className={`pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 md:pt-6 md:pb-8 ${showTabBar ? 'pb-28' : 'pb-8'}`}>
+          {projectId && <SectionTabs projectId={projectId} />}
           {children}
         </main>
       </div>
@@ -294,13 +354,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card md:hidden">
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabItems.length + (moreItems.length > 0 ? 1 : 0)}, minmax(0, 1fr))` }}>
             {tabItems.map((item) => {
-              const active = isActive(pathname, item);
+              const active = item.active;
               const cell = 'flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 text-2xs font-bold';
               return (
                 <li key={item.key}>
                   {item.ready ? (
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
-                      <Icon name={item.icon} className="size-6" />
+                      <span className="relative">
+                        <Icon name={item.icon} className="size-6" />
+                        {item.badge ? <span aria-label={`${item.badge} open`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-portal px-1 text-center text-2xs font-bold leading-4 text-white">{item.badge}</span> : null}
+                      </span>
                       {item.label}
                     </Link>
                   ) : (
@@ -324,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
 
-      {moreOpen && <MoreSheet items={moreItems} pathname={pathname} onClose={() => setMoreOpen(false)} onSignOut={signOut} showAdmin={isAdmin(session)} />}
+      {moreOpen && <MoreSheet items={moreItems} onClose={() => setMoreOpen(false)} onSignOut={signOut} showAdmin={isAdmin(session)} />}
     </div>
   );
 }

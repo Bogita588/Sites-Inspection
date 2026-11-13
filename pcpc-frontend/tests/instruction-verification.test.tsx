@@ -31,12 +31,13 @@ const instruction = (status: InstructionStatus, over: Partial<SiteInstruction> =
     createdBy: { userId: 'u2', fullName: 'Consultant Otieno', role: 'consultant' }, createdAt: '2026-11-01T08:00:00Z', version: 1, ...over,
   }) as SiteInstruction;
 
-function setup(permissions: string[], selected: SiteInstruction | null, extra: SiteInstruction[] = []) {
+function setup(permissions: string[], selected: SiteInstruction | null, extra: SiteInstruction[] = [], mode: 'authoring' | 'progress' = 'authoring') {
   const onTransition = vi.fn().mockResolvedValue(undefined);
   const onAmend = vi.fn().mockResolvedValue(undefined);
   const onCreate = vi.fn().mockResolvedValue(undefined);
   render(
     <InstructionsView
+      mode={mode}
       project={project}
       instructions={selected ? [selected, ...extra] : extra}
       siteVisits={[]}
@@ -60,23 +61,25 @@ const CONSULTANT = ['instruction:view', 'instruction:create', 'instruction:issue
 
 beforeEach(() => toastError.mockClear());
 
+const progress = (permissions: string[], selected: SiteInstruction | null, extra: SiteInstruction[] = []) => setup(permissions, selected, extra, 'progress');
+
 describe('step 1: the clerk of works verifies on site', () => {
   it('is offered to the clerk of works on finished work, with what to do first', () => {
-    setup(COW, instruction('submitted_for_verification'));
+    progress(COW, instruction('submitted_for_verification'));
     expect(screen.getByText('Verify on site', { selector: 'div' })).toBeInTheDocument();
     expect(screen.getByText(/attach your own photograph of it under evidence first/i)).toBeInTheDocument();
     expect(screen.getByTestId('evidence')).toHaveAttribute('data-can-attach', 'true');
   });
 
   it('sends what was checked with the verification', async () => {
-    const { onTransition, user } = setup(COW, instruction('submitted_for_verification'));
+    const { onTransition, user } = progress(COW, instruction('submitted_for_verification'));
     fill(screen.getByPlaceholderText(/what you checked on site/i), 'Repair is flush, sound and cured');
     await user.click(screen.getByRole('button', { name: 'Verify on site' }));
     expect(onTransition).toHaveBeenCalledWith('i1', 'site_verified', 'Repair is flush, sound and cured');
   });
 
   it('sends the work back only with a reason, and says so when there is none', async () => {
-    const { onTransition, user } = setup(COW, instruction('submitted_for_verification'));
+    const { onTransition, user } = progress(COW, instruction('submitted_for_verification'));
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/say what is wrong/i));
     expect(onTransition).not.toHaveBeenCalled();
@@ -86,7 +89,7 @@ describe('step 1: the clerk of works verifies on site', () => {
   });
 
   it('is not offered to the clerk of works once it is verified, and it cannot close anything', () => {
-    setup(COW, instruction('site_verified'));
+    progress(COW, instruction('site_verified'));
     expect(screen.queryByRole('button', { name: 'Verify on site' })).toBeNull();
     expect(screen.queryByRole('button', { name: /verify and close/i })).toBeNull();
   });
@@ -94,14 +97,14 @@ describe('step 1: the clerk of works verifies on site', () => {
 
 describe('step 2: the project manager verifies and closes', () => {
   it('closes work the clerk of works verified, with notes if they like', async () => {
-    const { onTransition, user } = setup(PM, instruction('site_verified'));
+    const { onTransition, user } = progress(PM, instruction('site_verified'));
     expect(screen.getByText('Verified on site: verify and close')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /verify and close/i }));
     expect(onTransition).toHaveBeenCalledWith('i1', 'completed', '');
   });
 
   it('sends it back from here too, with a reason', async () => {
-    const { onTransition, user } = setup(PM, instruction('site_verified'));
+    const { onTransition, user } = progress(PM, instruction('site_verified'));
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/say why it goes back/i));
     fill(screen.getByPlaceholderText(/notes \(optional\), or why it goes back/i), 'The test results are missing');
@@ -110,7 +113,7 @@ describe('step 2: the project manager verifies and closes', () => {
   });
 
   it('can also close work the clerk of works has not verified, and is asked why', async () => {
-    const { onTransition, user } = setup(PM, instruction('submitted_for_verification'));
+    const { onTransition, user } = progress(PM, instruction('submitted_for_verification'));
     expect(screen.getByText('Waiting for the clerk of works')).toBeInTheDocument();
     fill(screen.getByPlaceholderText(/why you are closing it without the clerk of works/i), 'Verified in person at the pour');
     await user.click(screen.getByRole('button', { name: /verify and close/i }));
@@ -118,7 +121,7 @@ describe('step 2: the project manager verifies and closes', () => {
   });
 
   it('may reopen what was closed', () => {
-    setup(PM, instruction('completed'));
+    progress(PM, instruction('completed'));
     expect(screen.getByRole('button', { name: /reopen instruction/i })).toBeInTheDocument();
   });
 });
@@ -132,17 +135,17 @@ describe('nobody else verifies', () => {
       const { unmount } = render(<></>);
       unmount();
       document.body.innerHTML = '';
-      setup(permissions, instruction(status));
+      progress(permissions, instruction(status));
       expect(screen.queryByRole('button', { name: /verify on site|verify and close|reopen instruction/i }), `${status}`).toBeNull();
       document.body.innerHTML = '';
     }
   });
 
   it('lets the contractor attach proof but not the client, who only reads', () => {
-    setup(CONTRACTOR, instruction('in_progress'));
+    progress(CONTRACTOR, instruction('in_progress'));
     expect(screen.getByTestId('evidence')).toHaveAttribute('data-can-attach', 'true');
     document.body.innerHTML = '';
-    setup(['instruction:view'], instruction('in_progress'));
+    progress(['instruction:view'], instruction('in_progress'));
     expect(screen.getByTestId('evidence')).toHaveAttribute('data-can-attach', 'false');
   });
 });
@@ -270,5 +273,64 @@ describe('editing an instruction, and following it up', () => {
     const followUp = instruction('issued', { id: 'i2', reference: 'INS-0002', followsInstructionId: 'i1' });
     setup(PM, instruction('acknowledged'), [followUp]);
     expect(screen.getByText(/follow-ups: ins-0002/i)).toBeInTheDocument();
+  });
+});
+
+describe('instructions are written in Site inspection and acted on in Progress', () => {
+  it('lets the contractor only view an instruction in Site inspection: no acknowledging, working or submitting there', () => {
+    setup(CONTRACTOR, instruction('issued'));
+    expect(screen.queryByRole('button', { name: /acknowledge instruction receipt/i })).toBeNull();
+    document.body.innerHTML = '';
+    setup(CONTRACTOR, instruction('in_progress'));
+    expect(screen.queryByRole('button', { name: /submit rectification|mark remediation/i })).toBeNull();
+    expect(screen.getAllByText('Repair column C4').length).toBeGreaterThan(0);
+  });
+
+  it('lets the contractor act on it in Progress', () => {
+    progress(CONTRACTOR, instruction('issued'));
+    expect(screen.getByRole('button', { name: /acknowledge instruction receipt/i })).toBeInTheDocument();
+  });
+
+  it('offers no way to verify in Site inspection, to the clerk of works or the project manager, and attaches no evidence there', () => {
+    for (const permissions of [COW, PM]) {
+      document.body.innerHTML = '';
+      setup(permissions, instruction('submitted_for_verification'));
+      expect(screen.queryByRole('button', { name: /verify on site|verify and close|send back/i })).toBeNull();
+      expect(screen.queryByTestId('evidence')?.getAttribute('data-can-attach')).not.toBe('true');
+    }
+  });
+
+  it('offers no writing, editing or following up in Progress: that is Site inspection', () => {
+    progress(PM, instruction('issued'));
+    expect(screen.queryByRole('button', { name: /edit instruction/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /issue (site instruction|first instruction)/i })).toBeNull();
+    document.body.innerHTML = '';
+    progress(PM, instruction('acknowledged'));
+    expect(screen.queryByRole('button', { name: /issue a follow-up/i })).toBeNull();
+  });
+
+  it('lets the author write in Site inspection, where an issued instruction can be edited', () => {
+    setup(PM, instruction('issued'));
+    expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /issue (site instruction|first instruction)/i }).length).toBeGreaterThan(0);
+  });
+
+  it('says in its heading which of the two it is', () => {
+    setup(PM, instruction('issued'));
+    expect(screen.getByRole('heading', { name: /site instructions/i })).toBeInTheDocument();
+    document.body.innerHTML = '';
+    progress(PM, instruction('issued'));
+    expect(screen.getByRole('heading', { name: /instructions to act on/i })).toBeInTheDocument();
+  });
+
+  it('keeps drafts out of Progress: nothing is acted on until it is issued', () => {
+    progress(PM, null, [instruction('draft', { id: 'd1', reference: 'INS-0009', title: 'A draft not yet issued' }), instruction('issued', { id: 'i2', reference: 'INS-0002', title: 'Issued one' })]);
+    expect(screen.queryAllByText('INS-0009')).toHaveLength(0);
+    expect(screen.getAllByText('INS-0002').length).toBeGreaterThan(0);
+  });
+
+  it('shows drafts to those who write them, in Site inspection', () => {
+    setup(PM, null, [instruction('draft', { id: 'd1', reference: 'INS-0009', title: 'A draft not yet issued' })]);
+    expect(screen.getAllByText('INS-0009').length).toBeGreaterThan(0);
   });
 });

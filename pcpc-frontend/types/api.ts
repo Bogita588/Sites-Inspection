@@ -497,3 +497,37 @@ export interface ApiProgressSummary {
   verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null } | null;
   extension: { grantedDays: number; extendedEndDate: string | null; /** Null for people who may not see requests. */ pending: number | null };
 }
+
+/* ------------------------------ the first page: schedule and what waits on me ------------------------------ */
+
+/** One open inspection on the person's schedule, with the project it belongs to. */
+export interface ApiOverviewInspection {
+  id: string;
+  projectId: string;
+  projectName: string;
+  projectReference: string;
+  reference: string;
+  visitType: SiteVisitType;
+  status: SiteVisitStatus;
+  purpose: string;
+  locationText: string | null;
+  /** Null when the inspection has no date: it is simply open. */
+  scheduledAt: string | null;
+  createdAt: string;
+}
+
+/** What the first page needs to know about one project: the person's role there, and what is open or waiting on them. */
+export interface ApiOverviewProject {
+  projectId: string;
+  /** Null for someone who sees the project without being on it (the main consultant). */
+  role: string | null;
+  organisationRole: OrganisationRole | null;
+  openInspections: number;
+  /** Instructions waiting on THIS person, by their role: the contractor to act, the clerk of works to verify, the project manager to close. */
+  awaitingYou: number;
+}
+
+export interface ApiOverview {
+  projects: ApiOverviewProject[];
+  inspections: ApiOverviewInspection[];
+}
