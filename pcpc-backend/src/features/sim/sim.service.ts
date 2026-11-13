@@ -2,7 +2,7 @@ import { withTransaction } from '../../database/transaction.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { listAttachmentsFor, listAttachmentsForVisibleRecords } from '../attachments/index.js';
+import { listAttachmentsFor, listAttachmentsForVisibleRecords, paperPageSummaries } from '../attachments/index.js';
 import { can } from '../authorization/index.js';
 import { countObservationsByVisit, createObservation, listObservations } from '../observations/index.js';
 import { countInstructionsByVisit, createInstruction, listInstructions } from '../site-instructions/index.js';
@@ -21,15 +21,18 @@ const PAGE = { limit: 200, offset: 0 } as const;
  */
 export async function listPages(actor: AuthContext, projectId: string) {
   const visits = await listVisits(projectId, { ...PAGE } as Parameters<typeof listVisits>[1]);
-  const [observations, instructions, writer, closer] = await Promise.all([
+  const [observations, instructions, writer, closer, paper] = await Promise.all([
     countObservationsByVisit(actor, projectId),
     countInstructionsByVisit(actor, projectId),
     can(actor.userId, 'observation:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
+    paperPageSummaries(projectId, visits.map((visit) => visit.id)),
   ]);
   return visits.map((visit) => ({
     ...visit,
-    counts: { observations: observations[visit.id] ?? 0, instructions: instructions[visit.id] ?? 0 },
+    counts: { observations: observations[visit.id] ?? 0, instructions: instructions[visit.id] ?? 0, pages: paper.get(visit.id)?.pages ?? 0 },
+    // The first photo of the paper manual, which the list shows as the inspection's cover. Null when no page is filed yet.
+    coverAttachmentId: paper.get(visit.id)?.coverAttachmentId ?? null,
     canWrite: visit.status === 'open' && writer,
     canClose: visit.status === 'open' && closer,
   }));

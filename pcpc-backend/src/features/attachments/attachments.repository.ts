@@ -193,3 +193,48 @@ export async function countUploadedBy(projectId: string, entityType: AttachmentE
     .where(and(eq(attachments.projectId, projectId), eq(attachments.entityType, entityType), eq(attachments.entityId, entityId), eq(attachments.uploadedBy, userId), eq(attachments.status, 'uploaded'), isNull(attachments.deletedAt)));
   return Number(row?.count ?? 0);
 }
+
+/** Corrects the details of one attachment (a page of the paper manual: its number, and who signed it). */
+export async function updateAttachmentDetails(projectId: string, id: string, changes: Partial<NewAttachment>, executor: DbExecutor = db): Promise<AttachmentRow | null> {
+  const [row] = await executor
+    .update(attachments)
+    .set({ ...changes, updatedAt: new Date() })
+    .where(and(eq(attachments.projectId, projectId), eq(attachments.id, id), isNull(attachments.deletedAt)))
+    .returning();
+  return row ?? null;
+}
+
+export interface PaperPageSummary {
+  /** How many pages of the paper manual are filed on the visit. */
+  pages: number;
+  /** The first page (by its number, then by when it was filed): what the list shows as the cover. */
+  coverAttachmentId: string | null;
+}
+
+/** For each of these visits, how many paper-manual pages are filed, and which one is the cover. */
+export async function paperPageSummaries(projectId: string, visitIds: string[], executor: DbExecutor = db): Promise<Map<string, PaperPageSummary>> {
+  const result = new Map<string, PaperPageSummary>();
+  if (visitIds.length === 0) return result;
+  const rows = await executor
+    .select({ id: attachments.id, entityId: attachments.entityId, mimeType: attachments.mimeType })
+    .from(attachments)
+    .where(
+      and(
+        eq(attachments.projectId, projectId),
+        eq(attachments.entityType, 'site_visit'),
+        inArray(attachments.entityId, visitIds),
+        eq(attachments.kind, 'sim_page'),
+        eq(attachments.status, 'uploaded'),
+        isNull(attachments.deletedAt),
+      ),
+    )
+    .orderBy(sql`${attachments.simPageNumber} asc nulls last`, asc(attachments.createdAt));
+  for (const row of rows) {
+    const entry = result.get(row.entityId) ?? { pages: 0, coverAttachmentId: null };
+    entry.pages += 1;
+    // A photo makes a better cover than a PDF.
+    if (!entry.coverAttachmentId && row.mimeType.startsWith('image/')) entry.coverAttachmentId = row.id;
+    result.set(row.entityId, entry);
+  }
+  return result;
+}

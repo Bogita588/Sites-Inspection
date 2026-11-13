@@ -81,7 +81,7 @@ in your inbox, and nothing needs to be sent.
 
 ### What each account sees (checked against the real backend)
 
-Everything written on the SIM is **shared with all parties by default**. `internal` keeps a record to PLENG, and a draft
+Everything written on the Site Instruction Manual is **shared with all parties by default**. `internal` keeps a record to PLENG, and a draft
 instruction (not yet issued) is also PLENG's alone. The client and the clerk of works are on the client's side. (The clerk of works works for PLENG, and is placed under the client's organisation on the project.)
 
 | Account | Sees |
@@ -109,8 +109,12 @@ Do this on the showcase project. Write down anything odd with a screenshot, the 
 |---|---|---|
 | Sign in as each of the five accounts on the phone | All five reach the projects page | |
 | Any person: sign in and look at the first page | Project cards, your schedule (today's inspection flagged), and what is waiting on you. The dark mode button is there but does nothing yet | |
-| Consultant: **New site inspection** from the first page, scheduled for today | It opens its SIM page at once; back on the first page it is flagged TODAY | |
-| Consultant: open the open inspection's SIM page (Site inspection > SIMs) | Observations and instructions show, each observation with a "From:" label | |
+| Consultant: **New site inspection** from the first page, scheduled for today | It opens its Site Instruction Manual page at once; back on the first page it is flagged TODAY | |
+| Consultant: open the open inspection's page (Site inspection > Site Instruction Manual) | Observations and instructions show, each observation with a "From:" label | |
+| Consultant: **Add to this page**, write what you saw, **Save and add another** | The form stays open for the next note, in the same place | |
+| Consultant: open the photo of an observation | It opens full size; the arrow keys and Escape work | |
+| Consultant: at the bottom, **Take photo** of a page of the paper manual; open "Who signed it?" and fill it in; **File** | The page is numbered, shows who signed it, and opens full size | |
+| Anyone: open the Site Instruction Manual list | Each inspection shows a cover photo and its page count | |
 | Consultant: record an observation with **Take photo** | The camera opens; the photo uploads and shows | |
 | Contractor: open a **New inspection** (try Emergency) | It opens at once. Nothing to request, nobody to approve | |
 | Contractor: add an observation to it | It shows "From: Contractor". The form offers no instruction | |
@@ -124,7 +128,7 @@ Do this on the showcase project. Write down anything odd with a screenshot, the 
 | Project manager: on another finished instruction, close it without the clerk of works | The app asks why; it will not close without a reason | |
 | Documents: upload a PDF, approve it, download it on the phone | In force; the file downloads | |
 | Documents: try a CAD (.dwg) file | A clear message to export it to PDF | |
-| Client: open the SIM, open a New inspection and record an observation | Everything shared is readable. The client can add observations, but is offered no way to write instructions or close | |
+| Client: open the Site Instruction Manual, open a New inspection and record an observation | Everything shared is readable. The client can add observations, but is offered no way to write instructions or close | |
 | Administrator (tablet): invite a person; open **Disciplines** and add one | The invitation link works; the new discipline is offered on forms | |
 | Change a password | You are taken to sign-in with a notice; the new password works | |
 | Leave the phone idle for 20 minutes, then tap | Still signed in (or a clean redirect to sign-in) | |
@@ -154,7 +158,7 @@ Do this on the showcase project. Write down anything odd with a screenshot, the 
 | Project manager, tablet | Verify and close; open the history | "Closed only through verification. Everything is traceable." |
 | Project manager, tablet | Close the inspection, ticking who was present | "The page locks, and the record shows who was there." |
 | Consultant | Upload a document, approve it, download it | "Only the approved revision is in force." |
-| Client, phone | Open the SIM | "The client reads everything shared with them, and can record what they see. They never write instructions." |
+| Client, phone | Open the Site Instruction Manual | "The client reads everything shared with them, and can record what they see. They never write instructions." |
 
 Be upfront about these: the rules (who may issue, who verifies, who closes) are **decisions by the product owner, not yet confirmed by PLENG**; there is no email yet (links are sent
 by hand); drawings must be PDF; offline mode, meetings and the commercial modules are later phases.
@@ -193,5 +197,9 @@ Disable the demo accounts (Administration, People, Disable), including the secon
 ## Where things are now (Drop 4)
 
 - **First page:** project cards (Show details adds location, status and your role), a schedule of your open inspections with today's flagged, and "Waiting on you".
-- **Inside a project:** Overview, **Site inspection** (SIMs, Observations, Instructions: where instructions are written and edited, everyone else only views them), **Progress** (Instructions: where they are acted on, plus field reports and time), Reports (coming), Docs, Team.
+- **Inside a project:** Overview, **Site inspection** (Site Instruction Manual, Observations, Instructions: where instructions are written and edited, everyone else only views them), **Progress** (Instructions: where they are acted on, plus field reports and time), Reports (coming), Docs, Team.
 - The contractor and Clerk of works act on instructions under **Progress**, not under Site inspection.
+
+## The paper manual (Drop 5)
+
+At the bottom of each inspection's page. The consultants, the project manager and the Clerk of Works can photograph or upload pages while the inspection is open. Everyone on the project can open them. Pages are numbered in order, and who signed a page (name, organisation, role, date) is optional. Closing the inspection locks the manual.

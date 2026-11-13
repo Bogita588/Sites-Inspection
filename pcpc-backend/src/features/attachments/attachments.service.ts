@@ -12,7 +12,7 @@ import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { assertSimWriter } from '../site-visits/index.js';
 import { BYTES_PER_MB, isVideo } from './attachments.constants.js';
 import * as repo from './attachments.repository.js';
-import type { ListQuery, RegisterInput } from './attachments.validation.js';
+import type { ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
 
 /** Never reveals where the file lives in storage, and drops storage-only fields. */
 function publicAttachment(row: repo.AttachmentRow) {
@@ -101,6 +101,10 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
         clientId: input.clientId ?? null,
         kind: input.kind,
         simPageNumber: input.simPageNumber ?? null,
+        signatoryName: input.signatoryName ?? null,
+        signatoryOrganisation: input.signatoryOrganisation ?? null,
+        signatoryRole: input.signatoryRole ?? null,
+        signedOn: input.signedOn ?? null,
         uploadedBy: actor.userId,
       },
       tx,
@@ -201,3 +205,50 @@ export async function listForVisibleRecords(projectId: string, entityType: 'obse
 }
 
 export const countUploadedBy = (projectId: string, entityType: 'instruction', entityId: string, userId: string): Promise<number> => repo.countUploadedBy(projectId, entityType, entityId, userId);
+
+/**
+ * Corrects a page of the paper manual after it was filed: its page number, and who signed it (as written on the page). Only the people
+ * who file the manual may, and for a page on a visit only while the inspection is open. Never silent: the change is audited.
+ */
+export async function updatePage(actor: AuthContext, projectId: string, id: string, input: UpdatePageInput, meta: RequestMeta) {
+  const current = await repo.findAttachment(projectId, id);
+  if (!current) throw new NotFoundError('Attachment not found');
+  if (current.kind !== 'sim_page') throw new ConflictError('Only a page of the paper manual has a page number and a signatory');
+  if (!(await can(actor.userId, 'sim_page:upload', { projectId }))) throw new ForbiddenError();
+  if (current.entityType === 'site_visit') await assertSimWriter(actor, projectId, current.entityId);
+
+  const changes: Record<string, string | number | null> = {};
+  const previous: Record<string, unknown> = {};
+  const note = (key: 'simPageNumber' | 'signatoryName' | 'signatoryOrganisation' | 'signatoryRole' | 'signedOn', value: string | number | null | undefined) => {
+    if (value === undefined) return;
+    const next = typeof value === 'string' && value.length === 0 ? null : value;
+    if (next === current[key]) return;
+    changes[key] = next;
+    previous[key] = current[key];
+  };
+  note('simPageNumber', input.simPageNumber);
+  note('signatoryName', input.signatoryName);
+  note('signatoryOrganisation', input.signatoryOrganisation);
+  note('signatoryRole', input.signatoryRole);
+  note('signedOn', input.signedOn);
+  if (Object.keys(changes).length === 0) return publicAttachment(current);
+
+  return withTransaction(async (tx) => {
+    const row = await repo.updateAttachmentDetails(projectId, id, changes, tx);
+    if (!row) throw new NotFoundError('Attachment not found');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'attachment.page_updated',
+      entityType: 'attachment',
+      entityId: id,
+      projectId,
+      previousValue: previous,
+      newValue: changes,
+      requestId: meta.requestId,
+    });
+    return publicAttachment(row);
+  });
+}
+
+/** For the list of inspections: how many pages of the paper manual each has, and which photo is its cover. */
+export const paperPageSummaries = (projectId: string, visitIds: string[]) => repo.paperPageSummaries(projectId, visitIds);

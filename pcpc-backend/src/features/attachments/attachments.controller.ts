@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './attachments.service.js';
-import type { ListQuery, RegisterInput } from './attachments.validation.js';
+import type { ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -15,6 +15,10 @@ export const register: RequestHandler = async (request, response) => {
 
 export const confirm: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.confirm(getAuth(request), projectId(request), attachmentId(request), meta(request)));
+};
+
+export const updatePage: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.updatePage(getAuth(request), projectId(request), attachmentId(request), request.body as UpdatePageInput, meta(request)));
 };
 
 export const list: RequestHandler = async (request, response) => {

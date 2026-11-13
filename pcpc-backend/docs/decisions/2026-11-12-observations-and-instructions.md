@@ -66,7 +66,18 @@
 | 33 | **Instructions are written and edited in Site inspection** (everyone else only views them there) and **acted on in Progress**: the contractor acknowledges, works and submits; the Clerk of Works verifies on site; the project manager verifies and closes. The people who wrote them only view them in Progress |
 | 34 | **Reports** has its place in the menu; its content comes **after the first release** |
 
-## 5. Decisions made while building Drop 2 (not yet confirmed by the product owner)
+## 5. Decisions of 13 November 2026 (the Site Instruction Manual page, built in Drop 5)
+
+| # | Decision |
+|---|---|
+| 35 | **"SIM" is called "Site Instruction Manual"** wherever people read it |
+| 36 | The paper manual goes **at the bottom** of an inspection's page: photographed or uploaded on site |
+| 37 | **Who signed a page is kept**: name, organisation, role and the date, all optional |
+| 38 | **No OCR** for now: the photos are the source record |
+| 39 | An observation should not be a burden to write: it asks **what was seen**, and the location, discipline and audience are folded away and already filled in |
+| 40 | **Photos must be openable everywhere** |
+
+## 6. Decisions made while building Drop 2 (not yet confirmed by the product owner)
 
 | Decision | Reason |
 |---|---|
@@ -76,7 +87,7 @@
 | Old instructions may have no type | So they keep working |
 | "May be PM" is enforced when someone is added as PM | It is the only place a PM is chosen |
 
-## 6. Still open
+## 7. Still open
 
 | Question | Today |
 |---|---|
