@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ProjectSwitcher } from '@/components/shell/ProjectSwitcher';
 import { SectionTabs } from '@/components/shell/SectionTabs';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { BrandMark } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { initials, roleLabel } from '@/lib/format';
@@ -54,8 +55,8 @@ interface NavItem {
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const flag = item.badge ? (
     <>
-      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-portal px-1.5 text-2xs font-bold text-white md:hidden lg:inline">{item.badge}</span>
-      <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-portal md:block lg:hidden" />
+      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground md:hidden lg:inline">{item.badge}</span>
+      <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-attention md:block lg:hidden" />
     </>
   ) : null;
   const content = (
@@ -306,7 +307,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <li key={child.key}>
                         <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
                           {child.label}
-                          {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-portal px-1.5 text-2xs font-bold text-white">{child.badge}</span> : null}
+                          {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground">{child.badge}</span> : null}
                         </Link>
                       </li>
                     ))}
@@ -317,7 +318,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
         {projectId ? (
-          <div className="border-t border-sidebar-border p-2 lg:p-3">
+          <div className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
+            <ThemeToggle />
             <Link href="/projects" title="All projects" className="pcpc-nav-item md:justify-center lg:justify-start">
               <Icon name="folder" />
               <span className="md:sr-only lg:not-sr-only">All projects</span>
@@ -325,11 +327,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         ) : (
           <div aria-label="Your settings" className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
-            {/* Dark mode has no behaviour yet: the button is here so the place is settled, and will work in a later release. */}
-            <button type="button" title="Dark mode" className="pcpc-nav-item w-full md:justify-center lg:justify-start">
-              <Icon name="moon" />
-              <span className="md:sr-only lg:not-sr-only">Dark mode</span>
-            </button>
+            <ThemeToggle />
             <Link href="/account" title="My account" className="pcpc-nav-item md:justify-center lg:justify-start">
               <Icon name="settings" />
               <span className="md:sr-only lg:not-sr-only">My account</span>
@@ -392,7 +390,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
                       <span className="relative">
                         <Icon name={item.icon} className="size-6" />
-                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-portal px-1 text-center text-2xs font-bold leading-4 text-white">{item.badge}</span> : null}
+                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-attention px-1 text-center text-2xs font-bold leading-4 text-attention-foreground">{item.badge}</span> : null}
                       </span>
                       {item.label}
                     </Link>

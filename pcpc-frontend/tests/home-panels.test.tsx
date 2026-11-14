@@ -132,7 +132,7 @@ describe('the schedule on the first page', () => {
     render(<SchedulePanel inspections={ROWS} now={NOW} />);
     const today = screen.getByText('Pre-pour check').closest('a')!;
     expect(within(today).getByText(/^today /i)).toBeInTheDocument();
-    expect(within(today).getByText(/^today /i).className).toMatch(/bg-portal/);
+    expect(within(today).getByText(/^today /i).className).toMatch(/bg-attention/);
     for (const text of ['Undated walk-round', 'Slab review', 'Missed inspection']) expect(within(screen.getByText(text).closest('a')!).queryByText(/^today /i)).toBeNull();
   });
 

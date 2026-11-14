@@ -90,7 +90,7 @@ export function NotificationBell() {
       >
         <Icon name="bell" />
         {unread > 0 && (
-          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-portal px-1 text-center text-2xs leading-4 font-bold text-white">
+          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-attention px-1 text-center text-2xs leading-4 font-bold text-attention-foreground">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -115,7 +115,7 @@ export function NotificationBell() {
               {items.map((item) => (
                 <li key={item.id} className="border-b border-border last:border-b-0">
                   <button type="button" onClick={() => choose(item)} className="flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-accent">
-                    <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${item.readAt ? 'bg-transparent' : 'bg-portal'}`} />
+                    <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${item.readAt ? 'bg-transparent' : 'bg-attention'}`} />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm ${item.readAt ? 'font-medium' : 'font-bold'}`}>
                         {item.title}

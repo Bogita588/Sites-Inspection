@@ -119,31 +119,39 @@
     --control-h: 2.5rem;
     --row-h: 2.5rem;
     --portal-accent: #2c3a7a;
+
+    /* What needs attention (count badges, unread dots). Navy in light mode; amber in dark mode. Per portal in globals.css. */
+    --attention: #2c3a7a;
+    --attention-foreground: #ffffff;
   }
 
+  /* Dark mode: charcoal surfaces, with two secondary colours.
+     Steel blue (the PLENG navy, lifted to be readable on charcoal) is for things you press and follow: buttons, links, focus, progress.
+     Amber is for what needs attention: counts, unread dots and the current-section marker.
+     Status colours (green, red, blue, amber) keep their meaning. Every text pair is checked in tests/theme-contrast.test.ts. */
   .dark {
-    --background: #020617;               /* slate-950 */
-    --foreground: #e2e8f0;
-    --card: #0b1325;
-    --card-foreground: #e2e8f0;
-    --popover: #0b1325;
-    --popover-foreground: #e2e8f0;
-    --sunken: #060d1f;
+    --background: #14161a;
+    --foreground: #e6e8ec;
+    --card: #1c1f24;
+    --card-foreground: #e6e8ec;
+    --popover: #1c1f24;
+    --popover-foreground: #e6e8ec;
+    --sunken: #101215;
 
-    /* Navy on near-black is invisible, so the dark primary is a lighter navy */
-    --primary: #3d4b92;
-    --primary-hover: #5f6dae;
-    --primary-foreground: #ffffff;
-    --secondary: #111a3d;
-    --secondary-foreground: #dde1f1;
+    /* Secondary 1: steel blue. Dark text on it, since white on a light blue is too faint. */
+    --primary: #7f93d6;
+    --primary-hover: #9aabe3;
+    --primary-foreground: #0f1222;
+    --secondary: #23272e;
+    --secondary-foreground: #e6e8ec;
 
-    --muted: #0f172a;
-    --muted-foreground: #94a3b8;
-    --accent: #0f1b3d;
-    --accent-foreground: #e2e8f0;
-    --border: #1e293b;
-    --input: #64748b;
-    --ring: #60a5fa;
+    --muted: #23262c;
+    --muted-foreground: #9aa1ac;
+    --accent: #262a31;
+    --accent-foreground: #e6e8ec;
+    --border: #2a2e35;
+    --input: #6b7380;
+    --ring: #9aabe3;
 
     --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.14);
     --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.14);
@@ -151,28 +159,32 @@
     --info:    #60a5fa;  --info-soft:    rgb(96 165 250 / 0.14);
     --destructive: #dc2626;
 
-    --chart-1: #8f9acb;
+    /* Secondary 2: amber, for what needs attention. */
+    --attention: #fbbf24;
+    --attention-foreground: #1c1500;
+
+    --chart-1: #7f93d6;
     --chart-2: #60a5fa;
     --chart-3: #22d3ee;
     --chart-4: #fbbf24;
-    --chart-5: #94a3b8;
-    --progress: #60a5fa;
+    --chart-5: #9aa1ac;
+    --progress: #7f93d6;
 
-    --sidebar: #080c24;
-    --sidebar-foreground: #e2e8f0;
-    --sidebar-accent: #121a45;
+    --sidebar: #101215;
+    --sidebar-foreground: #e6e8ec;
+    --sidebar-accent: #1f2228;
     --sidebar-border: rgb(255 255 255 / 0.07);
 
-    --blueprint-minor: rgb(96 165 250 / 0.07);
-    --blueprint-major: rgb(96 165 250 / 0.16);
-    --dot-color: rgb(96 165 250 / 0.28);
+    --blueprint-minor: rgb(127 147 214 / 0.07);
+    --blueprint-major: rgb(127 147 214 / 0.16);
+    --dot-color: rgb(127 147 214 / 0.28);
 
-    --scrollbar-thumb: #334155;
-    --scrollbar-thumb-hover: #475569;
-    --selection-bg: #1e3a8a;
+    --scrollbar-thumb: #3a3f48;
+    --scrollbar-thumb-hover: #4b515c;
+    --selection-bg: #33406b;
     --selection-fg: #ffffff;
 
-    --portal-accent: #8f9acb;
+    --portal-accent: #7f93d6;
   }
 }
 
@@ -230,6 +242,8 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
   --color-portal: var(--portal-accent);
+  --color-attention: var(--attention);
+  --color-attention-foreground: var(--attention-foreground);
 }
 
 /* --------------------------------------------------------------------------

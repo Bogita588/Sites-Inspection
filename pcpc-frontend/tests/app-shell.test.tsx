@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,17 +68,24 @@ describe('the first page\'s sidebar', () => {
     expect(within(sidebar()).getByRole('link', { name: 'Management' })).toHaveAttribute('href', '/oversight');
   });
 
-  it('has a dark mode button that does nothing yet: no class, no storage, no navigation', async () => {
-    const before = document.documentElement.className;
+  it('has a dark mode button that switches the page and says whether it is on, here and inside a project', async () => {
+    const user = userEvent.setup({ delay: null });
+    document.documentElement.classList.remove('dark');
     render(<AppShell>page</AppShell>);
     const button = within(screen.getByLabelText('Your settings')).getByRole('button', { name: /dark mode/i });
-    await userEvent.setup({ delay: null }).click(button);
-    fireEvent.keyDown(button, { key: 'Enter' });
-    expect(document.documentElement.className).toBe(before);
-    expect(document.documentElement.dataset['theme']).toBeUndefined();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(push).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
     expect(logout).not.toHaveBeenCalled();
+    document.documentElement.classList.remove('dark');
+    window.localStorage.removeItem('pcpc-theme');
+    document.body.innerHTML = '';
+    params = { projectId: 'p1' };
+    pathname = '/projects/p1';
+    render(<AppShell>page</AppShell>);
+    expect(screen.getAllByRole('button', { name: /dark mode/i }).length).toBeGreaterThan(0);
   });
 
   it('signs the person out and goes to the sign-in page', async () => {

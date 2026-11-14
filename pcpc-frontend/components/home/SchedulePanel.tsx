@@ -15,7 +15,7 @@ const day = (value: string) => new Date(value).toLocaleDateString('en-GB', { day
 /** The flag on a row. Today's has the strongest colour, so it cannot be missed. */
 function Flag({ inspection, kind }: { inspection: ApiOverviewInspection; kind: ScheduleKind }) {
   const base = 'inline-flex min-w-24 items-center justify-center rounded-md px-2 py-1 text-2xs font-bold tracking-wide uppercase';
-  if (kind === 'today') return <span className={`${base} bg-portal text-white`}>{`Today ${time(inspection.scheduledAt!)}`}</span>;
+  if (kind === 'today') return <span className={`${base} bg-attention text-attention-foreground`}>{`Today ${time(inspection.scheduledAt!)}`}</span>;
   if (kind === 'overdue') return <span className={`${base} bg-danger/15 text-danger`}>{`Was ${day(inspection.scheduledAt!)}`}</span>;
   if (kind === 'upcoming') return <span className={`${base} bg-info-soft text-info`}>{`Scheduled ${day(inspection.scheduledAt!)}`}</span>;
   return <span className={`${base} bg-success/15 text-success`}>Open</span>;
