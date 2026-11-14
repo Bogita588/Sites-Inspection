@@ -2,13 +2,11 @@ import { Router } from 'express';
 import { csrfGuard } from '../middleware/csrf-guard.js';
 import { createAttachmentsRouter } from '../features/attachments/index.js';
 import { createAuthRouter } from '../features/auth/index.js';
-import { createDefectsRouter } from '../features/defects/index.js';
 import { createDisciplinesRouter } from '../features/disciplines/index.js';
 import { createDocumentsRouter } from '../features/documents/index.js';
 import { createHealthRouter } from '../features/health/index.js';
 import { createHomeRouter } from '../features/home/index.js';
 import type { HealthRepository } from '../features/health/index.js';
-import { createMeetingsRouter } from '../features/meetings/index.js';
 import { createNotificationsRouter } from '../features/notifications/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
@@ -36,10 +34,8 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createProgressRouter());
   router.use(createObservationsRouter());
   router.use(createSiteInstructionsRouter());
-  router.use(createDefectsRouter());
   router.use(createAttachmentsRouter());
   router.use(createDocumentsRouter());
-  router.use(createMeetingsRouter());
   router.use(createSettingsRouter());
   return router;
 }

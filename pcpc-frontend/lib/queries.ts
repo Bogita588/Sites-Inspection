@@ -566,7 +566,6 @@ export function useSaveSimEntries(projectId: string, visitId: string) {
       refresh('sim');
       refresh('site-visits');
       refresh('observations');
-      refresh('defects');
       refresh('instructions');
     },
   });

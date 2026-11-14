@@ -11,7 +11,7 @@ const ibmPlexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '
 export const metadata: Metadata = {
   applicationName: 'PCPC',
   title: { default: 'PCPC | Pleng Construction Project Control', template: '%s | PCPC' },
-  description: 'Pleng Construction Project Control: site visits, instructions, defects and project records.',
+  description: 'Pleng Construction Project Control: inspections, instructions, progress and project records.',
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: 'PCPC', statusBarStyle: 'default' },
   icons: { apple: '/icons/apple-touch-icon.png' },

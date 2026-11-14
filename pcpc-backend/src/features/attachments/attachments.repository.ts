@@ -3,7 +3,6 @@ import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { attachments } from '../../database/schema/attachments.js';
 import { documentRevisions, documents } from '../../database/schema/documents.js';
-import { defects } from '../../database/schema/quality.js';
 import { extensionRequests, progressReports } from '../../database/schema/progress.js';
 import { instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
 import type { AttachmentEntityType } from '../../shared/constants/database.js';
@@ -162,12 +161,7 @@ export async function findParent(
     // A revision still under review is a draft: only internal viewers and its creator may touch its files.
     return row ? { visibility: row.visibility, isDraft: row.status === 'for_review', ownerUserId: row.createdBy } : null;
   }
-  const [row] = await executor
-    .select({ visibility: defects.visibility })
-    .from(defects)
-    .where(and(eq(defects.id, entityId), eq(defects.projectId, projectId), isNull(defects.deletedAt)))
-    .limit(1);
-  return row ? { visibility: row.visibility, isDraft: false, ownerUserId: null } : null;
+  return null;
 }
 
 /** The uploaded files of several records of one type, in one query. */

@@ -18,16 +18,14 @@ export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant']
 
 export const PROJECT_MEMBER_STATUSES = ['active', 'ended'] as const;
 
-export const RECORD_TYPES = ['site_visit', 'instruction', 'defect', 'observation', 'document', 'meeting', 'progress_report', 'extension_request'] as const;
+export const RECORD_TYPES = ['site_visit', 'instruction', 'observation', 'document', 'progress_report', 'extension_request'] as const;
 
 /** Human-readable reference prefixes (Engineering Rule 10), e.g. SV-0012. */
 export const RECORD_TYPE_PREFIXES = {
   site_visit: 'SV',
   instruction: 'INS',
-  defect: 'DEF',
   observation: 'OBS',
   document: 'DOC',
-  meeting: 'MTG',
   progress_report: 'PRG',
   extension_request: 'EOT',
 } as const satisfies Record<(typeof RECORD_TYPES)[number], string>;
@@ -97,21 +95,10 @@ export const INSTRUCTION_TYPES = [
   'statutory_compliance',
 ] as const;
 
-// ---- Stage 4: defects and evidence ----------------------------------------
-
-export const DEFECT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
-
-export const DEFECT_STATUSES = [
-  'open',
-  'assigned',
-  'in_progress',
-  'submitted_for_verification',
-  'closed',
-  'reopened',
-] as const;
+// ---- Stage 4: evidence ----------------------------------------------------
 
 /** Records that evidence (photos, documents) can be attached to. */
-export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'defect', 'document_revision', 'site_visit', 'progress_report', 'extension_request'] as const;
+export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'document_revision', 'site_visit', 'progress_report', 'extension_request'] as const;
 
 export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
 // 'sim_page' is a photo of a page of the physical Site Instruction Manual, attached to a record.
@@ -120,7 +107,7 @@ export const ATTACHMENT_KINDS = ['evidence', 'sim_page'] as const;
 // What a site record is about. Health and safety records default to high priority (Business rule, G9).
 export const RECORD_CATEGORIES = ['general', 'quality', 'health_safety', 'design', 'progress', 'other'] as const;
 
-// ---- Stage 4 and 5B: documents, meetings, responses, user tokens -------------
+// ---- Stage 4 and 5B: documents, responses, user tokens -------------
 
 export const DOCUMENT_CATEGORIES = [
   'architectural_drawing',
@@ -139,20 +126,6 @@ export const DOCUMENT_CATEGORIES = [
 ] as const;
 
 export const REVISION_STATUSES = ['for_review', 'approved', 'superseded', 'rejected'] as const;
-
-export const MEETING_TYPES = [
-  'site',
-  'progress',
-  'technical_coordination',
-  'client',
-  'contractor',
-  'design_review',
-  'handover',
-] as const;
-
-export const MEETING_STATUSES = ['scheduled', 'held', 'minutes_issued', 'cancelled'] as const;
-export const MEETING_ITEM_KINDS = ['decision', 'action'] as const;
-export const MEETING_ITEM_STATUSES = ['recorded', 'open', 'done', 'cancelled'] as const;
 
 export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
 
@@ -178,18 +151,12 @@ export type SiteReportKind = (typeof SITE_REPORT_KINDS)[number];
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];
 export type InstructionType = (typeof INSTRUCTION_TYPES)[number];
-export type DefectSeverity = (typeof DEFECT_SEVERITIES)[number];
-export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export type RecordCategory = (typeof RECORD_CATEGORIES)[number];
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
-export type MeetingType = (typeof MEETING_TYPES)[number];
-export type MeetingStatus = (typeof MEETING_STATUSES)[number];
-export type MeetingItemKind = (typeof MEETING_ITEM_KINDS)[number];
-export type MeetingItemStatus = (typeof MEETING_ITEM_STATUSES)[number];
 export type ResponseKind = (typeof RESPONSE_KINDS)[number];
 export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];
 

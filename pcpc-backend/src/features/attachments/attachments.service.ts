@@ -200,7 +200,7 @@ export async function getDownloadUrl(actor: AuthContext, projectId: string, id: 
  * The uploaded files of records the CALLER HAS ALREADY BEEN SHOWN (the SIM page lists only entries the viewer may see, and a
  * file follows its record's audience). Returned by record id. Not for arbitrary ids: use listForEntity, which checks the parent.
  */
-export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'defect' | 'instruction', entityIds: string[]) {
+export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'instruction', entityIds: string[]) {
   const rows = await repo.listUploadedForEntities(projectId, entityType, entityIds);
   const byRecord: Record<string, ReturnType<typeof publicAttachment>[]> = {};
   for (const row of rows) (byRecord[row.entityId] ??= []).push(publicAttachment(row));

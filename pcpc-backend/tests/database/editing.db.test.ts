@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/database/index.js';
 import { auditLogs } from '../../src/database/schema/cross-cutting.js';
-import { defects } from '../../src/database/schema/quality.js';
 import { instructions } from '../../src/database/schema/site-operations.js';
 import { buildFixture, type Fixture } from '../setup/fixture.js';
 
@@ -68,65 +67,6 @@ describe('editing an observation', () => {
     expect((await fx.patch('consultant', `${P()}/observations/${id}`, { expectedVersion: 1 })).status).toBe(400);
     const current = (await fx.get('consultant', `${P()}/observations/${id}`)).body.data;
     expect((await fx.patch('consultant', `${P()}/observations/${id}`, { expectedVersion: current.version, disciplineKey: 'not-a-discipline' })).status).toBe(400);
-  });
-});
-
-describe('editing a defect', () => {
-  let byContractor: { id: string; version: number };
-  let byConsultant: { id: string; version: number };
-
-  beforeAll(async () => {
-    const a = await fx.post('contractor', `${P()}/defects`, { title: 'Water seeping through the basement wall', description: 'Damp patch at the east wall' });
-    byContractor = { id: a.body.data.id, version: a.body.data.version };
-    const b = await fx.post('consultant', `${P()}/defects`, { title: 'Wrong paint colour', description: 'Colour differs from the schedule' });
-    byConsultant = { id: b.body.data.id, version: b.body.data.version };
-  });
-
-  it('lets the person who raised it correct their own wording', async () => {
-    const response = await fx.patch('contractor', `${P()}/defects/${byContractor.id}`, { expectedVersion: byContractor.version, description: 'Damp patch, about 1 m wide, at the east basement wall' });
-    expect(response.status).toBe(200);
-    expect(response.body.data.version).toBe(byContractor.version + 1);
-    byContractor.version = response.body.data.version;
-  });
-
-  it('keeps severity, deadline and visibility for staff', async () => {
-    for (const change of [{ severity: 'low' }, { dueDate: '2030-01-01' }, { visibility: 'internal' }]) {
-      const response = await fx.patch('contractor', `${P()}/defects/${byContractor.id}`, { expectedVersion: byContractor.version, ...change });
-      expect(response.status, JSON.stringify(change)).toBe(403);
-    }
-    const staff = await fx.patch('consultant', `${P()}/defects/${byContractor.id}`, { expectedVersion: byContractor.version, severity: 'high', dueDate: '2030-01-01', reason: 'Affects the lift pit' });
-    expect(staff.status).toBe(200);
-    expect(staff.body.data.severity).toBe('high');
-    expect(staff.body.data.dueDate).toBe('2030-01-01');
-    const entries = await auditFor(byContractor.id, 'defect.updated');
-    expect(entries).toHaveLength(2); // the wording fix, then the staff change
-    const entry = entries.find((candidate) => 'severity' in (candidate.newValue as object));
-    expect(field(entry!.previousValue, 'severity')).toBe('medium');
-    expect(field(entry!.newValue, 'severity')).toBe('high');
-    expect(entry!.reason).toBe('Affects the lift pit');
-  });
-
-  it('does not let a contractor change a defect somebody else raised', async () => {
-    const response = await fx.patch('contractor', `${P()}/defects/${byConsultant.id}`, { expectedVersion: byConsultant.version, title: 'Contractor rewriting a consultant defect' });
-    expect(response.status).toBe(403);
-  });
-
-  it('refuses a stale version', async () => {
-    const stale = await fx.patch('consultant', `${P()}/defects/${byConsultant.id}`, { expectedVersion: 99, title: 'A stale edit' });
-    expect(stale.status).toBe(409);
-  });
-
-  it('can no longer be edited once closed', async () => {
-    await db.update(defects).set({ status: 'closed' }).where(eq(defects.id, byConsultant.id));
-    const response = await fx.patch('consultant', `${P()}/defects/${byConsultant.id}`, { expectedVersion: byConsultant.version, title: 'Editing a closed defect' });
-    expect(response.status).toBe(409);
-    expect(JSON.stringify(response.body)).toMatch(/closed/i);
-  });
-
-  it('shows the edit in the defect\'s history', async () => {
-    const history = await fx.get('consultant', `${P()}/defects/${byContractor.id}/history`);
-    expect(history.status).toBe(200);
-    expect(JSON.stringify(history.body.data)).toContain('defect.updated');
   });
 });
 

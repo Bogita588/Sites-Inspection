@@ -89,9 +89,9 @@ describe('evaluateAccess', () => {
   });
 
   it('lets a system permission apply to records of every visibility on every project', () => {
-    const p = profile({ systemRoleKeys: ['main_consultant'], systemPermissions: set('defect:view', 'site_visit:approve') });
+    const p = profile({ systemRoleKeys: ['main_consultant'], systemPermissions: set('progress:view', 'site_visit:approve') });
     for (const visibility of ['internal', 'contractor', 'client'] as const) {
-      expect(evaluateAccess(p, 'defect:view', { projectId: 'ANY', visibility })).toBe(true);
+      expect(evaluateAccess(p, 'progress:view', { projectId: 'ANY', visibility })).toBe(true);
     }
     expect(evaluateAccess(p, 'site_visit:approve', { projectId: 'OTHER' })).toBe(true);
     expect(evaluateAccess(p, 'instruction:issue', { projectId: 'ANY' })).toBe(false);

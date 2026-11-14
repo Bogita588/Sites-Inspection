@@ -9,26 +9,28 @@ import { createFakeStorage, type FakeStorage } from '../setup/fake-storage.js';
 const MB = 1024 * 1024;
 let fx: Fixture;
 let storage: FakeStorage;
-let defectId: string;
 let instructionId: string;
+// A second instruction that only ordinary evidence goes on, so the listing tests below see just their own files.
+let evidenceTargetId: string;
 let observationId: string;
 
 beforeAll(async () => {
   storage = createFakeStorage();
   overrideStorage(storage);
   fx = await buildFixture();
-  const defect = await fx.post('contractor', `/projects/${fx.projectId}/defects`, { title: 'Cracked pavement slab', description: 'Slab cracked near the gate', visibility: 'all_parties' });
-  defectId = defect.body.data.id;
   const instruction = await fx.post('consultant', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Replace the cracked slab', body: 'Break out and replace the cracked slab' });
   await fx.post('consultant', `/projects/${fx.projectId}/instructions/${instruction.body.data.id}/transitions`, { to: 'issued' });
   instructionId = instruction.body.data.id;
+  const target = await fx.post('consultant', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Evidence target', body: 'Holds ordinary evidence in the tests' });
+  await fx.post('consultant', `/projects/${fx.projectId}/instructions/${target.body.data.id}/transitions`, { to: 'issued' });
+  evidenceTargetId = target.body.data.id;
   const observation = await fx.post('consultant', `/projects/${fx.projectId}/observations`, { description: 'Slab looks cracked', visibility: 'contractor' });
   observationId = observation.body.data.id;
 });
 afterAll(() => overrideStorage(null));
 
 const files = () => `/projects/${fx.projectId}/attachments`;
-const file = (over: Record<string, unknown> = {}) => ({ entityType: 'defect', entityId: defectId, filename: 'evidence.jpg', mimeType: 'image/jpeg', sizeBytes: 2000, ...over });
+const file = (over: Record<string, unknown> = {}) => ({ entityType: 'instruction', entityId: evidenceTargetId, filename: 'evidence.jpg', mimeType: 'image/jpeg', sizeBytes: 2000, ...over });
 const storageKeyOf = async (id: string) => (await db.select({ key: attachments.storageKey }).from(attachments).where(eq(attachments.id, id)))[0]!.key;
 
 describe('video evidence', () => {
@@ -100,13 +102,13 @@ describe('a photo of a page of the Site Instruction Manual', () => {
     expect(everything.body.data).toHaveLength(2);
   });
 
-  it('can also go on an observation or a defect, and be filed by the PM and the clerk of works', async () => {
+  it('can also go on an observation or an instruction, and be filed by the PM and the clerk of works', async () => {
     expect((await fx.post('pm', files(), file({ entityType: 'observation', entityId: observationId, kind: 'sim_page' }))).status).toBe(201);
-    expect((await fx.post('cow', files(), file({ entityType: 'defect', entityId: defectId, kind: 'sim_page', simPageNumber: 3 }))).status).toBe(201);
+    expect((await fx.post('cow', files(), file({ entityType: 'instruction', entityId: instructionId, kind: 'sim_page', simPageNumber: 3 }))).status).toBe(201);
   });
 
   it('is for the people who file the manual, not the contractor or the client', async () => {
-    expect((await fx.post('contractor', files(), file({ entityType: 'defect', entityId: defectId, kind: 'sim_page' }))).status).toBe(403);
+    expect((await fx.post('contractor', files(), file({ entityType: 'instruction', entityId: instructionId, kind: 'sim_page' }))).status).toBe(403);
     expect([403, 404]).toContain((await fx.post('client', files(), file({ entityType: 'instruction', entityId: instructionId, kind: 'sim_page' }))).status);
   });
 
@@ -125,7 +127,7 @@ describe('a photo of a page of the Site Instruction Manual', () => {
 
   it('is guarded by the database too', async () => {
     await expect(
-      db.insert(attachments).values({ projectId: fx.projectId, entityType: 'defect', entityId: defectId, storageKey: 'k', originalFilename: 'x', mimeType: 'image/jpeg', sizeBytes: 1, kind: 'evidence', simPageNumber: 5, uploadedBy: fx.ids['consultant']! }),
+      db.insert(attachments).values({ projectId: fx.projectId, entityType: 'instruction', entityId: instructionId, storageKey: 'k', originalFilename: 'x', mimeType: 'image/jpeg', sizeBytes: 1, kind: 'evidence', simPageNumber: 5, uploadedBy: fx.ids['consultant']! }),
     ).rejects.toThrow();
   });
 

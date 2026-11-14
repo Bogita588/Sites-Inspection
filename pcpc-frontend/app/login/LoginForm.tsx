@@ -11,9 +11,9 @@ import { useHydrated } from '@/lib/use-hydrated';
 import { useSession } from '@/lib/session';
 
 const HIGHLIGHTS = [
-  { title: 'Site visits and instructions', text: 'Request, approve and record visits. Issue instructions and follow them through to verification.' },
-  { title: 'Defects and evidence', text: 'Capture photos on site and track every defect until it is verified closed.' },
-  { title: 'One controlled record', text: 'Drawings, meetings and decisions, with a full history of who did what and when.' },
+  { title: 'Inspections and instructions', text: 'Open inspections, record observations and issue instructions, then follow them through to verification.' },
+  { title: 'Evidence from site', text: 'Capture photos on site and keep them with the instruction until the work is verified closed.' },
+  { title: 'One controlled record', text: 'Drawings, progress reports and instructions, with a full history of who did what and when.' },
 ] as const;
 
 function messageFor(error: unknown): string {
@@ -73,7 +73,7 @@ export default function LoginForm() {
           </div>
           <div className="max-w-lg">
             <h2 className="text-4xl leading-[1.1] font-extrabold !text-white xl:text-5xl">
-              Every site, instruction and defect in <span className="text-blue-400">one controlled record.</span>
+              Every site, observation and instruction in <span className="text-blue-400">one controlled record.</span>
             </h2>
             <ol className="mt-10 space-y-6">
               {HIGHLIGHTS.map((item, index) => (

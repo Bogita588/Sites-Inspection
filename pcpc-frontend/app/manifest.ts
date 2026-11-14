@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Pleng Construction Project Control',
     short_name: 'PCPC',
-    description: 'Site visits, instructions, defects and project records for PLENG projects.',
+    description: 'Inspections, instructions, progress and project records for PLENG projects.',
     start_url: '/projects',
     scope: '/',
     display: 'standalone',

@@ -48,11 +48,11 @@ describe('nextReference', () => {
       await nextReference(tx, projectA, 'site_visit'),
       await nextReference(tx, projectA, 'instruction'),
       await nextReference(tx, projectB, 'site_visit'),
-      await nextReference(tx, projectA, 'defect'),
+      await nextReference(tx, projectA, 'document'),
       await nextReference(tx, projectB, 'observation'),
     ]);
 
-    expect(results).toEqual(['SV-0001', 'SV-0002', 'INS-0001', 'SV-0001', 'DEF-0001', 'OBS-0001']);
+    expect(results).toEqual(['SV-0001', 'SV-0002', 'INS-0001', 'SV-0001', 'DOC-0001', 'OBS-0001']);
   });
 
   it('pads to 4 digits and never truncates above 9999', async () => {
@@ -69,23 +69,23 @@ describe('nextReference', () => {
 
   it('does not advance the counter when its transaction fails', async () => {
     const projectId = await insertProject();
-    await withTransaction((tx) => nextReference(tx, projectId, 'defect')); // DEF-0001 committed
+    await withTransaction((tx) => nextReference(tx, projectId, 'document')); // DOC-0001 committed
 
     await expect(
       withTransaction(async (tx) => {
-        await nextReference(tx, projectId, 'defect');
-        throw new Error('insert of the defect failed');
+        await nextReference(tx, projectId, 'document');
+        throw new Error('insert of the document failed');
       }),
-    ).rejects.toThrow('insert of the defect failed');
+    ).rejects.toThrow('insert of the document failed');
 
     const [row] = await db
       .select()
       .from(referenceCounters)
       .where(
-        and(eq(referenceCounters.projectId, projectId), eq(referenceCounters.recordType, 'defect')),
+        and(eq(referenceCounters.projectId, projectId), eq(referenceCounters.recordType, 'document')),
       );
     expect(row?.lastNumber).toBe(1);
-    expect(await withTransaction((tx) => nextReference(tx, projectId, 'defect'))).toBe('DEF-0002');
+    expect(await withTransaction((tx) => nextReference(tx, projectId, 'document'))).toBe('DOC-0002');
   });
 
   it('requires a transaction at the type level', () => {
