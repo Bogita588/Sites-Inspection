@@ -18,8 +18,8 @@ function Chips({ instructionType }: { instructionType?: SiteInstruction['instruc
 const card = 'rounded-lg border border-border bg-card p-3';
 
 /** The files of one entry. A photo opens full size; other files open in a new tab. */
-export function EntryFiles({ projectId, files }: { projectId: string; files?: ApiAttachment[] }) {
-  return <FileGallery projectId={projectId} {...(files ? { files } : {})} />;
+export function EntryFiles({ projectId, files, onRemove }: { projectId: string; files?: ApiAttachment[]; onRemove?: (file: ApiAttachment) => void }) {
+  return <FileGallery projectId={projectId} {...(files ? { files } : {})} {...(onRemove ? { onRemove } : {})} />;
 }
 
 /** An observation is "edited" once its version has moved past the first: it is marked, and the change is in its history. */

@@ -193,6 +193,25 @@ describe('a project\'s sidebar', () => {
     expect(within(bar).getByRole('button', { name: /more/i })).toBeInTheDocument();
   });
 
+  it('flags Progress, and its Instructions screen, with the instructions waiting on a contractor, clerk of works or project manager', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 4 }], inspections: [] };
+    open('/projects/p1/progress');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).toHaveTextContent('4');
+    expect(within(sidebar()).getByRole('link', { name: /^instructions/i })).toHaveTextContent('4');
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).not.toHaveTextContent(/\d/);
+  });
+
+  it('flags the consultants\' questions to answer on Site inspection, and flags nothing when nothing waits', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 2 }], inspections: [] };
+    const first = open('/projects/p1/instructions');
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveTextContent('2');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+    first.unmount();
+    overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 0 }], inspections: [] };
+    open('/projects/p1/progress');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+  });
+
   it('shows the flag on the phone\'s Site inspection tab too', () => {
     overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 2, awaitingYou: 0 }], inspections: [] };
     open();

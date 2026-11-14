@@ -175,6 +175,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
 export async function updateDraft(actor: AuthContext, projectId: string, id: string, input: UpdateDraftInput, meta: RequestMeta) {
   const current = await getVisibleOrThrow(actor, projectId, id);
   if (current.status !== 'draft') throw new ConflictError('Only a draft instruction can be edited');
+  if (current.createdBy !== actor.userId) throw new ForbiddenError('Only the person who wrote this draft can edit it');
   if (input.assignedProjectOrganisationId) await checkLinks(projectId, { assignedProjectOrganisationId: input.assignedProjectOrganisationId });
 
   const { expectedVersion, ...fields } = input;
@@ -208,9 +209,10 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
   if (current.status !== 'issued') {
     throw new ConflictError('The contractor has already acknowledged this instruction, so it can no longer be edited. Issue a follow-up instruction instead.');
   }
-  // Anyone who writes instructions (a consultant or the clerk of works) may edit it. The edit is never silent: it is marked on the instruction.
+  // Only the person who wrote it may edit it, and never silently: it is marked on the instruction. Anyone else issues a follow-up.
   const mayEdit = await can(actor.userId, 'instruction:amend', { projectId, visibility: current.visibility as Visibility });
   if (!mayEdit) throw new ForbiddenError('Only the people who write instructions can edit one');
+  if (current.createdBy !== actor.userId) throw new ForbiddenError('Only the person who wrote this instruction can edit it. Issue a follow-up instruction instead.');
   if (input.assignedProjectOrganisationId) await checkLinks(projectId, { assignedProjectOrganisationId: input.assignedProjectOrganisationId });
 
   const { changes, previous, next } = diffRecord(current, {

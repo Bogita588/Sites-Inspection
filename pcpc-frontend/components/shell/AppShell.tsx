@@ -32,6 +32,8 @@ interface NavChild {
   label: string;
   href: string;
   active: boolean;
+  /** How many of the screen's items wait on this person. */
+  badge?: number;
 }
 
 interface NavItem {
@@ -52,7 +54,7 @@ interface NavItem {
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const flag = item.badge ? (
     <>
-      <span aria-label={`${item.badge} open`} className="ml-auto rounded-full bg-portal px-1.5 text-2xs font-bold text-white md:hidden lg:inline">{item.badge}</span>
+      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-portal px-1.5 text-2xs font-bold text-white md:hidden lg:inline">{item.badge}</span>
       <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-portal md:block lg:hidden" />
     </>
   ) : null;
@@ -213,7 +215,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const overview = useMyOverview({ enabled: Boolean(session) });
   const base = projectId ? `/projects/${projectId}` : '';
   const under = projectId && pathname.startsWith(base) ? pathname.slice(base.length) : '';
-  const openInspections = overview.data?.projects.find((entry) => entry.projectId === projectId)?.openInspections ?? 0;
+  const mine = overview.data?.projects.find((entry) => entry.projectId === projectId);
+  const openInspections = mine?.openInspections ?? 0;
+  // Instructions waiting on this person. The contractor, the clerk of works and the project manager work through them under Progress;
+  // the consultants answer questions about theirs under Site inspection.
+  const awaiting = mine?.awaitingYou ?? 0;
+  const worksUnderProgress = mine?.role === 'contractor_representative' || mine?.role === 'clerk_of_works' || mine?.role === 'project_manager';
+  const homeOfInstructions = worksUnderProgress ? 'progress' : 'site-inspection';
 
   const items: NavItem[] = projectId
     ? sectionsFor(session, projectId).map((section) => ({
@@ -225,8 +233,22 @@ export function AppShell({ children }: { children: ReactNode }) {
         tab: Boolean(section.tab),
         active: inSection(section, under),
         // A flag on Site inspection while an inspection is open: that is where there is something to write on.
-        ...(section.key === 'site-inspection' && openInspections > 0 ? { badge: openInspections } : {}),
-        ...(section.children ? { children: section.children.map((child) => ({ key: child.key, label: child.label, href: `${base}${child.path}`, active: onScreen(child, under) })) } : {}),
+        // The same flag carries what waits on the person: instructions to act on sit with the section where they are worked through.
+        ...(() => {
+          const total = (section.key === 'site-inspection' ? openInspections : 0) + (section.key === homeOfInstructions ? awaiting : 0);
+          return total > 0 ? { badge: total } : {};
+        })(),
+        ...(section.children
+          ? {
+              children: section.children.map((child) => ({
+                key: child.key,
+                label: child.label,
+                href: `${base}${child.path}`,
+                active: onScreen(child, under),
+                ...(awaiting > 0 && section.key === homeOfInstructions && child.key.endsWith('instructions') ? { badge: awaiting } : {}),
+              })),
+            }
+          : {}),
       }))
     : [
         { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, active: pathname === '/projects' || pathname.startsWith('/projects/'), children: undefined },
@@ -279,6 +301,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <li key={child.key}>
                         <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
                           {child.label}
+                          {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-portal px-1.5 text-2xs font-bold text-white">{child.badge}</span> : null}
                         </Link>
                       </li>
                     ))}
@@ -364,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
                       <span className="relative">
                         <Icon name={item.icon} className="size-6" />
-                        {item.badge ? <span aria-label={`${item.badge} open`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-portal px-1 text-center text-2xs font-bold leading-4 text-white">{item.badge}</span> : null}
+                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-portal px-1 text-center text-2xs font-bold leading-4 text-white">{item.badge}</span> : null}
                       </span>
                       {item.label}
                     </Link>

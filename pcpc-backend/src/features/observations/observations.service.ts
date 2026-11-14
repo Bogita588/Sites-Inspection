@@ -71,8 +71,7 @@ export async function getObservation(actor: AuthContext, projectId: string, id: 
 }
 
 /**
- * Edit an observation. The author may fix their own wording; staff with observation:edit may change any record, and only
- * staff may change who sees it. Every change is a new version with its before and after in the history.
+ * Edit an observation. Only its author may, whatever their role. Every change is a new version with its before and after in the history.
  */
 export async function updateObservation(actor: AuthContext, projectId: string, id: string, input: UpdateObservationInput, meta: RequestMeta) {
   const row = await repo.findObservation(projectId, id);
@@ -83,8 +82,8 @@ export async function updateObservation(actor: AuthContext, projectId: string, i
   if (row.siteVisitId && !input.reason && ['closed', 'completed'].includes((await repo.siteVisitStatus(projectId, row.siteVisitId)) ?? '')) {
     throw new ValidationError('A reason is required to change a record from a closed inspection');
   }
-  const staff = await can(actor.userId, 'observation:edit', { projectId, visibility: row.visibility as 'internal' });
-  if (row.recordedBy !== actor.userId && !staff) throw new ForbiddenError();
+  // Only the person who recorded it may change it. Nobody else, whatever their role: they record their own observation instead.
+  if (row.recordedBy !== actor.userId) throw new ForbiddenError('Only the person who recorded this observation can edit it');
 
   let disciplineId: string | null | undefined;
   if (input.disciplineKey !== undefined) {

@@ -294,13 +294,15 @@ describe('instructions are written in Site inspection and acted on in Progress',
     expect(screen.getByRole('button', { name: /acknowledge instruction receipt/i })).toBeInTheDocument();
   });
 
-  it('offers no way to verify in Site inspection, to the clerk of works or the project manager, and attaches no evidence there', () => {
-    for (const permissions of [COW, PM]) {
-      document.body.innerHTML = '';
-      setup(permissions, instruction('submitted_for_verification'));
-      expect(screen.queryByRole('button', { name: /verify on site|verify and close|send back/i })).toBeNull();
-      expect(screen.queryByTestId('evidence')?.getAttribute('data-can-attach')).not.toBe('true');
-    }
+  it('offers the verification step in Site inspection too, to whoever holds it: the clerk of works verifies on site, the project manager closes', () => {
+    setup(COW, instruction('submitted_for_verification'));
+    expect(screen.getByRole('button', { name: /^verify on site$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /verify and close/i })).toBeNull();
+    expect(screen.getByTestId('evidence').getAttribute('data-can-attach')).toBe('true');
+    document.body.innerHTML = '';
+    setup(PM, instruction('site_verified'));
+    expect(screen.getByRole('button', { name: /verify and close/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^verify on site$/i })).toBeNull();
   });
 
   it('offers no writing, editing or following up in Progress: that is Site inspection', () => {

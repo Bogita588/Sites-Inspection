@@ -94,6 +94,8 @@ export function InstructionsView({
   const [internalSelectedIns, setInternalSelectedIns] = useState<SiteInstruction | null>(null);
   const selectedIns =
     externalSelectedInstruction !== undefined ? externalSelectedInstruction : internalSelectedIns;
+  // The clerk of works' check, for the project manager's decision: the latest time it was verified on site, with what they checked.
+  const siteCheck = selectedIns?.history ? [...selectedIns.history].reverse().find((entry) => entry.newStatus === 'site_verified') : undefined;
   const setSelectedIns = (ins: SiteInstruction | null) => {
     if (externalSelectInstruction && ins) externalSelectInstruction(ins);
     if (onClearSelectedInstruction && !ins) onClearSelectedInstruction();
@@ -145,10 +147,11 @@ export function InstructionsView({
   const canRespond = !authoring && mayRespond;
   // Questions and answers go both ways: the contractor asks in Progress, and the people who write instructions answer where they write.
   const canReply = mayRespond && (!authoring || activePersona.portal === 'internal');
-  // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes.
-  const canVerifySite = !authoring && canDo(activePersona.session, 'instruction:verify_site', project.id);
+  // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes. Both are shown wherever the
+  // instruction is opened (the project manager works from Site inspection too), to whoever holds the permission at that step.
+  const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
   const hasVerify = canDo(activePersona.session, 'instruction:verify', project.id);
-  const canVerify = !authoring && hasVerify;
+  const canVerify = hasVerify;
   const canAmend = authoring && canDo(activePersona.session, 'instruction:amend', project.id);
   const userPortal = activePersona.portal;
 
@@ -664,6 +667,12 @@ export function InstructionsView({
                   </div>
                 )}
 
+                {(selectedIns.status === 'submitted_for_verification' && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
+                  <p className="text-2xs text-muted-foreground">
+                    {selectedIns.status === 'site_verified' ? 'Verified on site. Waiting for the project manager to verify and close it.' : 'Submitted. Waiting for it to be verified.'}
+                  </p>
+                ) : null}
+
                 {/* STEP 1 OF VERIFICATION: the clerk of works checks the work on site, with evidence */}
                 {selectedIns.status === 'submitted_for_verification' && canVerifySite && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
@@ -716,6 +725,12 @@ export function InstructionsView({
                         ? 'The clerk of works has verified this on site. Verify it yourself to close it, or send it back.'
                         : 'The clerk of works has not verified this on site yet. If the project has one, you can still close it, but you must say why. With no clerk of works, close it directly.'}
                     </p>
+                    {selectedIns.status === 'site_verified' && siteCheck && (
+                      <p className="rounded border border-border bg-card px-2 py-1.5 text-2xs">
+                        <span className="font-bold">{`${siteCheck.actorName ?? 'Clerk of works'} checked on site: `}</span>
+                        {siteCheck.comment ?? 'verified.'}
+                      </p>
+                    )}
                     <input
                       type="text"
                       value={transitionComment}
@@ -786,6 +801,7 @@ export function InstructionsView({
                 <InstructionEvidence
                   projectId={project.id}
                   instructionId={selectedIns.id}
+                  currentUserId={activePersona.session.user.userId}
                   canAttach={(canRespond || canVerifySite || canVerify) && !['withdrawn', 'completed'].includes(selectedIns.status)}
                 />
               )}

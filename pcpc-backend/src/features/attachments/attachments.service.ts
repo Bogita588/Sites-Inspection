@@ -178,6 +178,52 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
   });
 }
 
+// What each kind of person may still take back, by the instruction's status. A file is part of what was handed on once the next person acts.
+const WORK_STATUSES = ['issued', 'acknowledged', 'in_progress', 'reopened', 'paused'];
+
+async function stillRemovable(actor: AuthContext, projectId: string, row: repo.AttachmentRow, parent: repo.ParentInfo): Promise<boolean> {
+  if (row.entityType === 'instruction') {
+    const status = parent.status ?? '';
+    if ((await can(actor.userId, 'instruction:respond', { projectId })) && WORK_STATUSES.includes(status)) return true;
+    if ((await can(actor.userId, 'instruction:create', { projectId })) && ['draft', 'issued'].includes(status)) return true;
+    if ((await can(actor.userId, 'instruction:verify_site', { projectId })) && status === 'submitted_for_verification') return true;
+    if ((await can(actor.userId, 'instruction:verify', { projectId })) && ['submitted_for_verification', 'site_verified'].includes(status)) return true;
+    return false;
+  }
+  if (row.entityType === 'observation') return !parent.inspectionClosed;
+  if (row.entityType === 'document_revision') return parent.isDraft;
+  return true;
+}
+
+/**
+ * Takes back a file. Only the person who attached it, and only while it has not been handed on (the parent's lock and the stage rules
+ * above). A site visit's files follow the open inspection. The row is kept, hidden and audited.
+ */
+export async function remove(actor: AuthContext, projectId: string, id: string, meta: RequestMeta) {
+  const row = await repo.findAttachment(projectId, id);
+  if (!row) throw new NotFoundError('Attachment not found');
+  if (row.uploadedBy !== actor.userId) throw new ForbiddenError('Only the person who attached this file can remove it');
+  const parent = await requireVisibleParent(actor, projectId, row.entityType as AttachmentEntityType, row.entityId, 'document:upload');
+  if (parent.lockedReason) throw new ConflictError(parent.lockedReason);
+  if (row.entityType === 'site_visit') await assertSimOpen(projectId, row.entityId);
+  if (!(await stillRemovable(actor, projectId, row, parent))) {
+    throw new ConflictError('This file has already been handed on, so it can no longer be removed. Say what was wrong in a comment instead.');
+  }
+  await withTransaction(async (tx) => {
+    if (!(await repo.softDelete(projectId, id, tx))) throw new NotFoundError('Attachment not found');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'attachment.removed',
+      entityType: 'attachment',
+      entityId: id,
+      projectId,
+      previousValue: { entityType: row.entityType, entityId: row.entityId, filename: row.originalFilename, status: row.status },
+      requestId: meta.requestId,
+    });
+  });
+  return { id };
+}
+
 export async function listForEntity(actor: AuthContext, projectId: string, query: ListQuery) {
   await requireVisibleParent(actor, projectId, query.entityType, query.entityId, 'document:view');
   const rows = await repo.listForEntity(projectId, query.entityType, query.entityId, query.kind);

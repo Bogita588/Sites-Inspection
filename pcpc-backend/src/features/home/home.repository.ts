@@ -1,7 +1,7 @@
 import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
-import { instructions, siteVisits } from '../../database/schema/site-operations.js';
+import { instructionResponses, instructions, siteVisits } from '../../database/schema/site-operations.js';
 import { projects } from '../../database/schema/projects.js';
 import { LEGACY_OPEN_VISIT_STATUSES } from '../../shared/constants/database.js';
 
@@ -56,5 +56,28 @@ export async function countInstructions(projectId: string, statuses: string[], v
     .select({ n: sql<number>`count(*)::int` })
     .from(instructions)
     .where(and(sql`${instructions.projectId} = ${projectId}`, inArray(instructions.status, statuses), inArray(instructions.visibility, visibilities), isNull(instructions.deletedAt)));
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Instructions this person wrote that the contractor has asked a question about and nobody has answered yet: the latest of the
+ * question and reply entries is a question. Instructions in `excludeStatuses` are left out so nothing is counted twice.
+ */
+export async function countOpenClarifications(projectId: string, authorId: string, visibilities: string[], excludeStatuses: string[], executor: DbExecutor = db): Promise<number> {
+  if (visibilities.length === 0) return 0;
+  const [row] = await executor
+    .select({ n: sql<number>`count(*)::int` })
+    .from(instructions)
+    .where(
+      and(
+        sql`${instructions.projectId} = ${projectId}`,
+        sql`${instructions.createdBy} = ${authorId}`,
+        inArray(instructions.visibility, visibilities),
+        isNull(instructions.deletedAt),
+        sql`${instructions.status} not in ('draft', 'withdrawn', 'completed')`,
+        excludeStatuses.length > 0 ? sql`${instructions.status} not in (${sql.join(excludeStatuses.map((status) => sql`${status}`), sql`, `)})` : undefined,
+        sql`(select r.kind from ${instructionResponses} r where r.instruction_id = ${instructions.id} and r.kind in ('clarification_request', 'clarification_reply') order by r.created_at desc, r.id desc limit 1) = 'clarification_request'`,
+      ),
+    );
   return Number(row?.n ?? 0);
 }

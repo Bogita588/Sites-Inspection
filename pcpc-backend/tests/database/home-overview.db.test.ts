@@ -109,4 +109,15 @@ describe('what is waiting on me', () => {
   it('counts nothing for consultants, the client or the main consultant: nothing waits on them here', async () => {
     for (const who of ['consultant', 'client', 'mce']) expect(mine(await overview(who)).awaitingYou, who).toBe(0);
   });
+
+  it('counts, for whoever wrote an instruction, the contractor\'s question about it until it is answered', async () => {
+    const id = (await make({ title: 'Question target' })).body.data.id as string;
+    await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' });
+    await f.post('contractor', `${P()}/instructions/${id}/responses`, { kind: 'clarification_request', body: 'Which lintel type should be used?' });
+    expect(mine(await overview('consultant')).awaitingYou).toBe(1);
+    // Only the author is waited on: a colleague who did not write it has nothing waiting.
+    expect(mine(await overview('mce')).awaitingYou).toBe(0);
+    await f.post('consultant', `${P()}/instructions/${id}/responses`, { kind: 'clarification_reply', body: 'Use the precast type.' });
+    expect(mine(await overview('consultant')).awaitingYou).toBe(0);
+  });
 });

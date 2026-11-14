@@ -312,6 +312,18 @@ export function useUploadEvidence(projectId: string) {
   });
 }
 
+/** Takes back a file the signed-in person attached, while it has not been handed on. The server decides and says why not. */
+export function useRemoveEvidence(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id }: { id: string; entityType: AttachmentEntityType; entityId: string }) => api<{ id: string }>(`/projects/${projectId}/attachments/${id}`, { method: 'DELETE' }),
+    onSuccess: (_data, vars) => {
+      refresh('attachments', vars.entityType, vars.entityId);
+      refresh('sim');
+    },
+  });
+}
+
 /** Corrects a page of the paper manual after it was filed: its number, and who signed it. Null or empty clears a detail. */
 export function useUpdatePaperPage(projectId: string) {
   const refresh = useRefresh(projectId);

@@ -44,16 +44,18 @@ describe('editing an observation', () => {
   });
 
   it('refuses a stale version instead of overwriting someone else\'s change', async () => {
-    const stale = await fx.patch('cow', `${P()}/observations/${id}`, { expectedVersion: version - 1, description: 'An older view of the same crack' });
+    const stale = await fx.patch('consultant', `${P()}/observations/${id}`, { expectedVersion: version - 1, description: 'An older view of the same crack' });
     expect(stale.status).toBe(409);
     const fresh = await fx.get('consultant', `${P()}/observations/${id}`);
     expect(fresh.body.data.description).toBe('Crack, 2 mm wide, at the base of column C4');
   });
 
-  it('lets anyone who writes observations edit a colleague\'s record (the clerk of works edits a consultant\'s), and clear a field with null', async () => {
+  it('is refused for a colleague, even one who writes observations (the clerk of works cannot edit a consultant\'s); the author can clear a field with null', async () => {
     const byCow = await fx.patch('cow', `${P()}/observations/${id}`, { expectedVersion: version, locationText: null });
-    expect(byCow.status).toBe(200);
-    expect(byCow.body.data.locationText).toBeNull();
+    expect(byCow.status).toBe(403);
+    const byAuthor = await fx.patch('consultant', `${P()}/observations/${id}`, { expectedVersion: version, locationText: null });
+    expect(byAuthor.status).toBe(200);
+    expect(byAuthor.body.data.locationText).toBeNull();
   });
 
   it('is refused for everyone who only reads: the project manager, the main consultant, the contractor and the client', async () => {
@@ -116,16 +118,18 @@ describe('amending an issued instruction', () => {
     expect(stale.status).toBe(409);
   });
 
-  it('belongs to those who write instructions (a consultant or the clerk of works), not the project manager, the contractor or the client', async () => {
+  it('belongs to the person who wrote the instruction, not the project manager, the contractor, the client or a colleague', async () => {
     for (const who of ['contractor', 'client', 'pm', 'mce']) {
       const response = await fx.post(who, `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Trying to change it', title: 'Changed by the wrong role' });
       expect(response.status, who).toBe(403);
     }
-    // The clerk of works writes instructions too, so may edit one a consultant wrote. The edit is counted and marked.
+    // The clerk of works writes instructions too, but may not edit one a consultant wrote: only its author can.
     const byCow = await fx.post('cow', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Programme change agreed with the client', dueDate: '2030-07-01' });
-    expect(byCow.status).toBe(200);
-    expect(byCow.body.data.amendmentCount).toBe(2);
-    instruction.version = byCow.body.data.version;
+    expect(byCow.status).toBe(403);
+    const byAuthor = await fx.post('consultant', `${P()}/instructions/${instruction.id}/amendments`, { expectedVersion: instruction.version, reason: 'Programme change agreed with the client', dueDate: '2030-07-01' });
+    expect(byAuthor.status).toBe(200);
+    expect(byAuthor.body.data.amendmentCount).toBe(2);
+    instruction.version = byAuthor.body.data.version;
   });
 
   it('is no longer possible once the contractor has acknowledged it: a follow-up is issued instead', async () => {

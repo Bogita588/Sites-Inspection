@@ -86,6 +86,10 @@ export interface ParentInfo {
   lockedReason?: string;
   /** Only the owner may add files (a report or a request belongs to the person who wrote it). */
   ownerOnlyWrites?: boolean;
+  /** An instruction's status: decides whether the person who attached a file may still take it back. */
+  status?: string;
+  /** An observation's inspection is closed: its files are part of the closed record. */
+  inspectionClosed?: boolean;
 }
 
 /** The record the evidence belongs to: its visibility and whether it is still a draft. Null when missing. */
@@ -97,11 +101,12 @@ export async function findParent(
 ): Promise<ParentInfo | null> {
   if (entityType === 'observation') {
     const [row] = await executor
-      .select({ visibility: observations.visibility })
+      .select({ visibility: observations.visibility, visitStatus: siteVisits.status })
       .from(observations)
+      .leftJoin(siteVisits, eq(siteVisits.id, observations.siteVisitId))
       .where(and(eq(observations.id, entityId), eq(observations.projectId, projectId), isNull(observations.deletedAt)))
       .limit(1);
-    return row ? { visibility: row.visibility, isDraft: false, ownerUserId: null } : null;
+    return row ? { visibility: row.visibility, isDraft: false, ownerUserId: null, inspectionClosed: ['closed', 'completed'].includes(row.visitStatus ?? '') } : null;
   }
   if (entityType === 'instruction') {
     const [row] = await executor
@@ -109,7 +114,7 @@ export async function findParent(
       .from(instructions)
       .where(and(eq(instructions.id, entityId), eq(instructions.projectId, projectId), isNull(instructions.deletedAt)))
       .limit(1);
-    return row ? { visibility: row.visibility, isDraft: row.status === 'draft', ownerUserId: null } : null;
+    return row ? { visibility: row.visibility, isDraft: row.status === 'draft', ownerUserId: null, status: row.status } : null;
   }
   if (entityType === 'site_visit') {
     // Files on the visit itself (for example a photo of the paper SIM page) are for every party on the project.
@@ -186,6 +191,19 @@ export async function countUploadedBy(projectId: string, entityType: AttachmentE
     .from(attachments)
     .where(and(eq(attachments.projectId, projectId), eq(attachments.entityType, entityType), eq(attachments.entityId, entityId), eq(attachments.uploadedBy, userId), eq(attachments.status, 'uploaded'), isNull(attachments.deletedAt)));
   return Number(row?.count ?? 0);
+}
+
+/**
+ * Takes a file back. Soft: the row stays (with who and when in the audit trail) and the bytes stay in storage, but the file disappears from
+ * every list and can no longer be downloaded. The device id is freed so the same file can be registered again.
+ */
+export async function softDelete(projectId: string, id: string, executor: DbExecutor = db): Promise<boolean> {
+  const rows = await executor
+    .update(attachments)
+    .set({ deletedAt: new Date(), clientId: null, updatedAt: new Date(), version: sql`${attachments.version} + 1` })
+    .where(and(eq(attachments.projectId, projectId), eq(attachments.id, id), isNull(attachments.deletedAt)))
+    .returning({ id: attachments.id });
+  return rows.length > 0;
 }
 
 /** Corrects the details of one attachment (a page of the paper manual: its number, and who signed it). */
