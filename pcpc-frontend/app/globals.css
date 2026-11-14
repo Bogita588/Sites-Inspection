@@ -90,7 +90,7 @@
     --row-h: 2.25rem;
     --portal-accent: #2c3a7a;
   }
-  .dark [data-portal="internal"] { --portal-accent: #7f93d6; --attention: #fbbf24; --attention-foreground: #1c1500; --sidebar-indicator: #fbbf24; }
+  .dark [data-portal="internal"] { --portal-accent: #62bcc9; --attention: #e2b25f; --attention-foreground: #1c1500; --sidebar-indicator: #e2b25f; }
 
   /* Contractor: used on site and on phones. 44px targets, safety-amber accent */
   [data-portal="contractor"] {
@@ -100,7 +100,7 @@
     --attention: #d97706;
     --sidebar-indicator: #fbbf24;
   }
-  .dark [data-portal="contractor"] { --portal-accent: #7f93d6; --attention: #fbbf24; --attention-foreground: #1c1500; --sidebar-indicator: #fbbf24; }
+  .dark [data-portal="contractor"] { --portal-accent: #62bcc9; --attention: #e2b25f; --attention-foreground: #1c1500; --sidebar-indicator: #e2b25f; }
 
   /* Client: calm, read-mostly, light sidebar */
   [data-portal="client"] {
@@ -115,14 +115,14 @@
     --sidebar-indicator: #2563eb;
   }
   .dark [data-portal="client"] {
-    --portal-accent: #7f93d6;
-    --attention: #fbbf24;
+    --portal-accent: #62bcc9;
+    --attention: #e2b25f;
     --attention-foreground: #1c1500;
-    --sidebar: #101215;
-    --sidebar-foreground: #e6e8ec;
-    --sidebar-accent: #1f2228;
-    --sidebar-border: rgb(255 255 255 / 0.07);
-    --sidebar-indicator: #fbbf24;
+    --sidebar: #0e1438;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #162054;
+    --sidebar-border: rgb(255 255 255 / 0.08);
+    --sidebar-indicator: #e2b25f;
   }
 }
 

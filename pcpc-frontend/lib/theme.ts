@@ -7,7 +7,7 @@ export type Theme = 'light' | 'dark';
 
 export const THEME_KEY = 'pcpc-theme';
 /** The phone's browser bar: the navy of the brand in light mode, charcoal in dark mode. */
-export const THEME_COLOR: Record<Theme, string> = { light: '#0e1438', dark: '#14161a' };
+export const THEME_COLOR: Record<Theme, string> = { light: '#0e1438', dark: '#1b1d22' };
 
 export function storedTheme(): Theme | null {
   try {

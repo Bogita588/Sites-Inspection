@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Follows the device; the toggle changes it when the person chooses the other one.
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#14161a' },
+    { media: '(prefers-color-scheme: dark)', color: '#1b1d22' },
     { media: '(prefers-color-scheme: light)', color: '#0e1438' },
   ],
   width: 'device-width',

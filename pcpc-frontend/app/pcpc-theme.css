@@ -120,71 +120,72 @@
     --row-h: 2.5rem;
     --portal-accent: #2c3a7a;
 
-    /* What needs attention (count badges, unread dots). Navy in light mode; amber in dark mode. Per portal in globals.css. */
+    /* What needs attention (count badges, unread dots). Navy in light mode; brass in dark mode. Per portal in globals.css. */
     --attention: #2c3a7a;
     --attention-foreground: #ffffff;
   }
 
-  /* Dark mode: charcoal surfaces, with two secondary colours.
-     Steel blue (the PLENG navy, lifted to be readable on charcoal) is for things you press and follow: buttons, links, focus, progress.
-     Amber is for what needs attention: counts, unread dots and the current-section marker.
+  /* Dark mode: the navy and charcoal of the sign-in page. Charcoal is the page, navy is the sidebar and the cards that sit on it, with two
+     secondary colours.
+     Teal is for things you press and follow: buttons, links, focus, progress.
+     Brass is for what needs attention: counts, unread dots and the current-section marker.
      Status colours (green, red, blue, amber) keep their meaning. Every text pair is checked in tests/theme-contrast.test.ts. */
   .dark {
-    --background: #14161a;
-    --foreground: #e6e8ec;
-    --card: #1c1f24;
-    --card-foreground: #e6e8ec;
-    --popover: #1c1f24;
-    --popover-foreground: #e6e8ec;
-    --sunken: #101215;
+    --background: #1b1d22;
+    --foreground: #f0f2f8;
+    --card: #161d48;
+    --card-foreground: #f0f2f8;
+    --popover: #161d48;
+    --popover-foreground: #f0f2f8;
+    --sunken: #14161a;
 
-    /* Secondary 1: steel blue. Dark text on it, since white on a light blue is too faint. */
-    --primary: #7f93d6;
-    --primary-hover: #9aabe3;
+    /* Secondary 1: teal, the cool counterpart to the navy. Dark text on it, since white on a light colour is too faint. */
+    --primary: #62bcc9;
+    --primary-hover: #8fd0da;
     --primary-foreground: #0f1222;
-    --secondary: #23272e;
-    --secondary-foreground: #e6e8ec;
+    --secondary: #1f2757;
+    --secondary-foreground: #f0f2f8;
 
-    --muted: #23262c;
-    --muted-foreground: #9aa1ac;
-    --accent: #262a31;
-    --accent-foreground: #e6e8ec;
-    --border: #2a2e35;
-    --input: #6b7380;
-    --ring: #9aabe3;
+    --muted: #1d2450;
+    --muted-foreground: #b4bbd6;
+    --accent: #232c62;
+    --accent-foreground: #f0f2f8;
+    --border: #323b73;
+    --input: #8490c8;
+    --ring: #8fd0da;
 
-    --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.14);
-    --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.14);
-    --danger:  #f87171;  --danger-soft:  rgb(248 113 113 / 0.14);
-    --info:    #60a5fa;  --info-soft:    rgb(96 165 250 / 0.14);
+    --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.16);
+    --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.16);
+    --danger:  #fca5a5;  --danger-soft:  rgb(248 113 113 / 0.18);
+    --info:    #7cb7fb;  --info-soft:    rgb(96 165 250 / 0.18);
     --destructive: #dc2626;
 
-    /* Secondary 2: amber, for what needs attention. */
-    --attention: #fbbf24;
+    /* Secondary 2: brass, the warm counterpart to the charcoal, for what needs attention. */
+    --attention: #e2b25f;
     --attention-foreground: #1c1500;
 
-    --chart-1: #7f93d6;
+    --chart-1: #62bcc9;
     --chart-2: #60a5fa;
     --chart-3: #22d3ee;
     --chart-4: #fbbf24;
-    --chart-5: #9aa1ac;
-    --progress: #7f93d6;
+    --chart-5: #b4bbd6;
+    --progress: #62bcc9;
 
-    --sidebar: #101215;
-    --sidebar-foreground: #e6e8ec;
-    --sidebar-accent: #1f2228;
-    --sidebar-border: rgb(255 255 255 / 0.07);
+    --sidebar: #0e1438;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-accent: #162054;
+    --sidebar-border: rgb(255 255 255 / 0.08);
 
-    --blueprint-minor: rgb(127 147 214 / 0.07);
-    --blueprint-major: rgb(127 147 214 / 0.16);
-    --dot-color: rgb(127 147 214 / 0.28);
+    --blueprint-minor: rgb(148 166 230 / 0.07);
+    --blueprint-major: rgb(148 166 230 / 0.16);
+    --dot-color: rgb(148 166 230 / 0.28);
 
-    --scrollbar-thumb: #3a3f48;
-    --scrollbar-thumb-hover: #4b515c;
-    --selection-bg: #33406b;
+    --scrollbar-thumb: #3a4272;
+    --scrollbar-thumb-hover: #4d579a;
+    --selection-bg: #46558f;
     --selection-fg: #ffffff;
 
-    --portal-accent: #7f93d6;
+    --portal-accent: #62bcc9;
   }
 }
 

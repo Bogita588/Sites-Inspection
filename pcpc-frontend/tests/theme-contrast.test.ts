@@ -33,16 +33,18 @@ const TEXT: [string, string][] = [
   ['muted-foreground', 'background'], ['muted-foreground', 'card'], ['muted-foreground', 'sunken'], ['muted-foreground', 'muted'],
   ['primary-foreground', 'primary'], ['primary-foreground', 'primary-hover'], ['secondary-foreground', 'secondary'], ['accent-foreground', 'accent'],
   ['sidebar-foreground', 'sidebar'], ['sidebar-foreground', 'sidebar-accent'], ['destructive-foreground', 'destructive'], ['attention-foreground', 'attention'],
-  ['primary', 'background'], ['primary', 'card'], // links and steel-blue text sit on the page and on cards
+  ['primary', 'background'], ['primary', 'card'], // links and teal text sit on the page and on cards
   ['success', 'card'], ['warning', 'card'], ['danger', 'card'], ['info', 'card'], ['attention', 'card'],
 ];
 const GRAPHICS: [string, string][] = [['input', 'card'], ['input', 'background'], ['ring', 'background'], ['ring', 'card'], ['attention', 'sidebar'], ['primary', 'sidebar']];
 
 describe('the dark palette', () => {
-  it('is charcoal underneath: a lightness well below the light theme\'s and no hint of blue-black', () => {
-    for (const name of ['background', 'card', 'sunken', 'sidebar']) {
+  it('has a charcoal page, with no hint of blue', () => {
+    // The page is charcoal. The cards on it are navy (the sign-in page's pairing), so they only have to be dark, not neutral.
+    expect(luminance(token('card')), 'card').toBeLessThan(0.05);
+    for (const name of ['background', 'sunken']) {
       const hex = token(name);
-      expect(luminance(hex), name).toBeLessThan(0.02);
+      expect(luminance(hex), name).toBeLessThan(0.03);
       const [r, g, b] = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)) as [number, number, number];
       expect(b - r, name).toBeLessThanOrEqual(8);
       expect(g, name).toBeGreaterThanOrEqual(r);

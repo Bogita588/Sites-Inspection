@@ -61,7 +61,7 @@ export default function LoginForm() {
   return (
     <div data-portal="internal" className="flex min-h-dvh bg-background">
       {/* Wide screens only: the navy engineering panel from the design system */}
-      <aside className="relative hidden overflow-hidden bg-navy-900 text-white dark:bg-sidebar lg:flex lg:w-[46%] xl:w-1/2">
+      <aside className="relative hidden overflow-hidden bg-navy-900 text-white lg:flex lg:w-[46%] xl:w-1/2">
         <div aria-hidden="true" className="bg-blueprint-grid blueprint-inverse blueprint-fade absolute inset-0" />
         <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
           <div className="flex items-center gap-3">

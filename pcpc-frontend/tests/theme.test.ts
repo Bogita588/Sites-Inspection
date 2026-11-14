@@ -23,7 +23,7 @@ describe('light and dark', () => {
     document.head.innerHTML = '<meta name="theme-color" content="#0e1438">';
     applyTheme('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#14161a');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#1b1d22');
     applyTheme('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#0e1438');
