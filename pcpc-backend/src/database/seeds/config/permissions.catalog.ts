@@ -24,6 +24,8 @@ export const PERMISSION_CATALOG = {
   user: ['view', 'manage'],
   settings: ['view', 'manage'],
   audit: ['view'],
+  // The management view across projects: overdue work, contractor response, verification bottlenecks, monthly performance. Read-only.
+  oversight: ['view'],
 } as const;
 
 type Catalog = typeof PERMISSION_CATALOG;

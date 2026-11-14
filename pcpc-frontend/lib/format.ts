@@ -338,3 +338,11 @@ export const formatPercent = (value: number | null | undefined): string => (valu
 
 /** "1 day" or "30 days". */
 export const formatDays = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
+
+/** A length of time worked out in hours, said the way people say it: under an hour, in hours, then in days. A dash when there is none. */
+export function formatHours(hours: number | null | undefined): string {
+  if (hours === null || hours === undefined) return '\u2013';
+  if (hours < 1) return 'under 1 h';
+  if (hours < 48) return `${Math.round(hours)} h`;
+  return `${Math.round(hours / 24)} days`;
+}

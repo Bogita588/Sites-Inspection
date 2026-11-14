@@ -53,6 +53,21 @@ describe('the first page\'s sidebar', () => {
     expect(within(settings).getByText(/wanjiru kamau/i)).toBeInTheDocument();
   });
 
+  it('offers Management to the main consultant and to project managers only, on the first page and inside a project', () => {
+    render(<AppShell>page</AppShell>);
+    expect(names()).toEqual(['Projects']);
+    document.body.innerHTML = '';
+    session = as(ALL, { systemPermissions: ['oversight:view'] });
+    const first = render(<AppShell>page</AppShell>);
+    expect(within(sidebar()).getByRole('link', { name: 'Management' })).toHaveAttribute('href', '/oversight');
+    first.unmount();
+    session = as([...ALL, 'oversight:view']);
+    params = { projectId: 'p1' };
+    pathname = '/projects/p1';
+    render(<AppShell>page</AppShell>);
+    expect(within(sidebar()).getByRole('link', { name: 'Management' })).toHaveAttribute('href', '/oversight');
+  });
+
   it('has a dark mode button that does nothing yet: no class, no storage, no navigation', async () => {
     const before = document.documentElement.className;
     render(<AppShell>page</AppShell>);

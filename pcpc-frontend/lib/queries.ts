@@ -17,6 +17,7 @@ import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
+  ApiOversight,
   ApiDiscipline,
   ApiInbox,
   ApiOverview,
@@ -536,6 +537,11 @@ export const OVERVIEW_KEY = ['overview'] as const;
 /** The first page: the person's open inspections across projects, and per project what is open and what waits on them. */
 export function useMyOverview({ enabled = true }: Gate = {}) {
   return useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<ApiOverview>('/me/overview'), enabled, staleTime: 30_000 });
+}
+
+/** The management view across the projects the person oversees, for one month (YYYY-MM). */
+export function useOversight(month: string, { enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['oversight', month], queryFn: () => api<ApiOversight>('/oversight/summary', { query: { month } }), enabled, staleTime: 60_000 });
 }
 
 /** Opens an inspection on any project: the first page lets the person choose the project. */

@@ -542,6 +542,40 @@ export interface ApiOverview {
   inspections: ApiOverviewInspection[];
 }
 
+/** The management view across projects (the main consultant sees all, a project manager their own). All figures are worked out on the server. */
+export interface ApiOversightInstruction {
+  instructionId: string;
+  reference: string;
+  title: string;
+  projectId: string;
+  projectReference: string;
+  projectName: string;
+  contractor: string | null;
+}
+export interface ApiOversightStep {
+  waitingNow: number;
+  oldestDays: number;
+  medianHoursThisMonth: number | null;
+  finishedThisMonth: number;
+}
+export interface ApiOversight {
+  month: string;
+  projectsCovered: number;
+  generatedAt: string;
+  overdue: {
+    total: number;
+    projects: { projectId: string; reference: string; name: string; count: number; oldestDays: number }[];
+    worst: (ApiOversightInstruction & { dueDate: string; status: string; daysLate: number })[];
+  };
+  contractors: { contractor: string; issued: number; medianHoursToAcknowledge: number | null; medianHoursToSubmit: number | null; unacknowledgedNow: number; sentBack: number }[];
+  verification: {
+    clerkOfWorks: ApiOversightStep;
+    projectManager: ApiOversightStep;
+    oldest: (ApiOversightInstruction & { waitingOn: 'clerk_of_works' | 'project_manager'; daysWaiting: number })[];
+  };
+  monthly: { projectId: string; reference: string; name: string; issued: number; closed: number; sentBack: number; openNow: number; previous: { issued: number; closed: number } }[];
+}
+
 /** One message in the person's inbox. The page it opens is worked out from the event, not stored. */
 export interface ApiNotification {
   id: string;

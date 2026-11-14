@@ -52,6 +52,8 @@ function heldAnywhere(session: Session | null, permission: string): boolean {
 
 export const canCreateProject = (session: Session | null): boolean => heldAnywhere(session, 'project:create');
 export const canLookUpPeople = (session: Session | null): boolean => heldAnywhere(session, 'user:view');
+/** The management view across projects: the main consultant, and a project manager (for their own projects). */
+export const canViewOversight = (session: Session | null): boolean => heldAnywhere(session, 'oversight:view');
 /** A project manager adds clients, contractors and others while setting up a project; so does an administrator. */
 export const canCreateOrganisation = (session: Session | null): boolean => heldAnywhere(session, 'organisation:create');
 

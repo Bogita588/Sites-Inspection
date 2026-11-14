@@ -46,7 +46,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'project:view', 'project:close',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
     'instruction:view', 'progress:view', 'extension:view',
-    'document:view', 'document:manage', 'audit:view',
+    'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [
     // Creates project workspaces and adds pre-registered people. Reads the Site Instruction Book and verifies and closes the work
@@ -57,7 +57,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'instruction:view', 'instruction:verify',
     'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
-    'user:view', 'audit:view',
+    'user:view', 'audit:view', 'oversight:view',
   ],
   consultant,
   clerk_of_works: [
