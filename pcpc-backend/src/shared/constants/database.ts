@@ -156,6 +156,8 @@ export const MEETING_ITEM_STATUSES = ['recorded', 'open', 'done', 'cancelled'] a
 
 export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
 
+export const NOTIFICATION_CATEGORIES = ['instruction'] as const;
+
 export const USER_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];

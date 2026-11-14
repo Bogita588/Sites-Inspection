@@ -544,3 +544,23 @@ export interface ApiOverview {
   projects: ApiOverviewProject[];
   inspections: ApiOverviewInspection[];
 }
+
+/** One message in the person's inbox. The page it opens is worked out from the event, not stored. */
+export interface ApiNotification {
+  id: string;
+  projectId: string;
+  category: string;
+  /** What happened, for example "instruction.submitted". */
+  event: string;
+  entityType: string;
+  entityId: string;
+  title: string;
+  body: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface ApiInbox {
+  unreadCount: number;
+  items: ApiNotification[];
+}

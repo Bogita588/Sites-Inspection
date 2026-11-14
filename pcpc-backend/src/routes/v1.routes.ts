@@ -9,6 +9,7 @@ import { createHealthRouter } from '../features/health/index.js';
 import { createHomeRouter } from '../features/home/index.js';
 import type { HealthRepository } from '../features/health/index.js';
 import { createMeetingsRouter } from '../features/meetings/index.js';
+import { createNotificationsRouter } from '../features/notifications/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
 import { createProjectsRouter } from '../features/projects/index.js';
@@ -29,6 +30,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createUsersRouter());
   router.use(createProjectsRouter());
   router.use(createHomeRouter());
+  router.use(createNotificationsRouter());
   router.use(createSiteVisitsRouter());
   router.use(createSimRouter());
   router.use(createProgressRouter());

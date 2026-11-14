@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ProjectSwitcher } from '@/components/shell/ProjectSwitcher';
 import { SectionTabs } from '@/components/shell/SectionTabs';
 import { BrandMark } from '@/components/ui/Brand';
@@ -339,6 +340,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <p className="hidden truncate font-bold md:block">{projectId ? 'Project' : 'Your projects'}</p>
               )}
             </div>
+            <NotificationBell />
             <UserMenu roleText={roleText} onSignOut={signOut} />
           </div>
         </header>

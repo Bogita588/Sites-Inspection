@@ -12,6 +12,7 @@ import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
 import { countAttachmentsUploadedBy } from '../attachments/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
+import { notifyInstruction, type InstructionNotice } from '../notifications/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
 import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput, AmendInstructionInput } from './site-instructions.validation.js';
@@ -22,6 +23,42 @@ export interface RequestMeta {
 }
 
 const CLOSED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
+
+/** The part of an instruction row that the notification rules need. */
+function noticeFor(
+  event: InstructionNotice['event'],
+  actor: AuthContext,
+  row: repo.InstructionRow,
+  note?: string | null,
+): InstructionNotice {
+  return {
+    event,
+    actorUserId: actor.userId,
+    projectId: row.projectId,
+    instruction: {
+      id: row.id,
+      reference: row.reference,
+      title: row.title,
+      assignedProjectOrganisationId: row.assignedProjectOrganisationId,
+      createdBy: row.createdBy,
+      issuedBy: row.issuedBy,
+    },
+    note,
+  };
+}
+
+const issuedEvent = (row: repo.InstructionRow) => (row.followsInstructionId ? 'instruction.follow_up_issued' : 'instruction.issued');
+
+/** Which status moves are announced, and as what. Moves not listed (paused, withdrawn, reopened, resumed) tell no one for now. */
+function transitionEvent(from: InstructionStatus, to: InstructionStatus, row: repo.InstructionRow): InstructionNotice['event'] | null {
+  if (to === 'issued') return issuedEvent(row);
+  if (to === 'acknowledged') return 'instruction.acknowledged';
+  if (to === 'submitted_for_verification') return 'instruction.submitted';
+  if (to === 'site_verified') return 'instruction.site_verified';
+  if (to === 'completed') return 'instruction.completed';
+  if (to === 'in_progress' && IN_VERIFICATION.includes(from)) return 'instruction.sent_back';
+  return null;
+}
 
 /** Overdue is computed, never stored (Engineering Rule 1). */
 function present(row: repo.InstructionRow) {
@@ -129,6 +166,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       reason: null,
       requestId: meta.requestId,
     });
+    await notifyInstruction(tx, noticeFor(issuedEvent(issued), actor, issued));
     return present(issued);
   };
   return outer ? run(outer) : withTransaction(run);
@@ -198,6 +236,7 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
       reason: input.reason,
       requestId: meta.requestId,
     });
+    await notifyInstruction(tx, noticeFor('instruction.amended', actor, row, input.reason));
     return present(row);
   });
 }
@@ -268,6 +307,8 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
       reason: input.comment ?? null,
       requestId: meta.requestId,
     });
+    const event = transitionEvent(from, input.to, row);
+    if (event) await notifyInstruction(tx, noticeFor(event, actor, row, input.comment));
     return present(row);
   });
 }
@@ -324,6 +365,9 @@ export async function addResponse(actor: AuthContext, projectId: string, id: str
       newValue: { kind: input.kind },
       requestId: meta.requestId,
     });
+    // A plain progress response tells no one; a question and its answer do.
+    if (input.kind === 'clarification_request') await notifyInstruction(tx, noticeFor('instruction.clarification_requested', actor, current, input.body));
+    if (input.kind === 'clarification_reply') await notifyInstruction(tx, noticeFor('instruction.clarification_replied', actor, current, input.body));
     return row;
   });
 }

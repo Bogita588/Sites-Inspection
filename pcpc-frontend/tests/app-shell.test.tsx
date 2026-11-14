@@ -19,6 +19,9 @@ vi.mock('@/lib/queries', () => ({
   useProject: (id: string | undefined) => ({ data: id ? { id, name: 'Karen Villas', reference: 'PRJ-0001' } : undefined }),
   useProjects: () => ({ data: [{ id: 'p1', name: 'Karen Villas', reference: 'PRJ-0001' }, { id: 'p2', name: 'Westlands Tower', reference: 'PRJ-0002' }, { id: 'p3', name: 'Lakeside Hotel', reference: 'PRJ-0003' }] }),
   useMyOverview: () => ({ data: overview }),
+  useInbox: () => ({ data: { unreadCount: 0, items: [] }, isError: false }),
+  useMarkNotificationRead: () => ({ mutate: vi.fn() }),
+  useMarkAllNotificationsRead: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.setConfig({ testTimeout: 30_000 });
 

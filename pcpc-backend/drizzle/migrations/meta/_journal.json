@@ -99,6 +99,13 @@
       "when": 1794574994003,
       "tag": "0013_chunky_ultimo",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794667384874,
+      "tag": "0014_curvy_gateway",
+      "breakpoints": true
     }
   ]
 }

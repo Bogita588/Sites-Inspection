@@ -18,6 +18,7 @@ import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
   ApiDiscipline,
+  ApiInbox,
   ApiOverview,
   SiteReportKind,
   ApiDocument,
@@ -674,4 +675,36 @@ export function useVisitActions(projectId: string) {
       onSuccess: done,
     }),
   };
+}
+
+/* ------------------------------ the inbox (bell) ------------------------------ */
+
+export const INBOX_KEY = ['inbox'] as const;
+
+/** The person's messages and how many are unread. Checked again every minute, and when they return to the tab. */
+export function useInbox({ enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: INBOX_KEY,
+    queryFn: () => api<ApiInbox>('/me/notifications', { query: { limit: 20 } }),
+    enabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ id: string }>(`/me/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ updated: number }>('/me/notifications/read-all', { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
 }
