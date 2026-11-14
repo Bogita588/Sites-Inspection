@@ -47,8 +47,6 @@ import type {
   AttachmentKind,
   RecommendationStance,
   ReportPayload,
-  SimSavePayload,
-  SimSaveResult,
   WorkItem,
   InstructionType,
   InstructionStatus,
@@ -554,20 +552,6 @@ export function useSimPage(projectId: string | undefined, visitId: string | unde
     queryKey: [...base(projectId), 'sim', visitId],
     queryFn: () => api<ApiSimPage>(`/projects/${projectId}/sim/${visitId}`),
     enabled: Boolean(projectId && visitId),
-  });
-}
-
-/** Saves observations and instructions together, or nothing at all. */
-export function useSaveSimEntries(projectId: string, visitId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: (body: SimSavePayload) => api<SimSaveResult>(`/projects/${projectId}/sim/${visitId}/entries`, { method: 'POST', body }),
-    onSuccess: () => {
-      refresh('sim');
-      refresh('site-visits');
-      refresh('observations');
-      refresh('instructions');
-    },
   });
 }
 

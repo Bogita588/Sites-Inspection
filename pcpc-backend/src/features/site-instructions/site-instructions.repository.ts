@@ -183,8 +183,3 @@ export async function countBySiteVisit(projectId: string, visibilities: Visibili
   return Object.fromEntries(rows.map((row) => [row.siteVisitId as string, row.total]));
 }
 
-/** The status of a visit in this project, or null. */
-export async function siteVisitStatus(projectId: string, siteVisitId: string, executor: DbExecutor = db): Promise<string | null> {
-  const [row] = await executor.select({ status: siteVisits.status }).from(siteVisits).where(and(eq(siteVisits.id, siteVisitId), eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt))).limit(1);
-  return row?.status ?? null;
-}

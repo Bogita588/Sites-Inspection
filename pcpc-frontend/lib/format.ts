@@ -28,11 +28,6 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-KE', {
   minute: '2-digit',
   hour12: false,
 });
-const timeFormat = new Intl.DateTimeFormat('en-KE', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
 
 /** `2026-11-09` or a full ISO timestamp -> `9 Nov 2026`. */
 export function formatDate(value: string | null | undefined): string {
@@ -46,13 +41,6 @@ export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : dateTimeFormat.format(date);
-}
-
-/** `2026-11-09T14:30:00Z` -> `14:30`. */
-export function formatTime(value: string | null | undefined): string {
-  if (!value) return '';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : timeFormat.format(date);
 }
 
 export const PHASE_LABEL: Record<ProjectPhase, string> = {

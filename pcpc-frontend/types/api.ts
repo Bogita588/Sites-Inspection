@@ -83,9 +83,6 @@ export interface ProjectMember {
  */
 export type Visibility = 'internal' | 'contractor' | 'client' | 'all_parties';
 
-/** What a record is about. Health and safety defaults to high priority. */
-export type RecordCategory = 'general' | 'quality' | 'health_safety' | 'design' | 'progress' | 'other';
-
 /** 'sim_page' = a photo of a page of the physical Site Instruction Manual. */
 export type AttachmentKind = 'evidence' | 'sim_page';
 
