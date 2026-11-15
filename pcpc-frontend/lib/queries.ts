@@ -10,13 +10,14 @@
  * a message: nothing here pretends a save worked.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, api } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiAttachment,
+  ApiCalendar,
   ApiOversight,
   ApiDiscipline,
   ApiInbox,
@@ -544,6 +545,17 @@ export function useOversight(month: string, { enabled = true }: Gate = {}) {
   return useQuery({ queryKey: ['oversight', month], queryFn: () => api<ApiOversight>('/oversight/summary', { query: { month } }), enabled, staleTime: 60_000 });
 }
 
+/** What is happening between two days (YYYY-MM-DD) across the person's projects. The last answer stays on screen while the next month loads. */
+export function useCalendar(from: string, to: string, projectId?: string, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: ['calendar', from, to, projectId ?? 'all'],
+    queryFn: () => api<ApiCalendar>('/calendar', { query: { from, to, ...(projectId ? { projectId } : {}) } }),
+    enabled,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Opens an inspection on any project: the first page lets the person choose the project. */
 export function useOpenInspection() {
   const client = useQueryClient();
@@ -551,7 +563,7 @@ export function useOpenInspection() {
     mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: (_visit, variables) =>
-      Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
+      Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: ['calendar'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
   });
 }
 
@@ -657,7 +669,9 @@ export function useExtensionActions(projectId: string) {
 /** Opening and closing an inspection's SIM page. Nobody requests or approves one. */
 export function useVisitActions(projectId: string) {
   const refresh = useRefresh(projectId);
-  const done = () => Promise.all([refresh('site-visits'), refresh('sim')]);
+  const client = useQueryClient();
+  // The calendar shows when inspections are scheduled, so it follows every change to them.
+  const done = () => Promise.all([refresh('site-visits'), refresh('sim'), client.invalidateQueries({ queryKey: ['calendar'] })]);
   return {
     open: useMutation({
       mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>

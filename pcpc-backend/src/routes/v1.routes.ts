@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { csrfGuard } from '../middleware/csrf-guard.js';
 import { createAttachmentsRouter } from '../features/attachments/index.js';
 import { createAuthRouter } from '../features/auth/index.js';
+import { createCalendarRouter } from '../features/calendar/index.js';
 import { createDisciplinesRouter } from '../features/disciplines/index.js';
 import { createDocumentsRouter } from '../features/documents/index.js';
 import { createHealthRouter } from '../features/health/index.js';
@@ -30,6 +31,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createProjectsRouter());
   router.use(createHomeRouter());
   router.use(createOversightRouter());
+  router.use(createCalendarRouter());
   router.use(createNotificationsRouter());
   router.use(createSiteVisitsRouter());
   router.use(createSimRouter());

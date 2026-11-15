@@ -227,6 +227,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The view across projects, for the main consultant and project managers: reachable from inside a project too.
   const management: NavItem = { key: 'management', label: 'Management', icon: 'chart', href: '/oversight', ready: true, tab: false, active: pathname.startsWith('/oversight') };
 
+  // Everyone's calendar: project dates, scheduled inspections and instruction deadlines. Reachable from everywhere.
+  const calendar: NavItem = { key: 'calendar', label: 'Calendar', icon: 'calendar', href: '/calendar', ready: true, tab: false, active: pathname.startsWith('/calendar') };
+
   const baseItems: NavItem[] = projectId
     ? sectionsFor(session, projectId).map((section) => ({
         key: section.key,
@@ -256,10 +259,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       }))
     : [
         { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, active: pathname === '/projects' || pathname.startsWith('/projects/'), children: undefined },
+        calendar,
         ...(canViewOversight(session) ? [management] : []),
         ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: false, active: pathname.startsWith('/administration') }] : []),
       ];
-  const items: NavItem[] = projectId && canViewOversight(session) ? [...baseItems, management] : baseItems;
+  const items: NavItem[] = projectId ? [...baseItems, calendar, ...(canViewOversight(session) ? [management] : [])] : baseItems;
 
   const tabItems = items.filter((item) => item.tab).slice(0, 4);
   const moreItems = items.filter((item) => !tabItems.includes(item));

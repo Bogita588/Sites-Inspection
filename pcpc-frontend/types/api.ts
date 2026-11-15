@@ -595,3 +595,36 @@ export interface ApiInbox {
   unreadCount: number;
   items: ApiNotification[];
 }
+
+/* ---------------------------------- the calendar ---------------------------------- */
+
+export interface ApiCalendarProject {
+  id: string;
+  reference: string;
+  name: string;
+  /** Planned dates, YYYY-MM-DD. Null until the project has them. */
+  start: string | null;
+  plannedEnd: string | null;
+  /** The planned end moved on by the extension days granted (the same as plannedEnd when there are none). */
+  revisedEnd: string | null;
+  extensionDays: number;
+}
+export interface ApiCalendarEvent {
+  kind: 'inspection' | 'instruction_due';
+  /** An inspection: the moment it is scheduled for. A deadline: the day it falls due (YYYY-MM-DD). */
+  date: string;
+  projectId: string;
+  entityId: string;
+  reference: string;
+  title: string;
+  status: string;
+  detail: string | null;
+  /** Past its date and still open. */
+  overdue: boolean;
+}
+export interface ApiCalendar {
+  from: string;
+  to: string;
+  projects: ApiCalendarProject[];
+  events: ApiCalendarEvent[];
+}

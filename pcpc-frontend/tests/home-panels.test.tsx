@@ -136,6 +136,11 @@ describe('the schedule on the first page', () => {
     for (const text of ['Undated walk-round', 'Slab review', 'Missed inspection']) expect(within(screen.getByText(text).closest('a')!).queryByText(/^today /i)).toBeNull();
   });
 
+  it('has a button that opens the calendar', () => {
+    render(<SchedulePanel inspections={[]} now={NOW} />);
+    expect(screen.getByRole('link', { name: /open calendar/i })).toHaveAttribute('href', '/calendar');
+  });
+
   it('flags the others by what they are: scheduled with a date, open with none, and "was" when still open after the day', () => {
     render(<SchedulePanel inspections={ROWS} now={NOW} />);
     expect(within(screen.getByText('Slab review').closest('a')!).getByText(/^scheduled 16 nov/i)).toBeInTheDocument();

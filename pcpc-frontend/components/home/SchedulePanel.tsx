@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Icon } from '@/components/ui/Icon';
 import { VISIT_TYPE_LABEL } from '@/lib/format';
 import { matchesFilter, orderSchedule, scheduleKind, summarise, type ScheduleFilter, type ScheduleKind } from '@/lib/schedule';
 import type { ApiOverviewInspection } from '@/types/api';
@@ -40,7 +41,13 @@ export function SchedulePanel({ inspections, now }: { inspections: ApiOverviewIn
   return (
     <section aria-label="Schedule" className="pcpc-card">
       <div className="border-b border-border p-3 md:p-4">
-        <h2 className="text-lg font-bold">Schedule</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Schedule</h2>
+          <Link href="/calendar" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+            <Icon name="calendar" className="size-4" />
+            Open calendar
+          </Link>
+        </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Your open site inspections.{summary.overdue > 0 ? ` ${summary.overdue} still open after the day they were scheduled.` : ''}
         </p>

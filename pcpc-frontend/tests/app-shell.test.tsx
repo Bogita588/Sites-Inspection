@@ -45,7 +45,7 @@ beforeEach(() => {
 describe('the first page\'s sidebar', () => {
   it('has Projects at the top and the person\'s settings below', () => {
     render(<AppShell>page</AppShell>);
-    expect(names()).toEqual(['Projects']);
+    expect(names()).toEqual(['Projects', 'Calendar']);
     const settings = screen.getByLabelText('Your settings');
     expect(within(settings).getByRole('button', { name: /dark mode/i })).toBeInTheDocument();
     expect(within(settings).getByRole('link', { name: /my account/i })).toHaveAttribute('href', '/account');
@@ -55,11 +55,12 @@ describe('the first page\'s sidebar', () => {
 
   it('offers Management to the main consultant and to project managers only, on the first page and inside a project', () => {
     render(<AppShell>page</AppShell>);
-    expect(names()).toEqual(['Projects']);
+    expect(names()).toEqual(['Projects', 'Calendar']);
     document.body.innerHTML = '';
     session = as(ALL, { systemPermissions: ['oversight:view'] });
     const first = render(<AppShell>page</AppShell>);
     expect(within(sidebar()).getByRole('link', { name: 'Management' })).toHaveAttribute('href', '/oversight');
+    expect(within(sidebar()).getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/calendar');
     first.unmount();
     session = as([...ALL, 'oversight:view']);
     params = { projectId: 'p1' };
@@ -101,7 +102,7 @@ describe('the first page\'s sidebar', () => {
     first.unmount();
     session = as([], { systemRoles: ['ict_admin'], memberships: [] });
     render(<AppShell>page</AppShell>);
-    expect(names()).toEqual(['Projects', 'Administration']);
+    expect(names()).toEqual(['Projects', 'Calendar', 'Administration']);
   });
 
   it('has no project menu: no Overview, Site inspection or Progress', () => {
@@ -119,7 +120,7 @@ describe('a project\'s sidebar', () => {
 
   it('lists, in your order: Overview, Site inspection, Progress, Reports, Docs, Team, then All projects at the bottom', () => {
     open();
-    expect(names()).toEqual(['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team']);
+    expect(names()).toEqual(['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team', 'Calendar']);
     const last = within(sidebar().parentElement!).getByRole('link', { name: /all projects/i });
     expect(last).toHaveAttribute('href', '/projects');
   });
@@ -205,7 +206,7 @@ describe('a project\'s sidebar', () => {
   it('shows each person only the sections and screens their role allows', () => {
     session = as(['project:view', 'instruction:view']);
     open();
-    expect(names()).toEqual(['Overview', 'Site inspection', 'Team']);
+    expect(names()).toEqual(['Overview', 'Site inspection', 'Team', 'Calendar']);
   });
 
   it('puts Overview, Site inspection, Progress and Docs on the phone\'s bottom bar, and the rest under More', () => {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { startOfWorkingDay } from '@/lib/calendar';
 import { OFFERED_VISIT_TYPES, VISIT_TYPE_LABEL } from '@/lib/format';
 import type { SiteReportKind, SiteVisitType } from '@/types/api';
 
@@ -28,18 +29,24 @@ export function OpenInspectionDialog({
   onConfirm,
   onClose,
   projects,
+  defaultDate,
+  defaultProjectId,
 }: {
   onConfirm: (values: OpenInspectionValues) => Promise<void>;
   onClose: () => void;
   /** When given, the person chooses which project the inspection is for (the first page). Inside a project it is left out. */
   projects?: { id: string; label: string }[];
+  /** A day (YYYY-MM-DD) to fill "When" with, as the calendar does when a day is chosen. */
+  defaultDate?: string;
+  /** The project to start on when the person chose one before opening the dialog. */
+  defaultProjectId?: string;
 }) {
-  const [projectId, setProjectId] = useState(projects?.length === 1 ? projects[0]!.id : '');
+  const [projectId, setProjectId] = useState(projects?.length === 1 ? projects[0]!.id : projects?.some((project) => project.id === defaultProjectId) ? defaultProjectId! : '');
   const [visitType, setVisitType] = useState<SiteVisitType>('routine');
   const [purpose, setPurpose] = useState('');
   const [place, setPlace] = useState('');
   const [stage, setStage] = useState('');
-  const [when, setWhen] = useState('');
+  const [when, setWhen] = useState(defaultDate ? startOfWorkingDay(defaultDate) : '');
   const [note, setNote] = useState('');
   const [kinds, setKinds] = useState<SiteReportKind[]>([]);
   const [saving, setSaving] = useState(false);
