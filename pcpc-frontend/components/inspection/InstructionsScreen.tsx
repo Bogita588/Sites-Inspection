@@ -8,8 +8,10 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useInstructionDetail } from '@/lib/inspection-data';
 import { usePersona } from '@/lib/persona';
+import { defaultDisciplineId } from '@/lib/portal';
 import { useAddResponse, useTransitionInstruction } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
+import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 
 /** The instructions of a project, in the place they are shown: written in Site inspection, acted on in Progress. */
@@ -27,6 +29,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const router = useRouter();
   const search = useSearchParams();
   const persona = usePersona(projectId);
+  const { session } = useSession();
   const data = useInspectionData(projectId);
   const save = useSave();
   const record = useRecordActions(projectId, data.disciplines);
@@ -63,6 +66,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
       siteVisits={data.visits}
       observations={data.observations}
       disciplines={data.disciplines}
+      defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)}
       activePersona={persona}
       selectedInstruction={selected ?? null}
       onSelectInstruction={(instruction) => setPickedId(instruction.id)}

@@ -56,13 +56,13 @@ beforeAll(async () => {
 afterAll(() => overrideStorage(null));
 
 describe('who may write on an inspection\'s SIM page, and when', () => {
-  it('is the consultants and the clerk of works, while the page is open: everyone else only reads it', async () => {
+  it('is the consultants, the project manager and the clerk of works, while the page is open: everyone else only reads it', async () => {
     const visit = await open();
-    for (const who of ['consultant', 'cow']) {
+    for (const who of ['consultant', 'pm', 'cow']) {
       expect((await fx.get(who, sim(visit))).body.data.canWrite, who).toBe(true);
       expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS({ description: `Seen by ${who}` })] })).status, who).toBe(201);
     }
-    for (const who of ['pm', 'contractor', 'mce', 'client']) {
+    for (const who of ['contractor', 'mce', 'client']) {
       const page = await fx.get(who, sim(visit));
       expect(page.status, who).toBe(200);
       expect(page.body.data.canWrite, who).toBe(false);
@@ -131,8 +131,8 @@ describe('the index of a project\'s SIM pages', () => {
     });
     const row = async (who: string) => ((await fx.get(who, sim())).body.data as { id: string; counts: { observations: number; instructions: number }; canWrite: boolean; canClose: boolean }[]).find((entry) => entry.id === visit)!;
     expect(await row('pm')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canClose: true });
-    expect(await row('pm')).toMatchObject({ canWrite: false });
-    // Every party reads the same sheet. Only the consultants and the clerk of works write on it.
+    expect(await row('pm')).toMatchObject({ canWrite: true });
+    // Every party reads the same sheet. Only the consultants, the project manager and the clerk of works write on it.
     expect(await row('contractor')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: false, canClose: false });
     expect(await row('client')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: false, canClose: false });
     expect(await row('cow')).toMatchObject({ counts: { observations: 2, instructions: 1 }, canWrite: true, canClose: false });
@@ -164,11 +164,12 @@ describe('saving a whole entry at once', () => {
     expect((await fx.get('pm', sim(visit))).body.data.entries.observations).toEqual([]);
   });
 
-  it('lets the consultants and the clerk of works write and issue instructions, and nobody else write them', async () => {
+  it('lets the consultants, the project manager and the clerk of works write and issue instructions, and nobody else write them', async () => {
     const visit = await open();
     expect((await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: true })] })).body.data.created.instructions[0].status).toBe('issued');
     expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] })).body.data.created.instructions[0].status).toBe('draft');
-    for (const who of ['pm', 'contractor', 'mce', 'client']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
+    expect((await fx.post('pm', `${sim(visit)}/entries`, { instructions: [INS()] })).status).toBe(201);
+    for (const who of ['contractor', 'mce', 'client']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
   });
 
   it('has no defects: they are an instruction now, so a save of defects alone is refused and defects in a mixed save are not kept', async () => {

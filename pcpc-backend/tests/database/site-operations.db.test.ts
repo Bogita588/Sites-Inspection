@@ -225,7 +225,7 @@ describe('observations and visibility', () => {
     expect(mine.status).toBe(201);
     expect(mine.body.data.sourceKey).toBe('clerk_of_works');
     expect(mine.body.data.visibility).toBe('all_parties');
-    for (const who of ['contractor', 'client', 'pm']) {
+    for (const who of ['contractor', 'client']) {
       expect((await post(jar[who]!, `/projects/${projectId}/observations`, { description: 'Not for me to write' })).status, who).toBe(403);
       expect((await post(jar[who]!, `/projects/${projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', body: 'Not for me to order' })).status, who).toBe(403);
     }

@@ -11,9 +11,22 @@ export const createUserBody = z.object({
   primaryDisciplineKey: z.string().trim().min(2).max(60).optional(),
 });
 
+export const updateUserBody = z
+  .object({
+    fullName: z.string().trim().min(2).max(200).optional(),
+    phone: z.string().trim().max(50).nullable().optional(),
+    primaryDisciplineKey: z.string().trim().min(2).max(60).nullable().optional(),
+    organisationId: z.uuid().optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' });
+
+export const ASSIGNABLE_SYSTEM_ROLES = ['ict_admin', 'main_consultant'] as const;
+export const systemRoleParams = z.object({ userId: z.uuid(), roleKey: z.enum(ASSIGNABLE_SYSTEM_ROLES) });
+
 export const statusBody = z.object({ status: z.enum(['active', 'disabled']) });
 
 export const listQuery = paginationQuery.extend({ organisationId: z.uuid().optional() });
 
+export type UpdateUserInput = z.infer<typeof updateUserBody>;
 export type CreateUserInput = z.infer<typeof createUserBody>;
 export type ListQuery = z.infer<typeof listQuery>;

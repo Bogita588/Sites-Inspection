@@ -22,6 +22,8 @@ export interface InstructionFormData {
 
 interface Props {
   disciplines: Discipline[];
+  /** The discipline the form starts with: the author's own. The author can choose another. */
+  defaultDisciplineId?: string;
   organisations: ProjectOrganisation[];
   /** The inspections an instruction can be linked to. */
   siteVisits: SiteVisit[];
@@ -45,7 +47,7 @@ interface Props {
  * The one dialog for issuing an instruction: used on the Instructions page and on a Site Instruction Manual page, so it looks and works
  * the same in both. The only difference is the link to the inspection: fixed from a page, open to choose elsewhere.
  */
-export function NewInstructionDialog({ disciplines, organisations, siteVisits, observations, instructions = [], fixedVisitId, initialVisitId, initialObservationId, initial, followsInstructionId, onSave, onClose }: Props) {
+export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', organisations, siteVisits, observations, instructions = [], fixedVisitId, initialVisitId, initialObservationId, initial, followsInstructionId, onSave, onClose }: Props) {
   const contractorOrganisations = organisations.filter((organisation) => organisation.projectRole === 'contractor');
   const followed = followsInstructionId ? instructions.find((entry) => entry.id === followsInstructionId) : undefined;
   const [type, setType] = useState<InstructionType | ''>(followed?.instructionType ?? '');
@@ -57,7 +59,7 @@ export function NewInstructionDialog({ disciplines, organisations, siteVisits, o
     day.setDate(day.getDate() + 5);
     return day.toISOString().slice(0, 10);
   });
-  const [disciplineId, setDisciplineId] = useState(initial?.disciplineId ?? '');
+  const [disciplineId, setDisciplineId] = useState(initial?.disciplineId ?? defaultDisciplineId);
   const [organisationId, setOrganisationId] = useState(contractorOrganisations.length === 1 ? contractorOrganisations[0]!.id : '');
   const [visitId, setVisitId] = useState(fixedVisitId ?? initialVisitId ?? '');
   const [observationId, setObservationId] = useState(initialObservationId ?? '');

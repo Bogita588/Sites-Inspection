@@ -6,6 +6,8 @@ export interface MembershipAccess {
   projectId: string;
   roleKey: string;
   orgRole: ProjectOrganisationRole;
+  /** The discipline the person carries on this project (set when they were added), if any. */
+  disciplineId?: string | null;
   permissions: ReadonlySet<string>;
 }
 

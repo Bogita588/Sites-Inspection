@@ -10,7 +10,8 @@ import { CSRF, buildFixture, type Fixture } from '../setup/fixture.js';
 
 let f: Fixture;
 const BASE = 'https://app.test';
-const T0 = new Date('2026-11-16T09:00:00Z');
+// An hour ahead of the real clock, so rows queued by the test (due "now") are always already due at T0.
+const T0 = new Date(Date.now() + 3_600_000);
 const later = (ms: number) => new Date(T0.getTime() + ms);
 
 const instructionsPath = () => `/projects/${f.projectId}/instructions`;

@@ -157,7 +157,7 @@ describe('amending an issued instruction', () => {
   });
 });
 
-describe('the clerk of works writes site instructions, labelled with a discipline, and the project manager does not', () => {
+describe('the clerk of works writes site instructions, labelled with a discipline, and so does the project manager, a consultant too', () => {
   it('lets the clerk of works create and issue an instruction', async () => {
     const created = await fx.post('cow', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Relocate the temporary site office', body: 'Move the site office clear of the excavation zone', disciplineKey: 'architecture' });
     expect(created.status).toBe(201);
@@ -167,8 +167,11 @@ describe('the clerk of works writes site instructions, labelled with a disciplin
     expect(issued.body.data.status).toBe('issued');
   });
 
-  it('refuses the project manager: the project manager verifies and closes what the others write', async () => {
-    const refused = await fx.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Not the PM\'s to write', body: 'The project manager reads and verifies' });
-    expect(refused.status).toBe(403);
+  it('lets the project manager write too, besides verifying and closing; the contractor and the client still cannot', async () => {
+    const made = await fx.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'The PM writes as a consultant', body: 'Written by the project manager' });
+    expect(made.status).toBe(201);
+    for (const who of ['contractor', 'client']) {
+      expect((await fx.post(who, `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Not theirs', body: 'No' })).status, who).toBe(403);
+    }
   });
 });

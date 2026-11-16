@@ -15,6 +15,7 @@ vi.mock('@/lib/queries', () => ({
       { id: 'u-client', fullName: 'Client Person', organisationId: 'o-client', organisationName: 'Client Ltd', status: 'active' },
     ],
   }),
+  useDisciplines: () => ({ data: [] }),
   useAddMember: () => ({ mutateAsync: addMember }),
 }));
 vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<unknown>) => void (await work()) }));

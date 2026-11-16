@@ -20,6 +20,18 @@ export function membershipsFor(session: Session | null, projectId: string | unde
   return session.access.memberships.filter((membership) => membership.projectId === projectId);
 }
 
+/**
+ * The discipline a new observation or instruction starts with: the one the person carries on this project, else their own. Only a
+ * discipline that is still in the list counts. Empty when there is none, and the person chooses.
+ */
+export function defaultDisciplineId(session: Session | null, projectId: string | undefined, disciplines: { id: string }[]): string {
+  if (!session) return '';
+  const known = (id: string | null | undefined): id is string => !!id && disciplines.some((discipline) => discipline.id === id);
+  const onProject = membershipsFor(session, projectId).map((membership) => membership.disciplineId).find(known);
+  if (onProject) return onProject;
+  return known(session.user.primaryDisciplineId) ? session.user.primaryDisciplineId : '';
+}
+
 /** consultant > contractor > client when someone holds several roles on one project. */
 export function portalForProject(session: Session | null, projectId: string | undefined): Portal {
   const memberships = membershipsFor(session, projectId);

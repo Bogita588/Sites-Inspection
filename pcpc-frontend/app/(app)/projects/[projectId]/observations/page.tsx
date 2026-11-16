@@ -9,12 +9,15 @@ import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useObservationDetail } from '@/lib/inspection-data';
 import { sourceLabel } from '@/lib/format';
 import { usePersona } from '@/lib/persona';
+import { defaultDisciplineId } from '@/lib/portal';
 import { useRecordActions } from '@/lib/record';
+import { useSession } from '@/lib/session';
 
 export default function ObservationsPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const router = useRouter();
   const persona = usePersona(projectId);
+  const { session } = useSession();
   const data = useInspectionData(projectId);
   const record = useRecordActions(projectId, data.disciplines);
 
@@ -31,6 +34,7 @@ export default function ObservationsPage() {
       observations={data.observations}
       siteVisits={data.visits}
       disciplines={data.disciplines}
+      defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)}
       activePersona={persona}
       selectedObs={selected ?? null}
       onSelectObs={(observation) => setSelectedId(observation.id)}

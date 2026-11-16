@@ -19,6 +19,8 @@ interface ObservationsViewProps {
   observations: Observation[];
   siteVisits: SiteVisit[];
   disciplines: Discipline[];
+  /** The author's own discipline, which a new observation starts with. */
+  defaultDisciplineId?: string;
   activePersona: Persona;
   selectedObs?: Observation | null;
   onClearSelectedObs?: () => void;
@@ -37,6 +39,7 @@ export function ObservationsView({
   observations,
   siteVisits,
   disciplines,
+  defaultDisciplineId,
   activePersona,
   selectedObs: externalSelectedObs,
   onClearSelectedObs,
@@ -486,6 +489,7 @@ export function ObservationsView({
       {creating && (
         <NewObservationDialog
           disciplines={disciplines}
+          {...(defaultDisciplineId ? { defaultDisciplineId } : {})}
           siteVisits={siteVisits.filter((visit) => visit.status === 'open')}
           onSave={async (data) => void (await onCreateObservation(data))}
           onClose={() => setCreating(null)}

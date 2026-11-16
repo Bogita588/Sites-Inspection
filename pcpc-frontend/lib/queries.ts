@@ -31,6 +31,7 @@ import type {
   ApiUser,
   DocumentCategory,
   DownloadTicket,
+  ApiUserDetail,
   InviteResult,
   OneTimeLink,
   OrganisationType,
@@ -393,8 +394,40 @@ export function useUsers({ enabled = true }: Gate = {}) {
 export function useInviteUser() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string }) =>
+    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string; primaryDisciplineKey?: string }) =>
       api<InviteResult>('/users', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useUserDetail(userId: string | null) {
+  return useQuery({
+    queryKey: ['users', 'detail', userId],
+    queryFn: () => api<ApiUserDetail>(`/users/${userId}`),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useUpdateUser(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { fullName?: string; phone?: string | null; primaryDisciplineKey?: string | null; organisationId?: string }) =>
+      api<ApiUserDetail>(`/users/${userId}`, { method: 'PATCH', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useResendInvite() {
+  return useMutation({
+    mutationFn: ({ userId }: { userId: string }) => api<InviteResult>(`/users/${userId}/resend-invite`, { method: 'POST' }),
+  });
+}
+
+export function useSetSystemRole(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ roleKey, grant }: { roleKey: string; grant: boolean }) =>
+      api<ApiUserDetail>(`/users/${userId}/system-roles/${roleKey}`, { method: grant ? 'PUT' : 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
   });
 }
@@ -459,7 +492,7 @@ export function useAddProjectOrganisation(projectId: string) {
 export function useAddMember(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string }) =>
+    mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string; disciplineKey?: string }) =>
       api<{ id: string }>(`/projects/${projectId}/members`, { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
   });
@@ -548,10 +581,10 @@ export function useOversight(month: string, { enabled = true }: Gate = {}) {
 }
 
 /** What is happening between two days (YYYY-MM-DD) across the person's projects. The last answer stays on screen while the next month loads. */
-export function useCalendar(from: string, to: string, projectId?: string, { enabled = true }: Gate = {}) {
+export function useCalendar(from: string, to: string, projectId?: string, { enabled = true, history = false }: Gate & { history?: boolean } = {}) {
   return useQuery({
-    queryKey: ['calendar', from, to, projectId ?? 'all'],
-    queryFn: () => api<ApiCalendar>('/calendar', { query: { from, to, ...(projectId ? { projectId } : {}) } }),
+    queryKey: ['calendar', from, to, projectId ?? 'all', history],
+    queryFn: () => api<ApiCalendar>('/calendar', { query: { from, to, ...(projectId ? { projectId } : {}), ...(history ? { history: 'true' } : {}) } }),
     enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,

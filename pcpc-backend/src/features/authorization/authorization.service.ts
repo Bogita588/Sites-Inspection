@@ -19,7 +19,7 @@ export async function can(
 export interface AccessSummary {
   systemRoles: string[];
   systemPermissions: string[];
-  memberships: { projectId: string; role: string; organisationRole: string; permissions: string[] }[];
+  memberships: { projectId: string; role: string; organisationRole: string; disciplineId: string | null; permissions: string[] }[];
 }
 
 export async function getAccessSummary(userId: string): Promise<AccessSummary> {
@@ -31,6 +31,7 @@ export async function getAccessSummary(userId: string): Promise<AccessSummary> {
       projectId: membership.projectId,
       role: membership.roleKey,
       organisationRole: membership.orgRole,
+      disciplineId: membership.disciplineId ?? null,
       permissions: [...membership.permissions].sort(),
     })),
   };

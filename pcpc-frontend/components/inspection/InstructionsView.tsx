@@ -38,6 +38,8 @@ interface InstructionsViewProps {
   siteVisits: SiteVisit[];
   observations: Observation[];
   disciplines: Discipline[];
+  /** The author's own discipline, which a new instruction starts with. */
+  defaultDisciplineId?: string;
   activePersona: Persona;
   selectedInstruction?: SiteInstruction | null;
   onClearSelectedInstruction?: () => void;
@@ -64,6 +66,7 @@ export function InstructionsView({
   siteVisits,
   observations,
   disciplines,
+  defaultDisciplineId,
   activePersona,
   selectedInstruction: externalSelectedInstruction,
   onClearSelectedInstruction,
@@ -940,6 +943,7 @@ export function InstructionsView({
       {creating && (
         <NewInstructionDialog
           disciplines={disciplines}
+          {...(defaultDisciplineId ? { defaultDisciplineId } : {})}
           organisations={project.organisations}
           siteVisits={siteVisits.filter((visit) => visit.status === 'open')}
           observations={observations}

@@ -7,13 +7,14 @@ import { Badge } from '@/components/ui/Badge';
 import { CopyBox } from '@/components/ui/CopyBox';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Field } from '@/components/ui/Field';
+import { PersonDialog } from '@/components/admin/PersonDialog';
 import { Modal } from '@/components/ui/Modal';
 import { NoAccess } from '@/components/ui/NoAccess';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { USER_STATUS_LABEL, USER_STATUS_TONE, formatDateTime } from '@/lib/format';
 import { canDo } from '@/lib/portal';
-import { useInviteUser, useIssuePasswordReset, useOrganisations, useSetUserStatus, useUsers } from '@/lib/queries';
+import { useDisciplines, useInviteUser, useIssuePasswordReset, useResendInvite, useOrganisations, useSetUserStatus, useUsers } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ApiUser, OneTimeLink, UserStatus } from '@/types/api';
@@ -46,6 +47,8 @@ export default function UsersPage() {
   const save = useSave();
   const setStatus = useSetUserStatus();
   const reset = useIssuePasswordReset();
+  const resend = useResendInvite();
+  const [editing, setEditing] = useState<ApiUser | null>(null);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | UserStatus>('all');
@@ -75,16 +78,39 @@ export default function UsersPage() {
     }, 'Reset link created.');
   }
 
+  async function newInvite(user: ApiUser) {
+    await save(async () => {
+      const result = await resend.mutateAsync({ userId: user.id });
+      setShown({
+        title: 'New invitation link',
+        person: user.fullName,
+        url: linkFor('/accept-invite', result.invite),
+        expiresAt: result.invite.expiresAt,
+        intro: `Send this link to ${user.fullName}. The earlier link no longer works.`,
+      });
+    }, 'New invitation created.');
+  }
+
   async function changeStatus(user: ApiUser, status: 'active' | 'disabled') {
     await save(async () => void (await setStatus.mutateAsync({ userId: user.id, status })), status === 'disabled' ? `${user.fullName} is disabled.` : `${user.fullName} can sign in again.`);
   }
 
   function actions(user: ApiUser) {
-    if (!mayManage || user.id === me) return null;
+    if (!mayManage) return null;
     const button = 'pcpc-btn pcpc-btn-secondary text-xs';
-    if (user.status === 'invited') return <span className="text-xs text-muted-foreground">Waiting for them to accept</span>;
+    const edit = <button type="button" className={button} onClick={() => setEditing(user)}>Edit</button>;
+    if (user.id === me) return <div className="flex flex-wrap gap-2">{edit}</div>;
+    if (user.status === 'invited') {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          {edit}
+          <button type="button" className={button} onClick={() => void newInvite(user).catch(() => undefined)}>New invitation link</button>
+        </div>
+      );
+    }
     return (
       <div className="flex flex-wrap gap-2">
+        {edit}
         {user.status === 'active' && (
           <>
             <button type="button" className={button} onClick={() => void issueReset(user).catch(() => undefined)}>Reset password</button>
@@ -160,6 +186,7 @@ export default function UsersPage() {
         />
       )}
 
+      {editing && <PersonDialog userId={editing.id} isSelf={editing.id === me} onClose={() => setEditing(null)} />}
       {inviting && <InviteDialog onClose={() => setInviting(false)} onCreated={(link) => { setInviting(false); setShown(link); }} />}
 
       {toDisable && (
@@ -204,6 +231,8 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const save = useSave();
   const invite = useInviteUser();
   const orgs = useOrganisations();
+  const disciplines = useDisciplines();
+  const [disciplineKey, setDisciplineKey] = useState('');
   const [organisationId, setOrganisationId] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -218,7 +247,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     try {
       let created: LinkShown | null = null;
       await save(async () => {
-        const result = await invite.mutateAsync({ organisationId, fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined });
+        const result = await invite.mutateAsync({ organisationId, fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, primaryDisciplineKey: disciplineKey || undefined });
         created = {
           title: 'Invitation link',
           person: result.user.fullName,
@@ -243,6 +272,14 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             <option value="">{orgs.isPending ? 'Loading\u2026' : 'Choose an organisation'}</option>
             {(orgs.data ?? []).map((o) => (
               <option key={o.id} value={o.id}>{o.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Discipline" hint="Their profession, for example Architect. It is filled in automatically when they write observations and instructions.">
+          <select value={disciplineKey} onChange={(e) => setDisciplineKey(e.target.value)} className="pcpc-input">
+            <option value="">None</option>
+            {(disciplines.data ?? []).map((d) => (
+              <option key={d.id} value={d.key}>{d.name}</option>
             ))}
           </select>
         </Field>

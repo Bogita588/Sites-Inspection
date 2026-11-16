@@ -12,6 +12,7 @@ const publicUserColumns = {
   email: users.email,
   fullName: users.fullName,
   status: users.status,
+  primaryDisciplineId: users.primaryDisciplineId,
 };
 
 /** The only query that selects password_hash. Used by login. */

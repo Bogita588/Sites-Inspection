@@ -20,6 +20,8 @@ interface Props {
   /** "create" logs a new observation. "edit" changes a saved one: the observation is marked as edited. */
   mode?: 'create' | 'edit';
   disciplines: Discipline[];
+  /** The discipline a new observation starts with: the author's own. The author can choose another, or none. */
+  defaultDisciplineId?: string;
   /** The inspections an observation can be linked to (the open ones). */
   siteVisits: SiteVisit[];
   /** From a Site Instruction Manual page, the inspection is already chosen and cannot be changed. On the Observations page it is left open to choose. */
@@ -37,10 +39,10 @@ interface Props {
  * The one dialog for logging or editing an observation: used on the Observations page and on a Site Instruction Manual page, so it
  * looks and works the same in both. The only difference is the link to the inspection: fixed from a page, open to choose elsewhere.
  */
-export function NewObservationDialog({ mode = 'create', disciplines, siteVisits, fixedVisitId, observation, requireReason = false, onSave, onClose }: Props) {
+export function NewObservationDialog({ mode = 'create', disciplines, defaultDisciplineId = '', siteVisits, fixedVisitId, observation, requireReason = false, onSave, onClose }: Props) {
   const editing = mode === 'edit';
   const [description, setDescription] = useState(observation?.description ?? '');
-  const [disciplineId, setDisciplineId] = useState(observation?.disciplineId ?? '');
+  const [disciplineId, setDisciplineId] = useState(observation ? (observation.disciplineId ?? '') : defaultDisciplineId);
   const [locationText, setLocationText] = useState(observation?.locationText ?? '');
   const [visitId, setVisitId] = useState(fixedVisitId ?? observation?.siteVisitId ?? '');
   const [photo, setPhoto] = useState<File | null>(null);

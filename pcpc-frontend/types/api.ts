@@ -10,6 +10,8 @@ export interface SessionUser {
   organisationId: string;
   email: string;
   fullName: string;
+  /** The person's own discipline (for example Architect), which new observations and instructions start with. */
+  primaryDisciplineId?: string | null;
 }
 
 export type OrganisationRole = 'consultant' | 'contractor' | 'client';
@@ -19,6 +21,8 @@ export interface Membership {
   /** Role key, for example `consultant` or `clerk_of_works`. */
   role: string;
   organisationRole: OrganisationRole;
+  /** The discipline the person carries on this project, if one was set when they were added. */
+  disciplineId?: string | null;
   permissions: string[];
 }
 
@@ -283,6 +287,9 @@ export interface ApiUser {
   email: string;
   fullName: string;
   phone: string | null;
+  primaryDisciplineId?: string | null;
+  /** Platform roles such as ict_admin. */
+  systemRoles?: string[];
   status: UserStatus;
   hasPassword: boolean;
   lastLoginAt: string | null;
@@ -294,6 +301,18 @@ export interface ApiUser {
 export interface OneTimeLink {
   token: string;
   expiresAt: string;
+}
+
+export interface ApiUserMembership {
+  projectId: string;
+  projectReference: string;
+  projectName: string;
+  roleKey: string;
+  roleName: string;
+  organisationRole: string;
+}
+export interface ApiUserDetail extends ApiUser {
+  memberships: ApiUserMembership[];
 }
 
 export interface InviteResult {
@@ -622,7 +641,7 @@ export interface ApiCalendarProject {
   extensionDays: number;
 }
 export interface ApiCalendarEvent {
-  kind: 'inspection' | 'instruction_due';
+  kind: 'inspection' | 'instruction_due' | 'inspection_done' | 'instruction_done';
   /** An inspection: the moment it is scheduled for. A deadline: the day it falls due (YYYY-MM-DD). */
   date: string;
   projectId: string;
