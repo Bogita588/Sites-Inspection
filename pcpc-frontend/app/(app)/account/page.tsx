@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { EmailPreferences } from '@/components/account/EmailPreferences';
 import { passwordProblem } from '@/components/SetPasswordForm';
 import { Field } from '@/components/ui/Field';
 import { roleLabel } from '@/lib/format';
@@ -49,7 +50,7 @@ export default function AccountPage() {
   return (
     <>
       <h1 className="text-xl md:text-2xl">My account</h1>
-      <p className="mt-1 mb-5 text-sm text-muted-foreground">Your details and your password.</p>
+      <p className="mt-1 mb-5 text-sm text-muted-foreground">Your details, email settings and password.</p>
 
       <section className="pcpc-card max-w-xl p-4 sm:p-5" aria-labelledby="who">
         <h2 id="who" className="pcpc-eyebrow mb-3">You</h2>
@@ -63,6 +64,8 @@ export default function AccountPage() {
           <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Projects</dt><dd className="font-semibold">{session.access.memberships.length}</dd></div>
         </dl>
       </section>
+
+      <EmailPreferences email={session.user.email} />
 
       <section className="pcpc-card mt-5 max-w-xl p-4 sm:p-5" aria-labelledby="pw">
         <h2 id="pw" className="pcpc-eyebrow mb-3">Change password</h2>

@@ -16,6 +16,8 @@ import { ApiError, api } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  ApiNotificationPreference,
+  ApiSettings,
   ApiAttachment,
   ApiCalendar,
   ApiOversight,
@@ -721,5 +723,42 @@ export function useMarkAllNotificationsRead() {
   return useMutation({
     mutationFn: () => api<{ updated: number }>('/me/notifications/read-all', { method: 'POST' }),
     onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
+}
+
+/* ------------------------------ email settings (My account) ------------------------------ */
+
+export const NOTIFICATION_PREFERENCES_KEY = ['notification-preferences'] as const;
+
+export function useNotificationPreferences() {
+  return useQuery({
+    queryKey: NOTIFICATION_PREFERENCES_KEY,
+    queryFn: () => api<{ categories: ApiNotificationPreference[] }>('/me/notification-preferences'),
+    staleTime: 60_000,
+  });
+}
+
+export function useSetNotificationPreference() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ category, emailEnabled }: { category: string; emailEnabled: boolean }) =>
+      api<ApiNotificationPreference>(`/me/notification-preferences/${category}`, { method: 'PUT', body: { emailEnabled } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: NOTIFICATION_PREFERENCES_KEY }),
+  });
+}
+
+/* ------------------------------ the email switch (Administration) ------------------------------ */
+
+export const SETTINGS_KEY = ['settings'] as const;
+
+export function useSettings({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: SETTINGS_KEY, queryFn: () => api<ApiSettings>('/settings'), enabled, staleTime: 30_000 });
+}
+
+export function useSetEmailEnabled() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => api<ApiSettings>('/settings/email', { method: 'PATCH', body: { enabled } }),
+    onSuccess: (data) => client.setQueryData(SETTINGS_KEY, data),
   });
 }

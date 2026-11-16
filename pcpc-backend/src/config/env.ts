@@ -35,6 +35,18 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(200).default(25),
   // Videos are larger than photos and documents, so they have their own limit.
   MAX_VIDEO_MB: z.coerce.number().int().min(1).max(500).default(100),
+  // Email through Mailgun. Leave all three of key, domain and from empty and emails are only written to the log (development and tests).
+  MAILGUN_API_KEY: optionalText,
+  MAILGUN_DOMAIN: optionalText,
+  MAILGUN_FROM: optionalText,
+  // https://api.mailgun.net for a US domain, https://api.eu.mailgun.net for an EU one.
+  MAILGUN_API_URL: z.string().url().default('https://api.mailgun.net'),
+  // Where links in emails point. When empty, the first of CORS_ORIGINS is used (the web app's own address).
+  APP_BASE_URL: optionalText,
+}).superRefine((value, context) => {
+  // All or nothing: a half-set mail configuration would silently send nothing.
+  const set = [value.MAILGUN_API_KEY, value.MAILGUN_DOMAIN, value.MAILGUN_FROM].filter(Boolean).length;
+  if (set > 0 && set < 3) context.addIssue({ code: 'custom', path: ['MAILGUN_API_KEY'], message: 'MAILGUN_API_KEY, MAILGUN_DOMAIN and MAILGUN_FROM must be set together' });
 });
 
 export type Env = Omit<z.infer<typeof envSchema>, 'CORS_ORIGINS'> & { CORS_ORIGINS: string[] };

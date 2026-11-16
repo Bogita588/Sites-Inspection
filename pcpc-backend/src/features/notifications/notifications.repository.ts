@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
-import type { DbExecutor } from '../../database/transaction.js';
+import type { DbExecutor, Tx } from '../../database/transaction.js';
 import { roles } from '../../database/schema/access-control.js';
-import { notifications } from '../../database/schema/notifications.js';
-import { projectMembers } from '../../database/schema/projects.js';
+import { notificationDeliveries, notificationPreferences, notifications } from '../../database/schema/notifications.js';
+import { projectMembers, projects } from '../../database/schema/projects.js';
+import { users } from '../../database/schema/users.js';
 
 export type NotificationRow = typeof notifications.$inferSelect;
 export type NewNotification = typeof notifications.$inferInsert;
@@ -36,9 +37,122 @@ export async function stillOnProject(projectId: string, userIds: string[], execu
   return rows.map((row) => row.userId);
 }
 
-export async function insertMany(values: NewNotification[], executor: DbExecutor): Promise<void> {
-  if (values.length === 0) return;
-  await executor.insert(notifications).values(values);
+export interface CreatedNotification {
+  id: string;
+  userId: string;
+  category: string;
+}
+
+export async function insertMany(values: NewNotification[], executor: DbExecutor): Promise<CreatedNotification[]> {
+  if (values.length === 0) return [];
+  return executor.insert(notifications).values(values).returning({ id: notifications.id, userId: notifications.userId, category: notifications.category });
+}
+
+/** Queues an email for each of these notifications, unless the person has switched that category off. Returns how many were queued. */
+export async function queueEmails(created: CreatedNotification[], executor: DbExecutor): Promise<number> {
+  if (created.length === 0) return 0;
+  const off = await executor
+    .select({ userId: notificationPreferences.userId, category: notificationPreferences.category })
+    .from(notificationPreferences)
+    .where(and(inArray(notificationPreferences.userId, [...new Set(created.map((row) => row.userId))]), eq(notificationPreferences.emailEnabled, false)));
+  const switchedOff = new Set(off.map((row) => `${row.userId}:${row.category}`));
+  const wanted = created.filter((row) => !switchedOff.has(`${row.userId}:${row.category}`));
+  if (wanted.length === 0) return 0;
+  await executor.insert(notificationDeliveries).values(wanted.map((row) => ({ notificationId: row.id, userId: row.userId })));
+  return wanted.length;
+}
+
+/* ------------------------------- sending the emails ------------------------------- */
+
+/**
+ * Takes up to `batch` emails that are due, and pushes their due time on by the lease, so that a worker that dies mid-send has its rows
+ * tried again later and two workers never hold the same row. SKIP LOCKED lets several workers share the queue.
+ */
+export async function claimDue(now: Date, batch: number, leaseMs: number, tx: Tx): Promise<string[]> {
+  const due = await tx
+    .select({ id: notificationDeliveries.id })
+    .from(notificationDeliveries)
+    .where(and(eq(notificationDeliveries.status, 'pending'), lte(notificationDeliveries.nextAttemptAt, now)))
+    .orderBy(notificationDeliveries.nextAttemptAt)
+    .limit(batch)
+    .for('update', { skipLocked: true });
+  if (due.length === 0) return [];
+  const ids = due.map((row) => row.id);
+  await tx.update(notificationDeliveries).set({ nextAttemptAt: new Date(now.getTime() + leaseMs), updatedAt: now }).where(inArray(notificationDeliveries.id, ids));
+  return ids;
+}
+
+export interface DeliveryRow {
+  id: string;
+  attempts: number;
+  userStatus: string;
+  email: string;
+  fullName: string;
+  entityType: string;
+  entityId: string;
+  projectId: string;
+  projectName: string;
+  title: string;
+  body: string | null;
+  /** The person's role on the project now, or null when they are no longer on it. */
+  roleKey: string | null;
+}
+
+export async function loadForSend(ids: string[], executor: DbExecutor = db): Promise<DeliveryRow[]> {
+  if (ids.length === 0) return [];
+  return executor
+    .select({
+      id: notificationDeliveries.id,
+      attempts: notificationDeliveries.attempts,
+      userStatus: users.status,
+      email: users.email,
+      fullName: users.fullName,
+      entityType: notifications.entityType,
+      entityId: notifications.entityId,
+      projectId: notifications.projectId,
+      projectName: projects.name,
+      title: notifications.title,
+      body: notifications.body,
+      roleKey: sql<string | null>`(SELECT r.key FROM project_members pm JOIN roles r ON r.id = pm.role_id WHERE pm.project_id = ${notifications.projectId} AND pm.user_id = ${notifications.userId} AND pm.status = 'active' AND pm.deleted_at IS NULL ORDER BY r.key LIMIT 1)`,
+    })
+    .from(notificationDeliveries)
+    .innerJoin(notifications, eq(notifications.id, notificationDeliveries.notificationId))
+    .innerJoin(users, eq(users.id, notificationDeliveries.userId))
+    .innerJoin(projects, eq(projects.id, notifications.projectId))
+    .where(inArray(notificationDeliveries.id, ids));
+}
+
+export async function markSent(id: string, attempts: number, messageId: string | null, at: Date, executor: DbExecutor = db): Promise<void> {
+  await executor.update(notificationDeliveries).set({ status: 'sent', attempts, sentAt: at, providerMessageId: messageId, lastError: null, updatedAt: at }).where(eq(notificationDeliveries.id, id));
+}
+
+/** Nothing was sent and nothing will be: the person left or is disabled, or no mail service is configured. */
+export async function markSkipped(id: string, reason: string, at: Date, executor: DbExecutor = db): Promise<void> {
+  await executor.update(notificationDeliveries).set({ status: 'skipped', lastError: reason, updatedAt: at }).where(eq(notificationDeliveries.id, id));
+}
+
+export async function markRetry(id: string, attempts: number, nextAttemptAt: Date, reason: string, executor: DbExecutor = db): Promise<void> {
+  await executor.update(notificationDeliveries).set({ attempts, nextAttemptAt, lastError: reason, updatedAt: new Date() }).where(eq(notificationDeliveries.id, id));
+}
+
+export async function markFailed(id: string, attempts: number, reason: string, executor: DbExecutor = db): Promise<void> {
+  await executor.update(notificationDeliveries).set({ status: 'failed', attempts, lastError: reason, updatedAt: new Date() }).where(eq(notificationDeliveries.id, id));
+}
+
+/* --------------------------------- preferences --------------------------------- */
+
+export async function listPreferences(userId: string, executor: DbExecutor = db) {
+  return executor
+    .select({ category: notificationPreferences.category, emailEnabled: notificationPreferences.emailEnabled })
+    .from(notificationPreferences)
+    .where(eq(notificationPreferences.userId, userId));
+}
+
+export async function setPreference(userId: string, category: string, emailEnabled: boolean, executor: DbExecutor = db): Promise<void> {
+  await executor
+    .insert(notificationPreferences)
+    .values({ userId, category, emailEnabled })
+    .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.category], set: { emailEnabled, updatedAt: new Date() } });
 }
 
 /** Visible to the person: their own, and only for projects they are still on. */

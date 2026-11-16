@@ -1,8 +1,10 @@
 import type { Tx } from '../../database/transaction.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
+import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { INSTRUCTION_RULES, type Audience, type InstructionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, INSTRUCTION_RULES, type Audience, type InstructionEvent } from './notifications.rules.js';
+import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
   event: InstructionEvent;
@@ -41,8 +43,8 @@ async function resolveAudience(audience: Audience, notice: InstructionNotice, tx
 
 /**
  * Tells the right people that something happened to an instruction. Call it inside the transaction of the change, like recordAudit:
- * if the change rolls back, so do the notifications. Each person gets one message however many of the rules name them, and never
- * about their own action. Returns how many people were told.
+ * if the change rolls back, so do the notifications (and the emails queued with them). Each person gets one message however many of the
+ * rules name them, and never about their own action. Returns how many people were told.
  */
 export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Promise<number> {
   const rule = INSTRUCTION_RULES[notice.event];
@@ -55,7 +57,7 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
   const recipients = await repo.stillOnProject(notice.projectId, [...wanted], tx);
   const note = notice.note?.trim();
   const body = note ? (note.length > NOTE_LIMIT ? `${note.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : note) : notice.instruction.title;
-  await repo.insertMany(
+  const created = await repo.insertMany(
     recipients.map((userId) => ({
       userId,
       projectId: notice.projectId,
@@ -69,6 +71,9 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
     })),
     tx,
   );
+  // The same message also goes by email, to those who have not switched that off. The worker sends it after this commits.
+  // The administrator's master switch: while email is off, nothing is queued (the bell still shows everything).
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
   return recipients.length;
 }
 
@@ -97,4 +102,16 @@ export async function markRead(userId: string, id: string) {
 
 export async function markAllRead(userId: string) {
   return { updated: await repo.markAllRead(userId) };
+}
+
+export async function preferences(userId: string) {
+  const saved = new Map((await repo.listPreferences(userId)).map((row) => [row.category, row.emailEnabled]));
+  return {
+    categories: NOTIFICATION_CATEGORIES.map((category) => ({ category, label: CATEGORY_LABELS[category], emailEnabled: saved.get(category) ?? true })),
+  };
+}
+
+export async function setPreference(userId: string, category: (typeof NOTIFICATION_CATEGORIES)[number], emailEnabled: boolean) {
+  await repo.setPreference(userId, category, emailEnabled);
+  return { category, label: CATEGORY_LABELS[category], emailEnabled };
 }

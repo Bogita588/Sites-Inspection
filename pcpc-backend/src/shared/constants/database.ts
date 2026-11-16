@@ -129,6 +129,9 @@ export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarificati
 
 export const NOTIFICATION_CATEGORIES = ['instruction'] as const;
 
+/** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
+export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;
+
 export const USER_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];

@@ -42,3 +42,6 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
   'instruction.sent_back': { audience: ['contractor', 'issuer'], title: (r) => `${r} sent back for correction` },
   'instruction.completed': { audience: ['contractor', 'issuer'], title: (r) => `${r} completed` },
 };
+
+/** How each category is named where a person switches it on or off. */
+export const CATEGORY_LABELS = { instruction: 'Instruction updates' } as const;

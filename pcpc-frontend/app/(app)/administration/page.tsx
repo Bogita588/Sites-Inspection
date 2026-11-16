@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 
+import { EmailSwitch } from '@/components/admin/EmailSwitch';
 import { Icon } from '@/components/ui/Icon';
 import { NoAccess } from '@/components/ui/NoAccess';
 import { isAdmin } from '@/lib/portal';
@@ -37,6 +38,7 @@ export default function AdministrationPage() {
           </li>
         ))}
       </ul>
+      <EmailSwitch />
     </>
   );
 }

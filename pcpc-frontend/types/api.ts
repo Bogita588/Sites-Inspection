@@ -596,6 +596,18 @@ export interface ApiInbox {
   items: ApiNotification[];
 }
 
+/** System-wide settings. Email is off until an administrator turns it on. */
+export interface ApiSettings {
+  email: { enabled: boolean; updatedAt: string | null; updatedBy: string | null };
+}
+
+/** What a person wants by email, one switch per kind of message. No saved choice means on. */
+export interface ApiNotificationPreference {
+  category: string;
+  label: string;
+  emailEnabled: boolean;
+}
+
 /* ---------------------------------- the calendar ---------------------------------- */
 
 export interface ApiCalendarProject {
