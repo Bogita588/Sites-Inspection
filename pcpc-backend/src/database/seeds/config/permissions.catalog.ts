@@ -12,7 +12,6 @@ export const PERMISSION_CATALOG = {
   // Verification has two steps: 'verify_site' (the clerk of works checks the work on site, with evidence) then 'verify' (the project
   // manager closes it). Nobody else verifies; consultants advise outside the platform.
   instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify_site', 'verify'],
-  defect: ['view', 'create', 'edit', 'assign', 'respond', 'verify'],
   // 'create' = log a factual note (everyone but the client); 'edit' = staff may correct any note.
   observation: ['create', 'edit'],
   // 'review' = a consultant or clerk of works recommends; 'verify' = the project manager signs off (the only final authority).
@@ -20,12 +19,13 @@ export const PERMISSION_CATALOG = {
   // Time: the contractor asks, the project manager decides. Consultants and the clerk of works can read.
   extension: ['view', 'request', 'decide'],
   document: ['view', 'upload', 'manage'],
-  meeting: ['view', 'create', 'record'],
   // Creating an organisation: the administrator, and a project manager while setting up a project.
   organisation: ['create'],
   user: ['view', 'manage'],
   settings: ['view', 'manage'],
   audit: ['view'],
+  // The management view across projects: overdue work, contractor response, verification bottlenecks, monthly performance. Read-only.
+  oversight: ['view'],
 } as const;
 
 type Catalog = typeof PERMISSION_CATALOG;

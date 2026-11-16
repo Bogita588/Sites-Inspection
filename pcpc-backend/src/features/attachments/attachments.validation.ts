@@ -4,7 +4,7 @@ import { ATTACHMENT_ENTITY_TYPES, ATTACHMENT_KINDS } from '../../shared/constant
 import { ALLOWED_MIME_TYPES, BYTES_PER_MB, isSimPageFormat, isVideo } from './attachments.constants.js';
 
 // A SIM page belongs to a site record, never to a document revision.
-const SIM_PAGE_PARENTS: readonly string[] = ['instruction', 'observation', 'defect', 'site_visit'];
+const SIM_PAGE_PARENTS: readonly string[] = ['instruction', 'observation', 'site_visit'];
 
 export const projectParams = z.object({ projectId: z.uuid() });
 export const attachmentParams = z.object({ projectId: z.uuid(), attachmentId: z.uuid() });
@@ -45,7 +45,7 @@ export const registerBody = z
     }
     if (value.kind === 'sim_page') {
       if (!SIM_PAGE_PARENTS.includes(value.entityType)) {
-        context.addIssue({ code: 'custom', path: ['entityType'], message: 'A page of the paper manual is attached to an inspection, an instruction, an observation or a defect' });
+        context.addIssue({ code: 'custom', path: ['entityType'], message: 'A page of the paper manual is attached to an inspection, an instruction or an observation' });
       }
       if (!isSimPageFormat(value.mimeType)) {
         context.addIssue({ code: 'custom', path: ['mimeType'], message: 'A page of the paper manual must be a photo or a PDF' });

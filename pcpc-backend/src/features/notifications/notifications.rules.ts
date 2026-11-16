@@ -1,0 +1,47 @@
+// WHO is told WHAT. Edit this file to change a rule; no service logic changes.
+// The person who did the thing is never told about their own action, and a draft is never announced.
+
+export type Audience =
+  /** The contractor's people on the project (only the assigned organisation's, when the instruction names one). */
+  | 'contractor'
+  | 'project_manager'
+  /** The clerk of works if the project has one, otherwise the project manager. */
+  | 'verifier'
+  /** The person who issued the instruction (or wrote it, if issued by no one yet). */
+  | 'issuer';
+
+export const INSTRUCTION_EVENTS = [
+  'instruction.issued',
+  'instruction.follow_up_issued',
+  'instruction.amended',
+  'instruction.acknowledged',
+  'instruction.clarification_requested',
+  'instruction.clarification_replied',
+  'instruction.submitted',
+  'instruction.site_verified',
+  'instruction.sent_back',
+  'instruction.completed',
+] as const;
+export type InstructionEvent = (typeof INSTRUCTION_EVENTS)[number];
+
+interface Rule {
+  audience: readonly Audience[];
+  /** The headline, given the instruction's reference (for example "INS-0012"). */
+  title: (reference: string) => string;
+}
+
+export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
+  'instruction.issued': { audience: ['contractor', 'project_manager'], title: (r) => `${r} issued` },
+  'instruction.follow_up_issued': { audience: ['contractor', 'project_manager'], title: (r) => `${r} issued as a follow-up` },
+  'instruction.amended': { audience: ['contractor', 'project_manager'], title: (r) => `${r} was edited` },
+  'instruction.acknowledged': { audience: ['issuer', 'project_manager'], title: (r) => `${r} acknowledged by the contractor` },
+  'instruction.clarification_requested': { audience: ['issuer', 'project_manager'], title: (r) => `${r}: the contractor asks a question` },
+  'instruction.clarification_replied': { audience: ['contractor'], title: (r) => `${r}: answer to the contractor's question` },
+  'instruction.submitted': { audience: ['verifier', 'issuer'], title: (r) => `${r} submitted for verification` },
+  'instruction.site_verified': { audience: ['project_manager', 'issuer'], title: (r) => `${r} verified on site` },
+  'instruction.sent_back': { audience: ['contractor', 'issuer'], title: (r) => `${r} sent back for correction` },
+  'instruction.completed': { audience: ['contractor', 'issuer'], title: (r) => `${r} completed` },
+};
+
+/** How each category is named where a person switches it on or off. */
+export const CATEGORY_LABELS = { instruction: 'Instruction updates' } as const;

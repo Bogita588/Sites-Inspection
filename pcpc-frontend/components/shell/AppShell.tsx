@@ -17,12 +17,14 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { NotificationBell } from '@/components/shell/NotificationBell';
 import { ProjectSwitcher } from '@/components/shell/ProjectSwitcher';
 import { SectionTabs } from '@/components/shell/SectionTabs';
+import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { BrandMark } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { initials, roleLabel } from '@/lib/format';
-import { inSection, isAdmin, membershipsFor, onScreen, portalForProject, sectionHref, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
+import { canViewOversight, inSection, isAdmin, membershipsFor, onScreen, portalForProject, sectionHref, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
 import { useMyOverview, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -31,6 +33,8 @@ interface NavChild {
   label: string;
   href: string;
   active: boolean;
+  /** How many of the screen's items wait on this person. */
+  badge?: number;
 }
 
 interface NavItem {
@@ -51,8 +55,8 @@ interface NavItem {
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const flag = item.badge ? (
     <>
-      <span aria-label={`${item.badge} open`} className="ml-auto rounded-full bg-portal px-1.5 text-2xs font-bold text-white md:hidden lg:inline">{item.badge}</span>
-      <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-portal md:block lg:hidden" />
+      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground md:hidden lg:inline">{item.badge}</span>
+      <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-attention md:block lg:hidden" />
     </>
   ) : null;
   const content = (
@@ -212,9 +216,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const overview = useMyOverview({ enabled: Boolean(session) });
   const base = projectId ? `/projects/${projectId}` : '';
   const under = projectId && pathname.startsWith(base) ? pathname.slice(base.length) : '';
-  const openInspections = overview.data?.projects.find((entry) => entry.projectId === projectId)?.openInspections ?? 0;
+  const mine = overview.data?.projects.find((entry) => entry.projectId === projectId);
+  const openInspections = mine?.openInspections ?? 0;
+  // Instructions waiting on this person. The contractor, the clerk of works and the project manager work through them under Progress;
+  // the consultants answer questions about theirs under Site inspection.
+  const awaiting = mine?.awaitingYou ?? 0;
+  const worksUnderProgress = mine?.role === 'contractor_representative' || mine?.role === 'clerk_of_works' || mine?.role === 'project_manager';
+  const homeOfInstructions = worksUnderProgress ? 'progress' : 'site-inspection';
 
-  const items: NavItem[] = projectId
+  // The view across projects, for the main consultant and project managers: reachable from inside a project too.
+  const management: NavItem = { key: 'management', label: 'Management', icon: 'chart', href: '/oversight', ready: true, tab: false, active: pathname.startsWith('/oversight') };
+
+  // Everyone's calendar: project dates, scheduled inspections and instruction deadlines. Reachable from everywhere.
+  const calendar: NavItem = { key: 'calendar', label: 'Calendar', icon: 'calendar', href: '/calendar', ready: true, tab: false, active: pathname.startsWith('/calendar') };
+
+  const baseItems: NavItem[] = projectId
     ? sectionsFor(session, projectId).map((section) => ({
         key: section.key,
         label: section.label,
@@ -224,13 +240,30 @@ export function AppShell({ children }: { children: ReactNode }) {
         tab: Boolean(section.tab),
         active: inSection(section, under),
         // A flag on Site inspection while an inspection is open: that is where there is something to write on.
-        ...(section.key === 'site-inspection' && openInspections > 0 ? { badge: openInspections } : {}),
-        ...(section.children ? { children: section.children.map((child) => ({ key: child.key, label: child.label, href: `${base}${child.path}`, active: onScreen(child, under) })) } : {}),
+        // The same flag carries what waits on the person: instructions to act on sit with the section where they are worked through.
+        ...(() => {
+          const total = (section.key === 'site-inspection' ? openInspections : 0) + (section.key === homeOfInstructions ? awaiting : 0);
+          return total > 0 ? { badge: total } : {};
+        })(),
+        ...(section.children
+          ? {
+              children: section.children.map((child) => ({
+                key: child.key,
+                label: child.label,
+                href: `${base}${child.path}`,
+                active: onScreen(child, under),
+                ...(awaiting > 0 && section.key === homeOfInstructions && child.key.endsWith('instructions') ? { badge: awaiting } : {}),
+              })),
+            }
+          : {}),
       }))
     : [
         { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, active: pathname === '/projects' || pathname.startsWith('/projects/'), children: undefined },
+        calendar,
+        ...(canViewOversight(session) ? [management] : []),
         ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: false, active: pathname.startsWith('/administration') }] : []),
       ];
+  const items: NavItem[] = projectId ? [...baseItems, calendar, ...(canViewOversight(session) ? [management] : [])] : baseItems;
 
   const tabItems = items.filter((item) => item.tab).slice(0, 4);
   const moreItems = items.filter((item) => !tabItems.includes(item));
@@ -278,6 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <li key={child.key}>
                         <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
                           {child.label}
+                          {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground">{child.badge}</span> : null}
                         </Link>
                       </li>
                     ))}
@@ -288,7 +322,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
         {projectId ? (
-          <div className="border-t border-sidebar-border p-2 lg:p-3">
+          <div className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
+            <ThemeToggle />
             <Link href="/projects" title="All projects" className="pcpc-nav-item md:justify-center lg:justify-start">
               <Icon name="folder" />
               <span className="md:sr-only lg:not-sr-only">All projects</span>
@@ -296,11 +331,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         ) : (
           <div aria-label="Your settings" className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
-            {/* Dark mode has no behaviour yet: the button is here so the place is settled, and will work in a later release. */}
-            <button type="button" title="Dark mode" className="pcpc-nav-item w-full md:justify-center lg:justify-start">
-              <Icon name="moon" />
-              <span className="md:sr-only lg:not-sr-only">Dark mode</span>
-            </button>
+            <ThemeToggle />
             <Link href="/account" title="My account" className="pcpc-nav-item md:justify-center lg:justify-start">
               <Icon name="settings" />
               <span className="md:sr-only lg:not-sr-only">My account</span>
@@ -339,6 +370,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <p className="hidden truncate font-bold md:block">{projectId ? 'Project' : 'Your projects'}</p>
               )}
             </div>
+            <NotificationBell />
             <UserMenu roleText={roleText} onSignOut={signOut} />
           </div>
         </header>
@@ -362,7 +394,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
                       <span className="relative">
                         <Icon name={item.icon} className="size-6" />
-                        {item.badge ? <span aria-label={`${item.badge} open`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-portal px-1 text-center text-2xs font-bold leading-4 text-white">{item.badge}</span> : null}
+                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-attention px-1 text-center text-2xs font-bold leading-4 text-attention-foreground">{item.badge}</span> : null}
                       </span>
                       {item.label}
                     </Link>

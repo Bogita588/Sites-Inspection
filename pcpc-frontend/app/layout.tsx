@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Manrope } from 'next/font/google';
 
 import { Providers } from '@/components/providers';
+import { THEME_SCRIPT } from '@/lib/theme';
 
 import './globals.css';
 
@@ -11,13 +12,14 @@ const ibmPlexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '
 export const metadata: Metadata = {
   applicationName: 'PCPC',
   title: { default: 'PCPC | Pleng Construction Project Control', template: '%s | PCPC' },
-  description: 'Pleng Construction Project Control: site visits, instructions, defects and project records.',
+  description: 'Pleng Construction Project Control: inspections, instructions, progress and project records.',
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: 'PCPC', statusBarStyle: 'default' },
   icons: { apple: '/icons/apple-touch-icon.png' },
 };
 
 export const viewport: Viewport = {
+  // Light until a person turns dark mode on; the toggle then changes the colour of the phone's browser bar.
   themeColor: '#0e1438',
   width: 'device-width',
   initialScale: 1,
@@ -27,6 +29,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${manrope.variable} ${ibmPlexMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="font-sans" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>

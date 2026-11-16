@@ -1,4 +1,3 @@
-import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import {
   evaluateAccess,
   visibleVisibilities,
@@ -15,14 +14,6 @@ export async function can(
 ): Promise<boolean> {
   const profile = await loadAccessProfile(userId);
   return evaluateAccess(profile, permission, resource);
-}
-
-export async function assertCan(
-  userId: string,
-  permission: string,
-  resource: ResourceContext = {},
-): Promise<void> {
-  if (!(await can(userId, permission, resource))) throw new ForbiddenError();
 }
 
 export interface AccessSummary {

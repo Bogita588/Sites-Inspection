@@ -8,7 +8,6 @@ import { auditLogs } from '../../src/database/schema/cross-cutting.js';
 import { disciplines } from '../../src/database/schema/disciplines.js';
 import { organisations } from '../../src/database/schema/organisations.js';
 import { projectMembers } from '../../src/database/schema/projects.js';
-import { defects } from '../../src/database/schema/quality.js';
 import { users } from '../../src/database/schema/users.js';
 import { hashPassword } from '../../src/features/auth/index.js';
 import { overrideStorage } from '../../src/infrastructure/storage/index.js';
@@ -178,7 +177,6 @@ describe('saving a whole entry at once', () => {
     const mixed = await fx.post('consultant', `${sim(visit)}/entries`, { observations: [OBS()], defects: [{ title: 'A defect', description: 'Not kept either' }] });
     expect(mixed.status).toBe(201);
     expect(mixed.body.data.created).not.toHaveProperty('defects');
-    expect(await db.select().from(defects).where(eq(defects.projectId, fx.projectId))).toHaveLength(0);
   });
 
   it('refuses an empty save', async () => {

@@ -98,14 +98,6 @@ export async function findActiveMemberIds(projectId: string, userIds: string[], 
   return new Set(rows.map((row) => row.userId));
 }
 
-export async function insertAttendees(siteVisitId: string, userIds: string[], executor: DbExecutor = db): Promise<void> {
-  if (userIds.length === 0) return;
-  await executor
-    .insert(siteVisitAttendees)
-    .values(userIds.map((userId) => ({ siteVisitId, userId })))
-    .onConflictDoNothing();
-}
-
 export async function listAttendees(siteVisitId: string, executor: DbExecutor = db) {
   return executor
     .select({ userId: siteVisitAttendees.userId, attendance: siteVisitAttendees.attendance })

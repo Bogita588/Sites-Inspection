@@ -28,3 +28,7 @@ export const list: RequestHandler = async (request, response) => {
 export const download: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.getDownloadUrl(getAuth(request), projectId(request), attachmentId(request)));
 };
+
+export const remove: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.remove(getAuth(request), projectId(request), attachmentId(request), meta(request)));
+};

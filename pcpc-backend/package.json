@@ -24,8 +24,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/database/migrate.ts",
     "db:seed": "tsx src/database/seeds/run.ts",
-    "user:create": "tsx src/database/scripts/create-user.ts",
-    "demo:seed": "tsx src/database/scripts/seed-demo.ts"
+    "user:create": "tsx src/database/scripts/create-user.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

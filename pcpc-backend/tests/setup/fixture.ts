@@ -24,6 +24,7 @@ export interface Fixture {
   post: (who: string, path: string, body?: object) => request.Test;
   patch: (who: string, path: string, body?: object) => request.Test;
   get: (who: string, path: string) => request.Test;
+  del: (who: string, path: string) => request.Test;
 }
 
 function cookiesFrom(response: request.Response): Cookies {
@@ -69,6 +70,7 @@ export async function buildFixture(): Promise<Fixture> {
   const post = (who: string, path: string, body: object = {}) => request(app).post(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
   const patch = (who: string, path: string, body: object = {}) => request(app).patch(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
   const get = (who: string, path: string) => request(app).get(`/api/v1${path}`).set('Cookie', jar[who]!);
+  const del = (who: string, path: string) => request(app).delete(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!);
 
   const created = await post('ict', '/projects', { reference: 'PRJ-T-001', name: 'Test Project', lifecyclePhase: 'implementation' });
   expect(created.status).toBe(201);
@@ -97,5 +99,5 @@ export async function buildFixture(): Promise<Fixture> {
     const response = await post('ict', `/projects/${projectId}/members`, { userId: ids[key], roleKey, projectOrganisationId });
     expect(response.status, `add ${key}`).toBe(201);
   }
-  return { app, projectId, ids, jar, post, patch, get };
+  return { app, projectId, ids, jar, post, patch, get, del };
 }

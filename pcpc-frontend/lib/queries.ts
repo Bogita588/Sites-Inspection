@@ -10,14 +10,19 @@
  * a message: nothing here pretends a save worked.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, api } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  ApiNotificationPreference,
+  ApiSettings,
   ApiAttachment,
+  ApiCalendar,
+  ApiOversight,
   ApiDiscipline,
+  ApiInbox,
   ApiOverview,
   SiteReportKind,
   ApiDocument,
@@ -46,8 +51,6 @@ import type {
   AttachmentKind,
   RecommendationStance,
   ReportPayload,
-  SimSavePayload,
-  SimSaveResult,
   WorkItem,
   InstructionType,
   InstructionStatus,
@@ -313,6 +316,18 @@ export function useUploadEvidence(projectId: string) {
   });
 }
 
+/** Takes back a file the signed-in person attached, while it has not been handed on. The server decides and says why not. */
+export function useRemoveEvidence(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id }: { id: string; entityType: AttachmentEntityType; entityId: string }) => api<{ id: string }>(`/projects/${projectId}/attachments/${id}`, { method: 'DELETE' }),
+    onSuccess: (_data, vars) => {
+      refresh('attachments', vars.entityType, vars.entityId);
+      refresh('sim');
+    },
+  });
+}
+
 /** Corrects a page of the paper manual after it was filed: its number, and who signed it. Null or empty clears a detail. */
 export function useUpdatePaperPage(projectId: string) {
   const refresh = useRefresh(projectId);
@@ -527,6 +542,22 @@ export function useMyOverview({ enabled = true }: Gate = {}) {
   return useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<ApiOverview>('/me/overview'), enabled, staleTime: 30_000 });
 }
 
+/** The management view across the projects the person oversees, for one month (YYYY-MM). */
+export function useOversight(month: string, { enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['oversight', month], queryFn: () => api<ApiOversight>('/oversight/summary', { query: { month } }), enabled, staleTime: 60_000 });
+}
+
+/** What is happening between two days (YYYY-MM-DD) across the person's projects. The last answer stays on screen while the next month loads. */
+export function useCalendar(from: string, to: string, projectId?: string, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: ['calendar', from, to, projectId ?? 'all'],
+    queryFn: () => api<ApiCalendar>('/calendar', { query: { from, to, ...(projectId ? { projectId } : {}) } }),
+    enabled,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Opens an inspection on any project: the first page lets the person choose the project. */
 export function useOpenInspection() {
   const client = useQueryClient();
@@ -534,7 +565,7 @@ export function useOpenInspection() {
     mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: (_visit, variables) =>
-      Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
+      Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: ['calendar'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
   });
 }
 
@@ -553,21 +584,6 @@ export function useSimPage(projectId: string | undefined, visitId: string | unde
     queryKey: [...base(projectId), 'sim', visitId],
     queryFn: () => api<ApiSimPage>(`/projects/${projectId}/sim/${visitId}`),
     enabled: Boolean(projectId && visitId),
-  });
-}
-
-/** Saves observations and instructions together, or nothing at all. */
-export function useSaveSimEntries(projectId: string, visitId: string) {
-  const refresh = useRefresh(projectId);
-  return useMutation({
-    mutationFn: (body: SimSavePayload) => api<SimSaveResult>(`/projects/${projectId}/sim/${visitId}/entries`, { method: 'POST', body }),
-    onSuccess: () => {
-      refresh('sim');
-      refresh('site-visits');
-      refresh('observations');
-      refresh('defects');
-      refresh('instructions');
-    },
   });
 }
 
@@ -655,7 +671,9 @@ export function useExtensionActions(projectId: string) {
 /** Opening and closing an inspection's SIM page. Nobody requests or approves one. */
 export function useVisitActions(projectId: string) {
   const refresh = useRefresh(projectId);
-  const done = () => Promise.all([refresh('site-visits'), refresh('sim')]);
+  const client = useQueryClient();
+  // The calendar shows when inspections are scheduled, so it follows every change to them.
+  const done = () => Promise.all([refresh('site-visits'), refresh('sim'), client.invalidateQueries({ queryKey: ['calendar'] })]);
   return {
     open: useMutation({
       mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
@@ -674,4 +692,73 @@ export function useVisitActions(projectId: string) {
       onSuccess: done,
     }),
   };
+}
+
+/* ------------------------------ the inbox (bell) ------------------------------ */
+
+export const INBOX_KEY = ['inbox'] as const;
+
+/** The person's messages and how many are unread. Checked again every minute, and when they return to the tab. */
+export function useInbox({ enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: INBOX_KEY,
+    queryFn: () => api<ApiInbox>('/me/notifications', { query: { limit: 20 } }),
+    enabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ id: string }>(`/me/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ updated: number }>('/me/notifications/read-all', { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: INBOX_KEY }),
+  });
+}
+
+/* ------------------------------ email settings (My account) ------------------------------ */
+
+export const NOTIFICATION_PREFERENCES_KEY = ['notification-preferences'] as const;
+
+export function useNotificationPreferences() {
+  return useQuery({
+    queryKey: NOTIFICATION_PREFERENCES_KEY,
+    queryFn: () => api<{ categories: ApiNotificationPreference[] }>('/me/notification-preferences'),
+    staleTime: 60_000,
+  });
+}
+
+export function useSetNotificationPreference() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ category, emailEnabled }: { category: string; emailEnabled: boolean }) =>
+      api<ApiNotificationPreference>(`/me/notification-preferences/${category}`, { method: 'PUT', body: { emailEnabled } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: NOTIFICATION_PREFERENCES_KEY }),
+  });
+}
+
+/* ------------------------------ the email switch (Administration) ------------------------------ */
+
+export const SETTINGS_KEY = ['settings'] as const;
+
+export function useSettings({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: SETTINGS_KEY, queryFn: () => api<ApiSettings>('/settings'), enabled, staleTime: 30_000 });
+}
+
+export function useSetEmailEnabled() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => api<ApiSettings>('/settings/email', { method: 'PATCH', body: { enabled } }),
+    onSuccess: (data) => client.setQueryData(SETTINGS_KEY, data),
+  });
 }

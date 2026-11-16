@@ -119,60 +119,73 @@
     --control-h: 2.5rem;
     --row-h: 2.5rem;
     --portal-accent: #2c3a7a;
+
+    /* What needs attention (count badges, unread dots). Navy in light mode; brass in dark mode. Per portal in globals.css. */
+    --attention: #2c3a7a;
+    --attention-foreground: #ffffff;
   }
 
+  /* Dark mode: the navy and charcoal of the sign-in page. Charcoal is the page, navy is the sidebar and the cards that sit on it, with two
+     secondary colours.
+     Teal is for things you press and follow: buttons, links, focus, progress.
+     Brass is for what needs attention: counts, unread dots and the current-section marker.
+     Status colours (green, red, blue, amber) keep their meaning. Every text pair is checked in tests/theme-contrast.test.ts. */
   .dark {
-    --background: #020617;               /* slate-950 */
-    --foreground: #e2e8f0;
-    --card: #0b1325;
-    --card-foreground: #e2e8f0;
-    --popover: #0b1325;
-    --popover-foreground: #e2e8f0;
-    --sunken: #060d1f;
+    --background: #1b1d22;
+    --foreground: #f0f2f8;
+    --card: #161d48;
+    --card-foreground: #f0f2f8;
+    --popover: #161d48;
+    --popover-foreground: #f0f2f8;
+    --sunken: #14161a;
 
-    /* Navy on near-black is invisible, so the dark primary is a lighter navy */
-    --primary: #3d4b92;
-    --primary-hover: #5f6dae;
-    --primary-foreground: #ffffff;
-    --secondary: #111a3d;
-    --secondary-foreground: #dde1f1;
+    /* Secondary 1: teal, the cool counterpart to the navy. Dark text on it, since white on a light colour is too faint. */
+    --primary: #62bcc9;
+    --primary-hover: #8fd0da;
+    --primary-foreground: #0f1222;
+    --secondary: #1f2757;
+    --secondary-foreground: #f0f2f8;
 
-    --muted: #0f172a;
-    --muted-foreground: #94a3b8;
-    --accent: #0f1b3d;
-    --accent-foreground: #e2e8f0;
-    --border: #1e293b;
-    --input: #64748b;
-    --ring: #60a5fa;
+    --muted: #1d2450;
+    --muted-foreground: #b4bbd6;
+    --accent: #232c62;
+    --accent-foreground: #f0f2f8;
+    --border: #323b73;
+    --input: #8490c8;
+    --ring: #8fd0da;
 
-    --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.14);
-    --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.14);
-    --danger:  #f87171;  --danger-soft:  rgb(248 113 113 / 0.14);
-    --info:    #60a5fa;  --info-soft:    rgb(96 165 250 / 0.14);
+    --success: #4ade80;  --success-soft: rgb(74 222 128 / 0.16);
+    --warning: #fbbf24;  --warning-soft: rgb(251 191 36 / 0.16);
+    --danger:  #fca5a5;  --danger-soft:  rgb(248 113 113 / 0.18);
+    --info:    #7cb7fb;  --info-soft:    rgb(96 165 250 / 0.18);
     --destructive: #dc2626;
 
-    --chart-1: #8f9acb;
+    /* Secondary 2: brass, the warm counterpart to the charcoal, for what needs attention. */
+    --attention: #e2b25f;
+    --attention-foreground: #1c1500;
+
+    --chart-1: #62bcc9;
     --chart-2: #60a5fa;
     --chart-3: #22d3ee;
     --chart-4: #fbbf24;
-    --chart-5: #94a3b8;
-    --progress: #60a5fa;
+    --chart-5: #b4bbd6;
+    --progress: #62bcc9;
 
-    --sidebar: #080c24;
+    --sidebar: #0e1438;
     --sidebar-foreground: #e2e8f0;
-    --sidebar-accent: #121a45;
-    --sidebar-border: rgb(255 255 255 / 0.07);
+    --sidebar-accent: #162054;
+    --sidebar-border: rgb(255 255 255 / 0.08);
 
-    --blueprint-minor: rgb(96 165 250 / 0.07);
-    --blueprint-major: rgb(96 165 250 / 0.16);
-    --dot-color: rgb(96 165 250 / 0.28);
+    --blueprint-minor: rgb(148 166 230 / 0.07);
+    --blueprint-major: rgb(148 166 230 / 0.16);
+    --dot-color: rgb(148 166 230 / 0.28);
 
-    --scrollbar-thumb: #334155;
-    --scrollbar-thumb-hover: #475569;
-    --selection-bg: #1e3a8a;
+    --scrollbar-thumb: #3a4272;
+    --scrollbar-thumb-hover: #4d579a;
+    --selection-bg: #46558f;
     --selection-fg: #ffffff;
 
-    --portal-accent: #8f9acb;
+    --portal-accent: #62bcc9;
   }
 }
 
@@ -230,6 +243,8 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
   --color-portal: var(--portal-accent);
+  --color-attention: var(--attention);
+  --color-attention-foreground: var(--attention-foreground);
 }
 
 /* --------------------------------------------------------------------------

@@ -83,9 +83,6 @@ export interface ProjectMember {
  */
 export type Visibility = 'internal' | 'contractor' | 'client' | 'all_parties';
 
-/** What a record is about. Health and safety defaults to high priority. */
-export type RecordCategory = 'general' | 'quality' | 'health_safety' | 'design' | 'progress' | 'other';
-
 /** 'sim_page' = a photo of a page of the physical Site Instruction Manual. */
 export type AttachmentKind = 'evidence' | 'sim_page';
 
@@ -543,4 +540,103 @@ export interface ApiOverviewProject {
 export interface ApiOverview {
   projects: ApiOverviewProject[];
   inspections: ApiOverviewInspection[];
+}
+
+/** The management view across projects (the main consultant sees all, a project manager their own). All figures are worked out on the server. */
+export interface ApiOversightInstruction {
+  instructionId: string;
+  reference: string;
+  title: string;
+  projectId: string;
+  projectReference: string;
+  projectName: string;
+  contractor: string | null;
+}
+export interface ApiOversightStep {
+  waitingNow: number;
+  oldestDays: number;
+  medianHoursThisMonth: number | null;
+  finishedThisMonth: number;
+}
+export interface ApiOversight {
+  month: string;
+  projectsCovered: number;
+  generatedAt: string;
+  overdue: {
+    total: number;
+    projects: { projectId: string; reference: string; name: string; count: number; oldestDays: number }[];
+    worst: (ApiOversightInstruction & { dueDate: string; status: string; daysLate: number })[];
+  };
+  contractors: { contractor: string; issued: number; medianHoursToAcknowledge: number | null; medianHoursToSubmit: number | null; unacknowledgedNow: number; sentBack: number }[];
+  verification: {
+    clerkOfWorks: ApiOversightStep;
+    projectManager: ApiOversightStep;
+    oldest: (ApiOversightInstruction & { waitingOn: 'clerk_of_works' | 'project_manager'; daysWaiting: number })[];
+  };
+  monthly: { projectId: string; reference: string; name: string; issued: number; closed: number; sentBack: number; openNow: number; previous: { issued: number; closed: number } }[];
+}
+
+/** One message in the person's inbox. The page it opens is worked out from the event, not stored. */
+export interface ApiNotification {
+  id: string;
+  projectId: string;
+  category: string;
+  /** What happened, for example "instruction.submitted". */
+  event: string;
+  entityType: string;
+  entityId: string;
+  title: string;
+  body: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface ApiInbox {
+  unreadCount: number;
+  items: ApiNotification[];
+}
+
+/** System-wide settings. Email is off until an administrator turns it on. */
+export interface ApiSettings {
+  email: { enabled: boolean; updatedAt: string | null; updatedBy: string | null };
+}
+
+/** What a person wants by email, one switch per kind of message. No saved choice means on. */
+export interface ApiNotificationPreference {
+  category: string;
+  label: string;
+  emailEnabled: boolean;
+}
+
+/* ---------------------------------- the calendar ---------------------------------- */
+
+export interface ApiCalendarProject {
+  id: string;
+  reference: string;
+  name: string;
+  /** Planned dates, YYYY-MM-DD. Null until the project has them. */
+  start: string | null;
+  plannedEnd: string | null;
+  /** The planned end moved on by the extension days granted (the same as plannedEnd when there are none). */
+  revisedEnd: string | null;
+  extensionDays: number;
+}
+export interface ApiCalendarEvent {
+  kind: 'inspection' | 'instruction_due';
+  /** An inspection: the moment it is scheduled for. A deadline: the day it falls due (YYYY-MM-DD). */
+  date: string;
+  projectId: string;
+  entityId: string;
+  reference: string;
+  title: string;
+  status: string;
+  detail: string | null;
+  /** Past its date and still open. */
+  overdue: boolean;
+}
+export interface ApiCalendar {
+  from: string;
+  to: string;
+  projects: ApiCalendarProject[];
+  events: ApiCalendarEvent[];
 }

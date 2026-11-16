@@ -32,12 +32,10 @@ const consultant: readonly PermissionKey[] = [
   'instruction:view', 'instruction:create', 'instruction:issue',
   // A consultant may start a project. They are placed on it as its project manager (see createProject).
   'project:create',
-  'defect:view', 'defect:create', 'defect:assign', 'defect:verify', 'defect:edit',
   'observation:edit',
   'instruction:amend',
   'progress:view', 'progress:review', 'extension:view',
   'document:view', 'document:upload', 'document:manage',
-  'meeting:view', 'meeting:create', 'meeting:record',
 ];
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
@@ -47,8 +45,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   main_consultant: [
     'project:view', 'project:close',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
-    'instruction:view', 'defect:view', 'progress:view', 'extension:view',
-    'document:view', 'document:manage', 'meeting:view', 'audit:view',
+    'instruction:view', 'progress:view', 'extension:view',
+    'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [
     // Creates project workspaces and adds pre-registered people. Reads the Site Instruction Book and verifies and closes the work
@@ -57,36 +55,30 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'instruction:view', 'instruction:verify',
-    'defect:view', 'defect:create', 'defect:edit', 'defect:assign',
     'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
-    'meeting:view', 'meeting:create', 'meeting:record',
-    'user:view', 'audit:view',
+    'user:view', 'audit:view', 'oversight:view',
   ],
   consultant,
   clerk_of_works: [
     'project:view',
-    'site_visit:view', 'sim_page:open', 'observation:create', 'observation:edit', 'defect:edit',
+    'site_visit:view', 'sim_page:open', 'observation:create', 'observation:edit',
     'sim_page:upload', 'sim_page:view',
     // Writes instructions with the consultants, and verifies finished work on site.
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify_site',
-    'defect:view', 'defect:create', 'defect:verify',
     'progress:view', 'progress:submit', 'progress:review', 'extension:view',
     'document:view', 'document:upload',
-    'meeting:view', 'meeting:create', 'meeting:record',
   ],
   contractor_representative: [
     'project:view',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
     'instruction:view', 'instruction:acknowledge', 'instruction:respond',
-    'defect:view', 'defect:create', 'defect:respond',
     'progress:view', 'progress:submit', 'extension:view', 'extension:request',
     'document:view', 'document:upload',
-    'meeting:view',
   ],
   // Views what is shared with the client and may receive notifications. Cannot write.
   client_representative: [
     // The client may open an inspection and read what is shared with them. They write nothing in the book.
-    'project:view', 'site_visit:view', 'sim_page:open', 'sim_page:view', 'instruction:view', 'defect:view', 'progress:view', 'document:view', 'meeting:view',
+    'project:view', 'site_visit:view', 'sim_page:open', 'sim_page:view', 'instruction:view', 'progress:view', 'document:view',
   ],
 };

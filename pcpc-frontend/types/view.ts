@@ -16,13 +16,12 @@ import type {
   SiteReportKind,
   SiteVisitStatus,
   SiteVisitType,
-  RecordCategory,
   Visibility,
 } from '@/types/api';
 
 export type {
   AttendanceStatus, InstructionStatus,
-  RecordCategory, ResponseKind, SiteVisitStatus, SiteVisitType, Visibility,
+  ResponseKind, SiteVisitStatus, SiteVisitType, Visibility,
 };
 
 // SITE VISITS & OPERATIONS (Phase F2)

@@ -1,0 +1,132 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { NotificationBell, notificationHref, timeAgo } from '@/components/shell/NotificationBell';
+import type { ApiInbox, ApiNotification, Membership, Session } from '@/types/api';
+
+const push = vi.fn();
+const markRead = vi.fn();
+const markAll = vi.fn();
+let inbox: ApiInbox;
+let failed = false;
+let session: Session;
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('@/lib/session', () => ({ useSession: () => ({ session }) }));
+vi.mock('@/lib/queries', () => ({
+  useInbox: () => ({ data: failed ? undefined : inbox, isError: failed }),
+  useMarkNotificationRead: () => ({ mutate: markRead }),
+  useMarkAllNotificationsRead: () => ({ mutate: markAll, isPending: false }),
+}));
+vi.setConfig({ testTimeout: 30_000 });
+
+const note = (id: string, over: Partial<ApiNotification> = {}): ApiNotification => ({
+  id,
+  projectId: 'p1',
+  category: 'instruction',
+  event: 'instruction.submitted',
+  entityType: 'instruction',
+  entityId: `i-${id}`,
+  title: `INS-000${id} submitted for verification`,
+  body: 'Replace cracked lintel',
+  createdAt: new Date().toISOString(),
+  readAt: null,
+  ...over,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  failed = false;
+  inbox = { unreadCount: 0, items: [] };
+  session = {
+    user: { userId: 'u1', organisationId: 'o1', email: 'a@x.test', fullName: 'Wanjiru Kamau' },
+    access: { systemRoles: [], systemPermissions: [], memberships: [{ projectId: 'p1', role: 'clerk_of_works', organisationRole: 'client', permissions: ['progress:view'] } as Membership] },
+  };
+});
+
+describe('the notification bell', () => {
+  it('shows no number when nothing is unread', () => {
+    render(<NotificationBell />);
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+  });
+
+  it('shows how many are unread, and caps it at 9+', () => {
+    inbox = { unreadCount: 12, items: [note('1')] };
+    render(<NotificationBell />);
+    expect(screen.getByRole('button', { name: 'Notifications, 12 unread' })).toHaveTextContent('9+');
+  });
+
+  it('says so when there is nothing yet, and when the inbox could not be loaded', async () => {
+    const user = userEvent.setup({ delay: null });
+    const view = render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getByText(/nothing yet/i)).toBeInTheDocument();
+    view.unmount();
+    failed = true;
+    render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getByText(/could not load your notifications/i)).toBeInTheDocument();
+  });
+
+  it('marks a message read and opens its instruction when chosen', async () => {
+    inbox = { unreadCount: 1, items: [note('1')] };
+    render(<NotificationBell />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('button', { name: /INS-0001 submitted/ }));
+    expect(markRead).toHaveBeenCalledWith('1');
+    expect(push).toHaveBeenCalledWith('/projects/p1/progress/instructions?open=i-1');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not mark an already-read message again', async () => {
+    inbox = { unreadCount: 0, items: [note('2', { readAt: new Date().toISOString() })] };
+    render(<NotificationBell />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    await user.click(screen.getByRole('button', { name: /INS-0002/ }));
+    expect(markRead).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalled();
+  });
+
+  it('marks everything read, and disables the button when nothing is unread', async () => {
+    inbox = { unreadCount: 2, items: [note('1'), note('2')] };
+    const user = userEvent.setup({ delay: null });
+    const view = render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: /Notifications, 2 unread/ }));
+    await user.click(screen.getByRole('button', { name: 'Mark all read' }));
+    expect(markAll).toHaveBeenCalledTimes(1);
+    view.unmount();
+    inbox = { unreadCount: 0, items: [note('1', { readAt: new Date().toISOString() })] };
+    render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getByRole('button', { name: 'Mark all read' })).toBeDisabled();
+  });
+
+  it('closes with Escape', async () => {
+    inbox = { unreadCount: 1, items: [note('1')] };
+    render(<NotificationBell />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: /Notifications/ }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('where a message opens', () => {
+  it('opens the working screen for things to act on, and the writing screen for the rest', () => {
+    expect(notificationHref(note('1', { event: 'instruction.issued' }), true)).toBe('/projects/p1/progress/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }), true)).toBe('/projects/p1/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.issued' }), false)).toBe('/projects/p1/instructions?open=i-1');
+  });
+
+  it('words the age of a message plainly', () => {
+    const now = new Date('2026-11-14T12:00:00Z').getTime();
+    expect(timeAgo('2026-11-14T11:59:40Z', now)).toBe('just now');
+    expect(timeAgo('2026-11-14T11:15:00Z', now)).toBe('45 min ago');
+    expect(timeAgo('2026-11-14T09:00:00Z', now)).toBe('3 h ago');
+    expect(timeAgo('2026-11-13T09:00:00Z', now)).toBe('yesterday');
+    expect(timeAgo('2026-11-10T12:00:00Z', now)).toBe('4 days ago');
+  });
+});

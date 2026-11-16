@@ -5,16 +5,18 @@ import { useState } from 'react';
 import { EvidencePicker } from '@/components/sim/EvidencePicker';
 import { EntryFiles } from '@/components/sim/SimEntries';
 import { errorMessage } from '@/lib/errors';
-import { useAttachments, useUploadEvidence } from '@/lib/queries';
+import { useAttachments, useRemoveEvidence, useUploadEvidence } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
+import type { ApiAttachment } from '@/types/api';
 
 /**
  * The photographs and files that back an instruction up: the contractor's proof of finished work, and the clerk of works' own
  * evidence from site. A verifier must have attached their own evidence before they can verify, so the picker sits right here.
  */
-export function InstructionEvidence({ projectId, instructionId, canAttach }: { projectId: string; instructionId: string; canAttach: boolean }) {
+export function InstructionEvidence({ projectId, instructionId, canAttach, currentUserId }: { projectId: string; instructionId: string; canAttach: boolean; currentUserId?: string }) {
   const files = useAttachments(projectId, 'instruction', instructionId);
   const upload = useUploadEvidence(projectId);
+  const removeFile = useRemoveEvidence(projectId);
   const save = useSave();
   const [pending, setPending] = useState<File[]>([]);
 
@@ -36,11 +38,22 @@ export function InstructionEvidence({ projectId, instructionId, canAttach }: { p
   }
 
   const list = files.data ?? [];
+  // Only the person who attached a file can take it back, and only while it has not been handed on (the server holds that rule and says why not).
+  const mine = list.filter((file) => file.uploadedBy === currentUserId);
+  async function takeBack(file: ApiAttachment): Promise<void> {
+    try {
+      await save(async () => {
+        await removeFile.mutateAsync({ id: file.id, entityType: 'instruction', entityId: instructionId });
+      }, 'File removed.');
+    } catch {
+      // The reason has been shown to the person already.
+    }
+  }
   if (!canAttach && list.length === 0) return null;
   return (
     <section aria-label="Evidence" className="space-y-2">
       <div className="pcpc-eyebrow">Evidence</div>
-      {list.length === 0 ? <p className="text-xs text-muted-foreground">Nothing attached yet.</p> : <EntryFiles projectId={projectId} files={list} />}
+      {list.length === 0 ? <p className="text-xs text-muted-foreground">Nothing attached yet.</p> : <EntryFiles projectId={projectId} files={list} {...(canAttach && currentUserId && mine.length > 0 ? { onRemove: (file: ApiAttachment) => { if (file.uploadedBy === currentUserId) void takeBack(file); } } : {})} />}
       {canAttach && (
         <div className="space-y-2">
           <EvidencePicker label="Add your photos or files" files={pending} onChange={setPending} />

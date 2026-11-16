@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +19,9 @@ vi.mock('@/lib/queries', () => ({
   useProject: (id: string | undefined) => ({ data: id ? { id, name: 'Karen Villas', reference: 'PRJ-0001' } : undefined }),
   useProjects: () => ({ data: [{ id: 'p1', name: 'Karen Villas', reference: 'PRJ-0001' }, { id: 'p2', name: 'Westlands Tower', reference: 'PRJ-0002' }, { id: 'p3', name: 'Lakeside Hotel', reference: 'PRJ-0003' }] }),
   useMyOverview: () => ({ data: overview }),
+  useInbox: () => ({ data: { unreadCount: 0, items: [] }, isError: false }),
+  useMarkNotificationRead: () => ({ mutate: vi.fn() }),
+  useMarkAllNotificationsRead: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -42,7 +45,7 @@ beforeEach(() => {
 describe('the first page\'s sidebar', () => {
   it('has Projects at the top and the person\'s settings below', () => {
     render(<AppShell>page</AppShell>);
-    expect(names()).toEqual(['Projects']);
+    expect(names()).toEqual(['Projects', 'Calendar']);
     const settings = screen.getByLabelText('Your settings');
     expect(within(settings).getByRole('button', { name: /dark mode/i })).toBeInTheDocument();
     expect(within(settings).getByRole('link', { name: /my account/i })).toHaveAttribute('href', '/account');
@@ -50,17 +53,40 @@ describe('the first page\'s sidebar', () => {
     expect(within(settings).getByText(/wanjiru kamau/i)).toBeInTheDocument();
   });
 
-  it('has a dark mode button that does nothing yet: no class, no storage, no navigation', async () => {
-    const before = document.documentElement.className;
+  it('offers Management to the main consultant and to project managers only, on the first page and inside a project', () => {
+    render(<AppShell>page</AppShell>);
+    expect(names()).toEqual(['Projects', 'Calendar']);
+    document.body.innerHTML = '';
+    session = as(ALL, { systemPermissions: ['oversight:view'] });
+    const first = render(<AppShell>page</AppShell>);
+    expect(within(sidebar()).getByRole('link', { name: 'Management' })).toHaveAttribute('href', '/oversight');
+    expect(within(sidebar()).getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/calendar');
+    first.unmount();
+    session = as([...ALL, 'oversight:view']);
+    params = { projectId: 'p1' };
+    pathname = '/projects/p1';
+    render(<AppShell>page</AppShell>);
+    expect(within(sidebar()).getByRole('link', { name: 'Management' })).toHaveAttribute('href', '/oversight');
+  });
+
+  it('has a dark mode button that switches the page and says whether it is on, here and inside a project', async () => {
+    const user = userEvent.setup({ delay: null });
+    document.documentElement.classList.remove('dark');
     render(<AppShell>page</AppShell>);
     const button = within(screen.getByLabelText('Your settings')).getByRole('button', { name: /dark mode/i });
-    await userEvent.setup({ delay: null }).click(button);
-    fireEvent.keyDown(button, { key: 'Enter' });
-    expect(document.documentElement.className).toBe(before);
-    expect(document.documentElement.dataset['theme']).toBeUndefined();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(push).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
     expect(logout).not.toHaveBeenCalled();
+    document.documentElement.classList.remove('dark');
+    window.localStorage.removeItem('pcpc-theme');
+    document.body.innerHTML = '';
+    params = { projectId: 'p1' };
+    pathname = '/projects/p1';
+    render(<AppShell>page</AppShell>);
+    expect(screen.getAllByRole('button', { name: /dark mode/i }).length).toBeGreaterThan(0);
   });
 
   it('signs the person out and goes to the sign-in page', async () => {
@@ -76,7 +102,7 @@ describe('the first page\'s sidebar', () => {
     first.unmount();
     session = as([], { systemRoles: ['ict_admin'], memberships: [] });
     render(<AppShell>page</AppShell>);
-    expect(names()).toEqual(['Projects', 'Administration']);
+    expect(names()).toEqual(['Projects', 'Calendar', 'Administration']);
   });
 
   it('has no project menu: no Overview, Site inspection or Progress', () => {
@@ -94,7 +120,7 @@ describe('a project\'s sidebar', () => {
 
   it('lists, in your order: Overview, Site inspection, Progress, Reports, Docs, Team, then All projects at the bottom', () => {
     open();
-    expect(names()).toEqual(['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team']);
+    expect(names()).toEqual(['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team', 'Calendar']);
     const last = within(sidebar().parentElement!).getByRole('link', { name: /all projects/i });
     expect(last).toHaveAttribute('href', '/projects');
   });
@@ -180,7 +206,7 @@ describe('a project\'s sidebar', () => {
   it('shows each person only the sections and screens their role allows', () => {
     session = as(['project:view', 'instruction:view']);
     open();
-    expect(names()).toEqual(['Overview', 'Site inspection', 'Team']);
+    expect(names()).toEqual(['Overview', 'Site inspection', 'Team', 'Calendar']);
   });
 
   it('puts Overview, Site inspection, Progress and Docs on the phone\'s bottom bar, and the rest under More', () => {
@@ -188,6 +214,25 @@ describe('a project\'s sidebar', () => {
     const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
     expect(within(bar).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim())).toEqual(['Overview', 'Site inspection', 'Progress', 'Docs']);
     expect(within(bar).getByRole('button', { name: /more/i })).toBeInTheDocument();
+  });
+
+  it('flags Progress, and its Instructions screen, with the instructions waiting on a contractor, clerk of works or project manager', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 4 }], inspections: [] };
+    open('/projects/p1/progress');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).toHaveTextContent('4');
+    expect(within(sidebar()).getByRole('link', { name: /^instructions/i })).toHaveTextContent('4');
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).not.toHaveTextContent(/\d/);
+  });
+
+  it('flags the consultants\' questions to answer on Site inspection, and flags nothing when nothing waits', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 2 }], inspections: [] };
+    const first = open('/projects/p1/instructions');
+    expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveTextContent('2');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+    first.unmount();
+    overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 0 }], inspections: [] };
+    open('/projects/p1/progress');
+    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
   });
 
   it('shows the flag on the phone\'s Site inspection tab too', () => {

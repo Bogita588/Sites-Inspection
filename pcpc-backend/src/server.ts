@@ -3,17 +3,20 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { closeDatabase } from './database/index.js';
+import { startDeliveryWorker } from './features/notifications/index.js';
 
 const app = createApp({ trustProxy: env.NODE_ENV === 'production' ? 1 : false });
 const server = createServer(app);
 
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'PCPC API listening'));
+const stopDelivery = startDeliveryWorker();
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'Graceful shutdown started');
+  stopDelivery();
   server.close(async (error) => {
     if (error) logger.error({ err: error }, 'HTTP server close failed');
     try {

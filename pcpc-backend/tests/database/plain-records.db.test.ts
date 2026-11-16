@@ -52,8 +52,8 @@ describe('an observation is a plain factual note', () => {
 describe('there is no BOQ or financial flag anywhere', () => {
   const columnsOf = async (table: string) => ((await db.execute(sql`select column_name from information_schema.columns where table_name = ${table}`)).rows as { column_name: string }[]).map((row) => row.column_name);
 
-  it('is not a column on instructions, observations or defects: variations are settled before an instruction is given', async () => {
-    for (const table of ['instructions', 'observations', 'defects']) expect(await columnsOf(table), table).not.toContain('affects_boq');
+  it('is not a column on instructions or observations: variations are settled before an instruction is given', async () => {
+    for (const table of ['instructions', 'observations']) expect(await columnsOf(table), table).not.toContain('affects_boq');
   });
 
   it('is not part of an instruction, whatever an older device sends', async () => {
@@ -63,7 +63,7 @@ describe('there is no BOQ or financial flag anywhere', () => {
     expect(created.body.data.instructionType).toBe('design_change');
   });
 
-  it('is not something a list of instructions or defects can be filtered by', async () => {
+  it('is not something a list of instructions can be filtered by', async () => {
     const instructions = await fx.get('consultant', `${P()}/instructions?affectsBoq=true`);
     expect(instructions.status).toBeLessThan(500);
     expect(((instructions.body.data ?? []) as { affectsBoq?: boolean }[]).every((row) => row.affectsBoq === undefined)).toBe(true);
@@ -72,15 +72,5 @@ describe('there is no BOQ or financial flag anywhere', () => {
   it('is not a kind of document either', async () => {
     const refused = await fx.post('consultant', `${P()}/documents`, { title: 'Bill of quantities', category: 'boq', disciplineKey: 'quantity_surveying' });
     expect(refused.status).toBe(400);
-  });
-});
-
-describe('the category on defects', () => {
-  it('can be set and filtered', async () => {
-    const defect = await fx.post('consultant', `${P()}/defects`, { title: 'Wrong block size', description: 'Blocks are 150 mm instead of 200 mm', category: 'quality' });
-    expect(defect.status).toBe(201);
-    expect(defect.body.data).not.toHaveProperty('affectsBoq');
-    const byCategory = await fx.get('consultant', `${P()}/defects?category=quality`);
-    expect(ids(byCategory)).toContain(defect.body.data.id);
   });
 });

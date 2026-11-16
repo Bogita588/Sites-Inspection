@@ -6,7 +6,8 @@ import * as repo from './home.repository.js';
 /**
  * What waits on a person, by their role on the project. The contractor acts on instructions issued to them; the clerk of works verifies
  * finished work on site; the project manager verifies and closes what the clerk of works has checked (or finished work directly, when
- * the project has no clerk of works). Consultants and the client have nothing waiting on them here.
+ * the project has no clerk of works). Whoever writes instructions (the consultants, and the clerk of works) is also waited on for the
+ * contractor's questions about instructions they wrote. The client has nothing waiting on them here.
  */
 async function awaitingStatuses(role: string, projectId: string): Promise<string[]> {
   switch (role) {
@@ -41,7 +42,10 @@ export async function overview(actor: AuthContext) {
       let awaitingYou = 0;
       if (membership && membership.permissions.includes('instruction:view')) {
         const visibilities = await getVisibleVisibilities(actor.userId, 'instruction:view', projectId);
-        awaitingYou = await repo.countInstructions(projectId, await awaitingStatuses(membership.role, projectId), visibilities);
+        const statuses = await awaitingStatuses(membership.role, projectId);
+        awaitingYou = await repo.countInstructions(projectId, statuses, visibilities);
+        // A question from the contractor on an instruction you wrote waits for your answer.
+        if (membership.permissions.includes('instruction:create')) awaitingYou += await repo.countOpenClarifications(projectId, actor.userId, visibilities, statuses);
       }
       return {
         projectId,
