@@ -50,7 +50,7 @@ export function gridRange(grid: GridDay[]): { from: string; to: string } {
   return { from: grid[0]!.key, to: grid[grid.length - 1]!.key };
 }
 
-export type ItemKind = 'inspection' | 'instruction_due' | 'project_start' | 'project_end';
+export type ItemKind = 'inspection' | 'instruction_due' | 'project_start' | 'project_end' | 'inspection_done' | 'instruction_done';
 
 /** Anything that sits on a day: an inspection, a deadline, or the day a project starts or is due to end. */
 export interface CalendarItem {
@@ -71,11 +71,11 @@ export interface CalendarItem {
   detail: string | null;
 }
 
-const RANK: Record<ItemKind, number> = { project_start: 0, inspection: 1, instruction_due: 2, project_end: 3 };
+const RANK: Record<ItemKind, number> = { project_start: 0, inspection: 1, inspection_done: 2, instruction_due: 3, instruction_done: 4, project_end: 5 };
 
 /** An inspection falls on the day of its moment in the viewer's time zone; a deadline is already a day. */
 export function eventDay(event: Pick<ApiCalendarEvent, 'kind' | 'date'>): string {
-  return event.kind === 'inspection' ? dayKey(event.date) : event.date;
+  return event.kind === 'inspection' || event.kind === 'inspection_done' ? dayKey(event.date) : event.date;
 }
 
 const timeOf = (value: string) => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -88,7 +88,7 @@ export function toItems(data: ApiCalendar): CalendarItem[] {
     kind: event.kind,
     entityId: event.entityId,
     day: eventDay(event),
-    time: event.kind === 'inspection' ? timeOf(event.date) : null,
+    time: event.kind === 'inspection' || event.kind === 'inspection_done' ? timeOf(event.date) : null,
     projectId: event.projectId,
     projectName: names.get(event.projectId) ?? '',
     reference: event.reference,
@@ -130,8 +130,8 @@ export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
 /** Where an item opens. People who work through instructions (the contractor, the clerk of works, the project manager) do so under Progress. */
 export function itemHref(item: Pick<CalendarItem, 'kind' | 'projectId' | 'entityId'>, worksUnderProgress: boolean): string {
   const project = `/projects/${item.projectId}`;
-  if (item.kind === 'inspection') return `${project}/sim/${item.entityId}`;
-  if (item.kind === 'instruction_due') return `${project}${worksUnderProgress ? '/progress/instructions' : '/instructions'}?open=${item.entityId}`;
+  if (item.kind === 'inspection' || item.kind === 'inspection_done') return `${project}/sim/${item.entityId}`;
+  if (item.kind === 'instruction_due' || item.kind === 'instruction_done') return `${project}${worksUnderProgress ? '/progress/instructions' : '/instructions'}?open=${item.entityId}`;
   return project;
 }
 
@@ -193,4 +193,49 @@ export function timeline(projects: ApiCalendarProject[], today: string): Timelin
   });
   const todayPct = pct(today);
   return { axisStart, axisEnd, today: todayPct >= 0 && todayPct <= 100 ? todayPct : null, rows, undated };
+}
+
+/* ------------------------------------ filters ------------------------------------ */
+
+/** What the person chose to see. `projectIds` null means every project. */
+export interface CalendarFilters {
+  projectIds: string[] | null;
+  kinds: Record<ItemKind, boolean>;
+}
+
+export const DEFAULT_FILTERS: CalendarFilters = {
+  projectIds: null,
+  kinds: { inspection: true, instruction_due: true, project_start: true, project_end: true, inspection_done: false, instruction_done: false },
+};
+
+/** Past work is not loaded unless one of its two switches is on. */
+export const wantsHistory = (filters: CalendarFilters) => filters.kinds.inspection_done || filters.kinds.instruction_done;
+
+export function applyFilters(items: CalendarItem[], filters: CalendarFilters): CalendarItem[] {
+  const chosen = filters.projectIds ? new Set(filters.projectIds) : null;
+  return items.filter((item) => filters.kinds[item.kind] && (!chosen || chosen.has(item.projectId)));
+}
+
+const STORAGE_KEY = 'pcpc.calendar.filters.v1';
+
+/** The saved choice, or the default when nothing is saved, storage is unavailable, or what is saved is not usable. */
+export function loadFilters(): CalendarFilters {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<CalendarFilters> | null;
+    if (!saved) return DEFAULT_FILTERS;
+    const projectIds = Array.isArray(saved.projectIds) ? saved.projectIds.filter((id): id is string => typeof id === 'string') : null;
+    const kinds = { ...DEFAULT_FILTERS.kinds };
+    for (const key of Object.keys(kinds) as ItemKind[]) if (typeof saved.kinds?.[key] === 'boolean') kinds[key] = saved.kinds[key]!;
+    return { projectIds, kinds };
+  } catch {
+    return DEFAULT_FILTERS;
+  }
+}
+
+export function saveFilters(filters: CalendarFilters): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(filters));
+  } catch {
+    // Not saved: the choice still applies for this visit.
+  }
 }

@@ -1,4 +1,4 @@
-import { and, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, gte, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { projects } from '../../database/schema/projects.js';
@@ -31,8 +31,8 @@ export async function projectDates(projectIds: string[], executor: DbExecutor = 
     .orderBy(projects.name);
 }
 
-/** Open inspections scheduled between two moments. */
-export async function scheduledInspections(projectIds: string[], from: Date, until: Date, executor: DbExecutor = db) {
+/** Inspections scheduled between two moments: the open ones, or with `finished` the closed ones (history). */
+export async function scheduledInspections(projectIds: string[], from: Date, until: Date, executor: DbExecutor = db, finished = false) {
   if (projectIds.length === 0) return [];
   return executor
     .select({
@@ -46,12 +46,12 @@ export async function scheduledInspections(projectIds: string[], from: Date, unt
       scheduledAt: siteVisits.scheduledAt,
     })
     .from(siteVisits)
-    .where(and(inArray(siteVisits.projectId, projectIds), inArray(siteVisits.status, OPEN), isNull(siteVisits.deletedAt), gte(siteVisits.scheduledAt, from), lt(siteVisits.scheduledAt, until)))
+    .where(and(inArray(siteVisits.projectId, projectIds), finished ? notInArray(siteVisits.status, OPEN) : inArray(siteVisits.status, OPEN), isNull(siteVisits.deletedAt), gte(siteVisits.scheduledAt, from), lt(siteVisits.scheduledAt, until)))
     .orderBy(siteVisits.scheduledAt);
 }
 
 /** Issued instructions of one project, for these audiences, with a deadline between two days (inclusive). */
-export async function instructionDeadlines(projectId: string, visibilities: string[], from: string, to: string, executor: DbExecutor = db) {
+export async function instructionDeadlines(projectId: string, visibilities: string[], from: string, to: string, executor: DbExecutor = db, finished = false) {
   if (visibilities.length === 0) return [];
   return executor
     .select({
@@ -68,7 +68,9 @@ export async function instructionDeadlines(projectId: string, visibilities: stri
         sql`${instructions.projectId} = ${projectId}`,
         inArray(instructions.visibility, visibilities),
         isNull(instructions.deletedAt),
-        sql`${instructions.status} not in (${sql.join(NO_DEADLINE.map((status) => sql`${status}`), sql`, `)})`,
+        finished
+          ? sql`${instructions.status} = 'completed'`
+          : sql`${instructions.status} not in (${sql.join(NO_DEADLINE.map((status) => sql`${status}`), sql`, `)})`,
         sql`${instructions.dueDate} between ${from}::date and ${to}::date`,
       ),
     )

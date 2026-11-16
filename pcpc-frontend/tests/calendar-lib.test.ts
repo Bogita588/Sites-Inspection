@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { byDay, eventDay, gridRange, itemHref, monthGrid, monthLabel, shiftMonth, startOfWorkingDay, timeline, toItems } from '@/lib/calendar';
+import { DEFAULT_FILTERS, applyFilters, byDay, eventDay, gridRange, itemHref, loadFilters, monthGrid, monthLabel, saveFilters, shiftMonth, startOfWorkingDay, timeline, toItems, wantsHistory, type CalendarItem, type ItemKind } from '@/lib/calendar';
 import type { ApiCalendar, ApiCalendarProject } from '@/types/api';
 
 describe('the month grid', () => {
@@ -114,5 +114,38 @@ describe('the project timelines', () => {
     expect(timeline([], '2026-01-05').rows).toEqual([]);
     const one = timeline([project({ start: '2026-03-01', plannedEnd: '2026-03-01', revisedEnd: '2026-03-01' })], '2026-03-01');
     expect(one.rows[0]!.width).toBeGreaterThan(0);
+  });
+});
+
+describe('calendar filters', () => {
+  const item = (kind: ItemKind, projectId: string): CalendarItem => ({ id: `${kind}:${projectId}`, kind, entityId: 'e', day: '2026-11-17', time: null, projectId, projectName: projectId, reference: 'R', title: 't', overdue: false, detail: null });
+  const items = [item('inspection', 'p1'), item('instruction_due', 'p2'), item('inspection_done', 'p1')];
+
+  it('hides history by default and shows it when switched on', () => {
+    expect(applyFilters(items, DEFAULT_FILTERS).map((i) => i.kind)).toEqual(['inspection', 'instruction_due']);
+    const on = { ...DEFAULT_FILTERS, kinds: { ...DEFAULT_FILTERS.kinds, inspection_done: true } };
+    expect(applyFilters(items, on)).toHaveLength(3);
+    expect(wantsHistory(on)).toBe(true);
+    expect(wantsHistory(DEFAULT_FILTERS)).toBe(false);
+  });
+
+  it('keeps only the chosen projects', () => {
+    expect(applyFilters(items, { ...DEFAULT_FILTERS, projectIds: ['p2'] }).map((i) => i.projectId)).toEqual(['p2']);
+  });
+
+  it('remembers the choice, and falls back to the default when storage is empty, broken or unavailable', () => {
+    const store = new Map<string, string>();
+    const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    vi.stubGlobal('localStorage', fake);
+    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    const chosen = { projectIds: ['p1'], kinds: { ...DEFAULT_FILTERS.kinds, inspection_done: true } };
+    saveFilters(chosen);
+    expect(loadFilters()).toEqual(chosen);
+    store.set([...store.keys()][0]!, '{not json');
+    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
+    expect(loadFilters()).toEqual(DEFAULT_FILTERS);
+    expect(() => saveFilters(chosen)).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });

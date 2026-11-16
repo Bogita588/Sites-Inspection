@@ -6,7 +6,7 @@ const day = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'U
 export const MAX_RANGE_DAYS = 100;
 
 export const calendarQuery = z
-  .object({ from: day, to: day, projectId: z.uuid().optional() })
+  .object({ from: day, to: day, projectId: z.uuid().optional(), history: z.enum(['true', 'false']).transform((v) => v === 'true').optional() })
   .superRefine((value, context) => {
     const from = Date.parse(`${value.from}T00:00:00Z`);
     const to = Date.parse(`${value.to}T00:00:00Z`);
