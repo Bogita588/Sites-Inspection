@@ -43,3 +43,11 @@ export const addResponse: RequestHandler = async (request, response) => {
 export const listResponses: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.listResponses(getAuth(request), projectId(request), instructionId(request)));
 };
+
+export const pdf: RequestHandler = async (request, response) => {
+  const { buffer, filename } = await service.instructionSheet(getAuth(request), projectId(request), instructionId(request));
+  response.setHeader('Content-Type', 'application/pdf');
+  response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.send(buffer);
+};

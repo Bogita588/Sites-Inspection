@@ -1,5 +1,8 @@
 import { Router } from 'express';
 import { csrfGuard } from '../middleware/csrf-guard.js';
+import { createAdminRouter } from '../features/admin/index.js';
+// Not exported from the feature's index: the router needs auth, which already uses the audit log, and that would be a cycle.
+import { createAuditLogsRouter } from '../features/audit-logs/audit-logs.routes.js';
 import { createAttachmentsRouter } from '../features/attachments/index.js';
 import { createAuthRouter } from '../features/auth/index.js';
 import { createCalendarRouter } from '../features/calendar/index.js';
@@ -41,5 +44,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createAttachmentsRouter());
   router.use(createDocumentsRouter());
   router.use(createSettingsRouter());
+  router.use(createAdminRouter());
+  router.use(createAuditLogsRouter());
   return router;
 }

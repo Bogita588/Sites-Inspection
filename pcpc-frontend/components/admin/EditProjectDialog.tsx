@@ -51,6 +51,9 @@ export function EditProjectDialog({ project, onClose }: { project: Project; onCl
         <Field label="Location">
           <input className="pcpc-input" value={form.locationText} maxLength={500} onChange={(event) => set('locationText', event.target.value)} />
         </Field>
+        <Field label="Beneficiary" hint="Only when the project is for someone other than the client, for example the school a foundation builds classrooms for. It is printed on the Site Instruction.">
+          <input className="pcpc-input" value={form.beneficiary} maxLength={200} onChange={(event) => set('beneficiary', event.target.value)} />
+        </Field>
         <Field label="Phase">
           <select className="pcpc-input" value={form.phase} onChange={(event) => set('phase', event.target.value as ProjectPhase)}>
             {PHASES.map((phase) => <option key={phase} value={phase}>{PHASE_LABEL[phase]}</option>)}

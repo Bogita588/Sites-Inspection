@@ -164,6 +164,23 @@ function toApiError(status: number, body: unknown): ApiError {
 
 /** Calls the API and returns the `data` field of the success envelope. */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await apiEnvelope<T>(path, options)).data;
+}
+
+/** Fetches a file (a PDF) with the signed-in session. Returns the bytes and the name the server gave it. */
+export async function apiBlob(path: string, options: RequestOptions = {}): Promise<{ blob: Blob; filename: string | null }> {
+  let response = await send(path, options);
+  if (response.status === 401) {
+    if (await refreshSession()) response = await send(path, options);
+    else sessionLostHandler?.();
+  }
+  if (!response.ok) throw toApiError(response.status, await readBody(response));
+  const named = /filename="?([^";]+)"?/i.exec(response.headers.get('content-disposition') ?? '');
+  return { blob: await response.blob(), filename: named?.[1] ?? null };
+}
+
+/** The same, with the `meta` too: for lists that say how many there are in all. */
+export async function apiEnvelope<T>(path: string, options: RequestOptions = {}): Promise<{ data: T; meta: Record<string, unknown> }> {
   let response = await send(path, options);
 
   if (response.status === 401 && !NO_REFRESH_PATHS.has(path)) {
@@ -176,5 +193,6 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   const body = await readBody(response);
   if (!response.ok) throw toApiError(response.status, body);
-  return (body as { data: T }).data;
+  const envelope = body as { data: T; meta?: Record<string, unknown> };
+  return { data: envelope.data, meta: envelope.meta ?? {} };
 }

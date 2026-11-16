@@ -47,6 +47,8 @@ export interface Project {
   name: string;
   description: string | null;
   locationText: string | null;
+  /** Who the project is for when that is not the client who pays, for example the school a foundation builds classrooms for. */
+  beneficiary?: string | null;
   lifecyclePhase: ProjectPhase;
   status: ProjectStatus;
   plannedStartDate: string | null;
@@ -278,6 +280,10 @@ export interface ApiOrganisation {
   createdAt: string;
   updatedAt: string;
   version: number;
+  hasLogo?: boolean;
+  /** People who are active or invited, and projects the organisation is on. Only the list carries them. */
+  peopleCount?: number;
+  projectCount?: number;
 }
 
 export interface ApiUser {
@@ -658,4 +664,94 @@ export interface ApiCalendar {
   to: string;
   projects: ApiCalendarProject[];
   events: ApiCalendarEvent[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Administration                                                              */
+/* -------------------------------------------------------------------------- */
+
+export interface ApiAdminOverview {
+  generatedAt: string;
+  people: { invited?: number; active?: number; disabled?: number; locked: number };
+  projects: { byStatus: Record<string, number>; activeByPhase: Record<string, number> };
+  organisations: Record<string, number>;
+  email: { enabled: boolean; waiting: number; last24h: Record<string, number> };
+  attention: {
+    staleInvites: { id: string; fullName: string; email: string; invitedAt: string }[];
+    lockedAccounts: { id: string; fullName: string; email: string; lockedUntil: string | null }[];
+    failedEmails: number;
+    projectsWithoutManager: { id: string; reference: string; name: string }[];
+    projectsWithoutClerk: { id: string; reference: string; name: string }[];
+  };
+  activity: { id: string; occurredAt: string; action: string; entityType: string; entityId: string; projectId: string | null; actorName: string | null }[];
+  staleInviteDays: number;
+}
+
+export interface ApiAuditEntry {
+  id: string;
+  occurredAt: string;
+  actorUserId: string | null;
+  actorName: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  projectId: string | null;
+  projectReference: string | null;
+  projectName: string | null;
+  previousValue: unknown;
+  newValue: unknown;
+  reason: string | null;
+  requestId: string | null;
+}
+export interface ApiAuditPage {
+  items: ApiAuditEntry[];
+  total: number;
+}
+export interface ApiAuditFilters {
+  q?: string;
+  action?: string;
+  entityType?: string;
+  actorUserId?: string;
+  projectId?: string;
+  /** Days, YYYY-MM-DD. */
+  from?: string;
+  to?: string;
+}
+
+export interface ApiAdminProject {
+  id: string;
+  reference: string;
+  name: string;
+  status: string;
+  lifecyclePhase: string;
+  plannedStartDate: string | null;
+  plannedEndDate: string | null;
+  managerName: string | null;
+  teamSize: number;
+  openInstructions: number;
+  lateInstructions: number;
+  needsManager: boolean;
+}
+
+export type EmailStatus = 'pending' | 'sent' | 'failed' | 'skipped';
+
+export interface ApiEmailRow {
+  id: string;
+  status: EmailStatus;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
+  recipientName: string;
+  recipientEmail: string;
+  title: string;
+  event: string;
+  projectId: string | null;
+}
+
+export interface ApiEmailPage {
+  items: ApiEmailRow[];
+  total: number;
+  byStatus: Record<string, number>;
 }

@@ -68,7 +68,7 @@ export async function organisationExists(id: string, executor: DbExecutor = db):
   const [row] = await executor
     .select({ id: organisations.id })
     .from(organisations)
-    .where(and(eq(organisations.id, id), isNull(organisations.deletedAt)))
+    .where(and(eq(organisations.id, id), isNull(organisations.deletedAt), eq(organisations.isActive, true)))
     .limit(1);
   return Boolean(row);
 }

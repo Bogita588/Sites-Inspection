@@ -10,6 +10,7 @@ import type { Project, ProjectPhase } from '@/types/api';
 export interface ProjectForm {
   name: string;
   locationText: string;
+  beneficiary: string;
   description: string;
   phase: ProjectPhase;
   start: string;
@@ -20,6 +21,7 @@ export interface ProjectForm {
 export const formFromProject = (project: Project): ProjectForm => ({
   name: project.name,
   locationText: project.locationText ?? '',
+  beneficiary: project.beneficiary ?? '',
   description: project.description ?? '',
   phase: project.lifecyclePhase,
   start: project.plannedStartDate ?? '',
@@ -37,6 +39,7 @@ export function projectFormProblem(form: ProjectForm): string | null {
 export interface ProjectChanges {
   name?: string;
   locationText?: string | null;
+  beneficiary?: string | null;
   description?: string | null;
   lifecyclePhase?: ProjectPhase;
   plannedStartDate?: string | null;
@@ -49,6 +52,7 @@ export function buildProjectChanges(project: Project, form: ProjectForm): Projec
   const optional = (value: string): string | null => (value.trim() === '' ? null : value.trim());
   if (form.name.trim() !== project.name) changes.name = form.name.trim();
   if (optional(form.locationText) !== project.locationText) changes.locationText = optional(form.locationText);
+  if (optional(form.beneficiary) !== (project.beneficiary ?? null)) changes.beneficiary = optional(form.beneficiary);
   if (optional(form.description) !== project.description) changes.description = optional(form.description);
   if (form.phase !== project.lifecyclePhase) changes.lifecyclePhase = form.phase;
   if ((form.start || null) !== project.plannedStartDate) changes.plannedStartDate = form.start || null;

@@ -120,6 +120,13 @@
       "when": 1794815505918,
       "tag": "0016_whole_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794832410662,
+      "tag": "0017_melted_puppet_master",
+      "breakpoints": true
     }
   ]
 }

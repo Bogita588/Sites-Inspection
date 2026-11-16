@@ -5,6 +5,7 @@ import type {
   AuditEntryInput,
   AuditLogFilter,
   AuditLogPage,
+  AuditSearchFilter,
   PageRequest,
 } from './audit-logs.types.js';
 
@@ -33,3 +34,12 @@ export async function listAuditEntries(
   const items = await auditLogsRepository.list(filter, limit, offset);
   return { items, limit, offset };
 }
+
+export async function searchAuditEntries(filter: AuditSearchFilter, page: PageRequest = {}) {
+  const limit = Math.min(Math.max(Math.trunc(page.limit ?? AUDIT_LOG_DEFAULT_PAGE_SIZE), 1), AUDIT_LOG_MAX_PAGE_SIZE);
+  const offset = Math.max(Math.trunc(page.offset ?? 0), 0);
+  const { rows, total } = await auditLogsRepository.search(filter, limit, offset);
+  return { items: rows, total, limit, offset };
+}
+
+export const auditFacets = () => auditLogsRepository.facets();
