@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { applyTheme, chooseTheme, deviceTheme, storedTheme, THEME_KEY, THEME_SCRIPT } from '@/lib/theme';
+import { applyTheme, chooseTheme, storedTheme, THEME_KEY, THEME_SCRIPT } from '@/lib/theme';
 
 const device = (dark: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: dark && query.includes('dark'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 
@@ -11,12 +11,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('light and dark', () => {
-  it('follows the device until the person chooses', () => {
-    device(true);
-    expect(deviceTheme()).toBe('dark');
-    device(false);
-    expect(deviceTheme()).toBe('light');
+  it('has no choice stored until the person makes one', () => {
     expect(storedTheme()).toBeNull();
+    chooseTheme('dark');
+    expect(storedTheme()).toBe('dark');
   });
 
   it('applies the theme to the page and to the phone\'s browser bar', () => {
@@ -53,25 +51,27 @@ describe('light and dark', () => {
 describe('the script that runs before the page paints', () => {
   const run = () => new Function(THEME_SCRIPT)();
 
-  it('goes dark on a dark device, and light on a light one', () => {
+  it('stays light on a dark device when nobody has chosen dark', () => {
     device(true);
-    run();
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
-    document.documentElement.classList.remove('dark');
-    device(false);
     run();
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
-  it('lets a remembered choice beat the device, either way', () => {
-    device(true);
-    window.localStorage.setItem(THEME_KEY, 'light');
-    run();
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
+  it('goes dark only when the browser remembers dark, whatever the device says', () => {
     device(false);
     window.localStorage.setItem(THEME_KEY, 'dark');
     run();
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
+  it('stays light when the remembered choice is light, or is not a theme', () => {
+    device(true);
+    window.localStorage.setItem(THEME_KEY, 'light');
+    run();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    window.localStorage.setItem(THEME_KEY, 'purple');
+    run();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('does not break the page when storage is blocked', () => {
@@ -80,7 +80,7 @@ describe('the script that runs before the page paints', () => {
       throw new Error('blocked');
     });
     expect(run).not.toThrow();
-    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
     vi.restoreAllMocks();
   });
 });

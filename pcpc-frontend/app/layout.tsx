@@ -19,11 +19,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Follows the device; the toggle changes it when the person chooses the other one.
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#1b1d22' },
-    { media: '(prefers-color-scheme: light)', color: '#0e1438' },
-  ],
+  // Light until a person turns dark mode on; the toggle then changes the colour of the phone's browser bar.
+  themeColor: '#0e1438',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

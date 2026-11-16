@@ -1,7 +1,7 @@
 /**
- * Light or dark. Until someone chooses, the device decides; a choice is remembered on that browser only (never per account). Storage may be
- * blocked (private windows), and then the choice simply lasts until the page is closed. The class is set on <html> before the first paint
- * by THEME_SCRIPT, so a dark device never flashes white.
+ * Light or dark. The app is light unless a person turns dark mode on, whatever their device is set to. The choice is remembered on that
+ * browser only (never per account). Storage may be blocked (private windows), and then the choice simply lasts until the page is closed.
+ * The class is set on <html> before the first paint by THEME_SCRIPT, so a remembered dark choice never flashes white.
  */
 export type Theme = 'light' | 'dark';
 
@@ -17,8 +17,6 @@ export function storedTheme(): Theme | null {
     return null;
   }
 }
-
-export const deviceTheme = (): Theme => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 export const isDark = (): boolean => document.documentElement.classList.contains('dark');
 
@@ -37,5 +35,5 @@ export function chooseTheme(theme: Theme): void {
   }
 }
 
-/** Runs in <head> before the page paints. Kept as plain text so it needs nothing from the app. */
-export const THEME_SCRIPT = `(function(){try{var s=null;try{s=localStorage.getItem('${THEME_KEY}')}catch(e){}var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark')}}catch(e){}})();`;
+/** Runs in <head> before the page paints: dark only when this browser remembers a choice of dark. Plain text, so it needs nothing from the app. */
+export const THEME_SCRIPT = `(function(){try{var s=null;try{s=localStorage.getItem('${THEME_KEY}')}catch(e){}if(s==='dark'){document.documentElement.classList.add('dark')}}catch(e){}})();`;
