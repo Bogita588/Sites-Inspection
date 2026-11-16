@@ -181,7 +181,8 @@ export async function getProfile(userId: string) {
   const user = await repo.findUserById(userId);
   if (!user) throw new UnauthorizedError();
   return {
-    user: toContext(user),
+    // The person's own discipline (for example Architect), which new observations and instructions start with.
+    user: { ...toContext(user), primaryDisciplineId: user.primaryDisciplineId ?? null },
     access: await getAccessSummary(userId),
   };
 }

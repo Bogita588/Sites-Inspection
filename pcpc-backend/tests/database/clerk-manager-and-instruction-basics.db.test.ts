@@ -182,7 +182,7 @@ describe('a follow-up instruction', () => {
     expect(refused.status).toBe(400);
   });
 
-  it('can be issued by the clerk of works as well as a consultant, and the contractor reads both: the project manager does not write instructions', async () => {
+  it('can be issued by the clerk of works as well as a consultant, and the contractor reads both: the project manager writes them too, being a consultant', async () => {
     const first = await f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'The first instruction', visibility: 'all_parties' });
     await f.post('consultant', `${P()}/instructions/${first.body.data.id}/transitions`, { to: 'issued' });
     const second = await f.post('cow', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'The follow-up', followsInstructionId: first.body.data.id, visibility: 'all_parties' });
@@ -190,7 +190,10 @@ describe('a follow-up instruction', () => {
     expect((await f.post('cow', `${P()}/instructions/${second.body.data.id}/transitions`, { to: 'issued' })).status).toBe(200);
     const seen = (await f.get('contractor', `${P()}/instructions`)).body.data as { id: string; followsInstructionId: string | null }[];
     expect(seen.find((i) => i.id === second.body.data.id)?.followsInstructionId).toBe(first.body.data.id);
-    const refused = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'A follow-up from the PM', followsInstructionId: first.body.data.id });
-    expect(refused.status).toBe(403);
+    const fromPm = await f.post('pm', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'A follow-up from the PM', followsInstructionId: first.body.data.id });
+    expect(fromPm.status).toBe(201);
+    expect((await f.post('pm', `${P()}/instructions/${fromPm.body.data.id}/transitions`, { to: 'issued' })).status).toBe(200);
+    // The client and the contractor still cannot write instructions.
+    for (const who of ['client', 'contractor']) expect((await f.post(who, `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-03', body: 'Not theirs to write' })).status).toBe(403);
   });
 });

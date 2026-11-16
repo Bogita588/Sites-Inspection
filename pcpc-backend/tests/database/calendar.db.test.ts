@@ -162,3 +162,23 @@ describe('the dates asked for', () => {
     expect(await db.select({ id: siteVisits.id, version: siteVisits.version }).from(siteVisits)).toEqual(before);
   });
 });
+
+describe('history, when asked for', () => {
+  it('adds closed inspections and finished instructions only with history=true', async () => {
+    await db.update(siteVisits).set({ status: 'closed' }).where(eq(siteVisits.id, ids['IN-APR']!));
+    const plain = await view('consultant');
+    expect(plain.events.some((e: { kind: string }) => e.kind === 'inspection_done' || e.kind === 'instruction_done')).toBe(false);
+    expect(titles(plain)).not.toContain('Inspection IN-APR');
+
+    const withHistory = await view('consultant', '2031-04-01', '2031-04-30', '&history=true');
+    const kinds = (withHistory.events as { kind: string; title: string }[]).map((e) => `${e.kind}:${e.title}`);
+    expect(kinds).toContain('inspection_done:Inspection IN-APR');
+    expect(kinds.some((k) => k.startsWith('instruction_done:'))).toBe(true);
+    // Open work stays as it was.
+  });
+
+  it('keeps history inside what the person may see: a contractor sees no internal instructions in it', async () => {
+    const data = await view('contractor', '2031-04-01', '2031-04-30', '&history=true');
+    expect(JSON.stringify(data.events)).not.toContain('DUE-INTERNAL');
+  });
+});

@@ -11,7 +11,7 @@ import { disciplines } from './disciplines.js';
 import { createdAt, deletedAt, updatedAt, sqlValueList, uuidPk, versionColumn } from './_helpers.js';
 
 export const projects = pgTable('projects', {
-    id: uuidPk(), reference: text('reference').notNull(), name: text('name').notNull(), description: text('description'), locationText: text('location_text'),
+    id: uuidPk(), reference: text('reference').notNull(), name: text('name').notNull(), description: text('description'), locationText: text('location_text'), beneficiary: text('beneficiary'),
     lifecyclePhase: text('lifecycle_phase').notNull().default('scoping'), status: text('status').notNull().default('active'),
     plannedStartDate: date('planned_start_date', { mode: 'string' }), plannedEndDate: date('planned_end_date', { mode: 'string' }),
     createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(), version: versionColumn(),

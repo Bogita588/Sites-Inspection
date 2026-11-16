@@ -72,16 +72,16 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.consultant).toContain('progress:review');
   });
 
-  it('lets every role on a project open an inspection, but only the consultants and the clerk of works write observations and instructions', () => {
+  it('lets every role on a project open an inspection, but only the consultants, the project manager (a consultant too) and the clerk of works write observations and instructions', () => {
     const holders = (permission: string) => Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => (keys as readonly string[]).includes(permission)).map(([role]) => role).sort();
     const everyone = ['clerk_of_works', 'client_representative', 'consultant', 'contractor_representative', 'main_consultant', 'project_manager'];
     expect(holders('sim_page:open')).toEqual(everyone);
-    const writers = ['clerk_of_works', 'consultant'];
+    const writers = ['clerk_of_works', 'consultant', 'project_manager'];
     for (const permission of ['observation:create', 'observation:edit', 'instruction:create', 'instruction:issue', 'instruction:amend']) expect(holders(permission), permission).toEqual(writers);
   });
 
-  it('leaves everyone else only viewing what the consultants and the clerk of works write', () => {
-    for (const role of ['project_manager', 'main_consultant', 'contractor_representative', 'client_representative'] as const) {
+  it('leaves everyone else only viewing what the consultants, the project manager and the clerk of works write', () => {
+    for (const role of ['main_consultant', 'contractor_representative', 'client_representative'] as const) {
       for (const key of ['observation:create', 'observation:edit', 'instruction:create', 'instruction:issue', 'instruction:amend']) expect(ROLE_PERMISSIONS[role], `${role} ${key}`).not.toContain(key);
     }
   });

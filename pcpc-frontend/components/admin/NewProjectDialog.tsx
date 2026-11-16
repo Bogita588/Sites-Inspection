@@ -19,6 +19,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateProject();
   const [name, setName] = useState('');
   const [locationText, setLocationText] = useState('');
+  const [beneficiary, setBeneficiary] = useState('');
   const [phase, setPhase] = useState<ProjectPhase>('implementation');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -42,6 +43,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
           name: name.trim(),
           description: description.trim() || undefined,
           locationText: locationText.trim() || undefined,
+          beneficiary: beneficiary.trim() || undefined,
           lifecyclePhase: phase,
           plannedStartDate: start || undefined,
           plannedEndDate: end || undefined,
@@ -75,6 +77,9 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <Field label="Location">
           <input value={locationText} onChange={(e) => setLocationText(e.target.value)} className="pcpc-input" autoComplete="off" />
+        </Field>
+        <Field label="Beneficiary" hint="Only when the project is for someone other than the client, for example a school. It is printed on the Site Instruction.">
+          <input value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} className="pcpc-input" autoComplete="off" maxLength={200} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Planned start">

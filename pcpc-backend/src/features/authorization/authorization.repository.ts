@@ -23,6 +23,7 @@ export async function loadAccessProfile(
       projectId: projectMembers.projectId,
       roleKey: roles.key,
       orgRole: projectOrganisations.projectRole,
+      disciplineId: projectMembers.disciplineId,
       permissionKey: permissions.key,
     })
     .from(projectMembers)
@@ -61,6 +62,7 @@ export async function loadAccessProfile(
           projectId: row.projectId,
           roleKey: row.roleKey,
           orgRole: row.orgRole as ProjectOrganisationRole,
+          disciplineId: row.disciplineId ?? null,
           permissions: permissionSet,
         },
       };

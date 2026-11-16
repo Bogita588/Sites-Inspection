@@ -10,9 +10,9 @@
  * a message: nothing here pretends a save worked.
  */
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { ApiError, api } from '@/lib/api';
+import { ApiError, api, apiEnvelope } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
@@ -27,10 +27,17 @@ import type {
   SiteReportKind,
   ApiDocument,
   ApiDocumentRevision,
+  ApiAdminProject,
+  ApiEmailPage,
   ApiOrganisation,
   ApiUser,
   DocumentCategory,
   DownloadTicket,
+  ApiAdminOverview,
+  ApiAuditEntry,
+  ApiAuditFilters,
+  ApiAuditPage,
+  ApiUserDetail,
   InviteResult,
   OneTimeLink,
   OrganisationType,
@@ -340,11 +347,24 @@ export function useUpdatePaperPage(projectId: string) {
 
 /* ------------------------- administration: organisations ------------------------- */
 
-export function useOrganisations({ enabled = true }: Gate = {}) {
+/** Only organisations in use, unless `all` asks for the ones switched off too (administrators). */
+export function useOrganisations({ enabled = true, all = false }: Gate & { all?: boolean } = {}) {
   return useQuery({
-    queryKey: ['organisations'],
-    queryFn: () => api<ApiOrganisation[]>('/organisations', { query: LIST }),
+    queryKey: ['organisations', all],
+    queryFn: () => api<ApiOrganisation[]>('/organisations', { query: all ? { ...LIST, all: true } : LIST }),
     enabled,
+  });
+}
+
+export function useUpdateOrganisation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; registrationNumber?: string | null; contactEmail?: string | null; contactPhone?: string | null; isActive?: boolean }) =>
+      api<ApiOrganisation>(`/organisations/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['organisations'] });
+      void client.invalidateQueries({ queryKey: ['admin'] });
+    },
   });
 }
 
@@ -353,6 +373,23 @@ export function useCreateOrganisation() {
   return useMutation({
     mutationFn: (body: { name: string; type: OrganisationType; registrationNumber?: string; contactEmail?: string; contactPhone?: string }) =>
       api<ApiOrganisation>('/organisations', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['organisations'] }),
+  });
+}
+
+export function useSetOrganisationLogo() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, contentType, dataBase64 }: { id: string; contentType: 'image/png' | 'image/jpeg'; dataBase64: string }) =>
+      api<{ hasLogo: boolean }>(`/organisations/${id}/logo`, { method: 'PUT', body: { contentType, dataBase64 } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['organisations'] }),
+  });
+}
+
+export function useRemoveOrganisationLogo() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ hasLogo: boolean }>(`/organisations/${id}/logo`, { method: 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['organisations'] }),
   });
 }
@@ -393,8 +430,40 @@ export function useUsers({ enabled = true }: Gate = {}) {
 export function useInviteUser() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string }) =>
+    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string; primaryDisciplineKey?: string }) =>
       api<InviteResult>('/users', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useUserDetail(userId: string | null) {
+  return useQuery({
+    queryKey: ['users', 'detail', userId],
+    queryFn: () => api<ApiUserDetail>(`/users/${userId}`),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useUpdateUser(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { fullName?: string; phone?: string | null; primaryDisciplineKey?: string | null; organisationId?: string }) =>
+      api<ApiUserDetail>(`/users/${userId}`, { method: 'PATCH', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useResendInvite() {
+  return useMutation({
+    mutationFn: ({ userId }: { userId: string }) => api<InviteResult>(`/users/${userId}/resend-invite`, { method: 'POST' }),
+  });
+}
+
+export function useSetSystemRole(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ roleKey, grant }: { roleKey: string; grant: boolean }) =>
+      api<ApiUserDetail>(`/users/${userId}/system-roles/${roleKey}`, { method: grant ? 'PUT' : 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
   });
 }
@@ -427,7 +496,7 @@ export function useChangePassword() {
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; description?: string; locationText?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
+    mutationFn: (body: { name: string; description?: string; locationText?: string; beneficiary?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
       api<Project>('/projects', { method: 'POST', body }),
     // Whoever creates a project becomes its project manager. What a person may do comes from their session, so it is fetched
     // again before they are sent to the new project's Team page; otherwise the page would hide the buttons they just earned.
@@ -441,7 +510,7 @@ export function useCreateProject() {
 export function useUpdateProject(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; lifecyclePhase?: ProjectPhase; plannedStartDate?: string | null; plannedEndDate?: string | null }) =>
+    mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; beneficiary?: string | null; lifecyclePhase?: ProjectPhase; plannedStartDate?: string | null; plannedEndDate?: string | null }) =>
       api<Project>(`/projects/${projectId}`, { method: 'PATCH', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['projects'] }),
   });
@@ -459,7 +528,7 @@ export function useAddProjectOrganisation(projectId: string) {
 export function useAddMember(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string }) =>
+    mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string; disciplineKey?: string }) =>
       api<{ id: string }>(`/projects/${projectId}/members`, { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
   });
@@ -548,10 +617,10 @@ export function useOversight(month: string, { enabled = true }: Gate = {}) {
 }
 
 /** What is happening between two days (YYYY-MM-DD) across the person's projects. The last answer stays on screen while the next month loads. */
-export function useCalendar(from: string, to: string, projectId?: string, { enabled = true }: Gate = {}) {
+export function useCalendar(from: string, to: string, projectId?: string, { enabled = true, history = false }: Gate & { history?: boolean } = {}) {
   return useQuery({
-    queryKey: ['calendar', from, to, projectId ?? 'all'],
-    queryFn: () => api<ApiCalendar>('/calendar', { query: { from, to, ...(projectId ? { projectId } : {}) } }),
+    queryKey: ['calendar', from, to, projectId ?? 'all', history],
+    queryFn: () => api<ApiCalendar>('/calendar', { query: { from, to, ...(projectId ? { projectId } : {}), ...(history ? { history: 'true' } : {}) } }),
     enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -760,5 +829,71 @@ export function useSetEmailEnabled() {
   return useMutation({
     mutationFn: (enabled: boolean) => api<ApiSettings>('/settings/email', { method: 'PATCH', body: { enabled } }),
     onSuccess: (data) => client.setQueryData(SETTINGS_KEY, data),
+  });
+}
+
+/* ------------------------------ administration ------------------------------ */
+
+export function useAdminOverview({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api<ApiAdminOverview>('/admin/overview'), enabled, staleTime: 30_000 });
+}
+
+export const AUDIT_PAGE = 50;
+
+/** The audit trail, newest first, a page at a time. Dates are whole days in the viewer's time zone. */
+export function useAuditLog(filters: ApiAuditFilters, { enabled = true }: Gate = {}) {
+  return useInfiniteQuery({
+    queryKey: ['audit', filters],
+    enabled,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<ApiAuditPage> => {
+      const query: Record<string, string | number> = { limit: AUDIT_PAGE, offset: pageParam };
+      for (const key of ['q', 'action', 'entityType', 'actorUserId', 'projectId'] as const) if (filters[key]) query[key] = filters[key]!;
+      if (filters.from) query['from'] = new Date(`${filters.from}T00:00:00`).toISOString();
+      if (filters.to) query['to'] = new Date(new Date(`${filters.to}T00:00:00`).getTime() + 86_400_000).toISOString();
+      const { data, meta } = await apiEnvelope<ApiAuditEntry[]>('/audit-logs', { query });
+      return { items: data, total: Number(meta['total'] ?? data.length) };
+    },
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.items.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+  });
+}
+
+export function useAuditFacets({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['audit', 'facets'], queryFn: () => api<{ actions: string[]; entityTypes: string[] }>('/audit-logs/facets'), enabled, staleTime: 60_000 });
+}
+
+export function useAdminProjects({ enabled = true }: Gate = {}) {
+  return useQuery({ queryKey: ['admin', 'projects'], queryFn: () => api<ApiAdminProject[]>('/admin/projects'), enabled });
+}
+
+export const EMAIL_PAGE = 50;
+
+/** The email outbox, newest first, a page at a time, optionally one status only. */
+export function useEmailLog(status: string | undefined, { enabled = true }: Gate = {}) {
+  return useInfiniteQuery({
+    queryKey: ['admin', 'emails', status ?? 'all'],
+    enabled,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<ApiEmailPage> => {
+      const query: Record<string, string | number> = { limit: EMAIL_PAGE, offset: pageParam };
+      if (status) query['status'] = status;
+      const { data, meta } = await apiEnvelope<ApiEmailPage['items']>('/admin/emails', { query });
+      return { items: data, total: Number(meta['total'] ?? data.length), byStatus: (meta['byStatus'] ?? {}) as Record<string, number> };
+    },
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.items.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+  });
+}
+
+export function useRetryEmail() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<unknown>(`/admin/emails/${id}/retry`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin'] }),
   });
 }

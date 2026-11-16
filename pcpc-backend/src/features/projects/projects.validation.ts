@@ -10,12 +10,13 @@ export const createProjectBody = z.object({
   name: z.string().trim().min(2).max(200),
   description: z.string().trim().max(2000).optional(),
   locationText: z.string().trim().max(500).optional(),
+  beneficiary: z.string().trim().max(200).optional(),
   lifecyclePhase: z.enum(PROJECT_LIFECYCLE_PHASES).optional(),
   plannedStartDate: z.iso.date().optional(),
   plannedEndDate: z.iso.date().optional(),
 });
 
-const CHANGEABLE_PROJECT_FIELDS = ['name', 'description', 'locationText', 'lifecyclePhase', 'plannedStartDate', 'plannedEndDate'] as const;
+const CHANGEABLE_PROJECT_FIELDS = ['name', 'description', 'locationText', 'beneficiary', 'lifecyclePhase', 'plannedStartDate', 'plannedEndDate'] as const;
 
 // Only the project manager changes a project's details. The reference is fixed once created, so it cannot be sent at all.
 export const updateProjectBody = z
@@ -25,6 +26,7 @@ export const updateProjectBody = z
     name: z.string().trim().min(2).max(200).optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     locationText: z.string().trim().max(500).nullable().optional(),
+    beneficiary: z.string().trim().max(200).nullable().optional(),
     lifecyclePhase: z.enum(PROJECT_LIFECYCLE_PHASES).optional(),
     plannedStartDate: z.iso.date().nullable().optional(),
     plannedEndDate: z.iso.date().nullable().optional(),

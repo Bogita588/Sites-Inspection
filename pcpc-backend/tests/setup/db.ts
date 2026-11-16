@@ -45,6 +45,7 @@ export async function resetDatabase(): Promise<void> {
         system_settings,
         projects,
         users,
+        organisation_logos,
         organisations
     `);
     await tx.execute(sql`ALTER TABLE audit_logs ENABLE TRIGGER USER`);

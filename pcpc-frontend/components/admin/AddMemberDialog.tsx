@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { ASSIGNABLE_ROLES, ORG_ROLE_LABEL } from '@/lib/format';
-import { useAddMember, useUsers } from '@/lib/queries';
+import { useAddMember, useDisciplines, useUsers } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
 import type { ProjectDetail, ProjectMember } from '@/types/api';
 
@@ -14,6 +14,8 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
   const save = useSave();
   const users = useUsers();
   const add = useAddMember(project.id);
+  const disciplines = useDisciplines();
+  const [disciplineKey, setDisciplineKey] = useState('');
   const [userId, setUserId] = useState('');
   const [projectOrganisationId, setProjectOrganisationId] = useState('');
   const [roleKey, setRoleKey] = useState('consultant');
@@ -27,6 +29,7 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
     // Start from the organisation the person already belongs to, if it is on this project.
     const person = people.find((u) => u.id === id);
     const match = project.organisations.find((o) => o.organisationId === person?.organisationId);
+    setDisciplineKey((disciplines.data ?? []).find((d) => d.id === person?.primaryDisciplineId)?.key ?? '');
     // The clerk of works is placed under the CLIENT's organisation whatever organisation they work for, so that choice stays.
     if (match && roleKey !== 'clerk_of_works') setProjectOrganisationId(match.id);
   }
@@ -36,7 +39,7 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
     if (saving || !userId || !projectOrganisationId) return;
     setSaving(true);
     try {
-      await save(async () => void (await add.mutateAsync({ userId, roleKey, projectOrganisationId })), 'Person added to the project.');
+      await save(async () => void (await add.mutateAsync({ userId, roleKey, projectOrganisationId, disciplineKey: disciplineKey || undefined })), 'Person added to the project.');
       onClose();
     } catch {
       // The reason was shown. The form stays open.
@@ -89,6 +92,14 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
           >
             {ASSIGNABLE_ROLES.map((r) => (
               <option key={r.key} value={r.key}>{r.label}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Discipline on this project" hint="Optional. Starts from the person's own discipline.">
+          <select value={disciplineKey} onChange={(e) => setDisciplineKey(e.target.value)} className="pcpc-input">
+            <option value="">None</option>
+            {(disciplines.data ?? []).map((d) => (
+              <option key={d.id} value={d.key}>{d.name}</option>
             ))}
           </select>
         </Field>

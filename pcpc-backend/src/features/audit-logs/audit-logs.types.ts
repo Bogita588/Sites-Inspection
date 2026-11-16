@@ -50,3 +50,15 @@ export interface AuditLogPage {
   limit: number;
   offset: number;
 }
+
+/** What the administrator's audit explorer can narrow by. */
+export interface AuditSearchFilter {
+  actorUserId?: string | undefined;
+  projectId?: string | undefined;
+  entityType?: string | undefined;
+  action?: string | undefined;
+  /** Words to look for in the action, the kind of record, the reason and the person's name. */
+  q?: string | undefined;
+  from?: Date | undefined;
+  to?: Date | undefined;
+}

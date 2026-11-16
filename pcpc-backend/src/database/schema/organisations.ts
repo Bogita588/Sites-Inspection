@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { check, customType, foreignKey, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { ORGANISATION_TYPES } from '../../shared/constants/database.js';
 import {
   createdAt,
@@ -10,6 +10,8 @@ import {
   versionColumn,
   activeColumn,
 } from './_helpers.js';
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 export const organisations = pgTable(
   'organisations',
@@ -32,5 +34,20 @@ export const organisations = pgTable(
       .on(sql`lower(${table.name})`)
       .where(sql`${table.deletedAt} IS NULL`),
     index('organisations_type_idx').on(table.type),
+  ],
+);
+
+/** An organisation's logo for printed forms. Kept apart from the organisation so the image bytes never travel with its ordinary records. */
+export const organisationLogos = pgTable(
+  'organisation_logos',
+  {
+    organisationId: uuid('organisation_id').primaryKey(),
+    contentType: text('content_type').notNull(),
+    data: bytea('data').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({ name: 'organisation_logos_organisation_fk', columns: [table.organisationId], foreignColumns: [organisations.id] }).onDelete('restrict'),
+    check('organisation_logos_type_check', sql`${table.contentType} IN ('image/png', 'image/jpeg')`),
   ],
 );

@@ -56,7 +56,7 @@ describe('the calendar', () => {
     expect(day(/^Sunday 15 November/)).toHaveAttribute('aria-pressed', 'true');
     expect(within(panel()).getByRole('heading', { name: 'Sunday 15 November' })).toBeInTheDocument();
     // It asked for the whole grid, from the Monday before the 1st to the Sunday after the 30th.
-    expect(useCalendar).toHaveBeenCalledWith('2026-10-26', '2026-12-06', undefined);
+    expect(useCalendar).toHaveBeenCalledWith('2026-10-26', '2026-12-06', undefined, { history: false });
   });
 
   it('shows what is on a day, and opens each thing where it belongs', async () => {
@@ -84,7 +84,7 @@ describe('the calendar', () => {
     render(<CalendarScreen now={NOW} />);
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(screen.getByRole('heading', { name: 'December 2026' })).toBeInTheDocument();
-    expect(useCalendar).toHaveBeenLastCalledWith('2026-11-30', '2027-01-10', undefined);
+    expect(useCalendar).toHaveBeenLastCalledWith('2026-11-30', '2027-01-10', undefined, { history: false });
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByRole('heading', { name: 'October 2026' })).toBeInTheDocument();
@@ -117,10 +117,29 @@ describe('the calendar', () => {
     expect(screen.queryByRole('button', { name: /^Tuesday 17 November/ })).not.toBeInTheDocument();
   });
 
-  it('narrows to one project', async () => {
+  it('narrows to one project, and shows everything again', async () => {
     render(<CalendarScreen now={NOW} />);
-    await userEvent.selectOptions(screen.getByLabelText('Show project'), 'p1');
-    expect(useCalendar).toHaveBeenLastCalledWith('2026-10-26', '2026-12-06', 'p1');
+    await userEvent.click(screen.getByRole('button', { name: /^show/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Westlands Tower' }));
+    expect(screen.getByRole('button', { name: /show \(changed\)/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /show everything again/i }));
+    expect(screen.getByRole('checkbox', { name: 'Westlands Tower' })).toBeChecked();
+  });
+
+  it('hides a kind of item when it is switched off', async () => {
+    render(<CalendarScreen now={NOW} />);
+    await userEvent.click(day(/^Friday 20 November/));
+    expect(within(panel()).getByRole('link', { name: /replace the rebar/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^show/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Instruction deadlines' }));
+    expect(within(panel()).queryByRole('link', { name: /replace the rebar/i })).not.toBeInTheDocument();
+  });
+
+  it('asks for history only when a history switch is on', async () => {
+    render(<CalendarScreen now={NOW} />);
+    await userEvent.click(screen.getByRole('button', { name: /^show/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /past inspections/i }));
+    expect(useCalendar).toHaveBeenLastCalledWith('2026-10-26', '2026-12-06', undefined, { history: true });
   });
 
   it('draws the project timelines', () => {
@@ -155,7 +174,8 @@ describe('a new inspection from the calendar', () => {
 
   it('starts on the project that is being shown', async () => {
     render(<CalendarScreen now={NOW} />);
-    await userEvent.selectOptions(screen.getByLabelText('Show project'), 'p1');
+    await userEvent.click(screen.getByRole('button', { name: /^show/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Westlands Tower' }));
     await userEvent.click(screen.getByRole('button', { name: /new inspection on/i }));
     expect(within(screen.getByRole('dialog')).getByLabelText(/which project/i)).toHaveValue('p1');
   });

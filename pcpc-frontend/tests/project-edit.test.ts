@@ -19,7 +19,7 @@ const project: Project = {
 
 describe('the project edit form', () => {
   it('starts from what the project is today, with the optional details as empty text', () => {
-    expect(formFromProject(project)).toEqual({ name: 'Westlands Office Block', locationText: 'Westlands, Nairobi', description: 'Eight storeys of offices', phase: 'implementation', start: '2026-03-01', end: '2027-09-30', reason: '' });
+    expect(formFromProject(project)).toEqual({ name: 'Westlands Office Block', locationText: 'Westlands, Nairobi', beneficiary: '', description: 'Eight storeys of offices', phase: 'implementation', start: '2026-03-01', end: '2027-09-30', reason: '' });
     expect(formFromProject({ ...project, description: null, locationText: null, plannedStartDate: null, plannedEndDate: null })).toMatchObject({ description: '', locationText: '', start: '', end: '' });
   });
 
@@ -58,5 +58,15 @@ describe('which organisations a person may create', () => {
   it('are clients, contractors and others for a project manager; PLENG\'s own stay with the administrator', () => {
     expect(creatableOrganisationTypes(false)).toEqual(['client', 'contractor', 'other']);
     expect(creatableOrganisationTypes(true)).toEqual(['client', 'contractor', 'other', 'pleng']);
+  });
+});
+
+describe('the beneficiary', () => {
+  it('starts empty, is sent when set, and cleared with null', () => {
+    expect(formFromProject(project).beneficiary).toBe('');
+    expect(buildProjectChanges(project, { ...formFromProject(project), beneficiary: ' Komothai School ' })).toEqual({ beneficiary: 'Komothai School' });
+    const named = { ...project, beneficiary: 'Komothai School' };
+    expect(buildProjectChanges(named, formFromProject(named))).toEqual({});
+    expect(buildProjectChanges(named, { ...formFromProject(named), beneficiary: '' })).toEqual({ beneficiary: null });
   });
 });

@@ -15,6 +15,7 @@ import {
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
+import { InstructionPdfButton } from '@/components/inspection/InstructionPdfButton';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import { useToast } from '@/lib/toast';
@@ -38,6 +39,8 @@ interface InstructionsViewProps {
   siteVisits: SiteVisit[];
   observations: Observation[];
   disciplines: Discipline[];
+  /** The author's own discipline, which a new instruction starts with. */
+  defaultDisciplineId?: string;
   activePersona: Persona;
   selectedInstruction?: SiteInstruction | null;
   onClearSelectedInstruction?: () => void;
@@ -64,6 +67,7 @@ export function InstructionsView({
   siteVisits,
   observations,
   disciplines,
+  defaultDisciplineId,
   activePersona,
   selectedInstruction: externalSelectedInstruction,
   onClearSelectedInstruction,
@@ -470,13 +474,17 @@ export function InstructionsView({
                 {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
                 {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedIns(null)}
-                className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
-              >
-                <Icon name="close" className="size-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <InstructionPdfButton projectId={project.id} instructionId={selectedIns.id} reference={selectedIns.reference} />
+                <button
+                  type="button"
+                  onClick={() => setSelectedIns(null)}
+                  aria-label="Close"
+                  className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+                >
+                  <Icon name="close" className="size-5" />
+                </button>
+              </div>
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
@@ -940,6 +948,7 @@ export function InstructionsView({
       {creating && (
         <NewInstructionDialog
           disciplines={disciplines}
+          {...(defaultDisciplineId ? { defaultDisciplineId } : {})}
           organisations={project.organisations}
           siteVisits={siteVisits.filter((visit) => visit.status === 'open')}
           observations={observations}

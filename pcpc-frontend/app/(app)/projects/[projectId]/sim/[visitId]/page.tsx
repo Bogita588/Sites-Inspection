@@ -17,7 +17,7 @@ import { sourceLabel } from '@/lib/format';
 import { useInspectionData } from '@/lib/inspection-data';
 import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { usePersona } from '@/lib/persona';
-import { canDo } from '@/lib/portal';
+import { canDo, defaultDisciplineId } from '@/lib/portal';
 import { useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
 import { useSave } from '@/lib/use-save';
@@ -104,7 +104,7 @@ export default function SimPageRoute() {
       />
 
       {open?.kind === 'observation' && (
-        <NewObservationDialog disciplines={data.disciplines} siteVisits={[visit]} fixedVisitId={visitId} onSave={record.logObservation} onClose={() => setOpen(null)} />
+        <NewObservationDialog disciplines={data.disciplines} defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)} siteVisits={[visit]} fixedVisitId={visitId} onSave={record.logObservation} onClose={() => setOpen(null)} />
       )}
       {open?.kind === 'edit-observation' && (
         <NewObservationDialog
@@ -119,6 +119,7 @@ export default function SimPageRoute() {
       {open?.kind === 'instruction' && (
         <NewInstructionDialog
           disciplines={data.disciplines}
+          defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)}
           organisations={data.project.organisations}
           siteVisits={[visit]}
           observations={observations}

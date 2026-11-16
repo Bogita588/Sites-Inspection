@@ -15,6 +15,7 @@ import { projectHasClerkOfWorks } from '../projects/index.js';
 import { notifyInstruction, type InstructionNotice } from '../notifications/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
+import { renderInstructionSheet } from './site-instructions.pdf.js';
 import type { CreateInstructionInput, ListQuery, ResponseInput, TransitionInput, UpdateDraftInput, AmendInstructionInput } from './site-instructions.validation.js';
 import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
 
@@ -247,6 +248,46 @@ export async function listInstructions(actor: AuthContext, projectId: string, qu
   const scope = await viewerScope(actor, projectId);
   const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   return rows.map(present);
+}
+
+const TYPE_LABEL: Record<string, string> = {
+  defect_rectification: 'Defect rectification',
+  design_clarification: 'Design clarification / RFI response',
+  design_change: 'Design change',
+  hse_compliance: 'Health, safety and environment compliance',
+  quality_testing: 'Quality control and material testing',
+  work_sequence: 'Work sequence and coordination',
+  suspension_hold: 'Suspension / hold work',
+  site_logistics: 'Site logistics and access',
+  statutory_compliance: 'Statutory and authority compliance',
+};
+const STATUS_LABEL: Record<string, string> = {
+  draft: 'Draft', issued: 'Issued', acknowledged: 'Acknowledged', in_progress: 'In progress', submitted_for_verification: 'Submitted for verification',
+  site_verified: 'Verified on site', completed: 'Completed', paused: 'Paused', withdrawn: 'Withdrawn', reopened: 'Reopened', on_hold: 'On hold',
+};
+
+/** The instruction as a printed form, for anyone who may see it. The access rule is the same as reading it on screen. */
+export async function instructionSheet(actor: AuthContext, projectId: string, id: string, options: { compress?: boolean } = {}) {
+  const row = await getVisibleOrThrow(actor, projectId, id);
+  const context = await repo.sheetContext(projectId, row);
+  const buffer = await renderInstructionSheet(
+    {
+      reference: row.reference,
+      title: row.title,
+      body: row.body,
+      typeLabel: row.instructionType ? (TYPE_LABEL[row.instructionType] ?? row.instructionType) : 'Not set',
+      statusLabel: STATUS_LABEL[row.status] ?? row.status,
+      amendmentCount: row.amendmentCount,
+      isDraft: row.status === 'draft',
+      issuedOn: row.issuedAt,
+      createdOn: row.createdAt,
+      dueDate: row.dueDate,
+      ...context,
+      printedOn: new Date(),
+    },
+    options,
+  );
+  return { buffer, filename: `${context.project.reference}-${row.reference}.pdf`.replace(/[^A-Za-z0-9._-]/g, '_') };
 }
 
 export async function getInstruction(actor: AuthContext, projectId: string, id: string) {

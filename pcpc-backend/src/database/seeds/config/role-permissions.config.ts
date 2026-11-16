@@ -16,7 +16,7 @@ export interface RoleSeed {
 export const ROLE_DEFINITIONS = [
   { key: 'ict_admin', name: 'ICT Administrator', description: 'Platform administration and user support. No engineering authority.', scope: 'system' },
   { key: 'main_consultant', name: 'Main Consultant', description: 'Sees every project and closes projects. Views the Site Instruction Book; does not write in it, issue or verify.', scope: 'system' },
-  { key: 'project_manager', name: 'Project Manager', description: 'Project coordination and client communication.', scope: 'project' },
+  { key: 'project_manager', name: 'Project Manager', description: 'Project coordination and client communication. A consultant too: writes observations and instructions in the Site Instruction Book, and verifies and closes the work.', scope: 'project' },
   { key: 'consultant', name: 'Consultant', description: 'Architect, engineer, services engineer or quantity surveyor. Writes observations and instructions in the Site Instruction Book.', scope: 'project' },
   { key: 'clerk_of_works', name: 'Clerk of Works', description: "On site for the client. Writes observations and instructions in the Site Instruction Book with the consultants, and verifies finished work.", scope: 'project' },
   { key: 'contractor_representative', name: 'Contractor Representative', description: 'Contractor team member acting on assigned items.', scope: 'project' },
@@ -49,12 +49,14 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [
-    // Creates project workspaces and adds pre-registered people. Reads the Site Instruction Book and verifies and closes the work
-    // instructed in it; the consultants and the clerk of works are the ones who write in it. The final authority on submissions.
+    // Creates project workspaces and adds pre-registered people. A project manager is a consultant (architect, engineer, QS...), so they
+    // write in the Site Instruction Book like the other consultants, and also verify and close the work instructed in it. The final
+    // authority on submissions.
     'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close', 'organisation:create',
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
-    'instruction:view', 'instruction:verify',
+    'observation:create', 'observation:edit',
+    'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify',
     'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
     'user:view', 'audit:view', 'oversight:view',

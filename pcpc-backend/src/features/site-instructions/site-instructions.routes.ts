@@ -17,6 +17,7 @@ export function createSiteInstructionsRouter(): Router {
   router.post(base, authenticate, inProject, requirePermission('instruction:create', projectIdFromParams), validateRequest({ body: createInstructionBody }), controller.create);
   router.get(base, authenticate, inProject, canView, validateRequest({ query: listQuery }), controller.list);
   router.get(`${base}/:instructionId`, authenticate, onInstruction, canView, controller.get);
+  router.get(`${base}/:instructionId/pdf`, authenticate, onInstruction, canView, controller.pdf);
   router.patch(`${base}/:instructionId`, authenticate, onInstruction, requirePermission('instruction:create', projectIdFromParams), validateRequest({ body: updateDraftBody }), controller.updateDraft);
   router.post(`${base}/:instructionId/amendments`, authenticate, onInstruction, requirePermission('instruction:amend', projectIdFromParams), validateRequest({ body: amendInstructionBody }), controller.amend);
   router.post(`${base}/:instructionId/transitions`, authenticate, onInstruction, canView, validateRequest({ body: transitionBody }), controller.transition);

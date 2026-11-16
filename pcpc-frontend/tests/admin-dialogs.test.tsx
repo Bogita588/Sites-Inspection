@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
 import { NewProjectDialog } from '@/components/admin/NewProjectDialog';
-import { hasSystemPermission } from '@/lib/portal';
+import { defaultDisciplineId, hasSystemPermission } from '@/lib/portal';
 import { ToastProvider } from '@/lib/toast';
 import type { ProjectDetail, ProjectMember, Session } from '@/types/api';
 
@@ -94,5 +94,39 @@ describe('hasSystemPermission', () => {
     expect(hasSystemPermission(session(['user:view']), 'user:view')).toBe(true);
     expect(hasSystemPermission(session([], ['user:view']), 'user:view')).toBe(false);
     expect(hasSystemPermission(null, 'user:view')).toBe(false);
+  });
+});
+
+describe('discipline defaults', () => {
+  const session = (primary: string | null, memberDiscipline: string | null): Session => ({
+    user: { userId: 'u', organisationId: 'o', email: 'a@x.test', fullName: 'A', primaryDisciplineId: primary },
+    access: { systemRoles: [], systemPermissions: [], memberships: [{ projectId: 'p', role: 'project_manager', organisationRole: 'consultant', permissions: [], disciplineId: memberDiscipline }] },
+  });
+  const list = [{ id: 'd-arch' }, { id: 'd-qs' }];
+  it('prefers the project discipline, then the person\'s own, and only if offered', () => {
+    expect(defaultDisciplineId(session('d-qs', 'd-arch'), 'p', list)).toBe('d-arch');
+    expect(defaultDisciplineId(session('d-qs', null), 'p', list)).toBe('d-qs');
+    expect(defaultDisciplineId(session('gone', null), 'p', list)).toBe('');
+    expect(defaultDisciplineId(null, 'p', list)).toBe('');
+  });
+
+  it('Add person starts from the person\'s discipline and sends it', async () => {
+    const project = { id: 'p', organisations: [{ id: 'po1', organisationId: 'o-b', organisationName: 'PLENG', projectRole: 'consultant' }] } as unknown as ProjectDetail;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return json({ success: true, data: { id: 'm' }, meta: {} });
+      if (String(url).includes('/disciplines')) return json({ success: true, data: [{ id: 'd-arch', key: 'architect', name: 'Architect' }], meta: {} });
+      return json({ success: true, data: [{ id: 'u-new', fullName: 'Fresh Person', organisationId: 'o-b', organisationName: 'PLENG', status: 'active', primaryDisciplineId: 'd-arch' }], meta: {} });
+    });
+    const user = userEvent.setup();
+    render(wrap(<AddMemberDialog project={project} members={[]} onClose={() => {}} />));
+    await waitFor(() => expect(screen.getByRole('option', { name: /Fresh Person/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Architect' })).toBeInTheDocument());
+    await user.selectOptions(screen.getByLabelText(/^Person/), 'u-new');
+    expect(screen.getByLabelText(/^Discipline on this project/)).toHaveValue('architect');
+    await user.click(screen.getByRole('button', { name: /^add person$/i }));
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
+      expect(JSON.parse((post![1] as RequestInit).body as string)).toMatchObject({ userId: 'u-new', disciplineKey: 'architect' });
+    });
   });
 });

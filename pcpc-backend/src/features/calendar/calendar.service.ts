@@ -33,15 +33,22 @@ export async function calendar(actor: AuthContext, query: CalendarQuery) {
   const now = Date.now();
   const today = dayOf(new Date(now));
 
-  const [projects, inspections, deadlines] = await Promise.all([
-    repo.projectDates(projectIds),
-    repo.scheduledInspections(projectIds.filter(mayInspect), from, until),
+  const history = query.history === true;
+  const deadlinesFor = (finished: boolean) =>
     Promise.all(
       projectIds.filter(mayInstruct).map(async (projectId) => {
         const visibilities = await getVisibleVisibilities(actor.userId, 'instruction:view', projectId);
-        return repo.instructionDeadlines(projectId, visibilities, dayOf(from), dayOf(addDays(query.to, 1)));
+        return repo.instructionDeadlines(projectId, visibilities, dayOf(from), dayOf(addDays(query.to, 1)), undefined, finished);
       }),
-    ),
+    );
+
+  const [projects, inspections, deadlines, pastInspections, pastDeadlines] = await Promise.all([
+    repo.projectDates(projectIds),
+    repo.scheduledInspections(projectIds.filter(mayInspect), from, until),
+    deadlinesFor(false),
+    // History is only fetched when asked for: closed inspections and finished instructions.
+    history ? repo.scheduledInspections(projectIds.filter(mayInspect), from, until, undefined, true) : Promise.resolve([]),
+    history ? deadlinesFor(true) : Promise.resolve([]),
   ]);
 
   const events = [
@@ -68,6 +75,28 @@ export async function calendar(actor: AuthContext, query: CalendarQuery) {
       status: row.status,
       detail: null,
       overdue: row.dueDate! < today,
+    })),
+    ...pastInspections.map((row) => ({
+      kind: 'inspection_done' as const,
+      date: row.scheduledAt!.toISOString(),
+      projectId: row.projectId,
+      entityId: row.id,
+      reference: row.reference,
+      title: row.purpose,
+      status: row.status,
+      detail: row.locationText,
+      overdue: false,
+    })),
+    ...pastDeadlines.flat().map((row) => ({
+      kind: 'instruction_done' as const,
+      date: row.dueDate!,
+      projectId: row.projectId,
+      entityId: row.id,
+      reference: row.reference,
+      title: row.title,
+      status: row.status,
+      detail: null,
+      overdue: false,
     })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 

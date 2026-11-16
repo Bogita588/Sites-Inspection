@@ -2,7 +2,10 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'dri
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
-import { projectOrganisations } from '../../database/schema/projects.js';
+import { organisationLogos, organisations } from '../../database/schema/organisations.js';
+import { projectMembers, projectOrganisations, projects } from '../../database/schema/projects.js';
+import { roles } from '../../database/schema/access-control.js';
+import { users } from '../../database/schema/users.js';
 import { instructionResponses, instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
 import type { InstructionStatus, Visibility } from '../../shared/constants/database.js';
 
@@ -183,3 +186,50 @@ export async function countBySiteVisit(projectId: string, visibilities: Visibili
   return Object.fromEntries(rows.map((row) => [row.siteVisitId as string, row.total]));
 }
 
+
+export interface SheetParty { name: string; logo: { contentType: string; data: Buffer } | null }
+
+/** Everything the printed form shows besides the instruction itself. */
+export async function sheetContext(projectId: string, instruction: InstructionRow, executor: DbExecutor = db) {
+  const [project] = await executor.select({ name: projects.name, reference: projects.reference, beneficiary: projects.beneficiary }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  const organisationRows = await executor
+    .select({ id: projectOrganisations.id, role: projectOrganisations.projectRole, name: organisations.name, type: organisations.type, logoType: organisationLogos.contentType, logoData: organisationLogos.data })
+    .from(projectOrganisations)
+    .innerJoin(organisations, eq(organisations.id, projectOrganisations.organisationId))
+    .leftJoin(organisationLogos, eq(organisationLogos.organisationId, organisations.id))
+    .where(and(eq(projectOrganisations.projectId, projectId), isNull(projectOrganisations.deletedAt)))
+    .orderBy(asc(projectOrganisations.createdAt));
+  const party = (row: (typeof organisationRows)[number] | undefined): SheetParty | null =>
+    row ? { name: row.name, logo: row.logoType && row.logoData ? { contentType: row.logoType, data: row.logoData } : null } : null;
+  const client = party(organisationRows.find((row) => row.role === 'client'));
+  const consultant = party(organisationRows.find((row) => row.role === 'consultant' && row.type === 'pleng') ?? organisationRows.find((row) => row.role === 'consultant'));
+  const contractor = party(organisationRows.find((row) => row.id === instruction.assignedProjectOrganisationId) ?? organisationRows.find((row) => row.role === 'contractor'));
+
+  const [manager] = await executor
+    .select({ name: users.fullName })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), eq(roles.key, 'project_manager'), isNull(projectMembers.deletedAt)))
+    .orderBy(asc(projectMembers.createdAt))
+    .limit(1);
+  const [issuer] = await executor.select({ name: users.fullName }).from(users).where(eq(users.id, instruction.issuedBy ?? instruction.createdBy)).limit(1);
+
+  const [visit] = instruction.siteVisitId ? await executor.select({ reference: siteVisits.reference }).from(siteVisits).where(eq(siteVisits.id, instruction.siteVisitId)).limit(1) : [];
+  const [observation] = instruction.observationId ? await executor.select({ reference: observations.reference }).from(observations).where(eq(observations.id, instruction.observationId)).limit(1) : [];
+  const [earlier] = instruction.followsInstructionId ? await executor.select({ reference: instructions.reference }).from(instructions).where(eq(instructions.id, instruction.followsInstructionId)).limit(1) : [];
+
+  return {
+    project: project ?? { name: '', reference: '', beneficiary: null },
+    client,
+    consultant,
+    contractor,
+    managerName: manager?.name ?? null,
+    issuerName: issuer?.name ?? null,
+    references: [
+      ...(visit ? [`Site inspection ${visit.reference}`] : []),
+      ...(observation ? [`Observation ${observation.reference}`] : []),
+      ...(earlier ? [`Follows instruction ${earlier.reference}`] : []),
+    ],
+  };
+}

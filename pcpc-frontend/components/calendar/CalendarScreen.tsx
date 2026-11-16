@@ -4,23 +4,25 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { CalendarItemRow, KIND_LABEL, dotTone } from '@/components/calendar/CalendarItemRow';
+import { CalendarFilters } from '@/components/calendar/CalendarFilters';
 import { MonthGrid } from '@/components/calendar/MonthGrid';
 import { ProjectTimelines } from '@/components/calendar/ProjectTimelines';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { Icon } from '@/components/ui/Icon';
-import { byDay, gridRange, itemHref, monthGrid, monthLabel, monthOf, sameMonth, shiftMonth, timeline, toItems, type CalendarItem, type ItemKind, type MonthRef } from '@/lib/calendar';
+import { applyFilters, byDay, gridRange, itemHref, loadFilters, saveFilters, wantsHistory, DEFAULT_FILTERS, type CalendarFilters as Filters, monthGrid, monthLabel, monthOf, sameMonth, shiftMonth, timeline, toItems, type CalendarItem, type ItemKind, type MonthRef } from '@/lib/calendar';
 import { canDo, membershipsFor } from '@/lib/portal';
 import { useCalendar, useOpenInspection, useProjects } from '@/lib/queries';
 import { dayKey } from '@/lib/schedule';
 import { useSession } from '@/lib/session';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useSave } from '@/lib/use-save';
 
 type View = 'month' | 'agenda';
 
 const longDay = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDay = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const LEGEND: ItemKind[] = ['inspection', 'instruction_due', 'project_start', 'project_end'];
+const LEGEND: ItemKind[] = ['inspection', 'instruction_due', 'project_start', 'project_end', 'inspection_done', 'instruction_done'];
 // The people who work through instructions (and verify them) do so under Progress; the consultants write them under Site inspection.
 const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_works', 'project_manager']);
 
@@ -38,7 +40,15 @@ export function CalendarScreen({ now }: { now?: Date }) {
   const [month, setMonth] = useState<MonthRef>(() => monthOf(moment));
   const [selected, setSelected] = useState(today);
   const [view, setView] = useState<View>('month');
-  const [projectId, setProjectId] = useState('');
+  // The saved choice is read once the page is in the browser, so the first paint matches the server's.
+  const hydrated = useHydrated();
+  const saved = useMemo(() => (hydrated ? loadFilters() : DEFAULT_FILTERS), [hydrated]);
+  const [chosen, setChosen] = useState<Filters | null>(null);
+  const filters = chosen ?? saved;
+  const choose = (next: Filters) => {
+    setChosen(next);
+    saveFilters(next);
+  };
   const [opening, setOpening] = useState(false);
 
   const projects = useProjects();
@@ -47,11 +57,13 @@ export function CalendarScreen({ now }: { now?: Date }) {
 
   const grid = useMemo(() => monthGrid(month), [month]);
   const range = gridRange(grid);
-  const calendar = useCalendar(range.from, range.to, projectId || undefined);
+  const calendar = useCalendar(range.from, range.to, undefined, { history: wantsHistory(filters) });
 
-  const items = useMemo(() => (calendar.data ? toItems(calendar.data) : []), [calendar.data]);
+  const items = useMemo(() => applyFilters(calendar.data ? toItems(calendar.data) : [], filters), [calendar.data, filters]);
   const days = useMemo(() => byDay(items), [items]);
-  const bars = useMemo(() => timeline(calendar.data?.projects ?? [], today), [calendar.data, today]);
+  const shownProjects = useMemo(() => (calendar.data?.projects ?? []).filter((p) => !filters.projectIds || filters.projectIds.includes(p.id)), [calendar.data, filters.projectIds]);
+  const bars = useMemo(() => timeline(shownProjects, today), [shownProjects, today]);
+  const projectId = filters.projectIds?.length === 1 ? filters.projectIds[0]! : '';
 
   const inspectable = (projects.data ?? []).filter((project) => canDo(session, 'sim_page:open', project.id));
   const worksUnderProgress = (id: string) => WORKS_UNDER_PROGRESS.has(membershipsFor(session, id)[0]?.role ?? '');
@@ -73,7 +85,6 @@ export function CalendarScreen({ now }: { now?: Date }) {
   const agenda = [...days.entries()]
     .filter(([key]) => key.slice(0, 7) === `${month.year}-${String(month.month + 1).padStart(2, '0')}`)
     .sort(([a], [b]) => a.localeCompare(b));
-  const filterable = (projects.data ?? []).length > 1;
 
   if (calendar.isError && !calendar.data) return <LoadFailed what="the calendar" onRetry={() => void calendar.refetch()} />;
 
@@ -85,12 +96,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
           <p className="mt-0.5 text-sm text-muted-foreground">Project start and end dates, scheduled inspections and instruction deadlines.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {filterable && (
-            <select aria-label="Show project" className="pcpc-input min-h-11 w-auto max-w-56" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-              <option value="">All projects</option>
-              {(projects.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-            </select>
-          )}
+          <CalendarFilters filters={filters} projects={(projects.data ?? []).map((p) => ({ id: p.id, name: p.name }))} onChange={choose} />
           <div role="group" aria-label="View" className="flex gap-1">
             {(['month', 'agenda'] as const).map((key) => (
               <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={`pcpc-btn min-h-11 text-xs ${view === key ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
@@ -116,7 +122,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
         </div>
 
         <ul aria-label="Key" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted-foreground">
-          {LEGEND.map((kind) => (
+          {LEGEND.filter((kind) => filters.kinds[kind]).map((kind) => (
             <li key={kind} className="flex items-center gap-1.5">
               <span className={`size-2 rounded-full ${dotTone({ kind, overdue: false })}`} aria-hidden />
               {KIND_LABEL[kind]}
@@ -134,7 +140,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
               today={today}
               items={dayItems}
               hrefOf={hrefOf}
-              showProject={!projectId}
+              showProject={shownProjects.length !== 1}
               {...(inspectable.length > 0 ? { onNewInspection: () => setOpening(true) } : {})}
             />
           </div>
@@ -149,7 +155,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
                   {key === today && <span className="rounded-full bg-primary px-2 py-0.5 text-2xs font-bold text-primary-foreground">Today</span>}
                 </h3>
                 <ul className="space-y-1.5">
-                  {list.map((item) => <li key={item.id}><CalendarItemRow item={item} href={hrefOf(item)} showProject={!projectId} /></li>)}
+                  {list.map((item) => <li key={item.id}><CalendarItemRow item={item} href={hrefOf(item)} showProject={shownProjects.length !== 1} /></li>)}
                 </ul>
               </li>
             ))}
