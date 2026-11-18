@@ -11,6 +11,9 @@ import type {
   ResponseKind,
   ExtensionStatus,
   RecommendationStance,
+  ReportKind,
+  ReportRequestRole,
+  ReportRequestStatus,
   ReportStatus,
   SiteVisitStatus,
   SiteVisitType,
@@ -318,6 +321,11 @@ export const REPORT_STATUS_TONE: Record<ReportStatus, Tone> = {
   returned: 'danger',
   signed_off: 'success',
 };
+
+export const REPORT_KIND_LABEL: Record<ReportKind, string> = { weekly: 'Weekly report', biweekly: 'Biweekly report', monthly: 'Monthly report', special: 'Special report' };
+export const REQUEST_STATUS_LABEL: Record<ReportRequestStatus, string> = { open: 'Requested', submitted: 'Sent', skipped: 'No report this period', cancelled: 'Cancelled' };
+export const REQUEST_STATUS_TONE: Record<ReportRequestStatus, Tone> = { open: 'info', submitted: 'success', skipped: 'neutral', cancelled: 'neutral' };
+export const REQUEST_ROLE_LABEL: Record<ReportRequestRole, string> = { contractor_representative: 'Contractor', clerk_of_works: 'Clerk of works' };
 
 export const STANCE_LABEL: Record<RecommendationStance, string> = { agree: 'Agrees', query: 'Queries' };
 export const STANCE_TONE: Record<RecommendationStance, Tone> = { agree: 'success', query: 'warning' };

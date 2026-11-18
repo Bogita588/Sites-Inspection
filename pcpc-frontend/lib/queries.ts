@@ -53,6 +53,7 @@ import type {
   SuggestionStatus,
   ApiExtension,
   ApiProgressReport,
+  ApiReportRequest,
   ApiProgressReportDetail,
   ApiProgressSummary,
   ApiRecommendation,
@@ -62,7 +63,9 @@ import type {
   AttachmentEntityType,
   AttachmentKind,
   RecommendationStance,
+  ReportKind,
   ReportPayload,
+  ReportRequestRole,
   WorkItem,
   InstructionType,
   InstructionStatus,
@@ -750,6 +753,29 @@ export function useProgressReport(projectId: string | undefined, reportId: strin
     queryFn: () => api<ApiProgressReportDetail>(`/projects/${projectId}/progress/reports/${reportId}`),
     enabled: Boolean(projectId && reportId),
   });
+}
+
+/** Requests for reports: all of them for the project manager, only those addressed to their role for the contractor and the clerk of works. */
+export function useReportRequests(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'progress', 'requests'],
+    queryFn: () => api<ApiReportRequest[]>(`/projects/${projectId}/progress/requests`, { query: { limit: 200 } }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useRequestActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  const done = () => refresh('progress');
+  const at = (path: string) => `/projects/${projectId}/progress/requests${path}`;
+  return {
+    create: useMutation({
+      mutationFn: (body: { requestedFromRole: ReportRequestRole; kind: ReportKind; periodStart: string; periodEnd: string; dueDate: string; note?: string }) => api<ApiReportRequest>(at(''), { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    skip: useMutation({ mutationFn: ({ id, expectedVersion, reason }: { id: string; expectedVersion: number; reason: string }) => api<ApiReportRequest>(at(`/${id}/skip`), { method: 'POST', body: { expectedVersion, reason } }), onSuccess: done }),
+    cancel: useMutation({ mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) => api<ApiReportRequest>(at(`/${id}/cancel`), { method: 'POST', body: { expectedVersion } }), onSuccess: done }),
+  };
 }
 
 export function useExtensions(projectId: string | undefined, { enabled = true }: Gate = {}) {

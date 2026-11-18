@@ -346,7 +346,16 @@ describe('signing a report off: reported and verified progress', () => {
     expect(await listed('contractor')).not.toContain(report.id);
     await sign(report);
     expect(await listed('client')).toContain(report.id);
-    expect(await listed('contractor')).toContain(report.id);
+    // The contractor and the clerk of works never see each other's reports, even once signed off and published.
+    expect(await listed('contractor')).not.toContain(report.id);
+  });
+
+  it('keeps the contractor\'s published report from the clerk of works', async () => {
+    const report = await submitted();
+    await sign(report);
+    expect(await listed('client')).toContain(report.id);
+    expect(await listed('cow')).not.toContain(report.id);
+    expect((await fx.get('cow', R(report.id))).status).toBe(404);
   });
 
   it('locks the report: it cannot be edited, signed off again or returned', async () => {

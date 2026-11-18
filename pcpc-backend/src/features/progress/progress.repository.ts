@@ -1,13 +1,15 @@
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
-import { extensionRequests, progressRecommendations, progressReports } from '../../database/schema/progress.js';
+import { extensionRequests, progressRecommendations, progressReports, reportRequests } from '../../database/schema/progress.js';
 import { projects } from '../../database/schema/projects.js';
-import type { ExtensionStatus, ProgressReportStatus } from '../../shared/constants/database.js';
+import type { ExtensionStatus, ProgressReportStatus, ReportRequestRole, ReportRequestStatus } from '../../shared/constants/database.js';
 
 export type ReportRow = typeof progressReports.$inferSelect;
 export type NewReport = typeof progressReports.$inferInsert;
 export type RecommendationRow = typeof progressRecommendations.$inferSelect;
+export type RequestRow = typeof reportRequests.$inferSelect;
+export type NewRequest = typeof reportRequests.$inferInsert;
 export type ExtensionRow = typeof extensionRequests.$inferSelect;
 export type NewExtension = typeof extensionRequests.$inferInsert;
 
@@ -15,6 +17,8 @@ export type NewExtension = typeof extensionRequests.$inferInsert;
 export interface Scope {
   visibilities: string[];
   viewerId: string;
+  /** The contractor and the clerk of works write reports, and each sees only their own: never the other's, in any state. */
+  ownOnly: boolean;
 }
 
 /**
@@ -24,6 +28,7 @@ export interface Scope {
  * otherwise be hidden from the person who wrote it.
  */
 function visibleTo(scope: Scope) {
+  if (scope.ownOnly) return eq(progressReports.createdBy, scope.viewerId);
   return or(
     and(inArray(progressReports.status, ['submitted', 'signed_off']), inArray(progressReports.visibility, scope.visibilities)),
     eq(progressReports.createdBy, scope.viewerId),
@@ -157,4 +162,69 @@ export async function extensionTotals(projectId: string, executor: DbExecutor = 
     .from(extensionRequests)
     .where(and(eq(extensionRequests.projectId, projectId), isNull(extensionRequests.deletedAt)));
   return { grantedDays: Number(row?.grantedDays ?? 0), pending: Number(row?.pending ?? 0) };
+}
+
+// ---- report requests -------------------------------------------------------
+
+export async function insertRequest(values: NewRequest, executor: DbExecutor = db): Promise<RequestRow> {
+  const [row] = await executor.insert(reportRequests).values(values).returning();
+  return row!;
+}
+
+export async function findRequest(projectId: string, id: string, executor: DbExecutor = db): Promise<RequestRow | null> {
+  const [row] = await executor.select().from(reportRequests).where(and(eq(reportRequests.id, id), eq(reportRequests.projectId, projectId))).limit(1);
+  return row ?? null;
+}
+
+/** `roles` null means every request on the project (the project manager); otherwise only those addressed to the viewer's role. */
+export async function listRequests(
+  projectId: string,
+  roles: ReportRequestRole[] | null,
+  filters: { status?: ReportRequestStatus | undefined },
+  page: { limit: number; offset: number },
+  executor: DbExecutor = db,
+): Promise<RequestRow[]> {
+  if (roles !== null && roles.length === 0) return [];
+  return executor
+    .select()
+    .from(reportRequests)
+    .where(
+      and(
+        eq(reportRequests.projectId, projectId),
+        roles === null ? undefined : inArray(reportRequests.requestedFromRole, roles),
+        filters.status ? eq(reportRequests.status, filters.status) : undefined,
+      ),
+    )
+    .orderBy(desc(reportRequests.dueDate), desc(reportRequests.createdAt))
+    .limit(page.limit)
+    .offset(page.offset);
+}
+
+export async function updateRequest(id: string, expectedVersion: number, changes: Partial<NewRequest>, executor: DbExecutor = db): Promise<RequestRow | null> {
+  const [row] = await executor
+    .update(reportRequests)
+    .set({ ...changes, updatedAt: new Date(), version: sql`${reportRequests.version} + 1` })
+    .where(and(eq(reportRequests.id, id), eq(reportRequests.version, expectedVersion)))
+    .returning();
+  return row ?? null;
+}
+
+/** The reports written for these requests that the viewer may see (an author sees their own). */
+export async function reportsForRequests(requestIds: string[], scope: Scope, executor: DbExecutor = db): Promise<ReportRow[]> {
+  if (requestIds.length === 0) return [];
+  return executor
+    .select()
+    .from(progressReports)
+    .where(and(inArray(progressReports.requestId, requestIds), isNull(progressReports.deletedAt), visibleTo(scope)))
+    .orderBy(desc(progressReports.createdAt));
+}
+
+/** Whether a report is already under way for the request, whoever its author. */
+export async function requestHasReport(requestId: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: progressReports.id })
+    .from(progressReports)
+    .where(and(eq(progressReports.requestId, requestId), isNull(progressReports.deletedAt)))
+    .limit(1);
+  return row !== undefined;
 }

@@ -58,7 +58,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify',
-    'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
+    'progress:view', 'progress:review', 'progress:verify', 'progress:request', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
     'user:view', 'audit:view', 'oversight:view',
   ],

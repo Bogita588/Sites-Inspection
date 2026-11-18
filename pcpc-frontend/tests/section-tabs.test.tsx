@@ -38,12 +38,12 @@ describe('the tabs across the top of a section (for phones and tablets)', () => 
     expect(screen.getByRole('link', { name: 'Site Instruction Book' })).not.toHaveAttribute('aria-current');
   });
 
-  it('show the screens of Progress, and keep Instructions and Field reports apart', () => {
+  it('show the screens of Progress, and keep Instructions and Progress apart', () => {
     pathname = '/projects/p1/progress/instructions';
     render(<SectionTabs projectId="p1" />);
-    expect(tabs()).toEqual(['Instructions', 'Field reports and time']);
+    expect(tabs()).toEqual(['Instructions', 'Progress and time']);
     expect(screen.getByRole('link', { name: 'Instructions' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /field reports/i })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /progress and time/i })).not.toHaveAttribute('aria-current');
   });
 
   it('link to the screens of the project', () => {

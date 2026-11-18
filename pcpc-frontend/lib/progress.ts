@@ -21,6 +21,8 @@ export interface ReportForm {
   workItems: WorkItemForm[];
   delays: string;
   files: File[];
+  /** Set when the report answers a request from the project manager. */
+  requestId?: string;
 }
 
 const isoDay = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -81,6 +83,7 @@ function cleanItems(form: ReportForm): WorkItem[] {
 export function buildReportPayload(form: ReportForm): ReportPayload {
   const percent = parsePercent(form.percent);
   return {
+    ...(form.requestId ? { requestId: form.requestId } : {}),
     periodStart: form.periodStart,
     periodEnd: form.periodEnd,
     narrative: form.narrative.trim(),

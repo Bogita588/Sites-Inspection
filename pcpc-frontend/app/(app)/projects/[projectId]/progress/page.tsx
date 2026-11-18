@@ -1,45 +1,37 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { ExtensionDecisionDialog, ExtensionRequestDialog } from '@/components/progress/ProgressDialogs';
 import { ProgressView } from '@/components/progress/ProgressView';
-import { ReportFormDialog } from '@/components/progress/ReportFormDialog';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { errorMessage } from '@/lib/errors';
 import { useInspectionData } from '@/lib/inspection-data';
 import { canDo } from '@/lib/portal';
-import { useExtensionActions, useExtensions, useProgressReports, useProgressSummary, useUploadEvidence } from '@/lib/queries';
+import { useExtensionActions, useExtensions, useProgressSummary, useUploadEvidence } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import { useReportSaver } from '@/lib/use-report-saver';
 import { useSave } from '@/lib/use-save';
 import type { ApiExtension } from '@/types/api';
-import { useProjectId, useProjectPath } from '@/lib/project-route';
+import { useProjectId } from '@/lib/project-route';
 
 export default function ProgressPage() {
   const projectId = useProjectId();
-  const path = useProjectPath(projectId);
-  const router = useRouter();
   const { session } = useSession();
   const data = useInspectionData(projectId);
   const summary = useProgressSummary(projectId);
-  const reports = useProgressReports(projectId);
   const mayViewTime = canDo(session, 'extension:view', projectId);
   const extensions = useExtensions(projectId, { enabled: mayViewTime });
   const extensionActions = useExtensionActions(projectId);
   const upload = useUploadEvidence(projectId);
-  const saveReport = useReportSaver(projectId);
   const save = useSave();
-  const [writing, setWriting] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [deciding, setDeciding] = useState<ApiExtension | null>(null);
   const [withdrawing, setWithdrawing] = useState<ApiExtension | null>(null);
 
-  if (reports.isPending || data.isPending || !session) return <LoadingBlock label="Loading progress" />;
-  if (reports.isError || !data.lookups) return <LoadFailed what="progress" onRetry={() => void reports.refetch()} />;
+  if (summary.isPending || data.isPending || !session) return <LoadingBlock label="Loading progress" />;
+  if (summary.isError || !data.lookups) return <LoadFailed what="progress" onRetry={() => void summary.refetch()} />;
   const directory = data.lookups.directory;
 
   return (
@@ -47,29 +39,15 @@ export default function ProgressPage() {
       <ProgressView
         projectId={projectId}
         summary={summary.data}
-        reports={reports.data}
         extensions={mayViewTime ? (extensions.data ?? []) : undefined}
         nameOf={(userId) => directory.person(userId).fullName}
         currentUserId={session.user.userId}
-        mayWrite={canDo(session, 'progress:submit', projectId)}
         mayRequest={canDo(session, 'extension:request', projectId)}
         mayDecide={canDo(session, 'extension:decide', projectId)}
-        onNewReport={() => setWriting(true)}
         onRequestExtension={() => setRequesting(true)}
         onDecide={setDeciding}
         onWithdraw={setWithdrawing}
       />
-
-      {writing && (
-        <ReportFormDialog
-          onClose={() => setWriting(false)}
-          onSave={async (form, options) => {
-            const id = await saveReport(null, form, options);
-            // A draft goes straight to its page, where it can be reviewed and sent; a sent report stays in the list.
-            if (!options.send && id) router.push(path(`/progress/${id}`));
-          }}
-        />
-      )}
 
       {requesting && (
         <ExtensionRequestDialog

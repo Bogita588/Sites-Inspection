@@ -46,7 +46,7 @@ export function ReportDetailView({ projectId, report, nameOf, currentUserId, fil
 
   return (
     <div className="space-y-5">
-      <Link href={path(`/progress`)} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
+      <Link href={path(`/reports`)} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
         <Icon name="back" className="size-4" />
         All reports
       </Link>

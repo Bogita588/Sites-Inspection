@@ -507,11 +507,37 @@ export interface WorkItem {
 /**
  * A field report. The submitter's percentage is REPORTED; the project manager's own, set at sign-off, is VERIFIED. Both are kept.
  */
+export type ReportKind = 'weekly' | 'biweekly' | 'monthly' | 'special';
+export type ReportRequestStatus = 'open' | 'submitted' | 'skipped' | 'cancelled';
+export type ReportRequestRole = 'contractor_representative' | 'clerk_of_works';
+
+/** A request from the project manager for a report. `overdue` is worked out by the server from the due date. */
+export interface ApiReportRequest {
+  id: string;
+  projectId: string;
+  requestedFromRole: ReportRequestRole;
+  kind: ReportKind;
+  periodStart: string;
+  periodEnd: string;
+  dueDate: string;
+  note: string | null;
+  status: ReportRequestStatus;
+  skipReason: string | null;
+  overdue: boolean;
+  /** The report written for it, when the viewer may see it. */
+  report: { id: string; reference: string; status: ReportStatus } | null;
+  createdBy: string;
+  createdAt: string;
+  version: number;
+}
+
 export interface ApiProgressReport {
   id: string;
   projectId: string;
   reference: string;
   authorOrganisationRole: OrganisationRole;
+  /** The request this report answers, when it was asked for. */
+  requestId?: string | null;
   periodStart: string;
   periodEnd: string;
   narrative: string;
@@ -549,6 +575,7 @@ export interface ApiProgressReportDetail extends ApiProgressReport {
 }
 
 export interface ReportPayload {
+  requestId?: string;
   periodStart: string;
   periodEnd: string;
   narrative: string;
