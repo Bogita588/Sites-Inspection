@@ -80,6 +80,9 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
 const present = (row: repo.NotificationRow) => ({
   id: row.id,
   projectId: row.projectId,
+  projectName: row.projectName,
+  projectReference: row.projectReference,
+  projectSlug: row.projectSlug,
   category: row.category,
   event: row.event,
   entityType: row.entityType,

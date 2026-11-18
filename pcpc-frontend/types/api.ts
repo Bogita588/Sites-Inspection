@@ -624,6 +624,11 @@ export interface ApiOversight {
 export interface ApiNotification {
   id: string;
   projectId: string;
+  /** Which project the notice is about, so a notice is never only a code. */
+  projectName?: string;
+  projectReference?: string;
+  /** The name used in the project's web address. */
+  projectSlug?: string;
   category: string;
   /** What happened, for example "instruction.submitted". */
   event: string;

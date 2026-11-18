@@ -5,9 +5,12 @@
  *
  * One shell, three layouts, chosen by screen size (not by user type):
  *
- *   phone   (< 768px)     top bar + thumb-reach bottom tab bar (the first four sections + "More")
+ *   phone   (< 768px)     top bar + thumb-reach bottom tab bar (Projects first, then the project's main sections, + "More")
  *   tablet  (768-1023px)  top bar + slim icon rail on the left (portrait iPad / Android tablet)
  *   wide    (>= 1024px)   top bar + full labelled sidebar (tablet landscape and desktop)
+ *
+ * The menu is the same everywhere: the workspace group (Projects, Calendar, Management, Administration) never moves; opening a
+ * project adds that project's block BELOW it. The footer (theme, account, sign out) is the same on every screen.
  *
  * `data-portal` (internal / contractor / client) is worked out per project from the person's
  * role there, and switches the accent colour and sidebar treatment in globals.css.
@@ -134,7 +137,7 @@ function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => 
 }
 
 /** Slides up from the bottom on phones. Holds the sections that do not fit in the tab bar. */
-function MoreSheet({ items, onClose, onSignOut, showAdmin }: { items: NavItem[]; onClose: () => void; onSignOut: () => void; showAdmin: boolean }) {
+function MoreSheet({ items, onClose, onSignOut }: { items: NavItem[]; onClose: () => void; onSignOut: () => void }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -170,20 +173,7 @@ function MoreSheet({ items, onClose, onSignOut, showAdmin }: { items: NavItem[];
               )}
             </li>
           ))}
-          <li className="mt-1 border-t border-border pt-1">
-            <Link href="/projects" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
-              <Icon name="folder" />
-              All projects
-            </Link>
-          </li>
-          {showAdmin && (
-            <li>
-              <Link href="/administration" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
-                <Icon name="settings" />
-                Administration
-              </Link>
-            </li>
-          )}
+          <li className="mt-1 border-t border-border pt-1" aria-hidden="true" />
           <li>
             <Link href="/account" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
               <Icon name="users" />
@@ -227,50 +217,51 @@ export function AppShell({ children }: { children: ReactNode }) {
   const worksUnderProgress = mine?.role === 'contractor_representative' || mine?.role === 'clerk_of_works' || mine?.role === 'project_manager';
   const homeOfInstructions = worksUnderProgress ? 'progress' : 'site-inspection';
 
-  // The view across projects, for the main consultant and project managers: reachable from inside a project too.
-  const management: NavItem = { key: 'management', label: 'Management', icon: 'chart', href: '/oversight', ready: true, tab: false, active: pathname.startsWith('/oversight') };
+  // The workspace group: the same four places on every screen. Opening a project adds a block below it; none of these move.
+  const workspaceItems: NavItem[] = [
+    { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, active: pathname === '/projects' },
+    // On a phone, inside a project the bar belongs to the project: these wait under More.
+    { key: 'calendar', label: 'Calendar', icon: 'calendar', href: '/calendar', ready: true, tab: !projectId, active: pathname.startsWith('/calendar') },
+    ...(canViewOversight(session) ? [{ key: 'management', label: 'Management', icon: 'chart' as const, href: '/oversight', ready: true, tab: !projectId, active: pathname.startsWith('/oversight') }] : []),
+    ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: !projectId, active: pathname.startsWith('/administration') }] : []),
+  ];
 
-  // Everyone's calendar: project dates, scheduled inspections and instruction deadlines. Reachable from everywhere.
-  const calendar: NavItem = { key: 'calendar', label: 'Calendar', icon: 'calendar', href: '/calendar', ready: true, tab: false, active: pathname.startsWith('/calendar') };
+  // The open project's block. Sections that are not built yet are left out, not shown greyed; sections the person may not use are never listed.
+  const projectItems: NavItem[] = projectId
+    ? sectionsFor(session, projectId)
+        .filter((section) => section.ready)
+        .map((section) => ({
+          key: section.key,
+          label: section.label,
+          icon: section.icon,
+          href: `${base}${section.path}`,
+          ready: section.ready,
+          tab: Boolean(section.tab),
+          active: inSection(section, under),
+          // A flag on Site inspection while an inspection is open: that is where there is something to write on.
+          // The same flag carries what waits on the person: instructions to act on sit with the section where they are worked through.
+          ...(() => {
+            const total = (section.key === 'site-inspection' ? openInspections : 0) + (section.key === homeOfInstructions ? awaiting : 0);
+            return total > 0 ? { badge: total } : {};
+          })(),
+          ...(section.children
+            ? {
+                children: section.children.map((child) => ({
+                  key: child.key,
+                  label: child.label,
+                  href: `${base}${child.path}`,
+                  active: onScreen(child, under),
+                  ...(awaiting > 0 && section.key === homeOfInstructions && child.key.endsWith('instructions') ? { badge: awaiting } : {}),
+                })),
+              }
+            : {}),
+        }))
+    : [];
 
-  const baseItems: NavItem[] = projectId
-    ? sectionsFor(session, projectId).map((section) => ({
-        key: section.key,
-        label: section.label,
-        icon: section.icon,
-        href: `${base}${section.path}`,
-        ready: section.ready,
-        tab: Boolean(section.tab),
-        active: inSection(section, under),
-        // A flag on Site inspection while an inspection is open: that is where there is something to write on.
-        // The same flag carries what waits on the person: instructions to act on sit with the section where they are worked through.
-        ...(() => {
-          const total = (section.key === 'site-inspection' ? openInspections : 0) + (section.key === homeOfInstructions ? awaiting : 0);
-          return total > 0 ? { badge: total } : {};
-        })(),
-        ...(section.children
-          ? {
-              children: section.children.map((child) => ({
-                key: child.key,
-                label: child.label,
-                href: `${base}${child.path}`,
-                active: onScreen(child, under),
-                ...(awaiting > 0 && section.key === homeOfInstructions && child.key.endsWith('instructions') ? { badge: awaiting } : {}),
-              })),
-            }
-          : {}),
-      }))
-    : [
-        { key: 'projects', label: 'Projects', icon: 'folder', href: '/projects', ready: true, tab: true, active: pathname === '/projects' || pathname.startsWith('/projects/'), children: undefined },
-        calendar,
-        ...(canViewOversight(session) ? [management] : []),
-        ...(isAdmin(session) ? [{ key: 'admin', label: 'Administration', icon: 'settings' as const, href: '/administration', ready: true, tab: false, active: pathname.startsWith('/administration') }] : []),
-      ];
-  const items: NavItem[] = projectId ? [...baseItems, calendar, ...(canViewOversight(session) ? [management] : [])] : baseItems;
-
-  const tabItems = items.filter((item) => item.tab).slice(0, 4);
-  const moreItems = items.filter((item) => !tabItems.includes(item));
-  const showTabBar = Boolean(projectId) && items.length > 1;
+  // The phone's bottom bar always starts with Projects. Inside a project the next tabs are its main sections; outside, the rest of the workspace.
+  const tabItems = projectId ? [workspaceItems[0]!, ...projectItems.filter((item) => item.tab).slice(0, 3)] : workspaceItems.slice(0, 4);
+  const moreItems = [...projectItems, ...workspaceItems].filter((item) => !tabItems.includes(item));
+  const showTabBar = true;
 
   const roleText =
     membershipsFor(session, projectId)[0]?.role !== undefined
@@ -298,56 +289,55 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="mt-1 block text-2xs leading-none font-bold tracking-[0.08em] uppercase opacity-60">Project control</span>
           </span>
         </Link>
-        {projectId && (
-          <div className="hidden lg:block">
-            <ProjectSwitcher project={project} currentId={projectId} />
-          </div>
-        )}
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 pb-4 lg:px-3">
-          <ul className="space-y-0.5">
-            {items.map((item) => (
+          <ul aria-label="Workspace" className="space-y-0.5">
+            {workspaceItems.map((item) => (
               <li key={item.key}>
                 <NavLink item={item} />
-                {item.active && item.children && item.children.length > 0 && (
-                  <ul aria-label={`${item.label} screens`} className="mt-0.5 mb-1 ml-6 hidden space-y-0.5 border-l border-sidebar-border pl-2 lg:block">
-                    {item.children.map((child) => (
-                      <li key={child.key}>
-                        <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
-                          {child.label}
-                          {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground">{child.badge}</span> : null}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </li>
             ))}
           </ul>
+          {projectId && (
+            <div role="group" aria-label="This project" className="mt-3 border-t border-sidebar-border pt-3">
+              <div className="-mx-2 hidden lg:-mx-3 lg:block">
+                <ProjectSwitcher project={project} currentId={projectId} />
+              </div>
+              <ul className="space-y-0.5">
+                {projectItems.map((item) => (
+                  <li key={item.key}>
+                    <NavLink item={item} />
+                    {item.active && item.children && item.children.length > 0 && (
+                      <ul aria-label={`${item.label} screens`} className="mt-0.5 mb-1 ml-6 hidden space-y-0.5 border-l border-sidebar-border pl-2 lg:block">
+                        {item.children.map((child) => (
+                          <li key={child.key}>
+                            <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
+                              {child.label}
+                              {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground">{child.badge}</span> : null}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </nav>
-        {projectId ? (
-          <div className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
-            <ThemeToggle />
-            <Link href="/projects" title="All projects" className="pcpc-nav-item md:justify-center lg:justify-start">
-              <Icon name="folder" />
-              <span className="md:sr-only lg:not-sr-only">All projects</span>
-            </Link>
-          </div>
-        ) : (
-          <div aria-label="Your settings" className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
-            <ThemeToggle />
-            <Link href="/account" title="My account" className="pcpc-nav-item md:justify-center lg:justify-start">
-              <Icon name="settings" />
-              <span className="md:sr-only lg:not-sr-only">My account</span>
-            </Link>
-            <button type="button" title="Sign out" onClick={signOut} className="pcpc-nav-item w-full md:justify-center lg:justify-start">
-              <Icon name="logout" />
-              <span className="md:sr-only lg:not-sr-only">Sign out</span>
-            </button>
-            {session && (
-              <p className="hidden truncate px-3 pt-2 text-2xs font-bold tracking-wide uppercase opacity-60 lg:block">{`${session.user.fullName} \u00b7 ${roleText || 'PLENG'}`}</p>
-            )}
-          </div>
-        )}
+        <div aria-label="Your settings" className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
+          <ThemeToggle />
+          <Link href="/account" title="My account" className="pcpc-nav-item md:justify-center lg:justify-start">
+            <Icon name="settings" />
+            <span className="md:sr-only lg:not-sr-only">My account</span>
+          </Link>
+          <button type="button" title="Sign out" onClick={signOut} className="pcpc-nav-item w-full md:justify-center lg:justify-start">
+            <Icon name="logout" />
+            <span className="md:sr-only lg:not-sr-only">Sign out</span>
+          </button>
+          {session && (
+            <p className="hidden truncate px-3 pt-2 text-2xs font-bold tracking-wide uppercase opacity-60 lg:block">{`${session.user.fullName} \u00b7 ${roleText || 'PLENG'}`}</p>
+          )}
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -387,7 +377,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Phone bottom tab bar */}
       {showTabBar && (
         <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card md:hidden">
-          <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabItems.length + (moreItems.length > 0 ? 1 : 0)}, minmax(0, 1fr))` }}>
+          <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabItems.length + 1}, minmax(0, 1fr))` }}>
             {tabItems.map((item) => {
               const active = item.active;
               const cell = 'flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 text-2xs font-bold';
@@ -410,7 +400,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </li>
               );
             })}
-            {moreItems.length > 0 && (
+            {(
               <li>
                 <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 w-full flex-col items-center justify-center gap-1 border-t-2 border-transparent text-2xs font-bold text-muted-foreground">
                   <Icon name="more" className="size-6" />
@@ -422,7 +412,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
 
-      {moreOpen && <MoreSheet items={moreItems} onClose={() => setMoreOpen(false)} onSignOut={signOut} showAdmin={isAdmin(session)} />}
+      {moreOpen && <MoreSheet items={moreItems} onClose={() => setMoreOpen(false)} onSignOut={signOut} />}
     </div>
   );
 }

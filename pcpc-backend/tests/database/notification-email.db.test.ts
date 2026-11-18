@@ -83,7 +83,9 @@ describe('email: delivery', () => {
     expect(counts).toEqual({ sent: 2, skipped: 0, retrying: 0, failed: 0 });
     const toContractor = (sender.calls as { to: string; subject: string; text: string }[]).find((c) => c.to === 'contractor@test.local')!;
     expect(toContractor.subject).toContain('Test Project');
-    expect(toContractor.text).toContain(`${BASE}/projects/${f.projectId}/progress/instructions?open=${ins.id}`);
+    // The link opens the project by its name, and the reference sits beside the name.
+    expect(toContractor.text).toContain(`${BASE}/projects/test-project/progress/instructions?open=`);
+    expect(toContractor.subject).toContain('PRJ-');
     const rows = await deliveriesFor('contractor');
     expect(rows.at(-1)).toMatchObject({ status: 'sent', attempts: 1, providerMessageId: '<id>' });
     // Nothing left to send.

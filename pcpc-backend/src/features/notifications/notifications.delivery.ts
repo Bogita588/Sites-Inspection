@@ -46,6 +46,7 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
       const email = buildEmail({
         recipientName: row.fullName,
         projectName: row.projectName,
+        projectReference: row.projectReference,
         title: row.title,
         body: row.body,
         link: linkFor(baseUrl, row),

@@ -30,7 +30,7 @@ const ACT_ON = new Set([
 /** The page a message opens. */
 export function notificationHref(item: ApiNotification, canWorkInstructions: boolean): string {
   const section = ACT_ON.has(item.event) && canWorkInstructions ? '/progress/instructions' : '/instructions';
-  return `/projects/${item.projectId}${section}?open=${item.entityId}`;
+  return `/projects/${item.projectSlug ?? item.projectId}${section}?open=${item.entityId}`;
 }
 
 export function timeAgo(value: string, now: number = Date.now()): string {
@@ -121,6 +121,11 @@ export function NotificationBell() {
                         {item.title}
                         {!item.readAt && <span className="sr-only"> (unread)</span>}
                       </span>
+                      {item.projectName && (
+                        <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">
+                          {item.projectReference ? `${item.projectReference} \u00b7 ` : ''}{item.projectName}
+                        </span>
+                      )}
                       {item.body && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{item.body}</span>}
                       <span className="mt-1 block text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
                     </span>

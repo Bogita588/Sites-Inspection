@@ -37,6 +37,15 @@ describe('notifications: instruction events', () => {
     expect(note.body).toBe('Replace cracked lintel');
   });
 
+  it('says which project each notice is about: its name, its reference and the name used in its address', async () => {
+    const note = (await inbox('contractor')).items[0]! as unknown as { projectId: string; projectName: string; projectReference: string; projectSlug: string };
+    const project = (await f.get('contractor', `/projects/${f.projectId}`)).body.data as { name: string; reference: string; slug: string };
+    expect(note.projectId).toBe(f.projectId);
+    expect(note.projectName).toBe(project.name);
+    expect(note.projectReference).toBe(project.reference);
+    expect(note.projectSlug).toBe(project.slug);
+  });
+
   it('tells the issuer and the project manager when the contractor acknowledges', async () => {
     await move('contractor', 'acknowledged');
     await move('contractor', 'in_progress');
