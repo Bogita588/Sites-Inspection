@@ -79,5 +79,19 @@ export const listQuery = z.object({
   kind: z.enum(ATTACHMENT_KINDS).optional(),
 });
 
+export const FOLDER_KEYS = ['observations', 'instructions', 'reports_contractor', 'reports_clerk_of_works', 'sim_pages', 'suggestions'] as const;
+export const filesQuery = z
+  .object({
+    folder: z.enum(FOLDER_KEYS),
+    recordId: z.uuid().optional(),
+    visitId: z.uuid().optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(60),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
+export type FilesQuery = z.infer<typeof filesQuery>;
+
 export type RegisterInput = z.infer<typeof registerBody>;
 export type ListQuery = z.infer<typeof listQuery>;

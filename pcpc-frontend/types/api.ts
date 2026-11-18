@@ -292,6 +292,13 @@ export interface ApiAttachment extends ImageLinks {
   createdAt: string;
 }
 
+export type FileFolderKey = 'observations' | 'instructions' | 'reports_contractor' | 'reports_clerk_of_works' | 'sim_pages' | 'suggestions';
+export interface ApiFolderCount { key: FileFolderKey; count: number }
+export interface ApiFolderFile extends ApiAttachment {
+  record: { type: AttachmentEntityType; id: string; reference: string | null; label: string | null; visitId: string | null };
+}
+export interface ApiFolderFiles { items: ApiFolderFile[]; total: number }
+
 export interface UploadTicket {
   url: string;
   method: 'PUT';

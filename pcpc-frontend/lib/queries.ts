@@ -17,6 +17,9 @@ import { prepareImage } from '@/lib/image';
 import { getCaption } from '@/lib/photo-caption';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  ApiFolderCount,
+  ApiFolderFiles,
+  FileFolderKey,
   ApiNotificationPreference,
   OrganisationRole,
   TeamResult,
@@ -179,6 +182,24 @@ export function useAttachments(projectId: string | undefined, entityType: Attach
     queryKey: [...base(projectId), 'attachments', entityType, entityId],
     queryFn: () => api<ApiAttachment[]>(`/projects/${projectId}/attachments`, { query: { entityType, entityId: entityId ?? undefined } }),
     enabled: Boolean(projectId && entityId),
+  });
+}
+
+export interface FolderFilter { recordId?: string; visitId?: string; from?: string; to?: string }
+
+export function useFileFolders(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'file-folders'],
+    queryFn: () => api<ApiFolderCount[]>(`/projects/${projectId}/files/folders`),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useFolderFiles(projectId: string | undefined, folder: FileFolderKey | null, filter: FolderFilter = {}, limit = 60) {
+  return useQuery({
+    queryKey: [...base(projectId), 'folder-files', folder, filter, limit],
+    queryFn: () => api<ApiFolderFiles>(`/projects/${projectId}/files`, { query: { folder: folder ?? undefined, limit, ...filter } }),
+    enabled: Boolean(projectId && folder),
   });
 }
 

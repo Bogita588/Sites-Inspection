@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
+import { FolderFiles } from '@/components/documents/FolderFiles';
 import { DocumentDialog } from '@/components/documents/DocumentDialog';
 import { NewDocumentDialog } from '@/components/documents/NewDocumentDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
@@ -31,6 +32,7 @@ export default function DocumentsPage() {
   const members = useMembers(projectId);
   const disciplinesQuery = useDisciplines();
 
+  const [tab, setTab] = useState<'folders' | 'documents'>('folders');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | DocumentCategory>('all');
   const [adding, setAdding] = useState(false);
@@ -67,8 +69,30 @@ export default function DocumentsPage() {
 
   const categories = Object.keys(DOCUMENT_CATEGORY_LABEL) as DocumentCategory[];
 
+  const tabs = (
+    <div role="tablist" aria-label="Docs" className="mb-4 flex gap-2">
+      {([['folders', 'Folders'], ['documents', 'Drawings and documents']] as const).map(([key, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`pcpc-btn min-h-11 ${tab === key ? 'pcpc-btn-primary' : ''}`}>{label}</button>
+      ))}
+    </div>
+  );
+
+  if (tab === 'folders') {
+    return (
+      <>
+        <div className="mb-4">
+          <h1 className="text-xl md:text-2xl">Docs</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Photos and files fill these folders by themselves as people attach them to records.</p>
+        </div>
+        {tabs}
+        <FolderFiles projectId={projectId} />
+      </>
+    );
+  }
+
   return (
     <>
+      {tabs}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl md:text-2xl">Documents</h1>

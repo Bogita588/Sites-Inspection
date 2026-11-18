@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { attachments } from '../../database/schema/attachments.js';
@@ -326,4 +326,183 @@ export async function paperPageSummaries(projectId: string, visitIds: string[], 
     result.set(row.entityId, entry);
   }
   return result;
+}
+
+// ---- the Docs folders: every file of a project, grouped by where it came from ---------------------------------------------------------
+
+export const FILE_FOLDERS = ['observations', 'instructions', 'reports_contractor', 'reports_clerk_of_works', 'sim_pages', 'suggestions'] as const;
+export type FileFolder = (typeof FILE_FOLDERS)[number];
+
+/** Who is looking, and which audiences they may see for each kind of record. */
+export interface FolderScope {
+  viewerId: string;
+  /** Audiences visible under the document rights (observations, instructions, pages of the paper manual). */
+  documents: string[];
+  /** Audiences visible under the suggestion rights. */
+  suggestions: string[];
+  /** Audiences visible under the progress rights. */
+  progress: string[];
+  /** The contractor and the clerk of works write reports and see only their own. */
+  ownReportsOnly: boolean;
+}
+
+export interface FolderFilters {
+  recordId?: string | undefined;
+  visitId?: string | undefined;
+  /** Inclusive day range on the day the file was added. */
+  from?: string | undefined;
+  to?: string | undefined;
+}
+
+/**
+ * A file is listed only when its record may be seen by the viewer, by the same rules as the record's own list. Nothing here is looser:
+ * a draft instruction is for PLENG, a report is its author's own until sent (and the contractor's and the clerk of works' never meet),
+ * and a suggestion follows the suggestion rights.
+ */
+function visibleFile(scope: FolderScope): SQL {
+  return or(
+    and(eq(attachments.entityType, 'observation'), isNotNull(observations.id), isNull(observations.deletedAt), inArray(observations.visibility, scope.documents)),
+    and(
+      eq(attachments.entityType, 'instruction'),
+      isNotNull(instructions.id),
+      isNull(instructions.deletedAt),
+      inArray(instructions.visibility, scope.documents),
+      scope.documents.includes('internal') ? undefined : ne(instructions.status, 'draft'),
+    ),
+    and(eq(attachments.entityType, 'site_visit'), isNotNull(siteVisits.id), isNull(siteVisits.deletedAt), scope.documents.includes('all_parties') ? undefined : sql`false`),
+    and(
+      eq(attachments.entityType, 'suggestion'),
+      isNotNull(suggestions.id),
+      isNull(suggestions.deletedAt),
+      or(inArray(suggestions.visibility, scope.suggestions), eq(suggestions.recordedBy, scope.viewerId)),
+    ),
+    and(
+      eq(attachments.entityType, 'progress_report'),
+      isNotNull(progressReports.id),
+      isNull(progressReports.deletedAt),
+      scope.ownReportsOnly
+        ? eq(progressReports.createdBy, scope.viewerId)
+        : or(
+            and(inArray(progressReports.status, ['submitted', 'signed_off']), inArray(progressReports.visibility, scope.progress)),
+            eq(progressReports.createdBy, scope.viewerId),
+          ),
+    ),
+  )!;
+}
+
+function inFolder(folder: FileFolder): SQL {
+  switch (folder) {
+    case 'observations':
+      return and(eq(attachments.entityType, 'observation'), ne(attachments.kind, 'sim_page'))!;
+    case 'instructions':
+      return and(eq(attachments.entityType, 'instruction'), ne(attachments.kind, 'sim_page'))!;
+    case 'sim_pages':
+      return eq(attachments.kind, 'sim_page');
+    case 'suggestions':
+      return eq(attachments.entityType, 'suggestion');
+    case 'reports_contractor':
+      return and(eq(attachments.entityType, 'progress_report'), eq(progressReports.authorOrganisationRole, 'contractor'))!;
+    case 'reports_clerk_of_works':
+      return and(eq(attachments.entityType, 'progress_report'), ne(progressReports.authorOrganisationRole, 'contractor'))!;
+  }
+}
+
+/** The record a file belongs to, as the Docs folders show it. */
+export interface FolderFile {
+  attachment: AttachmentRow;
+  record: { type: AttachmentEntityType; id: string; reference: string | null; label: string | null; visitId: string | null };
+}
+
+const joined = () =>
+  db
+    .select({
+      attachment: attachments,
+      observationRef: observations.reference,
+      observationText: observations.description,
+      observationVisit: observations.siteVisitId,
+      instructionRef: instructions.reference,
+      instructionTitle: instructions.title,
+      instructionVisit: instructions.siteVisitId,
+      visitRef: siteVisits.reference,
+      visitPurpose: siteVisits.purpose,
+      suggestionRef: suggestions.reference,
+      suggestionText: suggestions.description,
+      suggestionVisit: suggestions.siteVisitId,
+      reportRef: progressReports.reference,
+      reportStart: progressReports.periodStart,
+      reportEnd: progressReports.periodEnd,
+    })
+    .from(attachments)
+    .leftJoin(observations, and(eq(attachments.entityType, 'observation'), eq(observations.id, attachments.entityId)))
+    .leftJoin(instructions, and(eq(attachments.entityType, 'instruction'), eq(instructions.id, attachments.entityId)))
+    .leftJoin(siteVisits, and(eq(attachments.entityType, 'site_visit'), eq(siteVisits.id, attachments.entityId)))
+    .leftJoin(suggestions, and(eq(attachments.entityType, 'suggestion'), eq(suggestions.id, attachments.entityId)))
+    .leftJoin(progressReports, and(eq(attachments.entityType, 'progress_report'), eq(progressReports.id, attachments.entityId)));
+
+function visitOf(): SQL {
+  return sql`coalesce(${observations.siteVisitId}, ${instructions.siteVisitId}, ${suggestions.siteVisitId}, ${siteVisits.id})`;
+}
+
+function conditions(projectId: string, scope: FolderScope, folder: FileFolder | null, filters: FolderFilters): SQL {
+  return and(
+    eq(attachments.projectId, projectId),
+    eq(attachments.status, 'uploaded'),
+    isNull(attachments.deletedAt),
+    visibleFile(scope),
+    folder ? inFolder(folder) : undefined,
+    filters.recordId ? eq(attachments.entityId, filters.recordId) : undefined,
+    filters.visitId ? sql`${visitOf()} = ${filters.visitId}` : undefined,
+    filters.from ? gte(attachments.createdAt, new Date(`${filters.from}T00:00:00.000Z`)) : undefined,
+    filters.to ? lt(attachments.createdAt, new Date(new Date(`${filters.to}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000)) : undefined,
+  )!;
+}
+
+async function countWhere(where: SQL): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(attachments)
+    .leftJoin(observations, and(eq(attachments.entityType, 'observation'), eq(observations.id, attachments.entityId)))
+    .leftJoin(instructions, and(eq(attachments.entityType, 'instruction'), eq(instructions.id, attachments.entityId)))
+    .leftJoin(siteVisits, and(eq(attachments.entityType, 'site_visit'), eq(siteVisits.id, attachments.entityId)))
+    .leftJoin(suggestions, and(eq(attachments.entityType, 'suggestion'), eq(suggestions.id, attachments.entityId)))
+    .leftJoin(progressReports, and(eq(attachments.entityType, 'progress_report'), eq(progressReports.id, attachments.entityId)))
+    .where(where);
+  return row?.n ?? 0;
+}
+
+/** How many files each folder holds for this viewer. */
+export async function countFolders(projectId: string, scope: FolderScope): Promise<Record<FileFolder, number>> {
+  const counts = await Promise.all(FILE_FOLDERS.map((folder) => countWhere(conditions(projectId, scope, folder, {}))));
+  return Object.fromEntries(FILE_FOLDERS.map((folder, index) => [folder, counts[index]!])) as Record<FileFolder, number>;
+}
+
+export async function listFolder(
+  projectId: string,
+  scope: FolderScope,
+  folder: FileFolder,
+  filters: FolderFilters,
+  page: { limit: number; offset: number },
+): Promise<{ rows: FolderFile[]; total: number }> {
+  const where = conditions(projectId, scope, folder, filters);
+  const total = await countWhere(where);
+  const rows = await joined().where(where).orderBy(desc(attachments.createdAt), desc(attachments.id)).limit(page.limit).offset(page.offset);
+  const short = (text: string | null) => (text === null ? null : text.length > 80 ? `${text.slice(0, 79).trimEnd()}…` : text);
+  return {
+    total,
+    rows: rows.map((row) => {
+      const type = row.attachment.entityType as AttachmentEntityType;
+      const visitId = row.observationVisit ?? row.instructionVisit ?? row.suggestionVisit ?? (type === 'site_visit' ? row.attachment.entityId : null);
+      const record =
+        type === 'observation'
+          ? { reference: row.observationRef, label: short(row.observationText) }
+          : type === 'instruction'
+            ? { reference: row.instructionRef, label: short(row.instructionTitle) }
+            : type === 'site_visit'
+              ? { reference: row.visitRef, label: short(row.visitPurpose) }
+              : type === 'suggestion'
+                ? { reference: row.suggestionRef, label: short(row.suggestionText) }
+                : { reference: row.reportRef, label: row.reportStart && row.reportEnd ? `${row.reportStart} to ${row.reportEnd}` : null };
+      return { attachment: row.attachment, record: { type, id: row.attachment.entityId, visitId, ...record } };
+    }),
+  };
 }
