@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { NoAccess } from '@/components/ui/NoAccess';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { USER_STATUS_LABEL, USER_STATUS_TONE, formatDateTime } from '@/lib/format';
+import { ASSIGNABLE_ROLES, USER_STATUS_LABEL, USER_STATUS_TONE, formatDateTime } from '@/lib/format';
 import { canDo } from '@/lib/portal';
 import { useDisciplines, useInviteUser, useIssuePasswordReset, useResendInvite, useOrganisations, useSetUserStatus, useUsers } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -125,7 +125,7 @@ export default function UsersPage() {
   }
 
   const columns: Column<ApiUser>[] = [
-    { header: 'Name', cell: (u) => (<><span className="block font-semibold">{u.fullName}</span><span className="block text-xs text-muted-foreground">{u.email}</span></>) },
+    { header: 'Name', cell: (u) => (<><span className="block font-semibold">{u.fullName}</span>{u.jobTitle && <span className="block text-xs">{u.jobTitle}</span>}<span className="block text-xs text-muted-foreground">{u.email}</span></>) },
     { header: 'Organisation', cell: (u) => u.organisationName },
     { header: 'Status', cell: (u) => <Badge tone={USER_STATUS_TONE[u.status]}>{USER_STATUS_LABEL[u.status]}</Badge> },
     { header: 'Last sign-in', cell: (u) => (u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never') },
@@ -175,6 +175,7 @@ export default function UsersPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-bold">{u.fullName}</p>
+                  {u.jobTitle && <p className="text-sm">{u.jobTitle}</p>}
                   <p className="truncate text-sm text-muted-foreground">{u.email}</p>
                 </div>
                 <Badge tone={USER_STATUS_TONE[u.status]}>{USER_STATUS_LABEL[u.status]}</Badge>
@@ -233,10 +234,12 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const orgs = useOrganisations();
   const disciplines = useDisciplines();
   const [disciplineKey, setDisciplineKey] = useState('');
+  const [usualRoleKey, setUsualRoleKey] = useState('');
   const [organisationId, setOrganisationId] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
   const [saving, setSaving] = useState(false);
   const valid = organisationId && fullName.trim().length >= 2 && /.+@.+\..+/.test(email.trim());
 
@@ -247,7 +250,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     try {
       let created: LinkShown | null = null;
       await save(async () => {
-        const result = await invite.mutateAsync({ organisationId, fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, primaryDisciplineKey: disciplineKey || undefined });
+        const result = await invite.mutateAsync({ organisationId, fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, jobTitle: jobTitle.trim() || undefined, primaryDisciplineKey: disciplineKey || undefined, usualRoleKey: usualRoleKey || undefined });
         created = {
           title: 'Invitation link',
           person: result.user.fullName,
@@ -283,8 +286,19 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             ))}
           </select>
         </Field>
+        <Field label="Usual role on projects" hint="Optional. It is ticked for them when a project team is chosen, and can be changed for one project.">
+          <select value={usualRoleKey} onChange={(e) => setUsualRoleKey(e.target.value)} className="pcpc-input">
+            <option value="">None</option>
+            {ASSIGNABLE_ROLES.map((r) => (
+              <option key={r.key} value={r.key}>{r.label}</option>
+            ))}
+          </select>
+        </Field>
         <Field label="Full name" required>
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="pcpc-input" autoComplete="off" required minLength={2} />
+        </Field>
+        <Field label="Title" hint="Optional, for example Principal Engineer. It is only a label and gives no access.">
+          <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className="pcpc-input" maxLength={80} autoComplete="off" />
         </Field>
         <Field label="Email address" required hint="They sign in with this address.">
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="pcpc-input" autoComplete="off" required />

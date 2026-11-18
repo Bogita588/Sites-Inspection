@@ -6,6 +6,8 @@ import { PaperManual } from '@/components/sim/PaperManual';
 import type { ApiAttachment } from '@/types/api';
 
 const openFile = vi.fn();
+const downloadAttachment = vi.fn();
+vi.mock('@/lib/download', () => ({ downloadAttachment: (...args: unknown[]) => downloadAttachment(...args) }));
 vi.mock('@/lib/open-file', () => ({ openFile: (...args: unknown[]) => openFile(...args) }));
 vi.mock('@/components/ui/AttachmentImage', () => ({ AttachmentImage: ({ attachmentId }: { attachmentId: string }) => <div role="img" aria-label="photo" data-id={attachmentId} /> }));
 vi.mock('@/components/ui/ImageViewer', () => ({
@@ -14,6 +16,7 @@ vi.mock('@/components/ui/ImageViewer', () => ({
 vi.setConfig({ testTimeout: 30_000 });
 beforeEach(() => {
   openFile.mockClear();
+  downloadAttachment.mockClear();
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }));
 });
 
@@ -57,14 +60,15 @@ describe('the filed pages', () => {
     expect(screen.getByTestId('viewer')).toHaveTextContent('b|2|Page 2 · signed by Peter Mwangi');
   });
 
-  it('opens a PDF page, and a HEIC photo that no browser can show, as a file in a new tab', async () => {
+  it('opens a PDF page in a new tab, and saves a HEIC photo that no browser can show as a download', async () => {
     const { user } = setup({ files: [page('a', 1, { mimeType: 'application/pdf', originalFilename: 'scan.pdf' }), page('b', 2, { mimeType: 'image/heic' })] });
     expect(screen.getByText('PDF: open')).toBeInTheDocument();
-    expect(screen.getByText('Open original')).toBeInTheDocument();
+    expect(screen.getByText('Download')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /open page 1/i }));
     await user.click(screen.getByRole('button', { name: /open page 2/i }));
-    expect(openFile).toHaveBeenNthCalledWith(1, 'p', 'a');
-    expect(openFile).toHaveBeenNthCalledWith(2, 'p', 'b');
+    expect(openFile).toHaveBeenCalledWith('p', 'a');
+    expect(downloadAttachment).toHaveBeenCalledWith('p', 'b', 'page-b.jpg');
+    expect(openFile).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 

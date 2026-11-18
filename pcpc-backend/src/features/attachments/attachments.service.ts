@@ -10,7 +10,8 @@ import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { assertSimOpen, assertSimWriter } from '../site-visits/index.js';
-import { BYTES_PER_MB, isVideo } from './attachments.constants.js';
+import { BYTES_PER_MB, VIEW_LINK_WINDOW_SECONDS, isVideo } from './attachments.constants.js';
+import { processAttachmentImage, variantKey } from './attachments.images.js';
 import * as repo from './attachments.repository.js';
 import type { ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
 
@@ -19,6 +20,30 @@ function publicAttachment(row: repo.AttachmentRow) {
   return Object.fromEntries(
     Object.entries(row).filter(([key]) => key !== 'deletedAt' && key !== 'storageKey'),
   ) as Omit<repo.AttachmentRow, 'deletedAt' | 'storageKey'>;
+}
+
+/** Links to the sizes of a photo, for showing it. Present only once the smaller sizes exist. */
+interface ImageLinks {
+  thumbUrl: string;
+  mediumUrl: string;
+  largeUrl: string;
+}
+type LinkSource = Pick<repo.AttachmentRow, 'storageKey' | 'processedAt'>;
+
+async function imageLinks(row: LinkSource): Promise<ImageLinks | null> {
+  if (!row.processedAt) return null;
+  const storage = getStorage();
+  const view = (key: string) => storage.createViewUrl({ key, windowSeconds: VIEW_LINK_WINDOW_SECONDS });
+  const [thumbUrl, mediumUrl, largeUrl] = await Promise.all([view(variantKey(row.storageKey, 'thumb')), view(variantKey(row.storageKey, 'medium')), view(row.storageKey)]);
+  return { thumbUrl, mediumUrl, largeUrl };
+}
+
+/**
+ * The record with, for a photo that has its smaller sizes, ready-made links to them, so a whole screen of photos needs no further request
+ * to the API. Only handed to people who may see the record (every caller has checked that).
+ */
+async function withLinks(row: repo.AttachmentRow) {
+  return { ...publicAttachment(row), ...(await imageLinks(row)) };
 }
 
 export interface RequestMeta {
@@ -33,9 +58,13 @@ async function requireVisibleParent(
   entityId: string,
   permission: 'document:view' | 'document:upload',
 ): Promise<repo.ParentInfo> {
+  // Files on a client's suggestion follow the suggestion rights (the client holds no document rights); every other record follows the document rights.
+  const asSuggestion = entityType === 'suggestion';
+  const effective = asSuggestion ? (permission === 'document:upload' ? 'suggestion:create' : 'suggestion:view') : permission;
+  if (!asSuggestion && permission === 'document:upload' && !(await can(actor.userId, 'document:upload', { projectId }))) throw new ForbiddenError();
   const parent = await repo.findParent(projectId, entityType, entityId);
   if (!parent) throw new NotFoundError('Record not found');
-  const visibilities = await getVisibleVisibilities(actor.userId, permission, projectId);
+  const visibilities = await getVisibleVisibilities(actor.userId, effective, projectId);
   // The person who wrote a report or a request always reaches its files, whichever organisation they belong to.
   const isOwner = Boolean(parent.ownerOnlyWrites) && parent.ownerUserId === actor.userId;
   const allowed = isOwner || (visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal') || parent.ownerUserId === actor.userId));
@@ -136,7 +165,7 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
   const row = await repo.findAttachment(projectId, id);
   if (!row) throw new NotFoundError('Attachment not found');
   if (row.uploadedBy !== actor.userId) throw new ForbiddenError('Only the uploader can confirm this file');
-  if (row.status === 'uploaded') return publicAttachment(row);
+  if (row.status === 'uploaded') return withLinks(await processAttachmentImage(row));
   if (row.status === 'rejected') throw new ConflictError('This upload was rejected. Register the file again.');
 
   const storage = getStorage();
@@ -162,9 +191,9 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
     throw new ConflictError('The uploaded file does not match what was declared. It was rejected.');
   }
 
-  return withTransaction(async (tx) => {
-    const updated = await repo.markStatus(row.id, 'pending', 'uploaded', tx);
-    if (!updated) return publicAttachment((await repo.findAttachment(projectId, id, tx)) ?? row);
+  const updated = await withTransaction(async (tx) => {
+    const marked = await repo.markStatus(row.id, 'pending', 'uploaded', tx);
+    if (!marked) return (await repo.findAttachment(projectId, id, tx)) ?? row;
     await recordAudit(tx, {
       actorUserId: actor.userId,
       action: 'attachment.uploaded',
@@ -174,8 +203,11 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
       newValue: { filename: row.originalFilename, sizeBytes: row.sizeBytes },
       requestId: meta.requestId,
     });
-    return publicAttachment(updated);
+    return marked;
   });
+  // The smaller sizes are made before answering, so the page that asks for the list straight afterwards already gets fast links.
+  // This never fails the upload: a photo that cannot be processed keeps working at full size.
+  return withLinks(await processAttachmentImage(updated));
 }
 
 // What each kind of person may still take back, by the instruction's status. A file is part of what was handed on once the next person acts.
@@ -227,7 +259,7 @@ export async function remove(actor: AuthContext, projectId: string, id: string, 
 export async function listForEntity(actor: AuthContext, projectId: string, query: ListQuery) {
   await requireVisibleParent(actor, projectId, query.entityType, query.entityId, 'document:view');
   const rows = await repo.listForEntity(projectId, query.entityType, query.entityId, query.kind);
-  return rows.map(publicAttachment);
+  return Promise.all(rows.map(withLinks));
 }
 
 export async function getDownloadUrl(actor: AuthContext, projectId: string, id: string) {
@@ -246,10 +278,11 @@ export async function getDownloadUrl(actor: AuthContext, projectId: string, id: 
  * The uploaded files of records the CALLER HAS ALREADY BEEN SHOWN (the SIM page lists only entries the viewer may see, and a
  * file follows its record's audience). Returned by record id. Not for arbitrary ids: use listForEntity, which checks the parent.
  */
-export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'instruction', entityIds: string[]) {
+export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'instruction' | 'suggestion', entityIds: string[]) {
   const rows = await repo.listUploadedForEntities(projectId, entityType, entityIds);
-  const byRecord: Record<string, ReturnType<typeof publicAttachment>[]> = {};
-  for (const row of rows) (byRecord[row.entityId] ??= []).push(publicAttachment(row));
+  const byRecord: Record<string, Awaited<ReturnType<typeof withLinks>>[]> = {};
+  const linked = await Promise.all(rows.map(withLinks));
+  linked.forEach((file, position) => (byRecord[rows[position]!.entityId] ??= []).push(file));
   return byRecord;
 }
 
@@ -300,4 +333,43 @@ export async function updatePage(actor: AuthContext, projectId: string, id: stri
 }
 
 /** For the list of inspections: how many pages of the paper manual each has, and which photo is its cover. */
-export const paperPageSummaries = (projectId: string, visitIds: string[]) => repo.paperPageSummaries(projectId, visitIds);
+export async function paperPageSummaries(projectId: string, visitIds: string[]) {
+  const summaries = await repo.paperPageSummaries(projectId, visitIds);
+  const result = new Map<string, { pages: number; coverAttachmentId: string | null; coverLinks: (ImageLinks & { width: number | null; height: number | null; placeholder: string | null }) | null }>();
+  for (const [visitId, summary] of summaries) {
+    const links = summary.cover ? await imageLinks(summary.cover) : null;
+    result.set(visitId, {
+      pages: summary.pages,
+      coverAttachmentId: summary.coverAttachmentId,
+      coverLinks: links && summary.cover ? { ...links, width: summary.cover.width, height: summary.cover.height, placeholder: summary.cover.placeholder } : null,
+    });
+  }
+  return result;
+}
+
+const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' };
+
+/**
+ * A downloaded photo is named after where it belongs, not after whatever the phone called it: PRJ-0012_instruction_photo-2.jpg.
+ * Other files keep their own name.
+ */
+async function downloadName(row: repo.AttachmentRow): Promise<string> {
+  const extension = EXTENSIONS[row.mimeType];
+  if (!extension) return row.originalFilename;
+  const [reference, position] = await Promise.all([repo.projectReference(row.projectId), repo.positionInRecord(row)]);
+  const where = row.entityType.replace(/_/g, '-');
+  return `${reference ?? 'PCPC'}_${where}_photo-${position}.${extension}`;
+}
+
+/**
+ * The file itself, sent through the API: the person never sees where it is stored, and the permission check is the same as for the
+ * link. The caller pipes the stream to the response.
+ */
+export async function openFile(actor: AuthContext, projectId: string, id: string) {
+  const row = await repo.findAttachment(projectId, id);
+  if (row?.status !== 'uploaded') throw new NotFoundError('Attachment not found');
+  await requireVisibleParent(actor, projectId, row.entityType as AttachmentEntityType, row.entityId, 'document:view');
+  const object = await getStorage().openObject(row.storageKey);
+  if (!object) throw new NotFoundError('Attachment not found');
+  return { stream: object.stream, sizeBytes: object.sizeBytes, mimeType: row.mimeType, filename: await downloadName(row) };
+}

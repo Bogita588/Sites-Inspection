@@ -6,7 +6,7 @@ import { notificationDeliveries, notificationPreferences, notifications } from '
 import { projectMembers, projects } from '../../database/schema/projects.js';
 import { users } from '../../database/schema/users.js';
 
-export type NotificationRow = typeof notifications.$inferSelect;
+export type NotificationRow = typeof notifications.$inferSelect & { projectName: string; projectReference: string; projectSlug: string };
 export type NewNotification = typeof notifications.$inferInsert;
 
 /** The people who hold a role on the project now (optionally only those placed under one project organisation). */
@@ -92,6 +92,8 @@ export interface DeliveryRow {
   entityId: string;
   projectId: string;
   projectName: string;
+  projectReference: string;
+  projectSlug: string;
   title: string;
   body: string | null;
   /** The person's role on the project now, or null when they are no longer on it. */
@@ -111,6 +113,8 @@ export async function loadForSend(ids: string[], executor: DbExecutor = db): Pro
       entityId: notifications.entityId,
       projectId: notifications.projectId,
       projectName: projects.name,
+      projectReference: projects.reference,
+      projectSlug: projects.slug,
       title: notifications.title,
       body: notifications.body,
       roleKey: sql<string | null>`(SELECT r.key FROM project_members pm JOIN roles r ON r.id = pm.role_id WHERE pm.project_id = ${notifications.projectId} AND pm.user_id = ${notifications.userId} AND pm.status = 'active' AND pm.deleted_at IS NULL ORDER BY r.key LIMIT 1)`,
@@ -163,12 +167,15 @@ const visibleTo = (userId: string) =>
   );
 
 export async function listFor(userId: string, limit: number, unreadOnly: boolean, executor: DbExecutor = db): Promise<NotificationRow[]> {
-  return executor
-    .select()
+  // Each notice says which project it is about: the name, the reference and the address name.
+  const rows = await executor
+    .select({ notification: notifications, projectName: projects.name, projectReference: projects.reference, projectSlug: projects.slug })
     .from(notifications)
+    .innerJoin(projects, eq(projects.id, notifications.projectId))
     .where(and(visibleTo(userId), unreadOnly ? isNull(notifications.readAt) : undefined))
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
     .limit(limit);
+  return rows.map((row) => ({ ...row.notification, projectName: row.projectName, projectReference: row.projectReference, projectSlug: row.projectSlug }));
 }
 
 export async function countUnread(userId: string, executor: DbExecutor = db): Promise<number> {

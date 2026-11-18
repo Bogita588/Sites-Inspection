@@ -102,7 +102,7 @@ describe('recordAudit inside withTransaction', () => {
 
     await expect(
       withTransaction(async (tx) => {
-        await tx.insert(projects).values({ reference, name: 'Rolled back' });
+        await tx.insert(projects).values({ reference, name: 'Rolled back', slug: reference.toLowerCase() });
         await recordAudit(tx, entry({ action: 'project.created', entityId }));
         throw failure;
       }),
@@ -121,7 +121,7 @@ describe('recordAudit inside withTransaction', () => {
     const entityId = newId();
 
     await withTransaction(async (tx) => {
-      await tx.insert(projects).values({ reference, name: 'Committed' });
+      await tx.insert(projects).values({ reference, name: 'Committed', slug: reference.toLowerCase() });
       await recordAudit(tx, entry({ action: 'project.created', entityId }));
     });
 

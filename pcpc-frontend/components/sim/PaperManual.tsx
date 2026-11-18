@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { ImageViewer } from '@/components/ui/ImageViewer';
 import { evidenceProblem } from '@/lib/files';
 import { canShowInBrowser, describeSize } from '@/lib/image';
+import { downloadAttachment } from '@/lib/download';
 import { openFile } from '@/lib/open-file';
 import { otherFiles, pageLabel, paperPages, pendingFor, pendingProblem, signatoryLine, signedOnLabel, type PendingPage } from '@/lib/paper';
 import type { ApiAttachment } from '@/types/api';
@@ -197,14 +198,14 @@ export function PaperManual({ projectId, files, canFile, onFile, onUpdate }: Pro
                   type="button"
                   aria-label={`Open ${pageLabel(page).toLowerCase()}`}
                   className="block aspect-[3/4] w-full overflow-hidden bg-surface"
-                  onClick={() => (showable ? setViewing(viewable.findIndex((entry) => entry.id === page.id)) : void openFile(projectId, page.id))}
+                  onClick={() => (showable ? setViewing(viewable.findIndex((entry) => entry.id === page.id)) : void (page.mimeType.startsWith('image/') ? downloadAttachment(projectId, page.id, page.originalFilename) : openFile(projectId, page.id)))}
                 >
                   {showable ? (
-                    <AttachmentImage projectId={projectId} attachmentId={page.id} alt="" className="pointer-events-none size-full object-cover" />
+                    <AttachmentImage projectId={projectId} attachmentId={page.id} links={page} alt="" className="pointer-events-none size-full object-cover" />
                   ) : (
                     <span className="flex size-full flex-col items-center justify-center gap-1 text-xs font-bold">
                       <Icon name="file" className="size-6 text-muted-foreground" />
-                      {page.mimeType === 'application/pdf' ? 'PDF: open' : 'Open original'}
+                      {page.mimeType === 'application/pdf' ? 'PDF: open' : 'Download'}
                     </span>
                   )}
                 </button>
@@ -237,7 +238,7 @@ export function PaperManual({ projectId, files, canFile, onFile, onUpdate }: Pro
       {viewing !== null && (
         <ImageViewer
           projectId={projectId}
-          items={viewable.map((page) => ({ id: page.id, name: pageLabel(page), ...(captionFor(page) ? { caption: captionFor(page)! } : {}) }))}
+          items={viewable.map((page) => ({ id: page.id, name: pageLabel(page), links: page, ...(captionFor(page) ? { caption: captionFor(page)! } : {}) }))}
           index={viewing}
           onIndexChange={setViewing}
           onClose={() => setViewing(null)}

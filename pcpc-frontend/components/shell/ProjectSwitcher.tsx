@@ -1,5 +1,6 @@
 'use client';
 
+import { projectHref } from '@/lib/project-route';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -55,7 +56,7 @@ export function ProjectSwitcher({ project, currentId }: { project: Pick<ProjectD
           {others.length === 0 && <li className="px-3 py-2 text-xs text-muted-foreground">You have no other projects.</li>}
           {others.map((entry) => (
             <li key={entry.id} role="option" aria-selected={false}>
-              <Link href={`/projects/${entry.id}`} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 hover:bg-accent">
+              <Link href={projectHref(entry)} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 hover:bg-accent">
                 <span className="block truncate text-sm font-semibold">{entry.name}</span>
                 <span className="block truncate text-2xs text-muted-foreground">{entry.reference}</span>
               </Link>

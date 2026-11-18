@@ -20,7 +20,7 @@ import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import { useToast } from '@/lib/toast';
 import type { Persona } from '@/lib/persona';
-import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
+import type { Discipline, Observation, SiteInstruction, SiteVisit, Suggestion } from '@/types/view';
 import type { InstructionStatus, ProjectDetail, ResponseKind } from '@/types/api';
 
 /**
@@ -48,6 +48,9 @@ interface InstructionsViewProps {
   onSelectVisit?: (siteVisitId: string) => void;
   onSelectObservation?: (obs: Observation) => void;
   initialObservationToInstruct?: Observation | null;
+  /** An accepted client suggestion to write an instruction from (opened from the Suggestions screen). */
+  initialSuggestionToInstruct?: Suggestion | null;
+  onClearInitialSuggestionToInstruct?: () => void;
   onClearInitialObservationToInstruct?: () => void;
   onCreateInstruction: (data: InstructionFormData) => void | Promise<void>;
   /** Edits an instruction the contractor has not acknowledged yet. */
@@ -74,6 +77,8 @@ export function InstructionsView({
   onSelectInstruction: externalSelectInstruction,
   initialObservationToInstruct,
   onClearInitialObservationToInstruct,
+  initialSuggestionToInstruct,
+  onClearInitialSuggestionToInstruct,
   onCreateInstruction,
   onAmendInstruction,
   onTransitionInstruction,
@@ -109,7 +114,7 @@ export function InstructionsView({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   // The instruction being written, and where it started from: an observation, an inspection, or an earlier instruction it follows up.
-  const [creating, setCreating] = useState<{ observationId?: string; visitId?: string; followsId?: string; initial?: { title?: string; body?: string; disciplineId?: string } } | null>(null);
+  const [creating, setCreating] = useState<{ observationId?: string; suggestionId?: string; suggestionReference?: string; visitId?: string; followsId?: string; initial?: { title?: string; body?: string; disciplineId?: string } } | null>(null);
   const [editing, setEditing] = useState(false);
 
   // Opening the form from an observation fills it in once. State is adjusted while rendering
@@ -133,6 +138,22 @@ export function InstructionsView({
   useEffect(() => {
     if (initialObservationToInstruct) onClearInitialObservationToInstruct?.();
   }, [initialObservationToInstruct, onClearInitialObservationToInstruct]);
+
+  // Writing an instruction from an accepted suggestion: the same, once. The instruction is linked to the suggestion and changes nothing on it.
+  const [prefilledFromSuggestion, setPrefilledFromSuggestion] = useState<string | null>(null);
+  if (initialSuggestionToInstruct && initialSuggestionToInstruct.id !== prefilledFromSuggestion) {
+    const s = initialSuggestionToInstruct;
+    setPrefilledFromSuggestion(s.id);
+    setCreating({
+      suggestionId: s.id,
+      suggestionReference: s.reference,
+      ...(s.siteVisitId ? { visitId: s.siteVisitId } : {}),
+      initial: { body: `Following the client's suggestion ${s.reference}${s.locationText ? ` (${s.locationText})` : ''}:\n\n${s.description}\n\nContractor is instructed to ` },
+    });
+  }
+  useEffect(() => {
+    if (initialSuggestionToInstruct) onClearInitialSuggestionToInstruct?.();
+  }, [initialSuggestionToInstruct, onClearInitialSuggestionToInstruct]);
 
   // Form state for transition / comments
   const [transitionComment, setTransitionComment] = useState('');
@@ -244,6 +265,12 @@ export function InstructionsView({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="pcpc-code text-2xs bg-secondary">{i.observationReference}</span>
+                </>
+              )}
+              {i.suggestionReference && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="pcpc-code text-2xs bg-secondary">{`From ${i.suggestionReference}`}</span>
                 </>
               )}
             </div>
@@ -556,7 +583,10 @@ export function InstructionsView({
                         {selectedIns.observationReference}
                       </span>
                     )}
-                    {!selectedIns.siteVisitReference && !selectedIns.observationReference && (
+                    {selectedIns.suggestionReference && (
+                      <span className="pcpc-code text-primary font-bold">{`From suggestion ${selectedIns.suggestionReference}`}</span>
+                    )}
+                    {!selectedIns.siteVisitReference && !selectedIns.observationReference && !selectedIns.suggestionReference && (
                       <span className="text-muted-foreground italic">Direct Consultant Instruction</span>
                     )}
                   </div>
@@ -955,6 +985,8 @@ export function InstructionsView({
           instructions={instructions}
           {...(creating.visitId ? { initialVisitId: creating.visitId } : {})}
           {...(creating.observationId ? { initialObservationId: creating.observationId } : {})}
+          {...(creating.suggestionId ? { suggestionId: creating.suggestionId } : {})}
+          {...(creating.suggestionReference ? { suggestionReference: creating.suggestionReference } : {})}
           {...(creating.initial ? { initial: creating.initial } : {})}
           {...(creating.followsId ? { followsInstructionId: creating.followsId } : {})}
           onClose={() => setCreating(null)}

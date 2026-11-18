@@ -33,6 +33,7 @@ const consultant: readonly PermissionKey[] = [
   // A consultant may start a project. They are placed on it as its project manager (see createProject).
   'project:create',
   'observation:edit',
+  'suggestion:view', 'suggestion:create',
   'instruction:amend',
   'progress:view', 'progress:review', 'extension:view',
   'document:view', 'document:upload', 'document:manage',
@@ -45,7 +46,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   main_consultant: [
     'project:view', 'project:close',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
-    'instruction:view', 'progress:view', 'extension:view',
+    'instruction:view', 'progress:view', 'extension:view', 'suggestion:view',
     'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [
@@ -55,7 +56,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close', 'organisation:create',
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
-    'observation:create', 'observation:edit',
+    'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify',
     'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
@@ -64,7 +65,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   consultant,
   clerk_of_works: [
     'project:view',
-    'site_visit:view', 'sim_page:open', 'observation:create', 'observation:edit',
+    'site_visit:view', 'sim_page:open', 'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create',
     'sim_page:upload', 'sim_page:view',
     // Writes instructions with the consultants, and verifies finished work on site.
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify_site',
@@ -74,7 +75,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   contractor_representative: [
     'project:view',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
-    'instruction:view', 'instruction:acknowledge', 'instruction:respond',
+    'instruction:view', 'instruction:acknowledge', 'instruction:respond', 'suggestion:view',
     'progress:view', 'progress:submit', 'extension:view', 'extension:request',
     'document:view', 'document:upload',
   ],
@@ -82,5 +83,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   client_representative: [
     // The client may open an inspection and read what is shared with them. They write nothing in the book.
     'project:view', 'site_visit:view', 'sim_page:open', 'sim_page:view', 'instruction:view', 'progress:view', 'document:view',
+    // The client's own voice: writes suggestions and reads every one.
+    'suggestion:view', 'suggestion:create',
   ],
 };

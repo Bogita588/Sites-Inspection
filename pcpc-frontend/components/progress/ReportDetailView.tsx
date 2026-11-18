@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon';
 import { ORG_ROLE_LABEL, REPORT_STATUS_LABEL, REPORT_STATUS_TONE, STANCE_LABEL, STANCE_TONE, VISIBILITY_SHORT, VISIBILITY_TONE, formatDate, formatDateTime, formatPercent } from '@/lib/format';
 import { barWidth, sendProblem, statusNote } from '@/lib/progress';
 import type { ApiAttachment, ApiProgressReportDetail, ReportAction } from '@/types/api';
+import { useProjectPath } from '@/lib/project-route';
 
 interface Props {
   projectId: string;
@@ -37,6 +38,7 @@ function Figure({ label, value, note, tone }: { label: string; value: number | n
 
 /** One report, in full: what the author reported, what the project manager verified, the advice given, and what this person may do next. */
 export function ReportDetailView({ projectId, report, nameOf, currentUserId, files, onEdit, onSend, onRecommend, onSignOff, onReturn }: Props) {
+  const path = useProjectPath(projectId);
   const has = (action: ReportAction) => report.actions.includes(action);
   const isAuthor = report.createdBy === currentUserId;
   const cannotSend = sendProblem(report);
@@ -44,7 +46,7 @@ export function ReportDetailView({ projectId, report, nameOf, currentUserId, fil
 
   return (
     <div className="space-y-5">
-      <Link href={`/projects/${projectId}/progress`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
+      <Link href={path(`/progress`)} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
         <Icon name="back" className="size-4" />
         All reports
       </Link>

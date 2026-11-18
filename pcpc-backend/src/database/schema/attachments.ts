@@ -32,6 +32,12 @@ export const attachments = pgTable(
     signatoryOrganisation: text('signatory_organisation'),
     signatoryRole: text('signatory_role'),
     signedOn: date('signed_on'),
+    // Photos only, filled once the smaller sizes exist (null until then, and for anything that is not a photo the processor can read).
+    // placeholder is a ThumbHash (about 25 bytes, base64): a blurred preview the page shows while the real photo loads.
+    width: integer('width'),
+    height: integer('height'),
+    placeholder: text('placeholder'),
+    processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }),
     uploadedBy: uuid('uploaded_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
@@ -45,6 +51,7 @@ export const attachments = pgTable(
     check('attachments_entity_type_check', sql`${table.entityType} IN (${sqlValueList(ATTACHMENT_ENTITY_TYPES)})`),
     check('attachments_status_check', sql`${table.status} IN (${sqlValueList(ATTACHMENT_STATUSES)})`),
     check('attachments_size_check', sql`${table.sizeBytes} > 0`),
+    check('attachments_dimensions_check', sql`(${table.width} IS NULL OR ${table.width} > 0) AND (${table.height} IS NULL OR ${table.height} > 0)`),
     check('attachments_kind_check', sql`${table.kind} IN (${sqlValueList(ATTACHMENT_KINDS)})`),
     check('attachments_sim_page_number_check', sql`${table.simPageNumber} IS NULL OR (${table.kind} = 'sim_page' AND ${table.simPageNumber} > 0)`),
     uniqueIndex('attachments_storage_key_unique').on(table.storageKey),

@@ -13,11 +13,13 @@ import { useAttachments, useProgressReport, useReportActions } from '@/lib/queri
 import { useSession } from '@/lib/session';
 import { useReportSaver } from '@/lib/use-report-saver';
 import { useSave } from '@/lib/use-save';
+import { useProjectId } from '@/lib/project-route';
 
 type Dialog = 'edit' | 'recommend' | 'sign_off' | 'return' | null;
 
 export default function ReportPage() {
-  const { projectId, reportId } = useParams<{ projectId: string; reportId: string }>();
+  const { reportId } = useParams<{ reportId: string }>();
+  const projectId = useProjectId();
   const { session } = useSession();
   const data = useInspectionData(projectId);
   const report = useProgressReport(projectId, reportId);

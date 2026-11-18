@@ -15,7 +15,9 @@ const columns = {
   email: users.email,
   fullName: users.fullName,
   phone: users.phone,
+  jobTitle: users.jobTitle,
   primaryDisciplineId: users.primaryDisciplineId,
+  usualRoleKey: users.usualRoleKey,
   status: users.status,
   hasPassword: sql<boolean>`${users.passwordHash} IS NOT NULL`,
   lastLoginAt: users.lastLoginAt,
@@ -24,7 +26,7 @@ const columns = {
 };
 
 export async function insertUser(
-  values: { organisationId: string; email: string; fullName: string; phone: string | null; primaryDisciplineId: string | null },
+  values: { organisationId: string; email: string; fullName: string; phone: string | null; jobTitle: string | null; primaryDisciplineId: string | null; usualRoleKey: string | null },
   executor: DbExecutor = db,
 ): Promise<string> {
   const [row] = await executor.insert(users).values({ ...values, status: 'invited' }).returning({ id: users.id });
@@ -80,7 +82,7 @@ export async function findDisciplineByKey(key: string, executor: DbExecutor = db
 
 export async function updateUser(
   id: string,
-  patch: { fullName?: string; phone?: string | null; primaryDisciplineId?: string | null; organisationId?: string },
+  patch: { fullName?: string; phone?: string | null; jobTitle?: string | null; primaryDisciplineId?: string | null; usualRoleKey?: string | null; organisationId?: string },
   executor: DbExecutor = db,
 ): Promise<void> {
   await executor

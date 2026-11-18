@@ -130,3 +130,23 @@ describe('where a message opens', () => {
     expect(timeAgo('2026-11-10T12:00:00Z', now)).toBe('4 days ago');
   });
 });
+
+describe('which project a notice is about', () => {
+  it('shows the project\'s reference and name under the title, not only the code', async () => {
+    const user = userEvent.setup({ delay: null });
+    inbox = { unreadCount: 1, items: [note('1', { projectName: 'Kilimani Primary School', projectReference: 'PRJ-0012', projectSlug: 'kilimani-primary-school' })] };
+    render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: /notifications/i }));
+    expect(screen.getByText('PRJ-0012 · Kilimani Primary School')).toBeInTheDocument();
+  });
+
+  it('still shows a notice that has no project details yet, and opens the project by its name when it has one', async () => {
+    const user = userEvent.setup({ delay: null });
+    inbox = { unreadCount: 2, items: [note('1'), note('2', { projectSlug: 'kilimani-primary-school' })] };
+    render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: /notifications/i }));
+    expect(screen.getByText(/INS-0001 submitted/)).toBeInTheDocument();
+    expect(notificationHref(note('1'), true)).toBe('/projects/p1/progress/instructions?open=i-1');
+    expect(notificationHref(note('2', { projectSlug: 'kilimani-primary-school' }), true)).toBe('/projects/kilimani-primary-school/progress/instructions?open=i-2');
+  });
+});

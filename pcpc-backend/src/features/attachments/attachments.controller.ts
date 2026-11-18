@@ -1,3 +1,4 @@
+import { pipeline } from 'node:stream/promises';
 import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
@@ -31,4 +32,15 @@ export const download: RequestHandler = async (request, response) => {
 
 export const remove: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.remove(getAuth(request), projectId(request), attachmentId(request), meta(request)));
+};
+
+/** Sends the file itself, as a download. */
+export const file: RequestHandler = async (request, response) => {
+  const opened = await service.openFile(getAuth(request), projectId(request), attachmentId(request));
+  const ascii = opened.filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  response.setHeader('Content-Type', opened.mimeType);
+  if (opened.sizeBytes > 0) response.setHeader('Content-Length', String(opened.sizeBytes));
+  response.setHeader('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(opened.filename)}`);
+  response.setHeader('Cache-Control', 'private, no-store');
+  await pipeline(opened.stream, response);
 };

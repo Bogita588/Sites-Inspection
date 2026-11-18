@@ -6,7 +6,7 @@ import { organisationLogos, organisations } from '../../database/schema/organisa
 import { projectMembers, projectOrganisations, projects } from '../../database/schema/projects.js';
 import { roles } from '../../database/schema/access-control.js';
 import { users } from '../../database/schema/users.js';
-import { instructionResponses, instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
+import { instructionResponses, instructions, observations, siteVisits, suggestions } from '../../database/schema/site-operations.js';
 import type { InstructionStatus, Visibility } from '../../shared/constants/database.js';
 
 export type InstructionRow = typeof instructions.$inferSelect;
@@ -127,6 +127,16 @@ export async function siteVisitExists(projectId: string, id: string, executor: D
   return Boolean(row);
 }
 
+/** The status of a suggestion in this project, or null when there is none. */
+export async function suggestionStatus(projectId: string, id: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await executor
+    .select({ status: suggestions.status })
+    .from(suggestions)
+    .where(and(eq(suggestions.id, id), eq(suggestions.projectId, projectId), isNull(suggestions.deletedAt)))
+    .limit(1);
+  return row?.status ?? null;
+}
+
 export async function observationExists(projectId: string, id: string, executor: DbExecutor = db): Promise<boolean> {
   const [row] = await executor
     .select({ id: observations.id })
@@ -217,6 +227,7 @@ export async function sheetContext(projectId: string, instruction: InstructionRo
 
   const [visit] = instruction.siteVisitId ? await executor.select({ reference: siteVisits.reference }).from(siteVisits).where(eq(siteVisits.id, instruction.siteVisitId)).limit(1) : [];
   const [observation] = instruction.observationId ? await executor.select({ reference: observations.reference }).from(observations).where(eq(observations.id, instruction.observationId)).limit(1) : [];
+  const [suggestion] = instruction.suggestionId ? await executor.select({ reference: suggestions.reference }).from(suggestions).where(eq(suggestions.id, instruction.suggestionId)).limit(1) : [];
   const [earlier] = instruction.followsInstructionId ? await executor.select({ reference: instructions.reference }).from(instructions).where(eq(instructions.id, instruction.followsInstructionId)).limit(1) : [];
 
   return {
@@ -229,6 +240,7 @@ export async function sheetContext(projectId: string, instruction: InstructionRo
     references: [
       ...(visit ? [`Site inspection ${visit.reference}`] : []),
       ...(observation ? [`Observation ${observation.reference}`] : []),
+      ...(suggestion ? [`Client suggestion ${suggestion.reference}`] : []),
       ...(earlier ? [`Follows instruction ${earlier.reference}`] : []),
     ],
   };

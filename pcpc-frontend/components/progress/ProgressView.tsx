@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/Icon';
 import { EXTENSION_STATUS_LABEL, EXTENSION_STATUS_TONE, ORG_ROLE_LABEL, REPORT_STATUS_LABEL, REPORT_STATUS_TONE, formatDate, formatDays, formatPercent } from '@/lib/format';
 import { useAttachments } from '@/lib/queries';
 import type { ApiExtension, ApiProgressReport, ApiProgressSummary } from '@/types/api';
+import { useProjectPath } from '@/lib/project-route';
 
 interface Props {
   projectId: string;
@@ -36,6 +37,7 @@ function ExtensionFiles({ projectId, extensionId }: { projectId: string; extensi
 
 /** The project's progress: the figures, the field reports, and (for those who may see them) requests for more time. */
 export function ProgressView({ projectId, summary, reports, extensions, nameOf, currentUserId, mayWrite, mayRequest, mayDecide, onNewReport, onRequestExtension, onDecide, onWithdraw }: Props) {
+  const path = useProjectPath(projectId);
   const [tab, setTab] = useState<'reports' | 'time'>('reports');
   const showTime = extensions !== undefined;
 
@@ -81,7 +83,7 @@ export function ProgressView({ projectId, summary, reports, extensions, nameOf, 
                   {`Reported ${formatPercent(report.reportedPercent)}`}
                   {report.status === 'signed_off' && <>{' · '}<strong>{`Verified ${formatPercent(report.verifiedPercent)}`}</strong></>}
                 </p>
-                <Link href={`/projects/${projectId}/progress/${report.id}`} className="pcpc-btn pcpc-btn-secondary mt-3 min-h-11 text-xs">
+                <Link href={path(`/progress/${report.id}`)} className="pcpc-btn pcpc-btn-secondary mt-3 min-h-11 text-xs">
                   {report.status === 'draft' || report.status === 'returned' ? 'Open and edit' : 'Open report'}
                 </Link>
               </li>

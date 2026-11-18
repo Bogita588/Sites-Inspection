@@ -15,6 +15,13 @@ describe('the email for a notification', () => {
     expect(email.html).toContain(`href="${parts.link}"`);
   });
 
+  it('puts the project reference beside the name, in the subject and the project line', () => {
+    const email = buildEmail({ ...parts, projectReference: 'PRJ-0012' });
+    expect(email.subject).toBe('[PRJ-0012 Karen Villas] INS-0012 issued');
+    expect(email.text).toContain('Project: PRJ-0012 Karen Villas');
+    expect(email.html).toContain('Project: PRJ-0012 Karen Villas');
+  });
+
   it('leaves out the line of detail when there is none', () => {
     expect(buildEmail({ ...parts, body: null }).html).not.toContain('color:#374151');
   });
@@ -33,6 +40,10 @@ describe('where the link opens', () => {
   it('sends the people who work instructions to Progress, and the consultants to Site inspection', () => {
     for (const roleKey of ['contractor_representative', 'clerk_of_works', 'project_manager']) expect(linkFor('https://x.net', { ...row, roleKey })).toBe('https://x.net/projects/p1/progress/instructions?open=i1');
     for (const roleKey of ['consultant', 'client_representative', null]) expect(linkFor('https://x.net', { ...row, roleKey })).toBe('https://x.net/projects/p1/instructions?open=i1');
+  });
+  it("opens the project by its name when it has one, so the link reads like the address bar", () => {
+    expect(linkFor('https://x.net', { ...row, projectSlug: 'karen-villas', roleKey: 'consultant' })).toBe('https://x.net/projects/karen-villas/instructions?open=i1');
+    expect(linkFor('https://x.net', { entityType: 'report', entityId: 'r1', projectId: 'p1', projectSlug: 'karen-villas', roleKey: null })).toBe('https://x.net/projects/karen-villas');
   });
   it('opens the project for anything that is not an instruction', () => {
     expect(linkFor('https://x.net', { entityType: 'report', entityId: 'r1', projectId: 'p1', roleKey: 'consultant' })).toBe('https://x.net/projects/p1');

@@ -16,6 +16,7 @@ let overview: ApiOverview = { projects: [], inspections: [] };
 vi.mock('next/navigation', () => ({ useParams: () => params, usePathname: () => pathname, useRouter: () => ({ replace, push }) }));
 vi.mock('@/lib/session', () => ({ useSession: () => ({ session, logout }), SESSION_KEY: ['session'] }));
 vi.mock('@/lib/queries', () => ({
+  useProjectLookup: (key: string | undefined) => ({ data: key ? { id: key, slug: key } : undefined }),
   useProject: (id: string | undefined) => ({ data: id ? { id, name: 'Karen Villas', reference: 'PRJ-0001' } : undefined }),
   useProjects: () => ({ data: [{ id: 'p1', name: 'Karen Villas', reference: 'PRJ-0001' }, { id: 'p2', name: 'Westlands Tower', reference: 'PRJ-0002' }, { id: 'p3', name: 'Lakeside Hotel', reference: 'PRJ-0003' }] }),
   useMyOverview: () => ({ data: overview }),
@@ -118,11 +119,31 @@ describe('a project\'s sidebar', () => {
     return render(<AppShell>page</AppShell>);
   };
 
-  it('lists, in your order: Overview, Site inspection, Progress, Reports, Docs, Team, then All projects at the bottom', () => {
+  it('keeps the workspace at the top and adds the project below it: Projects, Calendar, then Overview, Site inspection, Progress, Reports, Docs, Team', () => {
     open();
-    expect(names()).toEqual(['Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team', 'Calendar']);
-    const last = within(sidebar().parentElement!).getByRole('link', { name: /all projects/i });
-    expect(last).toHaveAttribute('href', '/projects');
+    expect(names()).toEqual(['Projects', 'Calendar', 'Overview', 'Site inspection', 'Progress', 'Reports', 'Docs', 'Team']);
+    expect(within(screen.getByRole('group', { name: 'This project' })).getAllByRole('link').map((link) => link.textContent?.trim())).toContain('Overview');
+  });
+
+  it('does not change the menu when a project is opened: what was there stays, in the same order, and the footer is the same', () => {
+    session = as([...ALL, 'oversight:view'], { systemRoles: ['ict_admin'] });
+    const before = render(<AppShell>page</AppShell>);
+    const workspace = names();
+    expect(workspace).toEqual(['Projects', 'Calendar', 'Management', 'Administration']);
+    const footerBefore = [...screen.getByLabelText('Your settings').querySelectorAll('a, button')].map((el) => el.textContent?.trim());
+    before.unmount();
+    open();
+    expect(names().slice(0, workspace.length)).toEqual(workspace);
+    expect(names().length).toBeGreaterThan(workspace.length);
+    const footerAfter = [...screen.getByLabelText('Your settings').querySelectorAll('a, button')].map((el) => el.textContent?.trim());
+    expect(footerAfter).toEqual(footerBefore);
+    expect(screen.queryByRole('link', { name: /all projects/i })).toBeNull();
+  });
+
+  it('lists only the sections that exist: nothing greyed out or marked as coming soon', () => {
+    open();
+    expect(screen.queryByText(/soon/i)).toBeNull();
+    expect(sidebar().querySelector('[aria-disabled="true"]')).toBeNull();
   });
 
   it('shows the project\'s name at the top, with a way to switch to another project', async () => {
@@ -206,14 +227,25 @@ describe('a project\'s sidebar', () => {
   it('shows each person only the sections and screens their role allows', () => {
     session = as(['project:view', 'instruction:view']);
     open();
-    expect(names()).toEqual(['Overview', 'Site inspection', 'Team', 'Calendar']);
+    expect(names()).toEqual(['Projects', 'Calendar', 'Overview', 'Site inspection', 'Team']);
   });
 
-  it('puts Overview, Site inspection, Progress and Docs on the phone\'s bottom bar, and the rest under More', () => {
+  it('puts Projects first on the phone\'s bottom bar, then the project\'s main sections, and the rest under More', () => {
     open();
     const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
-    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim())).toEqual(['Overview', 'Site inspection', 'Progress', 'Docs']);
+    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim())).toEqual(['Projects', 'Overview', 'Site inspection', 'Progress']);
     expect(within(bar).getByRole('button', { name: /more/i })).toBeInTheDocument();
+  });
+
+  it('has the same bottom bar outside a project, beginning with Projects, and keeps More for the account', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<AppShell>page</AppShell>);
+    const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
+    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Projects', 'Calendar']);
+    await user.click(within(bar).getByRole('button', { name: /more/i }));
+    const sheet = screen.getByRole('dialog', { name: /more sections/i });
+    expect(within(sheet).getByRole('link', { name: /my account/i })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: /sign out/i })).toBeInTheDocument();
   });
 
   it('flags Progress, and its Instructions screen, with the instructions waiting on a contractor, clerk of works or project manager', () => {

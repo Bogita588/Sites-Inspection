@@ -6,6 +6,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Readable } from 'node:stream';
 import type { StorageService } from './storage.types.js';
 
 export interface S3Config {
@@ -48,6 +49,37 @@ export function createS3Storage(config: S3Config): StorageService {
         new GetObjectCommand({ Bucket: config.bucket, Key: key, ResponseContentDisposition: contentDisposition(filename) }),
         { expiresIn: expiresInSeconds },
       ),
+
+    createViewUrl: ({ key, windowSeconds }) =>
+      getSignedUrl(client, new GetObjectCommand({ Bucket: config.bucket, Key: key }), {
+        // Signed at the start of the current window, valid for two windows: the link is the same for the whole window, and always has at
+        // least one window left when it is handed out.
+        signingDate: new Date(Math.floor(Date.now() / (windowSeconds * 1000)) * windowSeconds * 1000),
+        expiresIn: windowSeconds * 2,
+      }),
+
+    async getObject(key) {
+      const result = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+      if (!result.Body) throw new Error(`Object ${key} has no body`);
+      return Buffer.from(await result.Body.transformToByteArray());
+    },
+
+    async openObject(key) {
+      try {
+        const result = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+        if (!result.Body) return null;
+        return { stream: result.Body as Readable, sizeBytes: result.ContentLength ?? 0 };
+      } catch (error) {
+        const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+        if (status === 404 || (error as { name?: string }).name === 'NoSuchKey') return null;
+        throw error;
+      }
+    },
+
+    async putObject({ key, body, contentType }) {
+      // The key of a smaller size never changes what it holds, so browsers may keep it.
+      await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: body, ContentType: contentType, CacheControl: 'private, max-age=31536000, immutable' }));
+    },
 
     async statObject(key) {
       try {

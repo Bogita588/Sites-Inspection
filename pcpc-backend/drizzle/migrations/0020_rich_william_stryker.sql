@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "usual_role_key" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_usual_role_key_check" CHECK ("users"."usual_role_key" IS NULL OR "users"."usual_role_key" IN ('project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'));

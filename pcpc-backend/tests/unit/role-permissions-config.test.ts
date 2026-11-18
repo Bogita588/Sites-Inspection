@@ -39,9 +39,9 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets the client read what is shared and open an inspection, and write nothing in the book', () => {
+  it('lets the client read what is shared, open an inspection and write suggestions, and write nothing else in the book', () => {
     const writes = ROLE_PERMISSIONS.client_representative.filter((key) => !key.endsWith(':view'));
-    expect(writes.sort()).toEqual(['sim_page:open']);
+    expect(writes.sort()).toEqual(['sim_page:open', 'suggestion:create']);
   });
 
   it('gives only the administrator the right to change a project manager', () => {

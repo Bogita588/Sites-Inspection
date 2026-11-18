@@ -17,3 +17,12 @@ export async function downloadInstructionPdf(projectId: string, instructionId: s
   const { blob, filename } = await apiBlob(`/projects/${projectId}/instructions/${instructionId}/pdf`);
   saveBlob(blob, filename ?? `${fallbackName}.pdf`);
 }
+
+/**
+ * Saves a stored file to the device. The file is sent through the API, so the person never sees where it is kept, and a photo is named
+ * after its project and record (PRJ-0012_instruction_photo-2.jpg) rather than after what the phone called it.
+ */
+export async function downloadAttachment(projectId: string, attachmentId: string, fallbackName: string): Promise<void> {
+  const { blob, filename } = await apiBlob(`/projects/${projectId}/attachments/${attachmentId}/file`);
+  saveBlob(blob, filename ?? fallbackName);
+}

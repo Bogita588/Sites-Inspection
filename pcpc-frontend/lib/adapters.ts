@@ -13,6 +13,7 @@ import type {
   ApiInstruction,
   ApiInstructionResponse,
   ApiObservation,
+  ApiSuggestion,
   ApiSiteVisit,
 } from '@/types/api';
 import type {
@@ -20,6 +21,7 @@ import type {
   Discipline,
   InstructionResponse,
   Observation,
+  Suggestion,
   ObservationAttachment,
   SiteInstruction,
   SiteVisit,
@@ -46,6 +48,7 @@ export interface Lookups {
   /** record id -> reference, for "SV-0014" style cross-links */
   visitReference: Map<string, string>;
   observationReference: Map<string, string>;
+  suggestionReference?: Map<string, string>;
 }
 
 export function buildLookups(input: {
@@ -53,12 +56,14 @@ export function buildLookups(input: {
   disciplines: Discipline[];
   visits?: Pick<ApiSiteVisit, 'id' | 'reference'>[];
   observations?: Pick<ApiObservation, 'id' | 'reference'>[];
+  suggestions?: Pick<ApiSuggestion, 'id' | 'reference'>[];
 }): Lookups {
   return {
     directory: input.directory,
     disciplines: new Map(input.disciplines.map((discipline) => [discipline.id, discipline])),
     visitReference: new Map((input.visits ?? []).map((visit) => [visit.id, visit.reference])),
     observationReference: new Map((input.observations ?? []).map((observation) => [observation.id, observation.reference])),
+    suggestionReference: new Map((input.suggestions ?? []).map((suggestion) => [suggestion.id, suggestion.reference])),
   };
 }
 
@@ -124,6 +129,26 @@ export function toObservation(api: ApiObservation, lookups: Lookups, attachments
   };
 }
 
+export function toSuggestion(api: ApiSuggestion, lookups: Pick<Lookups, 'directory' | 'visitReference'>): Suggestion {
+  return {
+    id: api.id,
+    projectId: api.projectId,
+    reference: api.reference,
+    siteVisitId: opt(api.siteVisitId),
+    siteVisitReference: api.siteVisitId ? lookups.visitReference.get(api.siteVisitId) : undefined,
+    description: api.description,
+    locationText: opt(api.locationText),
+    status: api.status,
+    decisionReason: opt(api.decisionReason),
+    decidedBy: api.decidedBy ? nameAndRole(lookups.directory.person(api.decidedBy)) : undefined,
+    decidedAt: opt(api.decidedAt),
+    onBehalfOfName: opt(api.onBehalfOfName),
+    recordedBy: nameAndRole(lookups.directory.person(api.recordedBy)),
+    recordedAt: api.createdAt,
+    version: api.version,
+  };
+}
+
 export function toInstructionResponse(api: ApiInstructionResponse, lookups: Lookups): InstructionResponse {
   const person = lookups.directory.person(api.authorUserId);
   return {
@@ -155,6 +180,8 @@ export function toInstruction(api: ApiInstruction, lookups: Lookups, responses?:
     siteVisitReference: api.siteVisitId ? lookups.visitReference.get(api.siteVisitId) : undefined,
     observationId: opt(api.observationId),
     observationReference: api.observationId ? lookups.observationReference.get(api.observationId) : undefined,
+    suggestionId: opt(api.suggestionId),
+    suggestionReference: api.suggestionId ? lookups.suggestionReference?.get(api.suggestionId) : undefined,
     disciplineId: opt(api.disciplineId),
     disciplineName: discipline?.name,
     assignedOrganisation: api.assignedProjectOrganisationId ? { id: api.assignedProjectOrganisationId, name: orgName ?? 'Organisation' } : undefined,
@@ -193,5 +220,11 @@ export function toObservationAttachment(api: ApiAttachment): ObservationAttachme
     mimeType: api.mimeType,
     url: '',
     uploadedAt: api.createdAt,
+    ...(api.thumbUrl ? { thumbUrl: api.thumbUrl } : {}),
+    ...(api.mediumUrl ? { mediumUrl: api.mediumUrl } : {}),
+    ...(api.largeUrl ? { largeUrl: api.largeUrl } : {}),
+    ...(api.width ? { width: api.width } : {}),
+    ...(api.height ? { height: api.height } : {}),
+    ...(api.placeholder ? { placeholder: api.placeholder } : {}),
   };
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingBlock } from '@/components/ui/Spinner';
+import { ASSIGNABLE_ROLES } from '@/lib/format';
 import { useDisciplines, useOrganisations, useSetSystemRole, useUpdateUser, useUserDetail } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
 import type { ApiUserDetail } from '@/types/api';
@@ -32,8 +33,10 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
   const disciplines = useDisciplines();
   const [fullName, setFullName] = useState(person.fullName);
   const [phone, setPhone] = useState(person.phone ?? '');
+  const [jobTitle, setJobTitle] = useState(person.jobTitle ?? '');
   const [organisationId, setOrganisationId] = useState(person.organisationId);
   const [disciplineKey, setDisciplineKey] = useState((disciplines.data ?? []).find((d) => d.id === person.primaryDisciplineId)?.key ?? '');
+  const [usualRoleKey, setUsualRoleKey] = useState(person.usualRoleKey ?? '');
   const [saving, setSaving] = useState(false);
   const onProjects = person.memberships.length > 0;
   const roles = person.systemRoles ?? [];
@@ -48,7 +51,9 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
           void (await update.mutateAsync({
             fullName: fullName.trim(),
             phone: phone.trim() || null,
+            jobTitle: jobTitle.trim() || null,
             primaryDisciplineKey: disciplineKey || null,
+            usualRoleKey: usualRoleKey || null,
             ...(organisationId !== person.organisationId ? { organisationId } : {}),
           })),
         'Changes saved.',
@@ -68,6 +73,9 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="pcpc-input" required minLength={2} />
         </Field>
         <p className="text-xs text-muted-foreground">Email: {person.email} (sign-in address, cannot be changed here)</p>
+        <Field label="Title" hint="Optional, for example Principal Engineer. It is shown beside their name and gives no access.">
+          <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className="pcpc-input" maxLength={80} />
+        </Field>
         <Field label="Phone">
           <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="pcpc-input" />
         </Field>
@@ -76,6 +84,14 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
             <option value="">None</option>
             {(disciplines.data ?? []).map((d) => (
               <option key={d.id} value={d.key}>{d.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Usual role on projects" hint="Ticked for them when a project team is chosen. It can be changed for one project.">
+          <select value={usualRoleKey} onChange={(e) => setUsualRoleKey(e.target.value)} className="pcpc-input">
+            <option value="">None</option>
+            {ASSIGNABLE_ROLES.map((r) => (
+              <option key={r.key} value={r.key}>{r.label}</option>
             ))}
           </select>
         </Field>

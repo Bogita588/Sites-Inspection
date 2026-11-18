@@ -5,6 +5,7 @@ import { recordAudit } from '../audit-logs/index.js';
 import { listAttachmentsFor, listAttachmentsForVisibleRecords, paperPageSummaries } from '../attachments/index.js';
 import { can } from '../authorization/index.js';
 import { countObservationsByVisit, createObservation, listObservations } from '../observations/index.js';
+import { countSuggestionsByVisit, listSuggestions } from '../suggestions/index.js';
 import { countInstructionsByVisit, createInstruction, listInstructions } from '../site-instructions/index.js';
 import { assertSimWriter, getSimAccess, listVisits } from '../site-visits/index.js';
 import type { SaveEntriesInput } from './sim.validation.js';
@@ -21,16 +22,17 @@ const PAGE = { limit: 200, offset: 0 } as const;
  */
 export async function listPages(actor: AuthContext, projectId: string) {
   const visits = await listVisits(projectId, { ...PAGE } as Parameters<typeof listVisits>[1]);
-  const [observations, instructions, writer, closer, paper] = await Promise.all([
+  const [observations, instructions, suggestions, writer, closer, paper] = await Promise.all([
     countObservationsByVisit(actor, projectId),
     countInstructionsByVisit(actor, projectId),
+    countSuggestionsByVisit(actor, projectId),
     can(actor.userId, 'observation:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
     paperPageSummaries(projectId, visits.map((visit) => visit.id)),
   ]);
   return visits.map((visit) => ({
     ...visit,
-    counts: { observations: observations[visit.id] ?? 0, instructions: instructions[visit.id] ?? 0, pages: paper.get(visit.id)?.pages ?? 0 },
+    counts: { observations: observations[visit.id] ?? 0, instructions: instructions[visit.id] ?? 0, suggestions: suggestions[visit.id] ?? 0, pages: paper.get(visit.id)?.pages ?? 0 },
     // The first photo of the paper manual, which the list shows as the inspection's cover. Null when no page is filed yet.
     coverAttachmentId: paper.get(visit.id)?.coverAttachmentId ?? null,
     canWrite: visit.status === 'open' && writer,
@@ -42,9 +44,10 @@ export async function listPages(actor: AuthContext, projectId: string) {
 export async function getPage(actor: AuthContext, projectId: string, siteVisitId: string) {
   const access = await getSimAccess(actor, projectId, siteVisitId);
   const query = { ...PAGE, siteVisitId } as never;
-  const [observations, instructions, files] = await Promise.all([
+  const [observations, instructions, suggestions, files] = await Promise.all([
     listObservations(actor, projectId, query),
     listInstructions(actor, projectId, query),
+    listSuggestions(actor, projectId, query),
     // Someone who cannot see files simply sees none.
     listAttachmentsFor(actor, projectId, { entityType: 'site_visit', entityId: siteVisitId }).catch(() => []),
   ]);
@@ -52,6 +55,7 @@ export async function getPage(actor: AuthContext, projectId: string, siteVisitId
   const attachmentGroups = await Promise.all([
     listAttachmentsForVisibleRecords(projectId, 'observation', observations.map((entry) => entry.id)),
     listAttachmentsForVisibleRecords(projectId, 'instruction', instructions.map((entry) => entry.id)),
+    listAttachmentsForVisibleRecords(projectId, 'suggestion', suggestions.map((entry) => entry.id)),
   ]);
   return {
     visit: access.visit,
@@ -60,7 +64,7 @@ export async function getPage(actor: AuthContext, projectId: string, siteVisitId
     /** May this person file or correct pages of the paper manual right now? */
     canFilePages: access.canFilePages,
     lockedReason: access.lockedReason,
-    entries: { observations, instructions },
+    entries: { observations, instructions, suggestions },
     /** Files of each entry, by the entry's id. */
     attachments: Object.assign({}, ...attachmentGroups) as (typeof attachmentGroups)[number],
     files,

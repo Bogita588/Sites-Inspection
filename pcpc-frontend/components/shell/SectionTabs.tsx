@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 import { inSection, onScreen, sectionsFor } from '@/lib/portal';
 import { useSession } from '@/lib/session';
+import { useProjectPath } from '@/lib/project-route';
 
 /**
  * The screens inside the section the person is in (Site inspection: Site Instruction Book, Observations, Instructions; Progress: Instructions, Field
@@ -14,7 +15,8 @@ import { useSession } from '@/lib/session';
 export function SectionTabs({ projectId }: { projectId: string }) {
   const { session } = useSession();
   const pathname = usePathname();
-  const base = `/projects/${projectId}`;
+  const path = useProjectPath(projectId);
+  const base = path();
   const under = pathname.startsWith(base) ? pathname.slice(base.length) : '';
   const section = sectionsFor(session, projectId).find((entry) => entry.children && inSection(entry, under));
   if (!section?.children || section.children.length < 2) return null;

@@ -30,7 +30,9 @@ export async function createUser(actor: AuthContext, input: CreateUserInput, met
           email: input.email.trim().toLowerCase(),
           fullName: input.fullName,
           phone: input.phone ?? null,
+          jobTitle: input.jobTitle || null,
           primaryDisciplineId: discipline?.id ?? null,
+          usualRoleKey: input.usualRoleKey ?? null,
         },
         tx,
       );
@@ -87,6 +89,9 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
   if (input.phone !== undefined && (input.phone || null) !== user.phone) {
     patch.phone = input.phone || null; previous['phone'] = user.phone; next['phone'] = patch.phone;
   }
+  if (input.jobTitle !== undefined && (input.jobTitle || null) !== (user.jobTitle ?? null)) {
+    patch.jobTitle = input.jobTitle || null; previous['jobTitle'] = user.jobTitle ?? null; next['jobTitle'] = patch.jobTitle;
+  }
   if (input.primaryDisciplineKey !== undefined) {
     const discipline = input.primaryDisciplineKey ? await repo.findDisciplineByKey(input.primaryDisciplineKey) : null;
     if (input.primaryDisciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${input.primaryDisciplineKey}"`);
@@ -94,6 +99,10 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
       patch.primaryDisciplineId = discipline?.id ?? null;
       previous['primaryDisciplineId'] = user.primaryDisciplineId ?? null; next['primaryDisciplineId'] = patch.primaryDisciplineId;
     }
+  }
+  if (input.usualRoleKey !== undefined && (input.usualRoleKey ?? null) !== (user.usualRoleKey ?? null)) {
+    patch.usualRoleKey = input.usualRoleKey ?? null;
+    previous['usualRoleKey'] = user.usualRoleKey ?? null; next['usualRoleKey'] = patch.usualRoleKey;
   }
   if (input.organisationId !== undefined && input.organisationId !== user.organisationId) {
     if (!(await repo.organisationExists(input.organisationId))) throw new ValidationError('Unknown organisation');

@@ -3,6 +3,7 @@
 import type { InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import type { ObservationFormData } from '@/components/inspection/NewObservationDialog';
 import { errorMessage } from '@/lib/errors';
+import { runPool } from '@/lib/upload-queue';
 import type { InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { useAmendInstruction, useCreateInstruction, useCreateObservation, useTransitionInstruction, useUpdateInstructionDraft, useUpdateObservation, useUploadEvidence } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
@@ -25,7 +26,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
   const keyOf = (disciplineId: string | undefined) => (disciplineId ? disciplines.find((discipline) => discipline.id === disciplineId)?.key : undefined);
 
   return {
-    logObservation: ({ description, disciplineId, locationText, siteVisitId, photo }: ObservationFormData) =>
+    logObservation: ({ description, disciplineId, locationText, siteVisitId, photos }: ObservationFormData) =>
       save(async () => {
         const created = await createObservation.mutateAsync({
           description,
@@ -33,11 +34,13 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
           ...(siteVisitId ? { siteVisitId } : {}),
           ...(keyOf(disciplineId) ? { disciplineKey: keyOf(disciplineId)! } : {}),
         });
-        if (photo) {
-          try {
-            await upload.mutateAsync({ entityType: 'observation', entityId: created.id, file: photo });
-          } catch (error) {
-            return { warning: `${created.reference} was saved, but its photo did not upload. ${errorMessage(error)}` };
+        if (photos && photos.length > 0) {
+          // Up to three at a time; one that fails does not stop the others.
+          const failed = await runPool(photos, (file) => upload.mutateAsync({ entityType: 'observation', entityId: created.id, file }).then(() => undefined));
+          if (failed.length > 0) {
+            const names = failed.map(({ item }) => item.name).join(', ');
+            const what = photos.length === 1 ? 'its photo did not upload' : `${failed.length} of ${photos.length} photos did not upload (${names})`;
+            return { warning: `${created.reference} was saved, but ${what}. ${errorMessage(failed[0]!.error)}` };
           }
         }
       }, 'Observation recorded.'),
@@ -67,7 +70,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
         instruction.status === 'draft' ? 'Draft saved.' : 'Instruction edited. The contractor sees what changed and why.',
       ),
 
-    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, issueImmediately }: InstructionFormData) =>
+    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, suggestionId, assignedProjectOrganisationId, issueImmediately }: InstructionFormData) =>
       save(async () => {
         const created = await createInstruction.mutateAsync({
           body,
@@ -77,6 +80,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
           ...(followsInstructionId ? { followsInstructionId } : {}),
           ...(siteVisitId ? { siteVisitId } : {}),
           ...(observationId ? { observationId } : {}),
+          ...(suggestionId ? { suggestionId } : {}),
           ...(assignedProjectOrganisationId ? { assignedProjectOrganisationId } : {}),
           ...(keyOf(disciplineId) ? { disciplineKey: keyOf(disciplineId)! } : {}),
         });

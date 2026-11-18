@@ -48,7 +48,10 @@ describe('email: preferences', () => {
   it('start on for everyone, and can be switched off and on', async () => {
     const first = await f.get('cow', '/me/notification-preferences');
     expect(first.status).toBe(200);
-    expect(first.body.data.categories).toEqual([{ category: 'instruction', label: expect.any(String), emailEnabled: true }]);
+    expect(first.body.data.categories).toEqual([
+      { category: 'instruction', label: expect.any(String), emailEnabled: true },
+      { category: 'suggestion', label: expect.any(String), emailEnabled: true },
+    ]);
     expect((await putPref('cow', 'instruction', { emailEnabled: false })).body.data.emailEnabled).toBe(false);
     expect((await f.get('cow', '/me/notification-preferences')).body.data.categories[0].emailEnabled).toBe(false);
     expect((await putPref('cow', 'instruction', { emailEnabled: true })).body.data.emailEnabled).toBe(true);
@@ -83,7 +86,9 @@ describe('email: delivery', () => {
     expect(counts).toEqual({ sent: 2, skipped: 0, retrying: 0, failed: 0 });
     const toContractor = (sender.calls as { to: string; subject: string; text: string }[]).find((c) => c.to === 'contractor@test.local')!;
     expect(toContractor.subject).toContain('Test Project');
-    expect(toContractor.text).toContain(`${BASE}/projects/${f.projectId}/progress/instructions?open=${ins.id}`);
+    // The link opens the project by its name, and the reference sits beside the name.
+    expect(toContractor.text).toContain(`${BASE}/projects/test-project/progress/instructions?open=`);
+    expect(toContractor.subject).toContain('PRJ-');
     const rows = await deliveriesFor('contractor');
     expect(rows.at(-1)).toMatchObject({ status: 'sent', attempts: 1, providerMessageId: '<id>' });
     // Nothing left to send.

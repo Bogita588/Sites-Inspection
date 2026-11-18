@@ -45,6 +45,8 @@ export interface Project {
   id: string;
   reference: string;
   name: string;
+  /** The project's name as a web address (kilimani-primary-school). */
+  slug?: string;
   description: string | null;
   locationText: string | null;
   /** Who the project is for when that is not the client who pays, for example the school a foundation builds classrooms for. */
@@ -72,6 +74,8 @@ export interface ProjectMember {
   id: string;
   userId: string;
   fullName: string;
+  /** Optional label set by an administrator, such as Principal Engineer. */
+  jobTitle?: string | null;
   email: string;
   role: string;
   organisationName: string;
@@ -113,7 +117,7 @@ export type InstructionType =
   | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
-export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
+export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request' | 'suggestion';
 
 /* -------------------------------------------------------------------------- */
 /* What the API actually returns (records hold IDs; names come from lookups).  */
@@ -160,6 +164,29 @@ export interface ApiSiteVisit {
   attendees: ApiSiteVisitAttendee[];
 }
 
+export type SuggestionStatus = 'submitted' | 'accepted' | 'noted' | 'declined';
+
+/** A client's suggestion. The project manager accepts, notes or declines it; it never becomes anything else by itself. */
+export interface ApiSuggestion {
+  id: string;
+  projectId: string;
+  reference: string;
+  siteVisitId: string | null;
+  description: string;
+  locationText: string | null;
+  status: SuggestionStatus;
+  decisionReason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  /** When PLENG wrote it for the client: who in the client's team it came from. */
+  onBehalfOfName: string | null;
+  visibility: Visibility;
+  recordedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
 export interface ApiObservation {
   id: string;
   projectId: string;
@@ -183,6 +210,8 @@ export interface ApiInstruction {
   reference: string;
   siteVisitId: string | null;
   observationId: string | null;
+  /** The accepted client suggestion this instruction was written from. */
+  suggestionId?: string | null;
   title: string;
   body: string;
   dueDate: string | null;
@@ -226,7 +255,20 @@ export interface ApiHistoryEntry {
   comment: string | null;
 }
 
-export interface ApiAttachment {
+/**
+ * What a photo carries once the server has made its smaller sizes: links to show it (the same address for a while, so the browser can
+ * keep it), its true size, and a ThumbHash (a blurred preview). All absent for a photo that is not processed yet, which is shown at full size.
+ */
+export interface ImageLinks {
+  thumbUrl?: string;
+  mediumUrl?: string;
+  largeUrl?: string;
+  width?: number | null;
+  height?: number | null;
+  placeholder?: string | null;
+}
+
+export interface ApiAttachment extends ImageLinks {
   id: string;
   projectId: string;
   entityType: AttachmentEntityType;
@@ -293,7 +335,11 @@ export interface ApiUser {
   email: string;
   fullName: string;
   phone: string | null;
+  /** Optional label set by an administrator. It carries no permissions. */
+  jobTitle?: string | null;
   primaryDisciplineId?: string | null;
+  /** The role they usually hold on a project. It only pre-fills the tick when a team is chosen. */
+  usualRoleKey?: string | null;
   /** Platform roles such as ict_admin. */
   systemRoles?: string[];
   status: UserStatus;
@@ -377,9 +423,11 @@ export interface ApiDocument {
 
 /** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
-  counts: { observations: number; instructions: number; pages: number };
+  counts: { observations: number; instructions: number; suggestions?: number; pages: number };
   /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
   coverAttachmentId: string | null;
+  /** Links to the cover's smaller sizes, when it has them. */
+  coverLinks?: ImageLinks | null;
   /** Whether THIS person may write on the page right now. */
   canWrite: boolean;
   /** Whether THIS person may close the inspection right now (the project manager, while it is open). */
@@ -395,7 +443,7 @@ export interface ApiSimPage {
   canFilePages: boolean;
   /** Why the page cannot be written on right now. Null when it can. */
   lockedReason: string | null;
-  entries: { observations: ApiObservation[]; instructions: ApiInstruction[] };
+  entries: { observations: ApiObservation[]; instructions: ApiInstruction[]; suggestions?: ApiSuggestion[] };
   /** The files of each entry, by the entry's id (an entry with no files has no key). */
   attachments?: Record<string, ApiAttachment[]>;
   /** Files attached to the inspection itself (for example a photo of the paper page). */
@@ -605,6 +653,11 @@ export interface ApiOversight {
 export interface ApiNotification {
   id: string;
   projectId: string;
+  /** Which project the notice is about, so a notice is never only a code. */
+  projectName?: string;
+  projectReference?: string;
+  /** The name used in the project's web address. */
+  projectSlug?: string;
   category: string;
   /** What happened, for example "instruction.submitted". */
   event: string;
@@ -754,4 +807,11 @@ export interface ApiEmailPage {
   items: ApiEmailRow[];
   total: number;
   byStatus: Record<string, number>;
+}
+
+/** What happened when several people were put on a project at once. */
+export interface TeamResult {
+  added: { userId: string; fullName: string; roleKey: string; memberId: string }[];
+  skipped: { userId: string; fullName: string; reason: string }[];
+  organisationsAdded: { organisationId: string; organisationName: string; projectRole: OrganisationRole }[];
 }

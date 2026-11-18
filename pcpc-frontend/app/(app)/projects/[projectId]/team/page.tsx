@@ -1,8 +1,8 @@
 'use client';
 
-import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { TeamPicker } from '@/components/admin/TeamPicker';
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
 import { ChangeManagerDialog } from '@/components/admin/ChangeManagerDialog';
 import { EditProjectDialog } from '@/components/admin/EditProjectDialog';
@@ -18,9 +18,10 @@ import { useChangeProjectManager, useEndMember, useMembers, useProject } from '@
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ProjectMember } from '@/types/api';
+import { useProjectId } from '@/lib/project-route';
 
 export default function TeamPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
   const { session } = useSession();
   const { data, isPending, isError } = useMembers(projectId);
   const project = useProject(projectId);
@@ -38,11 +39,12 @@ export default function TeamPage() {
   const mayAdd = mayManage && canLookUpPeople(session);
   const [editing, setEditing] = useState(false);
   const [addingPerson, setAddingPerson] = useState(false);
+  const [addingPeople, setAddingPeople] = useState(false);
   const [addingOrg, setAddingOrg] = useState(false);
   const [toEnd, setToEnd] = useState<ProjectMember | null>(null);
 
   const columns: Column<ProjectMember>[] = [
-    { header: 'Name', cell: (m) => m.fullName },
+    { header: 'Name', cell: (m) => (<>{m.fullName}{m.jobTitle && <span className="block text-xs text-muted-foreground">{m.jobTitle}</span>}</>) },
     { header: 'Role', cell: (m) => roleLabel(m.role) },
     { header: 'Organisation', cell: (m) => m.organisationName },
     { header: 'Email', cell: (m) => m.email },
@@ -72,7 +74,8 @@ export default function TeamPage() {
             {mayChangeManager && <button type="button" onClick={() => setChangingManager(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Change project manager</button>}
             {mayEdit && project.data && <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Edit project details</button>}
             {mayAdd && <button type="button" onClick={() => setAddingOrg(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add organisation</button>}
-            {mayAdd && <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add person</button>}
+            {mayAdd && <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add person</button>}
+            {mayAdd && <button type="button" onClick={() => setAddingPeople(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add people</button>}
           </div>
         )}
       </div>
@@ -103,7 +106,10 @@ export default function TeamPage() {
           renderCard={(m) => (
             <div className="space-y-1">
               <div className="flex items-start justify-between gap-3">
-                <p className="font-bold">{m.fullName}</p>
+                <div>
+                  <p className="font-bold">{m.fullName}</p>
+                  {m.jobTitle && <p className="text-sm">{m.jobTitle}</p>}
+                </div>
                 <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge>
               </div>
               <p className="text-sm">{roleLabel(m.role)} &middot; {ORG_ROLE_LABEL[m.organisationRole]}</p>
@@ -115,6 +121,16 @@ export default function TeamPage() {
         />
       )}
 
+      {addingPeople && (
+        <Modal title="Add people to this project" onClose={() => setAddingPeople(false)}>
+          <TeamPicker
+            projectId={projectId}
+            alreadyOnProject={new Set((data ?? []).filter((m) => m.status === 'active').map((m) => m.userId))}
+            onSecondary={() => setAddingPeople(false)}
+            onDone={() => setAddingPeople(false)}
+          />
+        </Modal>
+      )}
       {addingPerson && project.data && <AddMemberDialog project={project.data} members={data ?? []} onClose={() => setAddingPerson(false)} />}
       {addingOrg && project.data && (
         <AddProjectOrganisationDialog projectId={projectId} attachedOrganisationIds={project.data.organisations.map((o) => o.organisationId)} mayCreate={canCreateOrganisation(session)} isAdministrator={isAdmin(session)} onClose={() => setAddingOrg(false)} />

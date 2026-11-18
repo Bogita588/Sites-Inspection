@@ -17,6 +17,8 @@ import { prepareImage } from '@/lib/image';
 import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiNotificationPreference,
+  OrganisationRole,
+  TeamResult,
   ApiSettings,
   ApiAttachment,
   ApiCalendar,
@@ -46,6 +48,8 @@ import type {
   ApiInstruction,
   ApiInstructionResponse,
   ApiObservation,
+  ApiSuggestion,
+  SuggestionStatus,
   ApiExtension,
   ApiProgressReport,
   ApiProgressReportDetail,
@@ -87,6 +91,17 @@ export function useProject(projectId: string | undefined) {
     queryKey: base(projectId),
     queryFn: () => api<ProjectDetail>(`/projects/${projectId}`),
     enabled: Boolean(projectId),
+  });
+}
+
+/** From a web address (or an old link made from a project's id) to the project: its id and its current address. */
+export function useProjectLookup(key: string | undefined) {
+  return useQuery({
+    queryKey: ['project-lookup', key],
+    queryFn: () => api<{ id: string; slug: string }>(`/projects/lookup/${encodeURIComponent(key!)}`),
+    enabled: Boolean(key),
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }
 
@@ -178,6 +193,35 @@ function useRefresh(projectId: string) {
 
 
 
+export function useApiSuggestions(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'suggestions'],
+    queryFn: () => api<ApiSuggestion[]>(`/projects/${projectId}/suggestions`, { query: LIST }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** Writes a suggestion (the client's own, or PLENG's on the client's behalf, naming whose). */
+export function useCreateSuggestion(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: (body: { description: string; locationText?: string; siteVisitId?: string; onBehalfOfName?: string }) =>
+      api<ApiSuggestion>(`/projects/${projectId}/suggestions`, { method: 'POST', body }),
+    // An inspection's page lists its suggestions too.
+    onSuccess: () => Promise.all([refresh('suggestions'), refresh('sim')]),
+  });
+}
+
+/** The project manager's decision. A decline needs a reason; a decision is made once. */
+export function useDecideSuggestion(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; decision: Exclude<SuggestionStatus, 'submitted'>; reason?: string }) =>
+      api<ApiSuggestion>(`/projects/${projectId}/suggestions/${id}/decision`, { method: 'POST', body }),
+    onSuccess: () => Promise.all([refresh('suggestions'), refresh('sim')]),
+  });
+}
+
 export function useCreateObservation(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
@@ -203,7 +247,7 @@ export function useCreateInstruction(projectId: string) {
   return useMutation({
     mutationFn: (body: {
       title?: string; body: string; instructionType: InstructionType; dueDate: string; disciplineKey?: string;
-      followsInstructionId?: string; siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string;
+      followsInstructionId?: string; siteVisitId?: string; observationId?: string; suggestionId?: string; assignedProjectOrganisationId?: string;
     }) => api<ApiInstruction>(`/projects/${projectId}/instructions`, { method: 'POST', body }),
     onSuccess: () => Promise.all([refresh('instructions'), refresh('sim')]),
   });
@@ -430,7 +474,7 @@ export function useUsers({ enabled = true }: Gate = {}) {
 export function useInviteUser() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string; primaryDisciplineKey?: string }) =>
+    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string; jobTitle?: string; primaryDisciplineKey?: string; usualRoleKey?: string }) =>
       api<InviteResult>('/users', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
   });
@@ -447,7 +491,7 @@ export function useUserDetail(userId: string | null) {
 export function useUpdateUser(userId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { fullName?: string; phone?: string | null; primaryDisciplineKey?: string | null; organisationId?: string }) =>
+    mutationFn: (body: { fullName?: string; phone?: string | null; jobTitle?: string | null; primaryDisciplineKey?: string | null; usualRoleKey?: string | null; organisationId?: string }) =>
       api<ApiUserDetail>(`/users/${userId}`, { method: 'PATCH', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
   });
@@ -512,7 +556,8 @@ export function useUpdateProject(projectId: string) {
   return useMutation({
     mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; beneficiary?: string | null; lifecyclePhase?: ProjectPhase; plannedStartDate?: string | null; plannedEndDate?: string | null }) =>
       api<Project>(`/projects/${projectId}`, { method: 'PATCH', body }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['projects'] }),
+    // A renamed project has a new address: the page it is open on moves to it once this is fetched again.
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.invalidateQueries({ queryKey: ['project-lookup'] })]),
   });
 }
 
@@ -531,6 +576,16 @@ export function useAddMember(projectId: string) {
     mutationFn: (body: { userId: string; roleKey: string; projectOrganisationId: string; disciplineKey?: string }) =>
       api<{ id: string }>(`/projects/${projectId}/members`, { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+/** Puts several ticked people on a project at once. Their organisations join the project by themselves. */
+export function useAddTeam(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { people: { userId: string; roleKey: string; disciplineKey?: string }[]; organisationRoles?: Record<string, OrganisationRole> }) =>
+      api<TeamResult>(`/projects/${projectId}/team`, { method: 'POST', body }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: base(projectId) }), client.invalidateQueries({ queryKey: ['projects'] })]),
   });
 }
 
