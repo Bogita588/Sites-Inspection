@@ -73,7 +73,7 @@ export const ROLE_LABEL: Record<string, string> = {
   contractor_representative: 'Contractor Rep',
   client_representative: 'Client Rep',
   ict_admin: 'Administrator',
-  main_consultant: 'Main Consultant',
+  main_consultant: 'Project Lead',
 };
 
 export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
@@ -282,7 +282,7 @@ const SOURCE_LABEL: Record<string, string> = {
   clerk_of_works: 'Clerk of works',
   contractor_representative: 'Contractor',
   client_representative: 'Client',
-  main_consultant: 'Main consultant',
+  main_consultant: 'Project lead',
   main_consultant_engineer: 'Main consultant',
 };
 

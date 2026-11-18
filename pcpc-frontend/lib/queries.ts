@@ -507,6 +507,15 @@ export function useResendInvite() {
   });
 }
 
+/** Gives a platform role to someone just invited (the person is only known once the invitation exists). */
+export function useGrantSystemRole() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, roleKey }: { userId: string; roleKey: string }) => api<ApiUserDetail>(`/users/${userId}/system-roles/${roleKey}`, { method: 'PUT' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
 export function useSetSystemRole(userId: string) {
   const client = useQueryClient();
   return useMutation({

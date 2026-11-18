@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Creates a platform-level account. Everything is asked for here; the password is typed hidden.
 #   ./create-admin.sh                    an ICT administrator (people, organisations, settings)
-#   ./create-admin.sh main_consultant    a main consultant (sees every project; approves and closes)
+#   ./create-admin.sh main_consultant    a Project Lead (sees every project, read only; closes projects)
 # The password is never printed. (Running "pnpm user:create --password ..." by hand prints the whole command line,
 # password included, unless you add --silent. This script always does.)
 set -euo pipefail
@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 ROLE="${1:-ict_admin}"
 case "$ROLE" in
   ict_admin|main_consultant) ;;
-  *) echo "Unknown role '$ROLE'. Use ict_admin or main_consultant." >&2; exit 2 ;;
+  *) echo "Unknown role '$ROLE'. Use ict_admin or main_consultant (the Project Lead)." >&2; exit 2 ;;
 esac
 
 read -rp "Email address to sign in with: " EMAIL

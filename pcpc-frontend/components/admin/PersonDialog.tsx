@@ -12,7 +12,7 @@ import type { ApiUserDetail } from '@/types/api';
 
 const PLATFORM_ROLES = [
   { key: 'ict_admin', label: 'ICT administrator', hint: 'Manages people, projects and settings. No engineering authority.' },
-  { key: 'main_consultant', label: 'Main consultant', hint: 'Sees every project for oversight. Read only.' },
+  { key: 'main_consultant', label: 'Project Lead', hint: 'Sees every project for oversight. Read only.' },
 ];
 
 /** Edit a person, see their projects, and give or remove platform roles. */

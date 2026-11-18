@@ -82,7 +82,7 @@ export function isMainConsultant(session: Session | null): boolean {
 /** What to call someone who works through a system role instead of a project role. Empty when they have neither. */
 export function systemRoleLabel(session: Session | null): string {
   if (isAdmin(session)) return 'Administrator';
-  if (isMainConsultant(session)) return 'Main Consultant';
+  if (isMainConsultant(session)) return 'Project Lead';
   return '';
 }
 
