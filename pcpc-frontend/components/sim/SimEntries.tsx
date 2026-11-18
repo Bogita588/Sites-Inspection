@@ -1,3 +1,4 @@
+import { AddPhotos } from '@/components/ui/AddPhotos';
 import { FileGallery } from '@/components/ui/FileGallery';
 import { Badge } from '@/components/ui/Badge';
 import { instructionTypeLabel } from '@/lib/instruction-types';
@@ -31,6 +32,7 @@ export function ObservationEntry({
   files,
   sourceText,
   onEdit,
+  canAddPhotos,
 }: {
   observation: Observation;
   projectId: string;
@@ -38,6 +40,8 @@ export function ObservationEntry({
   sourceText?: string | null;
   /** Given only to those who write observations. */
   onEdit?: () => void;
+  /** Given to those who may add files, while the inspection is open. */
+  canAddPhotos?: boolean;
 }) {
   return (
     <li className={card}>
@@ -45,11 +49,14 @@ export function ObservationEntry({
         <span className="pcpc-eyebrow">{observation.reference}</span>
         {sourceText && <Badge tone="info">{`From: ${sourceText}`}</Badge>}
         {isEdited(observation) && <Badge tone="warning">Edited</Badge>}
-        {onEdit && (
-          <button type="button" aria-label={`Edit observation ${observation.reference}`} onClick={onEdit} className="pcpc-btn pcpc-btn-secondary ml-auto min-h-11 text-xs">
-            Edit
-          </button>
-        )}
+        <span className="ml-auto flex gap-2">
+          {canAddPhotos && <AddPhotos projectId={projectId} entityType="observation" entityId={observation.id} reference={observation.reference} />}
+          {onEdit && (
+            <button type="button" aria-label={`Edit observation ${observation.reference}`} onClick={onEdit} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+              Edit
+            </button>
+          )}
+        </span>
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{observation.description}</p>
       <p className="mt-1 text-2xs text-muted-foreground">

@@ -72,8 +72,8 @@ a project called "Showcase Office Block" (its reference, such as PRJ-0001, is ge
 small story. It prints the five sign-ins **once**: copy them straight into a password manager. It does nothing if the project or
 any of the five addresses already exists.
 
-**The main consultant** is a system-wide role with no project, so the script does not create one. If you want one in the demo:
-`./create-admin.sh main_consultant` (it asks for an email, a name and a password). They then see every project, including the
+**The Project Lead** (the main consultant role) is a system-wide role with no project, so the script does not create one. If you want one in the demo:
+`./create-admin.sh main_consultant` or, in the app, Administration, Users, Invite person with Platform access set to Project Lead (the script asks for an email, a name and a password). They then see every project, including the
 showcase, without being added to it.
 
 The accounts are made from your own address with a tag (`you+pm@gmail.com`). The app sends no email, so these all arrive
@@ -89,7 +89,7 @@ instruction (not yet issued) is also PLENG's alone. The client and the clerk of 
 | Project manager, consultant | Everything: 2 inspections, 4 observations (one internal), 4 instructions (one a draft), 2 documents |
 | Clerk of works, client representative | Everything shared with all parties: 2 inspections, 3 observations, 3 instructions, the client summary document |
 | Contractor representative | 2 inspections, 3 observations, 3 instructions, the concrete specification |
-| Main consultant (if you add one) | Everything, on every project |
+| Project Lead (if you add one) | Everything, on every project |
 | Administrator (you) | Administration, projects and the team; no work screens, by design |
 
 The story: one **closed** inspection (with who was present recorded), one **open** one; observations from the clerk of works, the
@@ -208,4 +208,4 @@ At the bottom of each inspection's page. The consultants, the project manager an
 
 ## Who writes in the book (Drop 6)
 
-Only the **consultants and the clerk of works** add and edit observations and instructions. The project manager, the main consultant, the contractor and the client **read** them. The project manager still opens and closes inspections, files the pages of the paper manual, and verifies and closes the work. Everything in the book is read by every party; there is no audience to choose. There is nothing about the BOQ or a financial impact anywhere.
+Only the **consultants and the clerk of works** add and edit observations and instructions. The project manager, the Project Lead, the contractor and the client **read** them. The project manager still opens and closes inspections, files the pages of the paper manual, and verifies and closes the work. Everything in the book is read by every party; there is no audience to choose. There is nothing about the BOQ or a financial impact anywhere.

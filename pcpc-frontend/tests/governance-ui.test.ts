@@ -24,7 +24,7 @@ describe('who counts as an administrator', () => {
     expect(isMainConsultant(session(['main_consultant']))).toBe(true);
     expect(isMainConsultant(session(['ict_admin']))).toBe(false);
     expect(systemRoleLabel(session(['ict_admin']))).toBe('Administrator');
-    expect(systemRoleLabel(session(['main_consultant']))).toBe('Main Consultant');
+    expect(systemRoleLabel(session(['main_consultant']))).toBe('Project Lead');
     expect(systemRoleLabel(session([]))).toBe('');
     expect(systemRoleLabel(null)).toBe('');
   });
@@ -67,7 +67,7 @@ describe('the main consultant works through a system role', () => {
 
   it('is shown as the main consultant, not as an administrator', () => {
     const persona = buildPersona(mc, undefined);
-    expect(persona.roleTitle).toBe('Main Consultant');
+    expect(persona.roleTitle).toBe('Project Lead');
     expect(persona.portal).toBe('internal');
   });
 

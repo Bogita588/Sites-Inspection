@@ -17,7 +17,7 @@ export const PERMISSION_CATALOG = {
   // A client's suggestion. 'create' = write one (the client, and PLENG on the client's behalf); 'decide' = accept, note or decline (the project manager).
   suggestion: ['view', 'create', 'decide'],
   // 'review' = a consultant or clerk of works recommends; 'verify' = the project manager signs off (the only final authority).
-  progress: ['view', 'submit', 'review', 'verify'],
+  progress: ['view', 'submit', 'review', 'verify', 'request'],
   // Time: the contractor asks, the project manager decides. Consultants and the clerk of works can read.
   extension: ['view', 'request', 'decide'],
   document: ['view', 'upload', 'manage'],

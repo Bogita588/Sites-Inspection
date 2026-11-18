@@ -16,6 +16,7 @@ import { createNotificationsRouter } from '../features/notifications/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
 import { createSuggestionsRouter } from '../features/suggestions/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
+import { createProjectOverviewRouter } from '../features/project-overview/index.js';
 import { createProjectsRouter } from '../features/projects/index.js';
 import { createSettingsRouter } from '../features/settings/index.js';
 import { createProgressRouter } from '../features/progress/index.js';
@@ -34,6 +35,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createUsersRouter());
   router.use(createProjectsRouter());
   router.use(createHomeRouter());
+  router.use(createProjectOverviewRouter());
   router.use(createOversightRouter());
   router.use(createCalendarRouter());
   router.use(createNotificationsRouter());

@@ -172,7 +172,7 @@ describe('a project\'s sidebar', () => {
     overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 3, awaitingYou: 0 }], inspections: [] };
     const first = open();
     expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveTextContent('3');
-    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+    expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).not.toHaveTextContent(/\d/);
     first.unmount();
     overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 0 }], inspections: [] };
     open();
@@ -204,15 +204,16 @@ describe('a project\'s sidebar', () => {
   it('opens Progress to its screens, and keeps the two apart', () => {
     open('/projects/p1/progress/instructions');
     const screens = within(sidebar()).getByRole('list', { name: /progress screens/i });
-    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Instructions', 'Field reports and time']);
+    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Instructions', 'Progress and time']);
     expect(within(screens).getByRole('link', { name: 'Instructions' })).toHaveAttribute('aria-current', 'page');
-    expect(within(screens).getByRole('link', { name: /field reports/i })).not.toHaveAttribute('aria-current');
+    expect(within(screens).getByRole('link', { name: /progress and time/i })).not.toHaveAttribute('aria-current');
     expect(within(sidebar()).queryByRole('list', { name: /site inspection screens/i })).toBeNull();
   });
 
-  it('keeps the person in Progress on a field report', () => {
-    open('/projects/p1/progress/report-9');
-    expect(within(sidebar()).getByRole('link', { name: /field reports/i })).toHaveAttribute('aria-current', 'page');
+  it('keeps the person in Reports on a field report', () => {
+    open('/projects/p1/reports/report-9');
+    expect(within(sidebar()).getByRole('link', { name: /^reports/i })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: /^progress/i })).not.toHaveAttribute('aria-current');
   });
 
   it('marks the Overview as current only on the overview', () => {
@@ -251,7 +252,7 @@ describe('a project\'s sidebar', () => {
   it('flags Progress, and its Instructions screen, with the instructions waiting on a contractor, clerk of works or project manager', () => {
     overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 4 }], inspections: [] };
     open('/projects/p1/progress');
-    expect(within(sidebar()).getByRole('link', { name: /progress/i })).toHaveTextContent('4');
+    expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).toHaveTextContent('4');
     expect(within(sidebar()).getByRole('link', { name: /^instructions/i })).toHaveTextContent('4');
     expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).not.toHaveTextContent(/\d/);
   });
@@ -260,11 +261,11 @@ describe('a project\'s sidebar', () => {
     overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 2 }], inspections: [] };
     const first = open('/projects/p1/instructions');
     expect(within(sidebar()).getByRole('link', { name: /site inspection/i })).toHaveTextContent('2');
-    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+    expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).not.toHaveTextContent(/\d/);
     first.unmount();
     overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 0 }], inspections: [] };
     open('/projects/p1/progress');
-    expect(within(sidebar()).getByRole('link', { name: /progress/i })).not.toHaveTextContent(/\d/);
+    expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).not.toHaveTextContent(/\d/);
   });
 
   it('shows the flag on the phone\'s Site inspection tab too', () => {

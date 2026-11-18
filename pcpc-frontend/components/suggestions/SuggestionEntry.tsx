@@ -1,4 +1,5 @@
 import { EntryFiles } from '@/components/sim/SimEntries';
+import { AddPhotos } from '@/components/ui/AddPhotos';
 import { Badge } from '@/components/ui/Badge';
 import { SUGGESTION_STATUS_LABEL, SUGGESTION_STATUS_TONE, formatDateTime } from '@/lib/format';
 import type { ApiAttachment, SuggestionStatus } from '@/types/api';
@@ -10,6 +11,7 @@ export function SuggestionEntry({
   projectId,
   files,
   onDecide,
+  canAddPhotos = false,
   open = false,
   onWriteInstruction,
   instructionRefs = [],
@@ -17,6 +19,8 @@ export function SuggestionEntry({
   suggestion: Suggestion;
   projectId: string;
   files?: ApiAttachment[];
+  /** True for the person who wrote it, while it waits for a decision. */
+  canAddPhotos?: boolean;
   /** Given only to those who decide, and only while the suggestion waits. */
   onDecide?: (decision: Exclude<SuggestionStatus, 'submitted'>) => void;
   /** Opened from a link or a notification. */
@@ -38,6 +42,11 @@ export function SuggestionEntry({
       <p className="mt-1 whitespace-pre-line text-sm">{suggestion.description}</p>
       <p className="mt-1 text-2xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
       <EntryFiles projectId={projectId} files={files} />
+      {canAddPhotos && (
+        <div className="mt-2">
+          <AddPhotos projectId={projectId} entityType="suggestion" entityId={suggestion.id} reference={suggestion.reference} />
+        </div>
+      )}
       {suggestion.status !== 'submitted' && (
         <div className="mt-2 rounded-md border border-border bg-surface p-2 text-xs">
           <p className="font-bold">{`${SUGGESTION_STATUS_LABEL[suggestion.status]} by ${suggestion.decidedBy?.fullName ?? 'the project manager'}${suggestion.decidedAt ? `, ${formatDateTime(suggestion.decidedAt)}` : ''}`}</p>

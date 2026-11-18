@@ -82,7 +82,7 @@ export function isMainConsultant(session: Session | null): boolean {
 /** What to call someone who works through a system role instead of a project role. Empty when they have neither. */
 export function systemRoleLabel(session: Session | null): string {
   if (isAdmin(session)) return 'Administrator';
-  if (isMainConsultant(session)) return 'Main Consultant';
+  if (isMainConsultant(session)) return 'Project Lead';
   return '';
 }
 
@@ -124,8 +124,8 @@ export interface SectionDef {
  *
  *   Site inspection   where the consultants write: the SIM pages, the observations and the instructions
  *   Progress          where the work is acted on: the contractor and the clerk of works work through instructions, the project
- *                     manager verifies and closes them, and the field reports and extensions of time sit beside them
- *   Reports           displayed and received reports (after the first release)
+ *                     manager verifies and closes them, and the progress figures and extensions of time sit beside them
+ *   Reports           the field reports: requested by the project manager, written by the contractor and the clerk of works
  */
 export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, tab: true, summary: 'Project details and your role.' },
@@ -155,13 +155,13 @@ export const PROJECT_SECTIONS: SectionDef[] = [
     matches: ['/progress'],
     children: [
       { key: 'progress-instructions', label: 'Instructions', path: '/progress/instructions', permission: 'instruction:view' },
-      { key: 'progress-reports', label: 'Field reports and time', path: '/progress', permission: 'progress:view', except: ['/progress/instructions'] },
+      { key: 'progress-reports', label: 'Progress and time', path: '/progress', permission: 'progress:view', except: ['/progress/instructions'] },
     ],
     ready: true,
     tab: true,
-    summary: 'Working through instructions, field reports, and how far along the work is.',
+    summary: 'Working through instructions, how far along the work is, and time.',
   },
-  { key: 'reports', label: 'Reports', icon: 'list', path: '/reports', permission: 'progress:view', ready: true, summary: 'Reports displayed and received. Coming after the first release.' },
+  { key: 'reports', label: 'Reports', icon: 'list', path: '/reports', permission: 'progress:view', ready: true, summary: 'Field reports: what was asked for, what was sent, and where each stands.' },
   { key: 'documents', label: 'Docs', icon: 'file', path: '/documents', permission: 'document:view', ready: true, tab: true, summary: 'Drawings, specifications and files, with revisions.' },
   { key: 'team', label: 'Team', icon: 'users', path: '/team', permission: 'project:view', ready: true, summary: 'People and organisations on this project.' },
 ];

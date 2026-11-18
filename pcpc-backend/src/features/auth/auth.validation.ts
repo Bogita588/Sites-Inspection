@@ -5,7 +5,7 @@ export const loginBodySchema = z.object({
   password: z.string().min(1).max(256),
 });
 
-const passwordRule = z.string().min(12, 'Use at least 12 characters').max(128);
+const passwordRule = z.string().min(6, 'Use at least 6 characters').max(128);
 
 export const acceptInviteBodySchema = z.object({ token: z.string().min(20).max(200), password: passwordRule });
 export const resetPasswordBodySchema = z.object({ token: z.string().min(20).max(200), password: passwordRule });

@@ -264,3 +264,63 @@ describe('a photo that has its smaller sizes', () => {
     expect(apiMock).not.toHaveBeenCalled();
   });
 });
+
+describe('the photo viewer: tagline and details', () => {
+  const T = 'https://t.test/';
+  const withLinks = (id: string, extra: Partial<ViewerItem> = {}): ViewerItem => ({
+    id,
+    name: `${id}.jpg`,
+    links: { thumbUrl: `${T}${id}`, mediumUrl: `${T}${id}-m`, largeUrl: `${T}${id}-l`, width: 4000, height: 3000 },
+    takenAt: '2026-11-14T10:32:00Z',
+    sizeBytes: 1_200_000,
+    ...extra,
+  });
+
+  function Many({ items }: { items: ViewerItem[] }) {
+    const [index, setIndex] = useState(0);
+    return <ImageViewer projectId="p" items={items} index={index} onIndexChange={setIndex} onClose={() => {}} />;
+  }
+
+  it('shows the typed tagline, and the size, dimensions and date on the details line', () => {
+    render(wrap(<Many items={[withLinks('a', { caption: 'Honeycombing at column C4', context: 'Observation OBS-0012' })]} />));
+    expect(screen.getByTestId('viewer-tagline')).toHaveTextContent('Honeycombing at column C4');
+    expect(screen.getByText(/4000 × 3000/)).toBeInTheDocument();
+    expect(screen.getByText(/1\.2 MB/)).toBeInTheDocument();
+  });
+
+  it('falls back to the record line when no tagline was written', () => {
+    render(wrap(<Many items={[withLinks('a', { context: 'Observation OBS-0012 · Block A' })]} />));
+    expect(screen.getByTestId('viewer-tagline')).toHaveTextContent('Observation OBS-0012 · Block A');
+  });
+
+  it('shows a strip of the record\'s photos and jumps to the one chosen', async () => {
+    render(wrap(<Many items={[withLinks('a'), withLinks('b'), withLinks('c')]} />));
+    await user().click(screen.getByRole('button', { name: 'Show photo 3' }));
+    expect(screen.getByText('3 of 3')).toBeInTheDocument();
+  });
+
+  it('steps to the next photo with a swipe left', () => {
+    render(wrap(<Many items={[withLinks('a'), withLinks('b')]} />));
+    const stage = screen.getByRole('img', { name: 'a.jpg' }).parentElement!;
+    fireEvent.touchStart(stage, { touches: [{ clientX: 300 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 100 }] });
+    expect(screen.getByText('2 of 2')).toBeInTheDocument();
+  });
+});
+
+describe('the photo viewer: preloading', () => {
+  it('quietly fetches the next and previous photo while one is shown', async () => {
+    const { resetPreloaded } = await import('@/lib/preload');
+    resetPreloaded();
+    const made: string[] = [];
+    vi.stubGlobal('Image', class { decoding = ''; set src(value: string) { made.push(value); } });
+    const item = (id: string): ViewerItem => ({ id, name: `${id}.jpg`, links: { thumbUrl: `t/${id}`, mediumUrl: `m/${id}`, largeUrl: `l/${id}` } });
+    function Three() {
+      const [index, setIndex] = useState(0);
+      return <ImageViewer projectId="p" items={[item('a'), item('b'), item('c')]} index={index} onIndexChange={setIndex} onClose={() => {}} />;
+    }
+    render(wrap(<Three />));
+    expect(made).toEqual(expect.arrayContaining(['m/b', 'm/c']));
+    vi.unstubAllGlobals();
+  });
+});

@@ -9,7 +9,7 @@ export function Field({ label, required, hint, children }: { label: string; requ
         {required ? ' *' : ''}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-2xs text-muted-foreground">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}
     </label>
   );
 }

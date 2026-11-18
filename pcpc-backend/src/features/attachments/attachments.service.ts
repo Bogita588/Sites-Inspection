@@ -13,7 +13,7 @@ import { assertSimOpen, assertSimWriter } from '../site-visits/index.js';
 import { BYTES_PER_MB, VIEW_LINK_WINDOW_SECONDS, isVideo } from './attachments.constants.js';
 import { processAttachmentImage, variantKey } from './attachments.images.js';
 import * as repo from './attachments.repository.js';
-import type { ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
+import type { FilesQuery, ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
 
 /** Never reveals where the file lives in storage, and drops storage-only fields. */
 function publicAttachment(row: repo.AttachmentRow) {
@@ -67,6 +67,8 @@ async function requireVisibleParent(
   const visibilities = await getVisibleVisibilities(actor.userId, effective, projectId);
   // The person who wrote a report or a request always reaches its files, whichever organisation they belong to.
   const isOwner = Boolean(parent.ownerOnlyWrites) && parent.ownerUserId === actor.userId;
+  // The contractor and the clerk of works never see each other's reports, or their files, in any state.
+  if (entityType === 'progress_report' && !isOwner && (await can(actor.userId, 'progress:submit', { projectId }))) throw new NotFoundError('Record not found');
   const allowed = isOwner || (visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal') || parent.ownerUserId === actor.userId));
   if (!allowed) throw new NotFoundError('Record not found');
   return parent;
@@ -106,6 +108,8 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   const parent = await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
   // A report or a request belongs to the person who wrote it, and is closed to files once it has been sent or decided.
   if (parent.lockedReason) throw new ConflictError(parent.lockedReason);
+  // An observation's files are part of the record once its inspection is closed (taking one back is refused for the same reason).
+  if (input.entityType === 'observation' && parent.inspectionClosed) throw new ConflictError('This inspection is closed, so files can no longer be added.');
   if (parent.ownerOnlyWrites && parent.ownerUserId !== actor.userId) throw new ForbiddenError('Only the person who wrote this can add files to it');
   // Filing a page of the paper manual is a right of the people who file it (consultants, the project manager, the clerk of works), while the
   // inspection is open. Other files on an inspection follow who writes on its page.
@@ -131,6 +135,7 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
         sizeBytes: input.sizeBytes,
         checksumSha256: input.checksumSha256?.toLowerCase() ?? null,
         clientId: input.clientId ?? null,
+        caption: input.caption ?? null,
         kind: input.kind,
         simPageNumber: input.simPageNumber ?? null,
         signatoryName: input.signatoryName ?? null,
@@ -372,4 +377,36 @@ export async function openFile(actor: AuthContext, projectId: string, id: string
   const object = await getStorage().openObject(row.storageKey);
   if (!object) throw new NotFoundError('Attachment not found');
   return { stream: object.stream, sizeBytes: object.sizeBytes, mimeType: row.mimeType, filename: await downloadName(row) };
+}
+
+// ---- the Docs folders ---------------------------------------------------------------------------------------------------------------
+
+async function folderScope(actor: AuthContext, projectId: string): Promise<repo.FolderScope> {
+  const [documents, suggestions, progress, ownReportsOnly] = await Promise.all([
+    getVisibleVisibilities(actor.userId, 'document:view', projectId),
+    getVisibleVisibilities(actor.userId, 'suggestion:view', projectId),
+    getVisibleVisibilities(actor.userId, 'progress:view', projectId),
+    // Whoever writes reports (the contractor, the clerk of works) sees only their own reports' files.
+    can(actor.userId, 'progress:submit', { projectId }),
+  ]);
+  return { viewerId: actor.userId, documents, suggestions, progress, ownReportsOnly };
+}
+
+/** The folders and how many files each holds for this person. A file counts only if its record may be seen by them. */
+export async function listFolders(actor: AuthContext, projectId: string) {
+  const counts = await repo.countFolders(projectId, await folderScope(actor, projectId));
+  return repo.FILE_FOLDERS.map((key) => ({ key, count: counts[key] }));
+}
+
+/** The files of one folder, newest first, each with the record it belongs to and links to its sizes. */
+export async function listFolderFiles(actor: AuthContext, projectId: string, query: FilesQuery) {
+  const { rows, total } = await repo.listFolder(
+    projectId,
+    await folderScope(actor, projectId),
+    query.folder,
+    { recordId: query.recordId, visitId: query.visitId, from: query.from, to: query.to },
+    { limit: query.limit, offset: query.offset },
+  );
+  const items = await Promise.all(rows.map(async (row) => ({ ...(await withLinks(row.attachment)), record: row.record })));
+  return { items, total };
 }

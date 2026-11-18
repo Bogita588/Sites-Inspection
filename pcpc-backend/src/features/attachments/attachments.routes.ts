@@ -5,7 +5,7 @@ import type { RequestHandler } from 'express';
 import { can, projectIdFromParams, requirePermission } from '../authorization/index.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import * as controller from './attachments.controller.js';
-import { attachmentParams, listQuery, projectParams, registerBody, updatePageBody } from './attachments.validation.js';
+import { attachmentParams, filesQuery, listQuery, projectParams, registerBody, updatePageBody } from './attachments.validation.js';
 
 /**
  * Who may reach the upload endpoints at all: people with document rights, and the client, who may attach photos to a suggestion only.
@@ -34,6 +34,9 @@ export function createAttachmentsRouter(): Router {
   router.post(`${base}/:attachmentId/confirm`, authenticate, onAttachment, mayAttach, controller.confirm);
   // Takes back a file the caller attached, while it has not been handed on.
   router.delete(`${base}/:attachmentId`, authenticate, onAttachment, mayAttach, controller.remove);
+  // The Docs folders: every file of the project, grouped by where it came from. Read only; each file follows the rules of its own record.
+  router.get('/projects/:projectId/files/folders', authenticate, inProject, requirePermission('document:view', projectIdFromParams), controller.folders);
+  router.get('/projects/:projectId/files', authenticate, inProject, requirePermission('document:view', projectIdFromParams), validateRequest({ query: filesQuery }), controller.folderFiles);
   router.get(base, authenticate, inProject, requirePermission('document:view', projectIdFromParams), validateRequest({ query: listQuery }), controller.list);
   router.get(`${base}/:attachmentId/download`, authenticate, onAttachment, requirePermission('document:view', projectIdFromParams), controller.download);
   // The file itself, streamed through the API under a friendly name (the Download button). The storage address is never shown.

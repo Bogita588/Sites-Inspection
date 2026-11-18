@@ -9,7 +9,7 @@ import * as repo from './home.repository.js';
  * the project has no clerk of works). Whoever writes instructions (the consultants, and the clerk of works) is also waited on for the
  * contractor's questions about instructions they wrote. The client has nothing waiting on them here.
  */
-async function awaitingStatuses(role: string, projectId: string): Promise<string[]> {
+export async function awaitingStatuses(role: string, projectId: string): Promise<string[]> {
   switch (role) {
     case 'contractor_representative':
       return ['issued', 'acknowledged', 'in_progress', 'reopened'];

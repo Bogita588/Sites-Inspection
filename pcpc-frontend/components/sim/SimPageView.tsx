@@ -47,6 +47,8 @@ interface Props {
   onAddSuggestion?: () => void;
   /** Given only to the project manager. */
   onDecideSuggestion?: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => void;
+  /** True for the person who wrote the suggestion, while it waits for a decision. */
+  canAddSuggestionPhotos?: (suggestion: Suggestion) => boolean;
   /** May this person file pages of the paper manual right now? */
   canFilePages: boolean;
   /** Opens the same dialog as the Observations page, with this inspection already chosen. */
@@ -67,7 +69,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="min-w-0">
       <dt className="pcpc-eyebrow">{label}</dt>
-      <dd className="mt-0.5 text-sm font-semibold break-words">{children}</dd>
+      <dd className="mt-0.5 text-base font-semibold text-foreground break-words">{children}</dd>
     </div>
   );
 }
@@ -105,6 +107,7 @@ export function SimPageView({
   canSuggest = false,
   onAddSuggestion,
   onDecideSuggestion,
+  canAddSuggestionPhotos,
   canFilePages,
   onAddObservation,
   onAddInstruction,
@@ -217,7 +220,7 @@ export function SimPageView({
           ) : (
             <ul className="space-y-2">
               {observations.map((observation) => (
-                <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} sourceText={sourceOf(observation.sourceKey)} {...(canWrite ? { onEdit: () => onEditObservation(observation) } : {})} />
+                <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} sourceText={sourceOf(observation.sourceKey)} {...(canWrite ? { onEdit: () => onEditObservation(observation), canAddPhotos: true } : {})} />
               ))}
             </ul>
           )}
@@ -266,7 +269,7 @@ export function SimPageView({
           ) : (
             <ul className="space-y-2">
               {suggestions.map((suggestion) => (
-                <SuggestionEntry key={suggestion.id} suggestion={suggestion} projectId={projectId} files={entryFiles[suggestion.id]} {...(onDecideSuggestion ? { onDecide: (decision: 'accepted' | 'noted' | 'declined') => onDecideSuggestion(suggestion, decision) } : {})} />
+                <SuggestionEntry key={suggestion.id} suggestion={suggestion} projectId={projectId} files={entryFiles[suggestion.id]} {...(canAddSuggestionPhotos?.(suggestion) ? { canAddPhotos: true } : {})} {...(onDecideSuggestion ? { onDecide: (decision: 'accepted' | 'noted' | 'declined') => onDecideSuggestion(suggestion, decision) } : {})} />
               ))}
             </ul>
           )}

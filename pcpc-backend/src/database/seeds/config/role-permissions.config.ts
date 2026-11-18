@@ -15,7 +15,7 @@ export interface RoleSeed {
 
 export const ROLE_DEFINITIONS = [
   { key: 'ict_admin', name: 'ICT Administrator', description: 'Platform administration and user support. No engineering authority.', scope: 'system' },
-  { key: 'main_consultant', name: 'Main Consultant', description: 'Sees every project and closes projects. Views the Site Instruction Book; does not write in it, issue or verify.', scope: 'system' },
+  { key: 'main_consultant', name: 'Project Lead', description: 'Sees every project and closes projects. Views the Site Instruction Book; does not write in it, issue or verify.', scope: 'system' },
   { key: 'project_manager', name: 'Project Manager', description: 'Project coordination and client communication. A consultant too: writes observations and instructions in the Site Instruction Book, and verifies and closes the work.', scope: 'project' },
   { key: 'consultant', name: 'Consultant', description: 'Architect, engineer, services engineer or quantity surveyor. Writes observations and instructions in the Site Instruction Book.', scope: 'project' },
   { key: 'clerk_of_works', name: 'Clerk of Works', description: "On site for the client. Writes observations and instructions in the Site Instruction Book with the consultants, and verifies finished work.", scope: 'project' },
@@ -58,7 +58,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',
     'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify',
-    'progress:view', 'progress:review', 'progress:verify', 'extension:view', 'extension:decide',
+    'progress:view', 'progress:review', 'progress:verify', 'progress:request', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
     'user:view', 'audit:view', 'oversight:view',
   ],

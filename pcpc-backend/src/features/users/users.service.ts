@@ -5,7 +5,7 @@ import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { issueUserToken, revokeAllSessions } from '../auth/index.js';
+import { issueUserToken, revokeAllSessions, sendAccountEmail } from '../auth/index.js';
 import * as repo from './users.repository.js';
 import type { CreateUserInput, ListQuery, UpdateUserInput } from './users.validation.js';
 
@@ -14,8 +14,8 @@ export interface RequestMeta {
 }
 
 /**
- * Creates an invited user with no password. The invitation token is returned once, to the
- * administrator, who passes it on until email delivery exists.
+ * Creates an invited user with no password. The invitation is emailed to them from PLENG's account emails when that is set up. The token is also
+ * returned once, to the administrator, who can pass it on by hand; `emailed` says whether the email was accepted.
  */
 export async function createUser(actor: AuthContext, input: CreateUserInput, meta: RequestMeta) {
   if (!(await repo.organisationExists(input.organisationId))) throw new ValidationError('Unknown organisation');
@@ -47,7 +47,9 @@ export async function createUser(actor: AuthContext, input: CreateUserInput, met
       });
       return { userId: id, invite: token };
     });
-    return { user: await repo.findUser(userId), invite };
+    const user = await repo.findUser(userId);
+    const emailed = user ? await sendAccountEmail({ kind: 'invite', email: user.email, fullName: user.fullName, token: invite.token, expiresAt: invite.expiresAt }) : false;
+    return { user, invite: { ...invite, emailed } };
   } catch (error) {
     if (isUniqueViolation(error)) throw new ConflictError('A user with this email already exists');
     throw error;
@@ -124,11 +126,13 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
 export async function resendInvite(actor: AuthContext, id: string, meta: RequestMeta) {
   const user = await findUserOrThrow(id);
   if (user.status !== 'invited') throw new ConflictError('Only a person who has not accepted their invitation can be sent a new one');
-  return withTransaction(async (tx) => {
-    const invite = await issueUserToken(id, 'invite', actor.userId, tx);
+  const invite = await withTransaction(async (tx) => {
+    const token = await issueUserToken(id, 'invite', actor.userId, tx);
     await recordAudit(tx, { actorUserId: actor.userId, action: 'user.invite_resent', entityType: 'user', entityId: id, requestId: meta.requestId });
-    return { user, invite };
+    return token;
   });
+  const emailed = await sendAccountEmail({ kind: 'invite', email: user.email, fullName: user.fullName, token: invite.token, expiresAt: invite.expiresAt });
+  return { user, invite: { ...invite, emailed } };
 }
 
 async function systemRoleOrThrow(key: string) {
@@ -189,8 +193,8 @@ export async function setStatus(actor: AuthContext, id: string, status: 'active'
 export async function issuePasswordReset(actor: AuthContext, id: string, meta: RequestMeta) {
   const user = await findUserOrThrow(id);
   if (user.status !== 'active') throw new ConflictError('Only an active user can have their password reset');
-  return withTransaction(async (tx) => {
-    const token = await issueUserToken(id, 'password_reset', actor.userId, tx);
+  const token = await withTransaction(async (tx) => {
+    const issued = await issueUserToken(id, 'password_reset', actor.userId, tx);
     await recordAudit(tx, {
       actorUserId: actor.userId,
       action: 'user.password_reset_issued',
@@ -198,6 +202,8 @@ export async function issuePasswordReset(actor: AuthContext, id: string, meta: R
       entityId: id,
       requestId: meta.requestId,
     });
-    return token;
+    return issued;
   });
+  const emailed = await sendAccountEmail({ kind: 'password_reset', email: user.email, fullName: user.fullName, token: token.token, expiresAt: token.expiresAt });
+  return { ...token, emailed };
 }

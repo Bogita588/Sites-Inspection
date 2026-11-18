@@ -9,6 +9,7 @@ import { isApiError } from '@/lib/api';
 import { safeNext } from '@/lib/safe-next';
 import { useHydrated } from '@/lib/use-hydrated';
 import { useSession } from '@/lib/session';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 const HIGHLIGHTS = [
   { title: 'Inspections and instructions', text: 'Open inspections, record observations and issue instructions, then follow them through to verification.' },
@@ -34,7 +35,6 @@ export default function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
@@ -130,12 +130,7 @@ export default function LoginForm() {
               </div>
               <div>
                 <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">Password</label>
-                <div className="relative">
-                  <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} className="pcpc-input pr-16" />
-                  <button type="button" onClick={() => setShowPassword((value) => !value)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-1 flex min-h-10 -translate-y-1/2 items-center rounded-sm px-3 text-xs font-bold text-muted-foreground hover:text-foreground">
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
-                </div>
+                <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} />
               </div>
             </div>
             <button type="submit" disabled={submitting || !email || !password} className="pcpc-btn pcpc-btn-primary mt-7 w-full">

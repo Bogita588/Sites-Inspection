@@ -6,6 +6,7 @@ import * as controller from './progress.controller.js';
 import {
   createExtensionBody,
   createReportBody,
+  createRequestBody,
   decideExtensionBody,
   extensionListQuery,
   extensionParams,
@@ -13,8 +14,11 @@ import {
   recommendationBody,
   reportListQuery,
   reportParams,
+  requestListQuery,
+  requestParams,
   returnBody,
   signOffBody,
+  skipRequestBody,
   updateReportBody,
   versionBody,
 } from './progress.validation.js';
@@ -27,6 +31,7 @@ export function createProgressRouter(): Router {
   const router = Router();
   const project = validateRequest({ params: projectParams });
   const report = validateRequest({ params: reportParams });
+  const request = validateRequest({ params: requestParams });
   const extension = validateRequest({ params: extensionParams });
   const where = projectIdFromParams;
 
@@ -40,6 +45,12 @@ export function createProgressRouter(): Router {
   router.post('/projects/:projectId/progress/reports/:reportId/recommendations', authenticate, report, requirePermission('progress:review', where), validateRequest({ body: recommendationBody }), controller.recommend);
   router.post('/projects/:projectId/progress/reports/:reportId/sign-off', authenticate, report, requirePermission('progress:verify', where), validateRequest({ body: signOffBody }), controller.signOff);
   router.post('/projects/:projectId/progress/reports/:reportId/return', authenticate, report, requirePermission('progress:verify', where), validateRequest({ body: returnBody }), controller.returnReport);
+
+  // Requests for reports: the project manager asks; the contractor or clerk of works it is addressed to sends the report or says there is none.
+  router.get('/projects/:projectId/progress/requests', authenticate, project, requirePermission('progress:view', where), validateRequest({ query: requestListQuery }), controller.listRequests);
+  router.post('/projects/:projectId/progress/requests', authenticate, project, requirePermission('progress:request', where), validateRequest({ body: createRequestBody }), controller.createRequest);
+  router.post('/projects/:projectId/progress/requests/:requestId/skip', authenticate, request, requirePermission('progress:submit', where), validateRequest({ body: skipRequestBody }), controller.skipRequest);
+  router.post('/projects/:projectId/progress/requests/:requestId/cancel', authenticate, request, requirePermission('progress:request', where), validateRequest({ body: versionBody }), controller.cancelRequest);
 
   router.get('/projects/:projectId/extensions', authenticate, project, requirePermission('extension:view', where), validateRequest({ query: extensionListQuery }), controller.listExtensions);
   router.post('/projects/:projectId/extensions', authenticate, project, requirePermission('extension:request', where), validateRequest({ body: createExtensionBody }), controller.requestExtension);

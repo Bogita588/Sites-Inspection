@@ -17,6 +17,16 @@ export const logOnlySender: EmailSender = {
 };
 
 let cached: EmailSender | undefined;
+let cachedAccount: EmailSender | undefined;
+
+/** PLENG's own Mailgun account for invitations and password resets. When it is not configured nothing is sent and the administrator passes the link on. */
+export function getAccountEmailSender(): EmailSender {
+  cachedAccount ??=
+    env.ACCOUNT_MAILGUN_API_KEY && env.ACCOUNT_MAILGUN_DOMAIN && env.ACCOUNT_MAILGUN_FROM
+      ? createMailgunSender({ apiKey: env.ACCOUNT_MAILGUN_API_KEY, domain: env.ACCOUNT_MAILGUN_DOMAIN, from: env.ACCOUNT_MAILGUN_FROM, apiUrl: env.ACCOUNT_MAILGUN_API_URL })
+      : logOnlySender;
+  return cachedAccount;
+}
 
 /** Mailgun when it is configured, otherwise the log-only sender. */
 export function getEmailSender(): EmailSender {

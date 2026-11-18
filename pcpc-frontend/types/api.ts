@@ -284,11 +284,20 @@ export interface ApiAttachment extends ImageLinks {
   originalFilename: string;
   mimeType: string;
   sizeBytes: number;
+  /** What the person who took the photo wrote for it. */
+  caption?: string | null;
   status: 'pending' | 'uploaded' | 'rejected';
   uploadedBy: string;
   confirmedAt: string | null;
   createdAt: string;
 }
+
+export type FileFolderKey = 'observations' | 'instructions' | 'reports_contractor' | 'reports_clerk_of_works' | 'sim_pages' | 'suggestions';
+export interface ApiFolderCount { key: FileFolderKey; count: number }
+export interface ApiFolderFile extends ApiAttachment {
+  record: { type: AttachmentEntityType; id: string; reference: string | null; label: string | null; visitId: string | null };
+}
+export interface ApiFolderFiles { items: ApiFolderFile[]; total: number }
 
 export interface UploadTicket {
   url: string;
@@ -353,6 +362,8 @@ export interface ApiUser {
 export interface OneTimeLink {
   token: string;
   expiresAt: string;
+  /** True when the server emailed the link to the person from PLENG's account emails. */
+  emailed?: boolean;
 }
 
 export interface ApiUserMembership {
@@ -503,11 +514,37 @@ export interface WorkItem {
 /**
  * A field report. The submitter's percentage is REPORTED; the project manager's own, set at sign-off, is VERIFIED. Both are kept.
  */
+export type ReportKind = 'weekly' | 'biweekly' | 'monthly' | 'special';
+export type ReportRequestStatus = 'open' | 'submitted' | 'skipped' | 'cancelled';
+export type ReportRequestRole = 'contractor_representative' | 'clerk_of_works';
+
+/** A request from the project manager for a report. `overdue` is worked out by the server from the due date. */
+export interface ApiReportRequest {
+  id: string;
+  projectId: string;
+  requestedFromRole: ReportRequestRole;
+  kind: ReportKind;
+  periodStart: string;
+  periodEnd: string;
+  dueDate: string;
+  note: string | null;
+  status: ReportRequestStatus;
+  skipReason: string | null;
+  overdue: boolean;
+  /** The report written for it, when the viewer may see it. */
+  report: { id: string; reference: string; status: ReportStatus } | null;
+  createdBy: string;
+  createdAt: string;
+  version: number;
+}
+
 export interface ApiProgressReport {
   id: string;
   projectId: string;
   reference: string;
   authorOrganisationRole: OrganisationRole;
+  /** The request this report answers, when it was asked for. */
+  requestId?: string | null;
   periodStart: string;
   periodEnd: string;
   narrative: string;
@@ -545,6 +582,7 @@ export interface ApiProgressReportDetail extends ApiProgressReport {
 }
 
 export interface ReportPayload {
+  requestId?: string;
   periodStart: string;
   periodEnd: string;
   narrative: string;
@@ -814,4 +852,53 @@ export interface TeamResult {
   added: { userId: string; fullName: string; roleKey: string; memberId: string }[];
   skipped: { userId: string; fullName: string; reason: string }[];
   organisationsAdded: { organisationId: string; organisationName: string; projectRole: OrganisationRole }[];
+}
+
+/* ------------------------------ a project's Overview page ------------------------------ */
+
+export type OverviewViewKind = 'project_manager' | 'consultant' | 'clerk_of_works' | 'contractor' | 'lead' | 'client' | 'other';
+
+export interface ApiWaitingItem {
+  kind: 'instruction' | 'report' | 'request' | 'extension' | 'suggestion';
+  id: string;
+  reference: string | null;
+  title: string;
+  status: string | null;
+  dueDate: string | null;
+  overdue: boolean;
+}
+
+export interface ApiActivityEntry {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reference: string | null;
+  title: string | null;
+  actorName: string | null;
+  occurredAt: string;
+}
+
+/** Every part is null when the person may not see it: the screen then leaves it out. All figures are worked out on the server. */
+export interface ApiProjectOverview {
+  view: OverviewViewKind;
+  banner: { id: string; reference: string; purpose: string; scheduledAt: string | null; more: number } | null;
+  waiting: { total: number; items: ApiWaitingItem[] } | null;
+  overdue: { instructions: number; requests: number } | null;
+  progress: ApiProgressSummary | null;
+  reports: {
+    openRequests: number;
+    overdueRequests: number;
+    awaitingSignOff: number;
+    signedOff: number;
+    latest: { id: string; reference: string; status: ReportStatus; periodStart: string; periodEnd: string } | null;
+  } | null;
+  instructions: {
+    total: number;
+    overdue: number;
+    groups: { issued: number; inProgress: number; awaitingVerification: number; completed: number; paused: number };
+  } | null;
+  latest: { id: string; reference: string; title: string; status: InstructionStatus; dueDate: string | null }[] | null;
+  inspections: { open: number; observations: number; lastClosedAt: string | null } | null;
+  activity: ApiActivityEntry[];
 }

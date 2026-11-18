@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { EXTENSION_STATUSES, PROGRESS_REPORT_STATUSES, RECOMMENDATION_STANCES } from '../../shared/constants/database.js';
+import { EXTENSION_STATUSES, PROGRESS_REPORT_STATUSES, RECOMMENDATION_STANCES, REPORT_KINDS, REPORT_REQUEST_ROLES, REPORT_REQUEST_STATUSES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
 export const reportParams = z.object({ projectId: z.uuid(), reportId: z.uuid() });
+export const requestParams = z.object({ projectId: z.uuid(), requestId: z.uuid() });
 export const extensionParams = z.object({ projectId: z.uuid(), extensionId: z.uuid() });
 
 const percent = z.number().min(0).max(100);
@@ -21,6 +22,8 @@ export const createReportBody = z
   .object({
     periodStart: z.iso.date(),
     periodEnd: z.iso.date(),
+    /** The request this report answers, when it was asked for. */
+    requestId: z.uuid().optional(),
     narrative: z.string().trim().max(10000).default(''),
     reportedPercent: percent.optional(),
     workItems: z.array(workItem).max(50).default([]),
@@ -64,6 +67,20 @@ export const recommendationBody = z
 
 export const reportListQuery = z.object({ status: z.enum(PROGRESS_REPORT_STATUSES).optional(), ...page });
 
+export const createRequestBody = z
+  .object({
+    requestedFromRole: z.enum(REPORT_REQUEST_ROLES),
+    kind: z.enum(REPORT_KINDS),
+    periodStart: z.iso.date(),
+    periodEnd: z.iso.date(),
+    dueDate: z.iso.date(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .refine((body) => body.periodEnd >= body.periodStart, { path: ['periodEnd'], message: 'The period cannot end before it starts' });
+export const skipRequestBody = z.object({ expectedVersion, reason: z.string().trim().min(3).max(500) }).strict();
+export const requestListQuery = z.object({ status: z.enum(REPORT_REQUEST_STATUSES).optional(), ...page });
+
 export const createExtensionBody = z
   .object({ requestedDays: z.number().int().min(1).max(730), reason: z.string().trim().min(10).max(3000) })
   .strict();
@@ -83,6 +100,9 @@ export type UpdateReportInput = z.infer<typeof updateReportBody>;
 export type SignOffInput = z.infer<typeof signOffBody>;
 export type RecommendationInput = z.infer<typeof recommendationBody>;
 export type ReportListQuery = z.infer<typeof reportListQuery>;
+export type CreateRequestInput = z.infer<typeof createRequestBody>;
+export type SkipRequestInput = z.infer<typeof skipRequestBody>;
+export type RequestListQuery = z.infer<typeof requestListQuery>;
 export type CreateExtensionInput = z.infer<typeof createExtensionBody>;
 export type DecideExtensionInput = z.infer<typeof decideExtensionBody>;
 export type ExtensionListQuery = z.infer<typeof extensionListQuery>;

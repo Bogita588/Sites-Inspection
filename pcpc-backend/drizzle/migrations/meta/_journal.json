@@ -169,6 +169,20 @@
       "when": 1794989848977,
       "tag": "0023_silent_butterfly",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794997528680,
+      "tag": "0024_sad_vargas",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795006829118,
+      "tag": "0025_flaky_polaris",
+      "breakpoints": true
     }
   ]
 }

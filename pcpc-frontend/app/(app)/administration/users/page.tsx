@@ -14,7 +14,7 @@ import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ASSIGNABLE_ROLES, USER_STATUS_LABEL, USER_STATUS_TONE, formatDateTime } from '@/lib/format';
 import { canDo } from '@/lib/portal';
-import { useDisciplines, useInviteUser, useIssuePasswordReset, useResendInvite, useOrganisations, useSetUserStatus, useUsers } from '@/lib/queries';
+import { useDisciplines, useGrantSystemRole, useInviteUser, useIssuePasswordReset, useResendInvite, useOrganisations, useSetUserStatus, useUsers } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ApiUser, OneTimeLink, UserStatus } from '@/types/api';
@@ -73,7 +73,9 @@ export default function UsersPage() {
         person: user.fullName,
         url: linkFor('/reset-password', link),
         expiresAt: link.expiresAt,
-        intro: `Send this link to ${user.fullName}. They use it to choose a new password. Their current sessions end when they do.`,
+        intro: link.emailed
+          ? `The link was emailed to ${user.email}. You can also send it yourself. They use it to choose a new password. Their current sessions end when they do.`
+          : `Send this link to ${user.fullName}. They use it to choose a new password. Their current sessions end when they do.`,
       });
     }, 'Reset link created.');
   }
@@ -86,7 +88,9 @@ export default function UsersPage() {
         person: user.fullName,
         url: linkFor('/accept-invite', result.invite),
         expiresAt: result.invite.expiresAt,
-        intro: `Send this link to ${user.fullName}. The earlier link no longer works.`,
+        intro: result.invite.emailed
+          ? `The invitation was emailed to ${user.email}. You can also send the link yourself. The earlier link no longer works.`
+          : `Send this link to ${user.fullName}. The earlier link no longer works.`,
       });
     }, 'New invitation created.');
   }
@@ -231,6 +235,7 @@ export default function UsersPage() {
 function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (link: LinkShown) => void }) {
   const save = useSave();
   const invite = useInviteUser();
+  const grant = useGrantSystemRole();
   const orgs = useOrganisations();
   const disciplines = useDisciplines();
   const [disciplineKey, setDisciplineKey] = useState('');
@@ -240,6 +245,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [jobTitle, setJobTitle] = useState('');
+  const [platformRole, setPlatformRole] = useState('');
   const [saving, setSaving] = useState(false);
   const valid = organisationId && fullName.trim().length >= 2 && /.+@.+\..+/.test(email.trim());
 
@@ -256,8 +262,18 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
           person: result.user.fullName,
           url: linkFor('/accept-invite', result.invite),
           expiresAt: result.invite.expiresAt,
-          intro: `${result.user.fullName} is invited. Send them this link; they use it to choose a password and sign in.`,
+          intro: result.invite.emailed
+            ? `${result.user.fullName} is invited, and the invitation was emailed to ${result.user.email}. You can also send them this link; they use it to choose a password and sign in.`
+            : `${result.user.fullName} is invited. Send them this link; they use it to choose a password and sign in.`,
         };
+        if (platformRole) {
+          // The invitation exists now. If the role cannot be given, the link is still shown, with the way to give it by hand.
+          try {
+            await grant.mutateAsync({ userId: result.user.id, roleKey: platformRole });
+          } catch {
+            created.intro += ` The platform access could not be set. Open their name in the list and tick it under Platform roles.`;
+          }
+        }
       }, 'Invitation created.');
       if (created) onCreated(created);
     } catch {
@@ -292,6 +308,13 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             {ASSIGNABLE_ROLES.map((r) => (
               <option key={r.key} value={r.key}>{r.label}</option>
             ))}
+          </select>
+        </Field>
+        <Field label="Platform access" hint="Only for the Project Lead or an administrator. Leave as None for everyone else.">
+          <select value={platformRole} onChange={(e) => setPlatformRole(e.target.value)} className="pcpc-input">
+            <option value="">None</option>
+            <option value="main_consultant">Project Lead (sees every project, read only)</option>
+            <option value="ict_admin">ICT administrator (people, projects and settings)</option>
           </select>
         </Field>
         <Field label="Full name" required>

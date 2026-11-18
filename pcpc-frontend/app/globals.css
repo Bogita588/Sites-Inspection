@@ -131,14 +131,19 @@
    Thin, token-driven building blocks. Compose with utilities as needed.
    -------------------------------------------------------------------------- */
 @layer components {
-  /* Technical micro-label: "BOQ SECTION", "OPEN DEFECTS" */
+  /* Label above a value or a field: "Company (contractor)", "What is it for?". Sentence case and 13px so it reads easily, lighter than the
+     value below it so the two are never confused. Labels wrapped around a form control are darker and a little larger (below). */
   .pcpc-eyebrow {
-    font-size: var(--text-2xs);
-    line-height: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     color: var(--muted-foreground);
+  }
+  label > .pcpc-eyebrow,
+  .pcpc-label {
+    font-size: 0.875rem;
+    color: var(--foreground);
   }
 
   /* Project / certificate code chip: PCPC-WLT-001 */

@@ -10,6 +10,7 @@ import { systemRoleLabel } from '@/lib/portal';
 import { useChangePassword } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 export default function AccountPage() {
   const { session, logout } = useSession();
@@ -71,13 +72,13 @@ export default function AccountPage() {
         <h2 id="pw" className="pcpc-eyebrow mb-3">Change password</h2>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field label="Current password" required>
-            <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" className="pcpc-input" required />
+            <PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
           </Field>
-          <Field label="New password" required hint="At least 12 characters. You will be signed out everywhere and asked to sign in again with the new password.">
-            <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" className="pcpc-input" required />
+          <Field label="New password" required hint="At least 6 characters. You will be signed out everywhere and asked to sign in again with the new password.">
+            <PasswordInput value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required />
           </Field>
           <Field label="Repeat new password" required>
-            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" className="pcpc-input" required />
+            <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
           </Field>
           {problem && <p role="alert" className="text-sm font-semibold text-danger">{problem}</p>}
           <div className="flex justify-end">

@@ -27,6 +27,7 @@ export async function resetDatabase(): Promise<void> {
         attachments,
         progress_recommendations,
         progress_reports,
+        report_requests,
         extension_requests,
         document_revisions,
         documents,

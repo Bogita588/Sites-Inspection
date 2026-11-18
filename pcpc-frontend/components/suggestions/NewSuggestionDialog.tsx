@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { PhotoField } from '@/components/ui/PhotoField';
+import { SavedNote } from '@/components/ui/SavedNote';
 import type { SuggestionFormData } from '@/lib/suggestions';
 import type { SiteVisit } from '@/types/view';
 
@@ -25,11 +26,17 @@ export function NewSuggestionDialog({ onBehalf, siteVisits, fixedVisitId, onSave
   const [visitId, setVisitId] = useState(fixedVisitId ?? '');
   const [who, setWho] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
+  const [saved, setSaved] = useState(0);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    await save(false);
+  }
+
+  /** Saves. With "again", the form stays open for the next one and keeps what the records share. */
+  async function save(again: boolean) {
     if (saving) return;
     if (description.trim().length < 3) return setProblem('Describe your suggestion.');
     if (onBehalf && who.trim().length < 2) return setProblem('Say whose suggestion this is.');
@@ -43,7 +50,12 @@ export function NewSuggestionDialog({ onBehalf, siteVisits, fixedVisitId, onSave
         ...(onBehalf ? { onBehalfOfName: who.trim() } : {}),
         ...(photos.length > 0 ? { photos } : {}),
       });
-      onClose();
+      if (again) {
+        setDescription('');
+        setPhotos([]);
+        setSaved((count) => count + 1);
+        document.getElementById('suggestion-description')?.focus();
+      } else onClose();
     } catch {
       // The page has already said why. The form stays open so nothing typed is lost.
     } finally {
@@ -95,9 +107,11 @@ export function NewSuggestionDialog({ onBehalf, siteVisits, fixedVisitId, onSave
           <PhotoField label="Photos (optional)" files={photos} onChange={setPhotos} hint="Take photos with the camera or choose several from the gallery." />
 
           {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
+          <SavedNote count={saved} what={saved === 1 ? 'suggestion' : 'suggestions'} />
 
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
-            <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary text-xs">Cancel</button>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+            <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary text-xs">{saved > 0 ? 'Done' : 'Cancel'}</button>
+            <button type="button" disabled={saving} onClick={() => void save(true)} className="pcpc-btn pcpc-btn-secondary text-xs disabled:opacity-60">Save and add another</button>
             <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary text-xs disabled:opacity-60">{saving ? 'Sending...' : 'Send suggestion'}</button>
           </div>
         </form>

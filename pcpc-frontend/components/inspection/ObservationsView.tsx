@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NewObservationDialog, type ObservationFormData } from '@/components/inspection/NewObservationDialog';
+import { AddPhotos } from '@/components/ui/AddPhotos';
 import { PhotoButton } from '@/components/ui/FileGallery';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -10,6 +11,7 @@ import {
   formatDateTime,
 } from '@/lib/format';
 import { canDo } from '@/lib/portal';
+import { preloadImages } from '@/lib/preload';
 import type { Persona } from '@/lib/persona';
 import type { Discipline, Observation, SiteVisit } from '@/types/view';
 import type { ProjectDetail } from '@/types/api';
@@ -52,6 +54,11 @@ export function ObservationsView({
 }: ObservationsViewProps) {
   const [internalSelectedObs, setInternalSelectedObs] = useState<Observation | null>(null);
   const selectedObs = externalSelectedObs !== undefined ? externalSelectedObs : internalSelectedObs;
+  // When an observation opens, the larger size of its first photos is fetched quietly, so they open at once.
+  const firstPhotos = selectedObs?.attachments?.slice(0, 3).map((photo) => photo.mediumUrl).join('|') ?? '';
+  useEffect(() => {
+    if (firstPhotos) preloadImages(firstPhotos.split('|'));
+  }, [firstPhotos]);
   const setSelectedObs = (obs: Observation | null) => {
     if (externalSelectObs && obs) externalSelectObs(obs);
     if (onClearSelectedObs && !obs) onClearSelectedObs();
@@ -423,6 +430,9 @@ export function ObservationsView({
                             links={att}
                             name="Site observation photo"
                             {...(att.caption ? { caption: att.caption } : {})}
+                            context={`Observation ${selectedObs.reference}${selectedObs.locationText ? ` \u00b7 ${selectedObs.locationText}` : ''}`}
+                            takenAt={att.uploadedAt}
+                            sizeBytes={att.fileSize}
                             className="w-full max-h-72 object-cover"
                           />
                         </figure>
@@ -469,6 +479,9 @@ export function ObservationsView({
                 Version {selectedObs.version}
               </span>
               <div className="flex items-center gap-2">
+                {canDo(activePersona.session, 'observation:edit', project.id) && canDo(activePersona.session, 'document:upload', project.id) && !['closed', 'completed'].includes(siteVisits.find((visit) => visit.id === selectedObs.siteVisitId)?.status ?? '') && (
+                  <AddPhotos projectId={project.id} entityType="observation" entityId={selectedObs.id} reference={selectedObs.reference} />
+                )}
                 {onEditObservation && canDo(activePersona.session, 'observation:edit', project.id) && (
                   <button type="button" onClick={() => setEditingObs(selectedObs)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
                     Edit observation

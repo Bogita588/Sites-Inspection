@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { PhotoField } from '@/components/ui/PhotoField';
+import { SavedNote } from '@/components/ui/SavedNote';
 import type { Discipline, Observation, SiteVisit } from '@/types/view';
 
 export interface ObservationFormData {
@@ -47,11 +48,17 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
   const [visitId, setVisitId] = useState(fixedVisitId ?? observation?.siteVisitId ?? '');
   const [photos, setPhotos] = useState<File[]>([]);
   const [reason, setReason] = useState('');
+  const [saved, setSaved] = useState(0);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    await save(false);
+  }
+
+  /** Saves. With "again", the form stays open for the next one and keeps what the records share. */
+  async function save(again: boolean) {
     if (saving) return;
     if (description.trim().length < 3) return setProblem('Describe what you saw.');
     if (editing && requireReason && reason.trim().length < 3) return setProblem('This inspection is closed. Say why you are changing the record.');
@@ -66,7 +73,13 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
         ...(!editing && photos.length > 0 ? { photos } : {}),
         ...(editing && reason.trim() ? { reason: reason.trim() } : {}),
       });
-      onClose();
+      if (again) {
+        // The discipline, inspection and place stay: the next finding is usually from the same walk.
+        setDescription('');
+        setPhotos([]);
+        setSaved((count) => count + 1);
+        document.getElementById('observation-description')?.focus();
+      } else onClose();
     } catch {
       // The page has already said why. The form stays open so nothing typed is lost.
     } finally {
@@ -152,9 +165,11 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
           {editing && !requireReason && <p className="text-2xs italic text-muted-foreground">The observation is marked as edited, and the change is recorded.</p>}
 
           {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
+          {!editing && <SavedNote count={saved} what={saved === 1 ? 'observation' : 'observations'} />}
 
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
-            <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary text-xs">Cancel</button>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+            <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary text-xs">{saved > 0 ? 'Done' : 'Cancel'}</button>
+            {!editing && <button type="button" disabled={saving} onClick={() => void save(true)} className="pcpc-btn pcpc-btn-secondary text-xs disabled:opacity-60">Save and add another</button>}
             <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary text-xs disabled:opacity-60">
               {saving ? 'Saving...' : editing ? 'Save changes' : 'Save Observation'}
             </button>

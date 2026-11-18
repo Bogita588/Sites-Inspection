@@ -174,6 +174,15 @@ export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];
 export const PROGRESS_REPORT_STATUSES = ['draft', 'submitted', 'returned', 'signed_off'] as const;
 export type ProgressReportStatus = (typeof PROGRESS_REPORT_STATUSES)[number];
 
+// A report request: the project manager asks the contractor or the clerk of works for a report. Nothing is scheduled by the system.
+export const REPORT_KINDS = ['weekly', 'biweekly', 'monthly', 'special'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+export const REPORT_REQUEST_STATUSES = ['open', 'submitted', 'skipped', 'cancelled'] as const;
+export type ReportRequestStatus = (typeof REPORT_REQUEST_STATUSES)[number];
+/** Who a report may be requested from: the role on the project. */
+export const REPORT_REQUEST_ROLES = ['contractor_representative', 'clerk_of_works'] as const;
+export type ReportRequestRole = (typeof REPORT_REQUEST_ROLES)[number];
+
 export const RECOMMENDATION_STANCES = ['agree', 'query'] as const;
 export type RecommendationStance = (typeof RECOMMENDATION_STANCES)[number];
 

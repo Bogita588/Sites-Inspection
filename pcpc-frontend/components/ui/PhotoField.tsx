@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { describeSize, photoProblem } from '@/lib/image';
+import { getCaption, MAX_CAPTION_LENGTH, setCaption } from '@/lib/photo-caption';
 import { MAX_FILES_AT_ONCE } from '@/lib/upload-queue';
 
 interface Props {
@@ -17,14 +18,24 @@ interface Props {
 
 function PhotoRow({ file, onRemove }: { file: File; onRemove: () => void }) {
   const preview = useMemo(() => URL.createObjectURL(file), [file]);
+  const [text, setText] = useState(() => getCaption(file) ?? '');
   useEffect(() => () => URL.revokeObjectURL(preview), [preview]);
   return (
-    <li className="flex items-center gap-3 rounded-md border border-border bg-surface p-2">
+    <li className="flex items-start gap-3 rounded-md border border-border bg-surface p-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={preview} alt="Selected photo preview" className="size-14 shrink-0 rounded object-cover" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-bold">{file.name}</p>
         <p className="text-2xs text-muted-foreground">{describeSize(file.size)}</p>
+        <input
+          type="text"
+          value={text}
+          maxLength={MAX_CAPTION_LENGTH}
+          aria-label={`Tagline for ${file.name}`}
+          placeholder="Tagline (optional), e.g. Honeycombing at column C4"
+          onChange={(event) => { setText(event.target.value); setCaption(file, event.target.value); }}
+          className="pcpc-input mt-1 h-9 text-xs"
+        />
       </div>
       <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="flex size-11 items-center justify-center rounded-md hover:bg-accent">
         <Icon name="close" />

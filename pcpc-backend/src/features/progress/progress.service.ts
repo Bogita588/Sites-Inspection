@@ -1,5 +1,5 @@
 import { withTransaction } from '../../database/transaction.js';
-import type { ProgressReportStatus } from '../../shared/constants/database.js';
+import type { ProgressReportStatus, ReportRequestRole } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
@@ -9,17 +9,21 @@ import { publicRecord } from '../../shared/utils/response-shape.js';
 import { requiredPermission } from '../../shared/workflow/state-machine.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getAccessSummary, getVisibleVisibilities } from '../authorization/index.js';
+import { projectHasClerkOfWorks } from '../projects/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import { addDays, plannedPercent, samePercent } from './progress.calc.js';
 import * as repo from './progress.repository.js';
 import type {
   CreateExtensionInput,
   CreateReportInput,
+  CreateRequestInput,
   DecideExtensionInput,
   ExtensionListQuery,
   RecommendationInput,
   ReportListQuery,
+  RequestListQuery,
   SignOffInput,
+  SkipRequestInput,
   UpdateReportInput,
 } from './progress.validation.js';
 import { EDITABLE_STATUSES, PROGRESS_WORKFLOW } from './progress.workflow.js';
@@ -42,7 +46,9 @@ function presentReport(row: repo.ReportRow) {
 }
 
 async function scopeFor(actor: AuthContext, projectId: string): Promise<repo.Scope> {
-  return { visibilities: await getVisibleVisibilities(actor.userId, 'progress:view', projectId), viewerId: actor.userId };
+  // Whoever writes reports (the contractor, the clerk of works) sees only their own. Everyone else follows the audience of each report.
+  const [visibilities, ownOnly] = await Promise.all([getVisibleVisibilities(actor.userId, 'progress:view', projectId), can(actor.userId, 'progress:submit', { projectId })]);
+  return { visibilities, viewerId: actor.userId, ownOnly };
 }
 
 async function loadVisible(actor: AuthContext, projectId: string, reportId: string): Promise<repo.ReportRow> {
@@ -76,15 +82,25 @@ const stale = (): ConflictError => new ConflictError('This was changed by someon
 
 export async function createReport(actor: AuthContext, projectId: string, input: CreateReportInput, meta: RequestMeta) {
   const access = await getAccessSummary(actor.userId);
-  const authorRole = access.memberships.find((membership) => membership.projectId === projectId)?.organisationRole ?? 'consultant';
+  const membership = access.memberships.find((m) => m.projectId === projectId);
+  const authorRole = membership?.organisationRole ?? 'consultant';
   // Until the project manager publishes it, a contractor's report is for the contractor and PLENG; anyone else's is PLENG's own.
   const visibility = authorRole === 'contractor' ? 'contractor' : 'internal';
+  // A report written for a request must answer one that is still open, addressed to this person's role, with no report under way yet.
+  if (input.requestId) {
+    const request = await repo.findRequest(projectId, input.requestId);
+    if (!request) throw new ValidationError('That report request was not found');
+    if (request.status !== 'open') throw new ConflictError('That report request is no longer open');
+    if (request.requestedFromRole !== membership?.role) throw new ForbiddenError('That report was requested from someone else');
+    if (await repo.requestHasReport(request.id)) throw new ConflictError('A report has already been started for this request. Open it from the list.');
+  }
   return withTransaction(async (tx) => {
     const reference = await nextReference(tx, projectId, 'progress_report');
     const row = await repo.insertReport(
       {
         projectId,
         reference,
+        requestId: input.requestId ?? null,
         authorOrganisationRole: authorRole,
         periodStart: input.periodStart,
         periodEnd: input.periodEnd,
@@ -104,7 +120,7 @@ export async function createReport(actor: AuthContext, projectId: string, input:
       entityType: 'progress_report',
       entityId: row.id,
       projectId,
-      newValue: { reference, periodStart: row.periodStart, periodEnd: row.periodEnd },
+      newValue: { reference, periodStart: row.periodStart, periodEnd: row.periodEnd, requestId: row.requestId },
       requestId: meta.requestId,
     });
     return presentReport(row);
@@ -189,6 +205,11 @@ export async function submitReport(actor: AuthContext, projectId: string, report
   return withTransaction(async (tx) => {
     const updated = await repo.updateReport(reportId, expectedVersion, { status: 'submitted', submittedAt: new Date() }, tx);
     if (!updated) throw stale();
+    // Sending the report answers the request it was written for. A returned report that is sent again leaves it as it is.
+    if (row.requestId) {
+      const request = await repo.findRequest(projectId, row.requestId, tx);
+      if (request && request.status === 'open') await repo.updateRequest(request.id, request.version, { status: 'submitted', decidedBy: actor.userId, decidedAt: new Date() }, tx);
+    }
     await recordAudit(tx, {
       actorUserId: actor.userId,
       action: 'progress_report.submitted',
@@ -288,6 +309,98 @@ export async function returnReport(actor: AuthContext, projectId: string, report
       requestId: meta.requestId,
     });
     return presentReport(updated);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// requests for reports
+
+/** A request as the API shows it. Overdue is worked out here from the due date; it is never stored. */
+function presentRequest(row: repo.RequestRow, report: repo.ReportRow | undefined) {
+  const { createdAt, updatedAt, ...rest } = publicRecord(row);
+  return {
+    ...rest,
+    createdAt,
+    updatedAt,
+    overdue: row.status === 'open' && row.dueDate < today(),
+    report: report ? { id: report.id, reference: report.reference, status: report.status } : null,
+  };
+}
+
+/** The project manager (and anyone with system-wide rights) sees every request. The contractor and the clerk of works see those addressed to their role. */
+async function requestRoles(actor: AuthContext, projectId: string): Promise<ReportRequestRole[] | null> {
+  if (await can(actor.userId, 'progress:request', { projectId })) return null;
+  const role = (await getAccessSummary(actor.userId)).memberships.find((membership) => membership.projectId === projectId)?.role;
+  return role === 'contractor_representative' || role === 'clerk_of_works' ? [role] : [];
+}
+
+async function loadRequest(actor: AuthContext, projectId: string, requestId: string): Promise<repo.RequestRow> {
+  const row = await repo.findRequest(projectId, requestId);
+  const roles = await requestRoles(actor, projectId);
+  if (!row || (roles !== null && !roles.includes(row.requestedFromRole as ReportRequestRole))) throw new NotFoundError('Report request not found');
+  return row;
+}
+
+export async function listRequests(actor: AuthContext, projectId: string, query: RequestListQuery) {
+  const rows = await repo.listRequests(projectId, await requestRoles(actor, projectId), { status: query.status }, { limit: query.limit, offset: query.offset });
+  const reports = await repo.reportsForRequests(rows.map((row) => row.id), await scopeFor(actor, projectId));
+  return rows.map((row) => presentRequest(row, reports.find((report) => report.requestId === row.id)));
+}
+
+export async function createRequest(actor: AuthContext, projectId: string, input: CreateRequestInput, meta: RequestMeta) {
+  if (input.requestedFromRole === 'clerk_of_works' && !(await projectHasClerkOfWorks(projectId))) throw new ValidationError('This project has no clerk of works');
+  return withTransaction(async (tx) => {
+    const row = await repo.insertRequest(
+      { projectId, requestedFromRole: input.requestedFromRole, kind: input.kind, periodStart: input.periodStart, periodEnd: input.periodEnd, dueDate: input.dueDate, note: input.note ?? null, createdBy: actor.userId },
+      tx,
+    );
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'report_request.created',
+      entityType: 'report_request',
+      entityId: row.id,
+      projectId,
+      newValue: { requestedFromRole: row.requestedFromRole, kind: row.kind, periodStart: row.periodStart, periodEnd: row.periodEnd, dueDate: row.dueDate },
+      requestId: meta.requestId,
+    });
+    return presentRequest(row, undefined);
+  });
+}
+
+/** The person it was asked from says there is no report for the period. The reason is kept. */
+export async function skipRequest(actor: AuthContext, projectId: string, requestId: string, input: SkipRequestInput, meta: RequestMeta) {
+  const row = await loadRequest(actor, projectId, requestId);
+  const role = (await getAccessSummary(actor.userId)).memberships.find((membership) => membership.projectId === projectId)?.role;
+  if (role !== row.requestedFromRole) throw new ForbiddenError('Only the person this report was requested from can say there is none');
+  if (row.status !== 'open') throw new ConflictError('This request is no longer open');
+  if (await repo.requestHasReport(row.id)) throw new ConflictError('A report has been started for this request. Send it, or ask the project manager to cancel the request.');
+  return withTransaction(async (tx) => {
+    const updated = await repo.updateRequest(requestId, input.expectedVersion, { status: 'skipped', skipReason: input.reason, decidedBy: actor.userId, decidedAt: new Date() }, tx);
+    if (!updated) throw stale();
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'report_request.skipped',
+      entityType: 'report_request',
+      entityId: requestId,
+      projectId,
+      previousValue: { status: 'open' },
+      newValue: { status: 'skipped' },
+      reason: input.reason,
+      requestId: meta.requestId,
+    });
+    return presentRequest(updated, undefined);
+  });
+}
+
+/** The project manager withdraws a request that is no longer wanted. */
+export async function cancelRequest(actor: AuthContext, projectId: string, requestId: string, expectedVersion: number, meta: RequestMeta) {
+  const row = await loadRequest(actor, projectId, requestId);
+  if (row.status !== 'open') throw new ConflictError('Only a request that is still open can be cancelled');
+  return withTransaction(async (tx) => {
+    const updated = await repo.updateRequest(requestId, expectedVersion, { status: 'cancelled', decidedBy: actor.userId, decidedAt: new Date() }, tx);
+    if (!updated) throw stale();
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'report_request.cancelled', entityType: 'report_request', entityId: requestId, projectId, previousValue: { status: 'open' }, newValue: { status: 'cancelled' }, requestId: meta.requestId });
+    return presentRequest(updated, undefined);
   });
 }
 

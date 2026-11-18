@@ -3,7 +3,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './attachments.service.js';
-import type { ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
+import type { FilesQuery, ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -24,6 +24,14 @@ export const updatePage: RequestHandler = async (request, response) => {
 
 export const list: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.listForEntity(getAuth(request), projectId(request), request.query as unknown as ListQuery));
+};
+
+export const folders: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.listFolders(getAuth(request), projectId(request)));
+};
+
+export const folderFiles: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.listFolderFiles(getAuth(request), projectId(request), request.query as unknown as FilesQuery));
 };
 
 export const download: RequestHandler = async (request, response) => {

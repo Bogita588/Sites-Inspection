@@ -10,7 +10,7 @@ import { ORGANISATION_TYPES, type OrganisationType } from '../../shared/constant
 
 // Usage (run `pnpm db:seed` first):
 //   pnpm user:create --email a@pleng.co.ke --name "Full Name" --org "PLENG" \
-//     --org-type pleng --password "at-least-12-chars" [--system-role ict_admin]
+//     --org-type pleng --password "at-least-6-chars" [--system-role ict_admin]
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   if (!email || !name || !org || !password) {
     throw new Error('Required: --email --name --org --password');
   }
-  if (password.length < 12) throw new Error('Password must be at least 12 characters');
+  if (password.length < 6) throw new Error('Password must be at least 6 characters');
   const orgType = values['org-type'] ?? 'pleng';
   if (!(ORGANISATION_TYPES as readonly string[]).includes(orgType)) {
     throw new Error(`--org-type must be one of: ${ORGANISATION_TYPES.join(', ')}`);

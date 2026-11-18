@@ -14,8 +14,13 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 
 import { ApiError, api, apiEnvelope } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
+import { getCaption } from '@/lib/photo-caption';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  ApiProjectOverview,
+  ApiFolderCount,
+  ApiFolderFiles,
+  FileFolderKey,
   ApiNotificationPreference,
   OrganisationRole,
   TeamResult,
@@ -52,6 +57,7 @@ import type {
   SuggestionStatus,
   ApiExtension,
   ApiProgressReport,
+  ApiReportRequest,
   ApiProgressReportDetail,
   ApiProgressSummary,
   ApiRecommendation,
@@ -61,7 +67,9 @@ import type {
   AttachmentEntityType,
   AttachmentKind,
   RecommendationStance,
+  ReportKind,
   ReportPayload,
+  ReportRequestRole,
   WorkItem,
   InstructionType,
   InstructionStatus,
@@ -175,6 +183,24 @@ export function useAttachments(projectId: string | undefined, entityType: Attach
     queryKey: [...base(projectId), 'attachments', entityType, entityId],
     queryFn: () => api<ApiAttachment[]>(`/projects/${projectId}/attachments`, { query: { entityType, entityId: entityId ?? undefined } }),
     enabled: Boolean(projectId && entityId),
+  });
+}
+
+export interface FolderFilter { recordId?: string; visitId?: string; from?: string; to?: string }
+
+export function useFileFolders(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'file-folders'],
+    queryFn: () => api<ApiFolderCount[]>(`/projects/${projectId}/files/folders`),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useFolderFiles(projectId: string | undefined, folder: FileFolderKey | null, filter: FolderFilter = {}, limit = 60) {
+  return useQuery({
+    queryKey: [...base(projectId), 'folder-files', folder, filter, limit],
+    queryFn: () => api<ApiFolderFiles>(`/projects/${projectId}/files`, { query: { folder: folder ?? undefined, limit, ...filter } }),
+    enabled: Boolean(projectId && folder),
   });
 }
 
@@ -312,6 +338,8 @@ export interface UploadOptions {
   signatoryOrganisation?: string;
   signatoryRole?: string;
   signedOn?: string;
+  /** What the photo shows, in a few words. Taken from the photo's own tagline when left out. */
+  caption?: string;
 }
 
 export async function uploadEvidence(
@@ -332,6 +360,7 @@ export async function uploadEvidence(
       mimeType: file.type,
       sizeBytes: file.size,
       clientId: crypto.randomUUID(),
+      ...((options.caption ?? getCaption(original)) ? { caption: options.caption ?? getCaption(original) } : {}),
       ...(options.kind ? { kind: options.kind } : {}),
       ...(options.simPageNumber ? { simPageNumber: options.simPageNumber } : {}),
       ...(options.signatoryName ? { signatoryName: options.signatoryName } : {}),
@@ -503,6 +532,15 @@ export function useResendInvite() {
   });
 }
 
+/** Gives a platform role to someone just invited (the person is only known once the invitation exists). */
+export function useGrantSystemRole() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, roleKey }: { userId: string; roleKey: string }) => api<ApiUserDetail>(`/users/${userId}/system-roles/${roleKey}`, { method: 'PUT' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
 export function useSetSystemRole(userId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -661,6 +699,15 @@ export function fetchDownloadLink(projectId: string, attachmentId: string) {
 
 export const OVERVIEW_KEY = ['overview'] as const;
 
+/** One project's Overview page. Asked for again each time the page is opened, so it never shows yesterday's counts after work was done elsewhere. */
+export function useProjectOverview(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'overview'],
+    queryFn: () => api<ApiProjectOverview>(`/projects/${projectId}/overview`),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
 /** The first page: the person's open inspections across projects, and per project what is open and what waits on them. */
 export function useMyOverview({ enabled = true }: Gate = {}) {
   return useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<ApiOverview>('/me/overview'), enabled, staleTime: 30_000 });
@@ -737,6 +784,29 @@ export function useProgressReport(projectId: string | undefined, reportId: strin
     queryFn: () => api<ApiProgressReportDetail>(`/projects/${projectId}/progress/reports/${reportId}`),
     enabled: Boolean(projectId && reportId),
   });
+}
+
+/** Requests for reports: all of them for the project manager, only those addressed to their role for the contractor and the clerk of works. */
+export function useReportRequests(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'progress', 'requests'],
+    queryFn: () => api<ApiReportRequest[]>(`/projects/${projectId}/progress/requests`, { query: { limit: 200 } }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useRequestActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  const done = () => refresh('progress');
+  const at = (path: string) => `/projects/${projectId}/progress/requests${path}`;
+  return {
+    create: useMutation({
+      mutationFn: (body: { requestedFromRole: ReportRequestRole; kind: ReportKind; periodStart: string; periodEnd: string; dueDate: string; note?: string }) => api<ApiReportRequest>(at(''), { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    skip: useMutation({ mutationFn: ({ id, expectedVersion, reason }: { id: string; expectedVersion: number; reason: string }) => api<ApiReportRequest>(at(`/${id}/skip`), { method: 'POST', body: { expectedVersion, reason } }), onSuccess: done }),
+    cancel: useMutation({ mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) => api<ApiReportRequest>(at(`/${id}/cancel`), { method: 'POST', body: { expectedVersion } }), onSuccess: done }),
+  };
 }
 
 export function useExtensions(projectId: string | undefined, { enabled = true }: Gate = {}) {

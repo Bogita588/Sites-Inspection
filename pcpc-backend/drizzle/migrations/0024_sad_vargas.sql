@@ -1,0 +1,2 @@
+ALTER TABLE "attachments" ADD COLUMN "caption" text;--> statement-breakpoint
+ALTER TABLE "attachments" ADD CONSTRAINT "attachments_caption_check" CHECK ("attachments"."caption" IS NULL OR char_length("attachments"."caption") BETWEEN 1 AND 120);
