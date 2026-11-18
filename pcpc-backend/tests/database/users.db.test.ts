@@ -107,6 +107,17 @@ describe('disabling and resetting', () => {
     expect((await login(NEW_EMAIL, 'yet-another-password-4')).status).toBe(200);
     expect((await login(NEW_EMAIL, 'another-new-password-2')).status).toBe(401);
   });
+
+  it('accepts a password of 6 characters and refuses one of 5', async () => {
+    const cookies = cookiesOf(await login(NEW_EMAIL, 'yet-another-password-4'));
+    const change = (currentPassword: string, newPassword: string) =>
+      request(f.app).post('/api/v1/auth/change-password').set(CSRF).set('Cookie', cookies).send({ currentPassword, newPassword });
+    const refused = await change('yet-another-password-4', 'abc12');
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toMatch(/at least 6/i);
+    expect((await change('yet-another-password-4', 'abc123')).status).toBe(200);
+    expect((await login(NEW_EMAIL, 'abc123')).status).toBe(200);
+  });
 });
 
 describe('ending a project membership', () => {

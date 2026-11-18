@@ -15,11 +15,11 @@ esac
 
 read -rp "Email address to sign in with: " EMAIL
 read -rp "Full name: " NAME
-read -rsp "Password (12+ characters): " PW; echo
+read -rsp "Password (6+ characters): " PW; echo
 read -rsp "Repeat the password: " PW2; echo
 [ -n "$EMAIL" ] && [ -n "$NAME" ] || { echo "Email and name are required." >&2; exit 1; }
 [ "$PW" = "$PW2" ] || { echo "The two passwords differ. Nothing was created." >&2; exit 1; }
-[ "${#PW}" -ge 12 ] || { echo "That password is shorter than 12 characters. Nothing was created." >&2; exit 1; }
+[ "${#PW}" -ge 6 ] || { echo "That password is shorter than 6 characters. Nothing was created." >&2; exit 1; }
 
 docker compose run --rm -T tools pnpm --silent user:create \
   --email "$EMAIL" --name "$NAME" --org "${ORG_NAME:-PLENG}" --org-type pleng --password "$PW" --system-role "$ROLE"

@@ -8,6 +8,7 @@ import { BrandMark } from '@/components/ui/Brand';
 import { Spinner } from '@/components/ui/Spinner';
 import { api, isApiError } from '@/lib/api';
 import { useHydrated } from '@/lib/use-hydrated';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 const COPY = {
   invite: {
@@ -26,7 +27,7 @@ const COPY = {
   },
 } as const;
 
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 6;
 
 /** Checked on the device so people get instant feedback. The server checks again. */
 export function passwordProblem(password: string, confirm: string): string | null {
@@ -83,12 +84,12 @@ export default function SetPasswordForm({ mode }: { mode: 'invite' | 'reset' }) 
               {error && <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">{error}</p>}
               <div>
                 <label htmlFor="new-password" className="mb-1.5 block text-sm font-semibold">New password</label>
-                <input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="pcpc-input" />
+                <PasswordInput id="new-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
                 <p className="mt-1.5 text-xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters. A short sentence is easy to remember and hard to guess.</p>
               </div>
               <div>
                 <label htmlFor="confirm-password" className="mb-1.5 block text-sm font-semibold">Confirm password</label>
-                <input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="pcpc-input" />
+                <PasswordInput id="confirm-password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
               </div>
               <button type="submit" disabled={submitting} className="pcpc-btn pcpc-btn-primary w-full">
                 {submitting ? (<><Spinner className="size-4" />Saving…</>) : copy.button}

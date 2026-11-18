@@ -103,8 +103,9 @@ describe('LoginForm before the page has finished loading', () => {
 });
 
 describe('passwordProblem', () => {
-  it('requires 12 characters and a matching confirmation', () => {
-    expect(passwordProblem('short', 'short')).toMatch(/at least 12/);
+  it('requires 6 characters and a matching confirmation', () => {
+    expect(passwordProblem('short', 'short')).toMatch(/at least 6/);
+    expect(passwordProblem('abc123', 'abc123')).toBeNull();
     expect(passwordProblem('a-long-enough-password', 'different-password-here')).toMatch(/do not match/);
     expect(passwordProblem('a-long-enough-password', 'a-long-enough-password')).toBeNull();
   });
