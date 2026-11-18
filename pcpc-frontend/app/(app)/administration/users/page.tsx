@@ -73,7 +73,9 @@ export default function UsersPage() {
         person: user.fullName,
         url: linkFor('/reset-password', link),
         expiresAt: link.expiresAt,
-        intro: `Send this link to ${user.fullName}. They use it to choose a new password. Their current sessions end when they do.`,
+        intro: link.emailed
+          ? `The link was emailed to ${user.email}. You can also send it yourself. They use it to choose a new password. Their current sessions end when they do.`
+          : `Send this link to ${user.fullName}. They use it to choose a new password. Their current sessions end when they do.`,
       });
     }, 'Reset link created.');
   }
@@ -86,7 +88,9 @@ export default function UsersPage() {
         person: user.fullName,
         url: linkFor('/accept-invite', result.invite),
         expiresAt: result.invite.expiresAt,
-        intro: `Send this link to ${user.fullName}. The earlier link no longer works.`,
+        intro: result.invite.emailed
+          ? `The invitation was emailed to ${user.email}. You can also send the link yourself. The earlier link no longer works.`
+          : `Send this link to ${user.fullName}. The earlier link no longer works.`,
       });
     }, 'New invitation created.');
   }
@@ -258,7 +262,9 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
           person: result.user.fullName,
           url: linkFor('/accept-invite', result.invite),
           expiresAt: result.invite.expiresAt,
-          intro: `${result.user.fullName} is invited. Send them this link; they use it to choose a password and sign in.`,
+          intro: result.invite.emailed
+            ? `${result.user.fullName} is invited, and the invitation was emailed to ${result.user.email}. You can also send them this link; they use it to choose a password and sign in.`
+            : `${result.user.fullName} is invited. Send them this link; they use it to choose a password and sign in.`,
         };
         if (platformRole) {
           // The invitation exists now. If the role cannot be given, the link is still shown, with the way to give it by hand.

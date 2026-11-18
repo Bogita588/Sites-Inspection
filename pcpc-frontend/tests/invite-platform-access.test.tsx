@@ -61,4 +61,17 @@ describe('inviting a person with platform access', () => {
     await fillAndSubmit('main_consultant');
     expect(await screen.findByText(/could not be set/i)).toBeInTheDocument();
   });
+
+  it('says the invitation was emailed when the server sent it, and still shows the link', async () => {
+    invite.mockResolvedValue({ user: { id: 'new-1', fullName: 'Jane Lead', email: 'jane@pleng.test' }, invite: { token: 't', expiresAt: '2027-01-01T00:00:00Z', emailed: true } });
+    await fillAndSubmit('');
+    expect(await screen.findByText(/was emailed to jane@pleng\.test/i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/accept-invite\?token=t/)).toBeInTheDocument();
+  });
+
+  it('asks the administrator to send the link when it was not emailed', async () => {
+    await fillAndSubmit('');
+    expect(await screen.findByText(/Send them this link/i)).toBeInTheDocument();
+    expect(screen.queryByText(/was emailed/i)).not.toBeInTheDocument();
+  });
 });

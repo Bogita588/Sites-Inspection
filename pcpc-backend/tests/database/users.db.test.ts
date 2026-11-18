@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { setAccountEmailSenderForTests } from '../../src/features/auth/index.js';
 import { buildFixture, CSRF, type Cookies, type Fixture } from '../setup/fixture.js';
 
 let f: Fixture;
@@ -63,6 +64,32 @@ describe('inviting people', () => {
     expect(JSON.stringify(list.body)).not.toMatch(/passwordHash|password_hash/);
     expect(list.body.data.some((u: { email: string }) => u.email === NEW_EMAIL)).toBe(true);
     expect((await f.get('consultant', '/users')).status).toBe(403);
+  });
+});
+
+describe('account emails', () => {
+  const sent: { to: string; text: string }[] = [];
+  const sender = { mode: 'mailgun' as const, send: async (email: { to: string; text: string }) => { sent.push(email); return { kind: 'sent' as const, messageId: 'm' }; } };
+
+  it('emails a reset link when account email is set up, whatever the project email switch says, and still returns the link', async () => {
+    setAccountEmailSenderForTests(sender);
+    try {
+      const issued = await f.post('ict', `/users/${newUserId}/password-reset`);
+      expect(issued.status).toBe(201);
+      expect(issued.body.data.emailed).toBe(true);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.to).toBe(NEW_EMAIL);
+      expect(sent[0]!.text).toContain(`/reset-password?token=${encodeURIComponent(issued.body.data.token as string)}`);
+    } finally {
+      setAccountEmailSenderForTests();
+    }
+  });
+
+  it('says it was not emailed when no account email is set up, so the administrator passes the link on', async () => {
+    const issued = await f.post('ict', `/users/${newUserId}/password-reset`);
+    expect(issued.status).toBe(201);
+    expect(issued.body.data.emailed).toBe(false);
+    expect(typeof issued.body.data.token).toBe('string');
   });
 });
 

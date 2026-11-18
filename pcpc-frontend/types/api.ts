@@ -355,6 +355,8 @@ export interface ApiUser {
 export interface OneTimeLink {
   token: string;
   expiresAt: string;
+  /** True when the server emailed the link to the person from PLENG's account emails. */
+  emailed?: boolean;
 }
 
 export interface ApiUserMembership {
