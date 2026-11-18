@@ -127,6 +127,20 @@
       "when": 1794832410662,
       "tag": "0017_melted_puppet_master",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794980998972,
+      "tag": "0018_known_hulk",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794982382824,
+      "tag": "0019_jazzy_sumo",
+      "breakpoints": true
     }
   ]
 }

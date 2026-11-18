@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate, isOpenVisit } from '@/lib/format';
 import type { ApiSimIndexEntry } from '@/types/api';
+import { useProjectPath } from '@/lib/project-route';
 
 type Filter = 'all' | 'open' | 'closed';
 
@@ -34,6 +35,7 @@ interface Props {
 
 /** A project's Site Instruction Book: one Site Instruction Manual sheet for every inspection. */
 export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }: Props) {
+  const path = useProjectPath(projectId);
   const [filter, setFilter] = useState<Filter>('all');
   const shown = sortPages(pages).filter(MATCHES[filter]);
   const count = (key: Filter) => pages.filter(MATCHES[key]).length;
@@ -74,7 +76,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                 <li key={page.id} className="pcpc-card flex gap-3 bg-card p-4">
                   <div className="size-20 shrink-0 overflow-hidden rounded-md border border-border bg-surface sm:size-24">
                     {page.coverAttachmentId ? (
-                      <AttachmentImage projectId={projectId} attachmentId={page.coverAttachmentId} alt={`First page of the paper manual for ${page.reference}`} className="size-full object-cover" />
+                      <AttachmentImage projectId={projectId} attachmentId={page.coverAttachmentId} links={page.coverLinks} alt={`First page of the paper manual for ${page.reference}`} className="size-full object-cover" />
                     ) : (
                       <span className="flex size-full flex-col items-center justify-center gap-1 px-1 text-center text-2xs font-semibold text-muted-foreground">
                         <Icon name="camera" className="size-5" />
@@ -96,7 +98,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                       {`${page.counts.observations} observations \u00b7 ${page.counts.instructions} instructions \u00b7 ${page.counts.pages} ${page.counts.pages === 1 ? 'paper page' : 'paper pages'}`}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Link href={`/projects/${projectId}/sim/${page.id}`} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+                      <Link href={path(`/sim/${page.id}`)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
                         {page.canWrite ? 'Open and write' : 'Open page'}
                       </Link>
                       {page.canClose && (

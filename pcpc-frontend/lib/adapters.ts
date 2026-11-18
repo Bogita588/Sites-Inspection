@@ -193,5 +193,11 @@ export function toObservationAttachment(api: ApiAttachment): ObservationAttachme
     mimeType: api.mimeType,
     url: '',
     uploadedAt: api.createdAt,
+    ...(api.thumbUrl ? { thumbUrl: api.thumbUrl } : {}),
+    ...(api.mediumUrl ? { mediumUrl: api.mediumUrl } : {}),
+    ...(api.largeUrl ? { largeUrl: api.largeUrl } : {}),
+    ...(api.width ? { width: api.width } : {}),
+    ...(api.height ? { height: api.height } : {}),
+    ...(api.placeholder ? { placeholder: api.placeholder } : {}),
   };
 }

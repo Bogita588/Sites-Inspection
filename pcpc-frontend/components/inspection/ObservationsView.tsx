@@ -420,6 +420,7 @@ export function ObservationsView({
                           <PhotoButton
                             projectId={project.id}
                             attachmentId={att.id}
+                            links={att}
                             name="Site observation photo"
                             {...(att.caption ? { caption: att.caption } : {})}
                             className="w-full max-h-72 object-cover"

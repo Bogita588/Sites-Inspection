@@ -45,6 +45,8 @@ export interface Project {
   id: string;
   reference: string;
   name: string;
+  /** The project's name as a web address (kilimani-primary-school). */
+  slug?: string;
   description: string | null;
   locationText: string | null;
   /** Who the project is for when that is not the client who pays, for example the school a foundation builds classrooms for. */
@@ -226,7 +228,20 @@ export interface ApiHistoryEntry {
   comment: string | null;
 }
 
-export interface ApiAttachment {
+/**
+ * What a photo carries once the server has made its smaller sizes: links to show it (the same address for a while, so the browser can
+ * keep it), its true size, and a ThumbHash (a blurred preview). All absent for a photo that is not processed yet, which is shown at full size.
+ */
+export interface ImageLinks {
+  thumbUrl?: string;
+  mediumUrl?: string;
+  largeUrl?: string;
+  width?: number | null;
+  height?: number | null;
+  placeholder?: string | null;
+}
+
+export interface ApiAttachment extends ImageLinks {
   id: string;
   projectId: string;
   entityType: AttachmentEntityType;
@@ -380,6 +395,8 @@ export interface ApiSimIndexEntry extends ApiSiteVisit {
   counts: { observations: number; instructions: number; pages: number };
   /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
   coverAttachmentId: string | null;
+  /** Links to the cover's smaller sizes, when it has them. */
+  coverLinks?: ImageLinks | null;
   /** Whether THIS person may write on the page right now. */
   canWrite: boolean;
   /** Whether THIS person may close the inspection right now (the project manager, while it is open). */

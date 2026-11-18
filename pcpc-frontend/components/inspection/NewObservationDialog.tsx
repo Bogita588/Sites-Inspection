@@ -11,7 +11,7 @@ export interface ObservationFormData {
   disciplineId: string;
   locationText?: string;
   siteVisitId?: string;
-  photo?: File;
+  photos?: File[];
   /** Only when a record of a closed inspection is edited. */
   reason?: string;
 }
@@ -45,7 +45,7 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
   const [disciplineId, setDisciplineId] = useState(observation ? (observation.disciplineId ?? '') : defaultDisciplineId);
   const [locationText, setLocationText] = useState(observation?.locationText ?? '');
   const [visitId, setVisitId] = useState(fixedVisitId ?? observation?.siteVisitId ?? '');
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
         disciplineId,
         ...(locationText.trim() ? { locationText: locationText.trim() } : {}),
         ...(!editing && visitId ? { siteVisitId: visitId } : {}),
-        ...(!editing && photo ? { photo } : {}),
+        ...(!editing && photos.length > 0 ? { photos } : {}),
         ...(editing && reason.trim() ? { reason: reason.trim() } : {}),
       });
       onClose();
@@ -140,7 +140,7 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
             )}
           </div>
 
-          {!editing && <PhotoField label="Photo evidence (optional)" file={photo} onChange={setPhoto} hint="Take a photo with the camera or choose one from the gallery." />}
+          {!editing && <PhotoField label="Photo evidence (optional)" files={photos} onChange={setPhotos} hint="Take photos with the camera or choose several from the gallery." />}
 
           {editing && requireReason && (
             <div>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createS3Storage } from '../../src/infrastructure/storage/s3-storage.js';
 
 // Signing happens on this machine, so no network or real bucket is needed.
@@ -38,5 +38,31 @@ describe('signed storage links (as needed by S3-compatible providers such as Con
     expect(disposition.startsWith('attachment;')).toBe(true);
     expect(disposition).not.toContain('"final"'); // quotes cannot break out of the header
     expect(disposition).toContain("filename*=UTF-8''");
+  });
+});
+
+describe('links for showing a photo', () => {
+  afterEach(() => vi.useRealTimers());
+  const view = async () => storage.createViewUrl({ key: 'projects/p/a.jpg.thumb.webp', windowSeconds: 3600 });
+
+  it('are the same address for the whole window (so the browser keeps the photo), and a new one in the next', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-17T09:05:00Z'));
+    const first = await view();
+    vi.setSystemTime(new Date('2026-11-17T09:55:00Z'));
+    expect(await view()).toBe(first);
+    vi.setSystemTime(new Date('2026-11-17T10:05:00Z'));
+    expect(await view()).not.toBe(first);
+  });
+
+  it('still have at least a window of life left when handed out, are path-style and carry no checksum', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-17T09:59:59Z'));
+    const url = new URL(await view());
+    expect(url.pathname).toBe('/pcpc-files/projects/p/a.jpg.thumb.webp');
+    expect([...url.searchParams.keys()].filter((key) => /checksum/i.test(key))).toEqual([]);
+    const signedAt = url.searchParams.get('X-Amz-Date');
+    expect(signedAt).toBe('20261117T090000Z');
+    expect(Number(url.searchParams.get('X-Amz-Expires'))).toBe(7200);
   });
 });

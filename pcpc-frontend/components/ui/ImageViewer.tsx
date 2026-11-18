@@ -5,29 +5,40 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api';
-import type { DownloadTicket } from '@/types/api';
+import { downloadAttachment } from '@/lib/download';
+import { errorMessage } from '@/lib/errors';
+import { placeholderStyle } from '@/lib/placeholder';
+import type { DownloadTicket, ImageLinks } from '@/types/api';
 
 export interface ViewerItem {
   id: string;
   name: string;
   /** A line under the photo (for example "Page 3 · signed by Peter Mwangi"). */
   caption?: string;
+  /** Links to the smaller sizes, when the server has made them. Without them the photo is fetched at full size. */
+  links?: ImageLinks;
 }
 
 /**
- * Shows a photo at full size, over the page. Steps through the other photos of the same record, zooms, and opens the original in a new
- * tab. It asks for a FRESH link every time it opens, so a page left open for hours never shows a broken photo.
+ * Shows a photo over the page. It steps through the other photos of the same record, zooms, and saves the file to the device.
+ * A photo with smaller sizes appears at once (the blurred preview, then the thumbnail it already has, then the medium size) and the
+ * full-size one is fetched only when zooming. A photo without them asks for a FRESH link every time it opens, so a page left open
+ * for hours never shows a broken photo. The file is never opened from its storage address: Download sends it through the API.
  */
 export function ImageViewer({ projectId, items, index, onIndexChange, onClose }: { projectId: string; items: ViewerItem[]; index: number; onIndexChange: (index: number) => void; onClose: () => void }) {
   const current = items[index];
   const [zoomed, setZoomed] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triedAgain = useRef(false);
+  const [fastFailed, setFastFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const fast = Boolean(current?.links?.mediumUrl) && !fastFailed;
 
   const ticket = useQuery({
     queryKey: ['attachment-viewer', current?.id],
     queryFn: () => api<DownloadTicket>(`/projects/${projectId}/attachments/${current!.id}/download`),
-    enabled: Boolean(current),
+    enabled: Boolean(current) && !fast,
     staleTime: 0,
     gcTime: 30_000,
     refetchOnMount: 'always',
@@ -36,6 +47,8 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   const go = (step: number) => {
     if (items.length < 2) return;
     setZoomed(false);
+    setFastFailed(false);
+    setSaveError(null);
     triedAgain.current = false;
     onIndexChange((index + step + items.length) % items.length);
   };
@@ -53,7 +66,21 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   }, [index, items.length, onClose]);
 
   if (!current) return null;
-  const failed = ticket.isError;
+  const failed = !fast && ticket.isError;
+  const links = current.links;
+
+  async function save() {
+    if (!current || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await downloadAttachment(projectId, current.id, current.name);
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] flex flex-col bg-black/90 text-white">
@@ -63,11 +90,9 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
         <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className="min-h-11 rounded-md px-3 text-sm font-bold hover:bg-white/10">
           {zoomed ? 'Fit to screen' : 'Zoom in'}
         </button>
-        {ticket.data && (
-          <a href={ticket.data.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center rounded-md px-3 text-sm font-bold hover:bg-white/10">
-            Open original
-          </a>
-        )}
+        <button type="button" disabled={saving} onClick={() => void save()} className="flex min-h-11 items-center rounded-md px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-60">
+          {saving ? 'Saving...' : 'Download'}
+        </button>
         <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md hover:bg-white/10">
           <Icon name="close" />
         </button>
@@ -79,6 +104,19 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
             <p className="text-sm font-bold">This photo could not be loaded.</p>
             <button type="button" onClick={() => void ticket.refetch()} className="pcpc-btn pcpc-btn-secondary min-h-11">Try again</button>
           </div>
+        ) : fast && links ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`${current.id}-${zoomed ? 'large' : 'medium'}`}
+            src={zoomed ? (links.largeUrl ?? links.mediumUrl) : links.mediumUrl}
+            alt={current.name}
+            {...(links.width && links.height ? { width: links.width, height: links.height } : {})}
+            // The thumbnail the page already has shows behind the sharper size while it arrives; the blurred preview behind that.
+            style={links.thumbUrl ? { backgroundImage: `url(${links.thumbUrl})`, backgroundSize: '100% 100%' } : placeholderStyle(links.placeholder)}
+            onClick={() => setZoomed((value) => !value)}
+            onError={() => setFastFailed(true)}
+            className={zoomed ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'}
+          />
         ) : !ticket.data ? (
           <p role="status" className="text-sm opacity-80">Loading the photo...</p>
         ) : (
@@ -107,6 +145,7 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
         )}
       </div>
 
+      {saveError && <p role="alert" className="px-4 py-2 text-center text-sm font-bold text-red-300">{saveError}</p>}
       {current.caption && <p className="px-4 py-3 text-center text-sm">{current.caption}</p>}
     </div>
   );

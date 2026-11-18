@@ -9,6 +9,7 @@
 
 import type {
   AttendanceStatus,
+  ImageLinks,
   InstructionStatus,
   InstructionType,
   OrganisationRole,
@@ -82,7 +83,7 @@ export interface Discipline {
   code: string;
 }
 
-export interface ObservationAttachment {
+export interface ObservationAttachment extends ImageLinks {
   id: string;
   fileName: string;
   fileSize: number;

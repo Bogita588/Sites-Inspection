@@ -94,6 +94,20 @@ describe('the Log Site Observation dialog', () => {
     expect(sent).not.toHaveProperty('siteVisitId');
   });
 
+  it('sends every photo chosen with the observation, and each can be taken out first', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:preview');
+    URL.revokeObjectURL = vi.fn();
+    const { onSave } = open();
+    const input = document.querySelectorAll<HTMLInputElement>('input[type=file]')[1]!;
+    const [one, two, three] = ['one.jpg', 'two.jpg', 'three.jpg'].map((name) => new File(['x'], name, { type: 'image/jpeg' }));
+    await user().upload(input, [one!, two!, three!]);
+    await user().click(screen.getByRole('button', { name: 'Remove two.jpg' }));
+    fill(screen.getByLabelText(/finding description/i), 'Cover blocks missing');
+    await user().click(screen.getByRole('button', { name: /save observation/i }));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].photos).toEqual([one, three]);
+  });
+
   it('asks for the finding before it saves', async () => {
     const { onSave } = open();
     await user().click(screen.getByRole('button', { name: /save observation/i }));

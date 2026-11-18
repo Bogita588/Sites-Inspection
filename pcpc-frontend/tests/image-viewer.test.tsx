@@ -11,14 +11,17 @@ import type { ApiAttachment } from '@/types/api';
 
 const apiMock = vi.fn();
 const openFile = vi.fn();
-vi.mock('@/lib/api', () => ({ api: (...args: unknown[]) => apiMock(...args) }));
+const downloadAttachment = vi.fn();
+vi.mock('@/lib/api', () => ({ api: (...args: unknown[]) => apiMock(...args), isApiError: () => false }));
 vi.mock('@/lib/open-file', () => ({ openFile: (...args: unknown[]) => openFile(...args) }));
+vi.mock('@/lib/download', () => ({ downloadAttachment: (...args: unknown[]) => downloadAttachment(...args) }));
 vi.setConfig({ testTimeout: 30_000 });
 
 let links = 0;
 beforeEach(() => {
   apiMock.mockReset();
   openFile.mockReset();
+  downloadAttachment.mockReset().mockResolvedValue(undefined);
   links = 0;
   apiMock.mockImplementation(async (path: string) => ({ url: `https://files.test/${path.split('/').slice(-2, -1)[0]}?n=${++links}` }));
 });
@@ -95,12 +98,21 @@ describe('the photo viewer', () => {
     expect(screen.getByRole('button', { name: /zoom in/i })).toBeInTheDocument();
   });
 
-  it('opens the original in a new tab', async () => {
+  it('saves the file with Download, and has no way to open the storage address in a new tab', async () => {
+    render(wrap(<Harness start={1} />));
+    await screen.findByRole('img', { name: 'second.jpg' });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText(/open original/i)).toBeNull();
+    await user().click(screen.getByRole('button', { name: /^download$/i }));
+    expect(downloadAttachment).toHaveBeenCalledWith('p', 'a2', 'second.jpg');
+  });
+
+  it('says why when the download fails, and stays open', async () => {
+    downloadAttachment.mockRejectedValueOnce(new Error('No connection'));
     render(wrap(<Harness />));
-    const link = await screen.findByRole('link', { name: /open original/i });
-    expect(link).toHaveAttribute('href', expect.stringContaining('https://files.test/a1'));
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    await user().click(await screen.findByRole('button', { name: /^download$/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong/i);
+    expect(screen.getByRole('dialog', { name: /photo viewer/i })).toBeInTheDocument();
   });
 
   it('shows no arrows or count for a single photo', async () => {
@@ -181,11 +193,12 @@ describe('the files of a record', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers a HEIC photo, which most browsers cannot show, as an original to open, so it is never a thumbnail that stays blank', async () => {
+  it('offers a HEIC photo, which most browsers cannot show, as a download, so it is never a thumbnail that stays blank', async () => {
     render(wrap(<FileGallery projectId="p" files={[file('h1', 'IMG_0042.heic', 'image/heic')]} />));
-    expect(screen.getByText(/photo: open original/i)).toBeInTheDocument();
+    expect(screen.getByText(/photo: download/i)).toBeInTheDocument();
     await user().click(screen.getByRole('button', { name: /open photo img_0042\.heic/i }));
-    expect(openFile).toHaveBeenCalledWith('p', 'h1');
+    expect(downloadAttachment).toHaveBeenCalledWith('p', 'h1', 'IMG_0042.heic');
+    expect(openFile).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -198,5 +211,56 @@ describe('the files of a record', () => {
   it('shows nothing for a record with no files', () => {
     const { container } = render(wrap(<FileGallery projectId="p" files={[]} />));
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+const LINKS = { thumbUrl: 'https://store.test/t', mediumUrl: 'https://store.test/m', largeUrl: 'https://store.test/l', width: 2000, height: 1500, placeholder: null };
+
+describe('a photo that has its smaller sizes', () => {
+  it('shows in the viewer at once, from the medium size, without asking the API for a link, and fetches the large size only when zoomed', async () => {
+    render(wrap(<ImageViewer projectId="p" items={[{ id: 'a1', name: 'wall.jpg', links: LINKS }]} index={0} onIndexChange={() => {}} onClose={() => {}} />));
+    const image = await screen.findByRole('img', { name: 'wall.jpg' });
+    expect(image).toHaveAttribute('src', 'https://store.test/m');
+    expect(image).toHaveAttribute('width', '2000');
+    expect(image.style.backgroundImage).toContain('https://store.test/t');
+    expect(apiMock).not.toHaveBeenCalled();
+    await user().click(screen.getByRole('button', { name: /zoom in/i }));
+    expect(await screen.findByRole('img', { name: 'wall.jpg' })).toHaveAttribute('src', 'https://store.test/l');
+  });
+
+  it('falls back to a fresh full-size link once when a stored link has expired', async () => {
+    render(wrap(<ImageViewer projectId="p" items={[{ id: 'a1', name: 'wall.jpg', links: LINKS }]} index={0} onIndexChange={() => {}} onClose={() => {}} />));
+    fireEvent.error(await screen.findByRole('img', { name: 'wall.jpg' }));
+    expect(await screen.findByRole('img', { name: 'wall.jpg' })).toHaveAttribute('src', expect.stringContaining('https://files.test/a1'));
+  });
+
+  it('shows in a grid as the thumbnail with no request to the API, and falls back to the full-size link if the thumbnail link has expired', async () => {
+    render(wrap(<AttachmentImage projectId="p" attachmentId="a1" alt="Column C4" links={LINKS} />));
+    const image = screen.getByRole('img', { name: 'Column C4' });
+    expect(image).toHaveAttribute('src', 'https://store.test/t');
+    expect(image).toHaveAttribute('loading', 'lazy');
+    expect(apiMock).not.toHaveBeenCalled();
+    fireEvent.error(image);
+    expect(await screen.findByRole('img', { name: 'Column C4' })).toHaveAttribute('src', expect.stringContaining('https://files.test/a1'));
+  });
+
+  it('uses the medium size for a photo shown large', () => {
+    render(wrap(<AttachmentImage projectId="p" attachmentId="a1" alt="Column C4" links={LINKS} size="medium" />));
+    expect(screen.getByRole('img', { name: 'Column C4' })).toHaveAttribute('src', 'https://store.test/m');
+  });
+
+  it('is shown the old way, at full size, when the sizes are not there yet', async () => {
+    render(wrap(<AttachmentImage projectId="p" attachmentId="a1" alt="Column C4" links={{}} />));
+    expect(await screen.findByRole('img', { name: 'Column C4' })).toHaveAttribute('src', expect.stringContaining('https://files.test/a1'));
+  });
+
+  it('is handed to the viewer by the gallery, with its links', async () => {
+    const file = { id: 'a1', originalFilename: 'wall.jpg', mimeType: 'image/jpeg', sizeBytes: 100, kind: 'evidence', ...LINKS } as unknown as ApiAttachment;
+    const { container } = render(wrap(<FileGallery projectId="p" files={[file]} />));
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://store.test/t');
+    await user().click(screen.getByRole('button', { name: /open photo wall\.jpg/i }));
+    const shown = await screen.findAllByRole('img', { name: 'wall.jpg' });
+    expect(shown.some((image) => image.getAttribute('src') === 'https://store.test/m')).toBe(true);
+    expect(apiMock).not.toHaveBeenCalled();
   });
 });

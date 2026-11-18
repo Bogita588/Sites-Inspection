@@ -6,8 +6,9 @@ import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Icon } from '@/components/ui/Icon';
 import { ImageViewer, type ViewerItem } from '@/components/ui/ImageViewer';
 import { canShowInBrowser } from '@/lib/image';
+import { downloadAttachment } from '@/lib/download';
 import { openFile } from '@/lib/open-file';
-import type { ApiAttachment } from '@/types/api';
+import type { ApiAttachment, ImageLinks } from '@/types/api';
 
 /** A photo this browser can show. A HEIC photo (from an iPhone) usually cannot be, so it is offered as a file to open instead. */
 const isImage = (file: ApiAttachment) => canShowInBrowser(file.mimeType);
@@ -28,7 +29,7 @@ export function FileGallery({ projectId, files, size = 'md', onRemove }: { proje
   const [viewing, setViewing] = useState<number | null>(null);
   if (!files || files.length === 0) return null;
   const photos = files.filter(isImage);
-  const items: ViewerItem[] = photos.map((file) => ({ id: file.id, name: file.originalFilename, ...(captionFor(file) ? { caption: captionFor(file)! } : {}) }));
+  const items: ViewerItem[] = photos.map((file) => ({ id: file.id, name: file.originalFilename, links: file, ...(captionFor(file) ? { caption: captionFor(file)! } : {}) }));
   const box = size === 'lg' ? 'size-28' : 'size-20';
 
   return (
@@ -53,7 +54,7 @@ export function FileGallery({ projectId, files, size = 'md', onRemove }: { proje
                 onClick={() => setViewing(photos.findIndex((photo) => photo.id === file.id))}
                 className={`${box} overflow-hidden rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2`}
               >
-                <AttachmentImage projectId={projectId} attachmentId={file.id} alt="" className="pointer-events-none size-full object-cover" />
+                <AttachmentImage projectId={projectId} attachmentId={file.id} links={file} alt="" className="pointer-events-none size-full object-cover" />
               </button>
               {remove}
             </li>
@@ -63,10 +64,10 @@ export function FileGallery({ projectId, files, size = 'md', onRemove }: { proje
                 type="button"
                 aria-label={`Open ${file.mimeType.startsWith('video/') ? 'video' : file.mimeType.startsWith('image/') ? 'photo' : 'file'} ${file.originalFilename}`}
                 className={`${box} flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1 text-2xs font-bold`}
-                onClick={() => void openFile(projectId, file.id)}
+                onClick={() => void (file.mimeType.startsWith('image/') ? downloadAttachment(projectId, file.id, file.originalFilename) : openFile(projectId, file.id))}
               >
                 <Icon name={file.mimeType.startsWith('video/') ? 'clock' : 'file'} className="size-5 text-muted-foreground" />
-                <span className="w-full truncate text-center">{file.mimeType.startsWith('video/') ? 'Video' : file.mimeType.startsWith('image/') ? 'Photo: open original' : 'Open'}</span>
+                <span className="w-full truncate text-center">{file.mimeType.startsWith('video/') ? 'Video' : file.mimeType.startsWith('image/') ? 'Photo: download' : 'Open'}</span>
               </button>
               {remove}
             </li>
@@ -79,14 +80,14 @@ export function FileGallery({ projectId, files, size = 'md', onRemove }: { proje
 }
 
 /** One photo that opens full size when pressed (for a single photo shown large, such as on the observations screen). */
-export function PhotoButton({ projectId, attachmentId, name, caption, className }: { projectId: string; attachmentId: string; name: string; caption?: string; className?: string }) {
+export function PhotoButton({ projectId, attachmentId, name, caption, className, links }: { projectId: string; attachmentId: string; name: string; caption?: string; className?: string; links?: ImageLinks }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" aria-label={`Open photo ${name}`} onClick={() => setOpen(true)} className="block w-full cursor-zoom-in text-left">
-        <AttachmentImage projectId={projectId} attachmentId={attachmentId} alt={name} {...(className ? { className } : {})} />
+        <AttachmentImage projectId={projectId} attachmentId={attachmentId} alt={name} size="medium" {...(links ? { links } : {})} {...(className ? { className } : {})} />
       </button>
-      {open && <ImageViewer projectId={projectId} items={[{ id: attachmentId, name, ...(caption ? { caption } : {}) }]} index={0} onIndexChange={() => {}} onClose={() => setOpen(false)} />}
+      {open && <ImageViewer projectId={projectId} items={[{ id: attachmentId, name, ...(links ? { links } : {}), ...(caption ? { caption } : {}) }]} index={0} onIndexChange={() => {}} onClose={() => setOpen(false)} />}
     </>
   );
 }

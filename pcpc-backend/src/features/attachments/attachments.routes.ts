@@ -19,5 +19,7 @@ export function createAttachmentsRouter(): Router {
   router.delete(`${base}/:attachmentId`, authenticate, onAttachment, requirePermission('document:upload', projectIdFromParams), controller.remove);
   router.get(base, authenticate, inProject, requirePermission('document:view', projectIdFromParams), validateRequest({ query: listQuery }), controller.list);
   router.get(`${base}/:attachmentId/download`, authenticate, onAttachment, requirePermission('document:view', projectIdFromParams), controller.download);
+  // The file itself, streamed through the API under a friendly name (the Download button). The storage address is never shown.
+  router.get(`${base}/:attachmentId/file`, authenticate, onAttachment, requirePermission('document:view', projectIdFromParams), controller.file);
   return router;
 }

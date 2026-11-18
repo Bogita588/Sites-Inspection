@@ -21,3 +21,10 @@ export const isVideo = (mimeType: string): boolean => mimeType.startsWith('video
 export const isSimPageFormat = (mimeType: string): boolean => mimeType.startsWith('image/') || mimeType === 'application/pdf';
 
 export const BYTES_PER_MB = 1024 * 1024;
+
+// Photos the server can make smaller sizes of. (HEIC is converted by the browser when it can; a HEIC that arrives as is stays as it is.)
+export const PROCESSABLE_IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+export const THUMB_WIDTH = 320;
+export const MEDIUM_WIDTH = 1000;
+/** Links to a photo are the same for this long, so the browser can cache the photo. */
+export const VIEW_LINK_WINDOW_SECONDS = 3600;

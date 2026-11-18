@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildLookups, toDiscipline, toInstruction, toInstructionResponse, toObservation, toSiteVisit } from '@/lib/adapters';
+import { buildLookups, toDiscipline, toInstruction, toInstructionResponse, toObservation, toObservationAttachment, toSiteVisit } from '@/lib/adapters';
 import { buildDirectory } from '@/lib/directory';
-import type { ApiInstruction, ApiObservation, ApiSiteVisit, ProjectMember } from '@/types/api';
+import type { ApiAttachment, ApiInstruction, ApiObservation, ApiSiteVisit, ProjectMember } from '@/types/api';
 
 // Shapes copied from what the real backend returns: records hold IDs, never names.
 const member = (userId: string, fullName: string, role: string, organisationRole: ProjectMember['organisationRole'], organisationName: string): ProjectMember =>
@@ -127,5 +127,20 @@ describe('toDiscipline', () => {
   it('gives known disciplines a short code and unknown ones a safe one', () => {
     expect(toDiscipline({ id: '1', key: 'civil_structural', name: 'x' }).code).toBe('C/S');
     expect(toDiscipline({ id: '2', key: 'surveying', name: 'x' }).code).toBe('SUR');
+  });
+});
+
+describe('toObservationAttachment', () => {
+  const api = { id: 'a1', originalFilename: 'wall.jpg', mimeType: 'image/jpeg', sizeBytes: 10, createdAt: '2026-11-17T08:00:00Z' } as ApiAttachment;
+
+  it('carries the links to the smaller sizes, the size and the blurred preview, so the photo shows without another request', () => {
+    const shown = toObservationAttachment({ ...api, thumbUrl: 't', mediumUrl: 'm', largeUrl: 'l', width: 2000, height: 1500, placeholder: 'abc' });
+    expect(shown).toMatchObject({ thumbUrl: 't', mediumUrl: 'm', largeUrl: 'l', width: 2000, height: 1500, placeholder: 'abc' });
+  });
+
+  it('has none of them for a photo that has not been processed', () => {
+    const shown = toObservationAttachment(api);
+    expect(shown).not.toHaveProperty('thumbUrl');
+    expect(shown).not.toHaveProperty('placeholder');
   });
 });
