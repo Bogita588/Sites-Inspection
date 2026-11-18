@@ -49,6 +49,24 @@ describe('PersonDialog', () => {
     expect(JSON.parse((calls('PATCH')[0]![1] as RequestInit).body as string)).toMatchObject({ fullName: 'Ann Renamed', primaryDisciplineKey: 'architecture' });
   });
 
+  it('shows the saved title, saves a changed one, and sends null when it is cleared', async () => {
+    serve(person({ jobTitle: 'Director' }));
+    const user = userEvent.setup();
+    render(wrap(<PersonDialog userId="u1" isSelf={false} onClose={() => {}} />));
+    const title = await screen.findByLabelText(/^Title/);
+    expect(title).toHaveValue('Director');
+    await user.clear(title);
+    await user.type(title, 'Principal Engineer');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse((calls('PATCH')[0]![1] as RequestInit).body as string)).toMatchObject({ jobTitle: 'Principal Engineer' });
+
+    await user.clear(title);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(2));
+    expect(JSON.parse((calls('PATCH')[1]![1] as RequestInit).body as string)).toMatchObject({ jobTitle: null });
+  });
+
   it('locks the organisation while they are on projects, and lists those projects', async () => {
     serve(person({ memberships: [{ projectId: 'p', projectReference: 'PRJ-1', projectName: 'Tower', roleKey: 'consultant', roleName: 'Consultant', organisationRole: 'consultant' }] }));
     render(wrap(<PersonDialog userId="u1" isSelf={false} onClose={() => {}} />));

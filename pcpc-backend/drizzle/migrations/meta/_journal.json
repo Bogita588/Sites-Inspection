@@ -162,6 +162,13 @@
       "when": 1794985019422,
       "tag": "0022_short_ironclad",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794989848977,
+      "tag": "0023_silent_butterfly",
+      "breakpoints": true
     }
   ]
 }

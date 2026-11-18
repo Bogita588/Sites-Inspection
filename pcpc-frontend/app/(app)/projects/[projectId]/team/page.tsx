@@ -44,7 +44,7 @@ export default function TeamPage() {
   const [toEnd, setToEnd] = useState<ProjectMember | null>(null);
 
   const columns: Column<ProjectMember>[] = [
-    { header: 'Name', cell: (m) => m.fullName },
+    { header: 'Name', cell: (m) => (<>{m.fullName}{m.jobTitle && <span className="block text-xs text-muted-foreground">{m.jobTitle}</span>}</>) },
     { header: 'Role', cell: (m) => roleLabel(m.role) },
     { header: 'Organisation', cell: (m) => m.organisationName },
     { header: 'Email', cell: (m) => m.email },
@@ -106,7 +106,10 @@ export default function TeamPage() {
           renderCard={(m) => (
             <div className="space-y-1">
               <div className="flex items-start justify-between gap-3">
-                <p className="font-bold">{m.fullName}</p>
+                <div>
+                  <p className="font-bold">{m.fullName}</p>
+                  {m.jobTitle && <p className="text-sm">{m.jobTitle}</p>}
+                </div>
                 <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge>
               </div>
               <p className="text-sm">{roleLabel(m.role)} &middot; {ORG_ROLE_LABEL[m.organisationRole]}</p>

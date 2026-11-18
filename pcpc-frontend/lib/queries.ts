@@ -474,7 +474,7 @@ export function useUsers({ enabled = true }: Gate = {}) {
 export function useInviteUser() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string; primaryDisciplineKey?: string; usualRoleKey?: string }) =>
+    mutationFn: (body: { organisationId: string; email: string; fullName: string; phone?: string; jobTitle?: string; primaryDisciplineKey?: string; usualRoleKey?: string }) =>
       api<InviteResult>('/users', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
   });
@@ -491,7 +491,7 @@ export function useUserDetail(userId: string | null) {
 export function useUpdateUser(userId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { fullName?: string; phone?: string | null; primaryDisciplineKey?: string | null; usualRoleKey?: string | null; organisationId?: string }) =>
+    mutationFn: (body: { fullName?: string; phone?: string | null; jobTitle?: string | null; primaryDisciplineKey?: string | null; usualRoleKey?: string | null; organisationId?: string }) =>
       api<ApiUserDetail>(`/users/${userId}`, { method: 'PATCH', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['users'] }),
   });

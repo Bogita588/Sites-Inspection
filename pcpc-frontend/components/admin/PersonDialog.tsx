@@ -33,6 +33,7 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
   const disciplines = useDisciplines();
   const [fullName, setFullName] = useState(person.fullName);
   const [phone, setPhone] = useState(person.phone ?? '');
+  const [jobTitle, setJobTitle] = useState(person.jobTitle ?? '');
   const [organisationId, setOrganisationId] = useState(person.organisationId);
   const [disciplineKey, setDisciplineKey] = useState((disciplines.data ?? []).find((d) => d.id === person.primaryDisciplineId)?.key ?? '');
   const [usualRoleKey, setUsualRoleKey] = useState(person.usualRoleKey ?? '');
@@ -50,6 +51,7 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
           void (await update.mutateAsync({
             fullName: fullName.trim(),
             phone: phone.trim() || null,
+            jobTitle: jobTitle.trim() || null,
             primaryDisciplineKey: disciplineKey || null,
             usualRoleKey: usualRoleKey || null,
             ...(organisationId !== person.organisationId ? { organisationId } : {}),
@@ -71,6 +73,9 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="pcpc-input" required minLength={2} />
         </Field>
         <p className="text-xs text-muted-foreground">Email: {person.email} (sign-in address, cannot be changed here)</p>
+        <Field label="Title" hint="Optional, for example Principal Engineer. It is shown beside their name and gives no access.">
+          <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className="pcpc-input" maxLength={80} />
+        </Field>
         <Field label="Phone">
           <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="pcpc-input" />
         </Field>

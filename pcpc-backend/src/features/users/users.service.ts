@@ -30,6 +30,7 @@ export async function createUser(actor: AuthContext, input: CreateUserInput, met
           email: input.email.trim().toLowerCase(),
           fullName: input.fullName,
           phone: input.phone ?? null,
+          jobTitle: input.jobTitle || null,
           primaryDisciplineId: discipline?.id ?? null,
           usualRoleKey: input.usualRoleKey ?? null,
         },
@@ -87,6 +88,9 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
   }
   if (input.phone !== undefined && (input.phone || null) !== user.phone) {
     patch.phone = input.phone || null; previous['phone'] = user.phone; next['phone'] = patch.phone;
+  }
+  if (input.jobTitle !== undefined && (input.jobTitle || null) !== (user.jobTitle ?? null)) {
+    patch.jobTitle = input.jobTitle || null; previous['jobTitle'] = user.jobTitle ?? null; next['jobTitle'] = patch.jobTitle;
   }
   if (input.primaryDisciplineKey !== undefined) {
     const discipline = input.primaryDisciplineKey ? await repo.findDisciplineByKey(input.primaryDisciplineKey) : null;

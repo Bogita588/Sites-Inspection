@@ -155,6 +155,7 @@ export async function listMembers(projectId: string, executor: DbExecutor = db) 
       id: projectMembers.id,
       userId: projectMembers.userId,
       fullName: users.fullName,
+      jobTitle: users.jobTitle,
       email: users.email,
       role: roles.key,
       organisationName: organisations.name,

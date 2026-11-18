@@ -9,6 +9,7 @@ export const createUserBody = z.object({
   email: z.email().max(320),
   fullName: z.string().trim().min(2).max(200),
   phone: z.string().trim().max(50).optional(),
+  jobTitle: z.string().trim().max(80).optional(),
   primaryDisciplineKey: z.string().trim().min(2).max(60).optional(),
   usualRoleKey: z.enum(ASSIGNABLE_PROJECT_ROLE_KEYS).optional(),
 });
@@ -17,6 +18,7 @@ export const updateUserBody = z
   .object({
     fullName: z.string().trim().min(2).max(200).optional(),
     phone: z.string().trim().max(50).nullable().optional(),
+    jobTitle: z.string().trim().max(80).nullable().optional(),
     primaryDisciplineKey: z.string().trim().min(2).max(60).nullable().optional(),
     usualRoleKey: z.enum(ASSIGNABLE_PROJECT_ROLE_KEYS).nullable().optional(),
     organisationId: z.uuid().optional(),

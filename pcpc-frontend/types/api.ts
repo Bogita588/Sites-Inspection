@@ -74,6 +74,8 @@ export interface ProjectMember {
   id: string;
   userId: string;
   fullName: string;
+  /** Optional label set by an administrator, such as Principal Engineer. */
+  jobTitle?: string | null;
   email: string;
   role: string;
   organisationName: string;
@@ -333,6 +335,8 @@ export interface ApiUser {
   email: string;
   fullName: string;
   phone: string | null;
+  /** Optional label set by an administrator. It carries no permissions. */
+  jobTitle?: string | null;
   primaryDisciplineId?: string | null;
   /** The role they usually hold on a project. It only pre-fills the tick when a team is chosen. */
   usualRoleKey?: string | null;
