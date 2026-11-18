@@ -4,7 +4,7 @@ import type { DbExecutor } from '../../database/transaction.js';
 import { roles } from '../../database/schema/access-control.js';
 import { disciplines } from '../../database/schema/disciplines.js';
 import { organisations } from '../../database/schema/organisations.js';
-import { projectMembers, projectOrganisations, projects } from '../../database/schema/projects.js';
+import { projectMembers, projectOrganisations, projectSlugHistory, projects } from '../../database/schema/projects.js';
 import { users } from '../../database/schema/users.js';
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -102,7 +102,7 @@ export async function listProjectOrganisations(projectId: string, executor: DbEx
 
 export async function findUserOrganisation(userId: string, executor: DbExecutor = db) {
   const [row] = await executor
-    .select({ id: users.id, organisationId: users.organisationId, organisationType: organisations.type })
+    .select({ id: users.id, fullName: users.fullName, status: users.status, primaryDisciplineId: users.primaryDisciplineId, organisationId: users.organisationId, organisationName: organisations.name, organisationType: organisations.type })
     .from(users)
     .innerJoin(organisations, eq(organisations.id, users.organisationId))
     .where(and(eq(users.id, userId), isNull(users.deletedAt)))
@@ -218,4 +218,52 @@ export async function activeManagerMemberIds(projectId: string, executor: DbExec
     .innerJoin(roles, eq(roles.id, projectMembers.roleId))
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), eq(roles.key, 'project_manager'), isNull(projectMembers.deletedAt)));
   return rows.map((row) => row.id);
+}
+
+/** Whether an address is in use by another project, now or in the past. A project's own addresses never count against it. */
+export async function slugTaken(slug: string, exceptProjectId: string | null, executor: DbExecutor = db): Promise<boolean> {
+  const [current] = await executor.select({ id: projects.id }).from(projects).where(and(eq(projects.slug, slug), exceptProjectId ? sql`${projects.id} <> ${exceptProjectId}` : undefined)).limit(1);
+  if (current) return true;
+  const [past] = await executor
+    .select({ id: projectSlugHistory.projectId })
+    .from(projectSlugHistory)
+    .where(and(eq(projectSlugHistory.slug, slug), exceptProjectId ? sql`${projectSlugHistory.projectId} <> ${exceptProjectId}` : undefined))
+    .limit(1);
+  return Boolean(past);
+}
+
+export async function insertSlugHistory(slug: string, projectId: string, executor: DbExecutor = db): Promise<void> {
+  await executor.insert(projectSlugHistory).values({ slug, projectId }).onConflictDoNothing();
+}
+
+/** The project an address belongs to: its current one, or one it used to have. */
+export async function findProjectBySlug(slug: string, executor: DbExecutor = db): Promise<ProjectRow | null> {
+  const [current] = await executor.select().from(projects).where(and(eq(projects.slug, slug), isNull(projects.deletedAt))).limit(1);
+  if (current) return current;
+  const [past] = await executor
+    .select({ project: projects })
+    .from(projectSlugHistory)
+    .innerJoin(projects, eq(projects.id, projectSlugHistory.projectId))
+    .where(and(eq(projectSlugHistory.slug, slug), isNull(projects.deletedAt)))
+    .limit(1);
+  return past?.project ?? null;
+}
+
+/** The organisation on the project with this role, if it is already there. */
+export async function findProjectOrganisationByRole(projectId: string, organisationId: string, projectRole: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select()
+    .from(projectOrganisations)
+    .where(and(eq(projectOrganisations.projectId, projectId), eq(projectOrganisations.organisationId, organisationId), eq(projectOrganisations.projectRole, projectRole), isNull(projectOrganisations.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Everyone with an active membership on the project, whatever their role. */
+export async function activeMemberUserIds(projectId: string, executor: DbExecutor = db): Promise<Set<string>> {
+  const rows = await executor
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt)));
+  return new Set(rows.map((r) => r.userId));
 }

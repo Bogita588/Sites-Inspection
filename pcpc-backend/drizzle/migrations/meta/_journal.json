@@ -141,6 +141,13 @@
       "when": 1794982382824,
       "tag": "0019_jazzy_sumo",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794983056640,
+      "tag": "0020_rich_william_stryker",
+      "breakpoints": true
     }
   ]
 }

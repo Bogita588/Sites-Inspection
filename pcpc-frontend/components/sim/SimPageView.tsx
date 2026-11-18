@@ -11,6 +11,7 @@ import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VIS
 import type { PendingPage } from '@/lib/paper';
 import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
 import type { Observation, SiteInstruction, SiteVisit } from '@/types/view';
+import { useProjectPath } from '@/lib/project-route';
 
 const REPORT_KINDS: { key: SiteReportKind; label: string }[] = [
   { key: 'site_report', label: 'Site report' },
@@ -102,6 +103,7 @@ export function SimPageView({
   onFilePages,
   onUpdatePage,
 }: Props) {
+  const path = useProjectPath(projectId);
   const present = visit.attendees.filter((attendee) => attendee.attendance === 'attended');
   const contractors = project.organisations.filter((organisation) => organisation.projectRole === 'contractor').map((organisation) => organisation.organisationName);
   // Reported by: whoever issued the instructions listed on this sheet. With none, the person who opened the inspection.
@@ -118,7 +120,7 @@ export function SimPageView({
 
   return (
     <div className="space-y-5">
-      <Link href={`/projects/${projectId}/sim`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
+      <Link href={path(`/sim`)} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground">
         <Icon name="back" className="size-4" />
         Site Instruction Book
       </Link>

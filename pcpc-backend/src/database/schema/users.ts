@@ -10,7 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { USER_STATUSES } from '../../shared/constants/database.js';
+import { ASSIGNABLE_PROJECT_ROLE_KEYS, USER_STATUSES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { organisations } from './organisations.js';
 import {
@@ -32,6 +32,7 @@ export const users = pgTable(
     fullName: text('full_name').notNull(),
     phone: text('phone'),
     primaryDisciplineId: uuid('primary_discipline_id'),
+    usualRoleKey: text('usual_role_key'),
     status: text('status').notNull().default('invited'),
     lastLoginAt: timestamp('last_login_at', {
       withTimezone: true,
@@ -59,6 +60,7 @@ export const users = pgTable(
       foreignColumns: [disciplines.id],
     }).onDelete('restrict'),
     check('users_status_check', sql`${table.status} IN (${sqlValueList(USER_STATUSES)})`),
+    check('users_usual_role_key_check', sql`${table.usualRoleKey} IS NULL OR ${table.usualRoleKey} IN (${sqlValueList(ASSIGNABLE_PROJECT_ROLE_KEYS)})`),
     check('users_failed_login_count_check', sql`${table.failedLoginCount} >= 0`),
     uniqueIndex('users_email_active_unique')
       .on(sql`lower(${table.email})`)

@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { LoadFailed } from '@/components/inspection/PageStates';
@@ -13,9 +13,11 @@ import { useMembers, useSimPages, useVisitActions } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ApiSimIndexEntry } from '@/types/api';
+import { useProjectId, useProjectPath } from '@/lib/project-route';
 
 export default function SimIndexPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
+  const path = useProjectPath(projectId);
   const router = useRouter();
   const { session } = useSession();
   const pages = useSimPages(projectId);
@@ -39,7 +41,7 @@ export default function SimIndexPage() {
             let id = '';
             await save(async () => void (id = (await visits.open.mutateAsync(values)).id), 'Inspection opened.');
             // Straight to its page, which is open and ready to write on.
-            if (id) router.push(`/projects/${projectId}/sim/${id}`);
+            if (id) router.push(path(`/sim/${id}`));
           }}
         />
       )}

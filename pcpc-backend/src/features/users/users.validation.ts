@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ASSIGNABLE_PROJECT_ROLE_KEYS } from '../../shared/constants/database.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
 
 export const userParams = z.object({ userId: z.uuid() });
@@ -9,6 +10,7 @@ export const createUserBody = z.object({
   fullName: z.string().trim().min(2).max(200),
   phone: z.string().trim().max(50).optional(),
   primaryDisciplineKey: z.string().trim().min(2).max(60).optional(),
+  usualRoleKey: z.enum(ASSIGNABLE_PROJECT_ROLE_KEYS).optional(),
 });
 
 export const updateUserBody = z
@@ -16,6 +18,7 @@ export const updateUserBody = z
     fullName: z.string().trim().min(2).max(200).optional(),
     phone: z.string().trim().max(50).nullable().optional(),
     primaryDisciplineKey: z.string().trim().min(2).max(60).nullable().optional(),
+    usualRoleKey: z.enum(ASSIGNABLE_PROJECT_ROLE_KEYS).nullable().optional(),
     organisationId: z.uuid().optional(),
   })
   .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' });

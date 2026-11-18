@@ -40,11 +40,11 @@ beforeEach(async () => {
 
   const [a] = await db
     .insert(projects)
-    .values({ reference: 'PRJ-T-001', name: 'Project A', lifecyclePhase: 'implementation', status: 'active' })
+    .values({ reference: 'PRJ-T-001', name: 'Project A', slug: 'project-a', lifecyclePhase: 'implementation', status: 'active' })
     .returning();
   const [b] = await db
     .insert(projects)
-    .values({ reference: 'PRJ-T-002', name: 'Project B', lifecyclePhase: 'implementation', status: 'active' })
+    .values({ reference: 'PRJ-T-002', name: 'Project B', slug: 'project-b', lifecyclePhase: 'implementation', status: 'active' })
     .returning();
   projectA = a!.id;
   projectB = b!.id;

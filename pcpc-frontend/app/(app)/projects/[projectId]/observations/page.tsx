@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { LoadFailed } from '@/components/inspection/PageStates';
@@ -12,9 +12,11 @@ import { usePersona } from '@/lib/persona';
 import { defaultDisciplineId } from '@/lib/portal';
 import { useRecordActions } from '@/lib/record';
 import { useSession } from '@/lib/session';
+import { useProjectId, useProjectPath } from '@/lib/project-route';
 
 export default function ObservationsPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
+  const path = useProjectPath(projectId);
   const router = useRouter();
   const persona = usePersona(projectId);
   const { session } = useSession();
@@ -39,8 +41,8 @@ export default function ObservationsPage() {
       selectedObs={selected ?? null}
       onSelectObs={(observation) => setSelectedId(observation.id)}
       onClearSelectedObs={() => setSelectedId(null)}
-      onSelectVisit={() => router.push(`/projects/${projectId}/sim`)}
-      onDraftInstruction={(observation) => router.push(`/projects/${projectId}/instructions?observation=${observation.id}`)}
+      onSelectVisit={() => router.push(path(`/sim`))}
+      onDraftInstruction={(observation) => router.push(path(`/instructions?observation=${observation.id}`))}
       sourceOf={(key) => sourceLabel(key, key ? data.disciplines.find((discipline) => discipline.key === key)?.name : undefined)}
       onCreateObservation={record.logObservation}
       onEditObservation={record.editObservation}

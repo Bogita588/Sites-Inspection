@@ -22,6 +22,7 @@ import { useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } fr
 import { useRecordActions } from '@/lib/record';
 import { useSave } from '@/lib/use-save';
 import type { Observation, SiteInstruction } from '@/types/view';
+import { useProjectId } from '@/lib/project-route';
 
 type Open = { kind: 'observation' } | { kind: 'instruction' } | { kind: 'edit-observation'; observation: Observation } | { kind: 'edit-instruction'; instruction: SiteInstruction } | null;
 
@@ -30,7 +31,8 @@ type Open = { kind: 'observation' } | { kind: 'instruction' } | { kind: 'edit-ob
  * Observations and Instructions pages, with this inspection already chosen.
  */
 export default function SimPageRoute() {
-  const { projectId, visitId } = useParams<{ projectId: string; visitId: string }>();
+  const { visitId } = useParams<{ visitId: string }>();
+  const projectId = useProjectId();
   const persona = usePersona(projectId);
   const data = useInspectionData(projectId);
   const page = useSimPage(projectId, visitId);

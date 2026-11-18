@@ -16,6 +16,7 @@ let overview: ApiOverview = { projects: [], inspections: [] };
 vi.mock('next/navigation', () => ({ useParams: () => params, usePathname: () => pathname, useRouter: () => ({ replace, push }) }));
 vi.mock('@/lib/session', () => ({ useSession: () => ({ session, logout }), SESSION_KEY: ['session'] }));
 vi.mock('@/lib/queries', () => ({
+  useProjectLookup: (key: string | undefined) => ({ data: key ? { id: key, slug: key } : undefined }),
   useProject: (id: string | undefined) => ({ data: id ? { id, name: 'Karen Villas', reference: 'PRJ-0001' } : undefined }),
   useProjects: () => ({ data: [{ id: 'p1', name: 'Karen Villas', reference: 'PRJ-0001' }, { id: 'p2', name: 'Westlands Tower', reference: 'PRJ-0002' }, { id: 'p3', name: 'Lakeside Hotel', reference: 'PRJ-0003' }] }),
   useMyOverview: () => ({ data: overview }),

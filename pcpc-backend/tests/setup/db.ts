@@ -41,6 +41,7 @@ export async function resetDatabase(): Promise<void> {
         site_visits,
         project_members,
         project_organisations,
+        project_slug_history,
         user_system_roles,
         system_settings,
         projects,
@@ -57,7 +58,7 @@ export async function resetDatabase(): Promise<void> {
 export async function insertProject(reference = `PRJ-${newId()}`): Promise<string> {
   const [row] = await db
     .insert(projects)
-    .values({ reference, name: `Project ${reference}` })
+    .values({ reference, name: `Project ${reference}`, slug: reference.toLowerCase() })
     .returning({ id: projects.id });
   if (!row) throw new Error('insertProject failed');
   return row.id;

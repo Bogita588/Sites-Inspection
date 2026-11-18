@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useState } from 'react';
 
 import { InstructionsView, type InstructionsMode } from '@/components/inspection/InstructionsView';
@@ -13,6 +13,7 @@ import { useAddResponse, useTransitionInstruction } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
+import { useProjectId, useProjectPath } from '@/lib/project-route';
 
 /** The instructions of a project, in the place they are shown: written in Site inspection, acted on in Progress. */
 export function InstructionsScreen({ mode }: { mode: InstructionsMode }) {
@@ -25,7 +26,8 @@ export function InstructionsScreen({ mode }: { mode: InstructionsMode }) {
 }
 
 function InstructionsBody({ mode }: { mode: InstructionsMode }) {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
+  const path = useProjectPath(projectId);
   const router = useRouter();
   const search = useSearchParams();
   const persona = usePersona(projectId);
@@ -43,7 +45,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const selected = useInstructionDetail(projectId, data.instructions.find((i) => i.id === selectedId), data.lookups);
   const closeSelected = () => {
     setPickedId(null);
-    if (openId) router.replace(mode === 'progress' ? `/projects/${projectId}/progress/instructions` : `/projects/${projectId}/instructions`);
+    if (openId) router.replace(mode === 'progress' ? path(`/progress/instructions`) : path(`/instructions`));
   };
 
   // "Issue an instruction from this observation" arrives as ?observation=<id>. Use it once.
@@ -52,8 +54,8 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const fromObservation = fromObservationId && fromObservationId !== usedObservationId ? data.observations.find((o) => o.id === fromObservationId) ?? null : null;
   const clearFromObservation = useCallback(() => {
     setUsedObservationId(fromObservationId);
-    router.replace(`/projects/${projectId}/instructions`);
-  }, [fromObservationId, projectId, router]);
+    router.replace(path(`/instructions`));
+  }, [fromObservationId, path, router]);
 
   if (data.isPending || !persona) return <LoadingBlock label="Loading instructions" />;
   if (data.isError || !data.project) return <LoadFailed what="instructions" onRetry={() => void data.refetch()} />;
@@ -71,8 +73,8 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
       selectedInstruction={selected ?? null}
       onSelectInstruction={(instruction) => setPickedId(instruction.id)}
       onClearSelectedInstruction={closeSelected}
-      onSelectVisit={() => router.push(`/projects/${projectId}/sim`)}
-      onSelectObservation={() => router.push(`/projects/${projectId}/observations`)}
+      onSelectVisit={() => router.push(path(`/sim`))}
+      onSelectObservation={() => router.push(path(`/observations`))}
       initialObservationToInstruct={fromObservation}
       onClearInitialObservationToInstruct={clearFromObservation}
       onCreateInstruction={record.issueInstruction}

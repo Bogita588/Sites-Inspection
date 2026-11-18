@@ -11,17 +11,31 @@ import { disciplines } from './disciplines.js';
 import { createdAt, deletedAt, updatedAt, sqlValueList, uuidPk, versionColumn } from './_helpers.js';
 
 export const projects = pgTable('projects', {
-    id: uuidPk(), reference: text('reference').notNull(), name: text('name').notNull(), description: text('description'), locationText: text('location_text'), beneficiary: text('beneficiary'),
+    id: uuidPk(), reference: text('reference').notNull(), name: text('name').notNull(),
+    // The project's name as a web address (kilimani-primary-school). Changes when the project is renamed; the old one is kept in project_slug_history.
+    slug: text('slug').notNull(), description: text('description'), locationText: text('location_text'), beneficiary: text('beneficiary'),
     lifecyclePhase: text('lifecycle_phase').notNull().default('scoping'), status: text('status').notNull().default('active'),
     plannedStartDate: date('planned_start_date', { mode: 'string' }), plannedEndDate: date('planned_end_date', { mode: 'string' }),
     createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(), version: versionColumn(),
   },
   (table) => [
     uniqueIndex('projects_reference_unique').on(table.reference),
+    uniqueIndex('projects_slug_unique').on(table.slug),
     check('projects_lifecycle_phase_check', sql`${table.lifecyclePhase} IN (${sqlValueList(PROJECT_LIFECYCLE_PHASES)})`),
     check('projects_status_check', sql`${table.status} IN (${sqlValueList(PROJECT_STATUSES)})`),
     check('projects_planned_dates_check', sql`${table.plannedStartDate} IS NULL OR ${table.plannedEndDate} IS NULL OR ${table.plannedEndDate} >= ${table.plannedStartDate}`),
   ]);
+
+/** Addresses a project used to have, so a bookmark or a link in an old email still finds it after a rename. */
+export const projectSlugHistory = pgTable(
+  'project_slug_history',
+  {
+    slug: text('slug').primaryKey(),
+    projectId: uuid('project_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [foreignKey({ name: 'project_slug_history_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict')],
+);
 
 export const projectOrganisations = pgTable('project_organisations', {
     id: uuidPk(), projectId: uuid('project_id').notNull(), organisationId: uuid('organisation_id').notNull(), projectRole: text('project_role').notNull(),

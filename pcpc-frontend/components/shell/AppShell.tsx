@@ -24,8 +24,8 @@ import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { BrandMark } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { initials, roleLabel } from '@/lib/format';
-import { canViewOversight, inSection, isAdmin, membershipsFor, onScreen, portalForProject, sectionHref, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
-import { useMyOverview, useProject } from '@/lib/queries';
+import { canViewOversight, inSection, isAdmin, membershipsFor, onScreen, portalForProject, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
+import { useMyOverview, useProject, useProjectLookup } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 interface NavChild {
@@ -207,14 +207,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams<{ projectId?: string }>();
-  const projectId = params.projectId;
+  // The address holds the project's name; the server is asked about its id.
+  const segment = params.projectId;
+  const { data: resolved } = useProjectLookup(segment);
+  const projectId = resolved?.id;
   const { data: project } = useProject(projectId);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const portal = portalForProject(session, projectId);
 
   const overview = useMyOverview({ enabled: Boolean(session) });
-  const base = projectId ? `/projects/${projectId}` : '';
+  const base = resolved ? `/projects/${resolved.slug}` : '';
   const under = projectId && pathname.startsWith(base) ? pathname.slice(base.length) : '';
   const mine = overview.data?.projects.find((entry) => entry.projectId === projectId);
   const openInspections = mine?.openInspections ?? 0;
@@ -235,7 +238,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         key: section.key,
         label: section.label,
         icon: section.icon,
-        href: sectionHref(projectId, section),
+        href: `${base}${section.path}`,
         ready: section.ready,
         tab: Boolean(section.tab),
         active: inSection(section, under),

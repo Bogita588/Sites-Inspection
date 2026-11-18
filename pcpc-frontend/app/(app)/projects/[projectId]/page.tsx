@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
 
 import { ProgressSummaryCard } from '@/components/progress/ProgressSummaryCard';
 import { Badge } from '@/components/ui/Badge';
@@ -12,9 +11,10 @@ import { ORG_ROLE_LABEL, PHASE_LABEL, STATUS_LABEL, STATUS_TONE, formatDate, rol
 import { canDo, membershipsFor, sectionHref, sectionsFor } from '@/lib/portal';
 import { useProgressSummary, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { useProjectId } from '@/lib/project-route';
 
 export default function ProjectOverviewPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
   const { session } = useSession();
   const { data: project, isPending, isError } = useProject(projectId);
   const progress = useProgressSummary(projectId, { enabled: canDo(session, 'progress:view', projectId) });

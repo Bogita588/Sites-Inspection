@@ -58,6 +58,9 @@ export const LEGACY_CLOSED_VISIT_STATUSES = ['completed', 'rejected', 'cancelled
 /** The kinds of inspection a person may choose now. Older kinds stay valid in the database but are not offered. */
 export const OFFERED_SITE_VISIT_TYPES = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'] as const;
 
+/** The roles a person can be given on a project. A person's "usual role" is one of these: it only pre-fills the tick when a project is set up. */
+export const ASSIGNABLE_PROJECT_ROLE_KEYS = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const;
+
 /** Roles that exist in old rows but may no longer be given to anyone. */
 export const RETIRED_PROJECT_ROLE_KEYS = ['main_consultant_engineer'] as const;
 

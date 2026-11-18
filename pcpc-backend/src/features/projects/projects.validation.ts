@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { PROJECT_LIFECYCLE_PHASES, PROJECT_ORGANISATION_ROLES } from '../../shared/constants/database.js';
+import { ASSIGNABLE_PROJECT_ROLE_KEYS, PROJECT_LIFECYCLE_PHASES, PROJECT_ORGANISATION_ROLES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
+
+export const lookupParams = z.object({ key: z.string().trim().min(1).max(120) });
 
 export const memberParams = z.object({ projectId: z.uuid(), memberId: z.uuid() });
 
@@ -45,6 +47,25 @@ export const addMemberBody = z.object({
   projectOrganisationId: z.uuid(),
   disciplineKey: z.string().trim().min(2).max(60).optional(),
 });
+
+/**
+ * Several people at once, ticked from the list of registered people. Each organisation joins the project by itself, with the role that
+ * suits its kind; an organisation of kind "other" needs its role chosen, in organisationRoles.
+ */
+export const addTeamBody = z.object({
+  people: z
+    .array(
+      z.object({
+        userId: z.uuid(),
+        roleKey: z.enum(ASSIGNABLE_PROJECT_ROLE_KEYS),
+        disciplineKey: z.string().trim().min(2).max(60).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+  organisationRoles: z.record(z.uuid(), z.enum(PROJECT_ORGANISATION_ROLES)).optional(),
+});
+export type AddTeamInput = z.infer<typeof addTeamBody>;
 
 export type CreateProjectInput = z.infer<typeof createProjectBody>;
 export type UpdateProjectInput = z.infer<typeof updateProjectBody>;

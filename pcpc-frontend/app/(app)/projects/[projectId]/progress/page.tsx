@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { LoadFailed } from '@/components/inspection/PageStates';
@@ -17,9 +17,11 @@ import { useSession } from '@/lib/session';
 import { useReportSaver } from '@/lib/use-report-saver';
 import { useSave } from '@/lib/use-save';
 import type { ApiExtension } from '@/types/api';
+import { useProjectId, useProjectPath } from '@/lib/project-route';
 
 export default function ProgressPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
+  const path = useProjectPath(projectId);
   const router = useRouter();
   const { session } = useSession();
   const data = useInspectionData(projectId);
@@ -64,7 +66,7 @@ export default function ProgressPage() {
           onSave={async (form, options) => {
             const id = await saveReport(null, form, options);
             // A draft goes straight to its page, where it can be reviewed and sent; a sent report stays in the list.
-            if (!options.send && id) router.push(`/projects/${projectId}/progress/${id}`);
+            if (!options.send && id) router.push(path(`/progress/${id}`));
           }}
         />
       )}

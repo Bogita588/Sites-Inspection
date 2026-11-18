@@ -31,6 +31,7 @@ export async function createUser(actor: AuthContext, input: CreateUserInput, met
           fullName: input.fullName,
           phone: input.phone ?? null,
           primaryDisciplineId: discipline?.id ?? null,
+          usualRoleKey: input.usualRoleKey ?? null,
         },
         tx,
       );
@@ -94,6 +95,10 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
       patch.primaryDisciplineId = discipline?.id ?? null;
       previous['primaryDisciplineId'] = user.primaryDisciplineId ?? null; next['primaryDisciplineId'] = patch.primaryDisciplineId;
     }
+  }
+  if (input.usualRoleKey !== undefined && (input.usualRoleKey ?? null) !== (user.usualRoleKey ?? null)) {
+    patch.usualRoleKey = input.usualRoleKey ?? null;
+    previous['usualRoleKey'] = user.usualRoleKey ?? null; next['usualRoleKey'] = patch.usualRoleKey;
   }
   if (input.organisationId !== undefined && input.organisationId !== user.organisationId) {
     if (!(await repo.organisationExists(input.organisationId))) throw new ValidationError('Unknown organisation');

@@ -309,6 +309,8 @@ export interface ApiUser {
   fullName: string;
   phone: string | null;
   primaryDisciplineId?: string | null;
+  /** The role they usually hold on a project. It only pre-fills the tick when a team is chosen. */
+  usualRoleKey?: string | null;
   /** Platform roles such as ict_admin. */
   systemRoles?: string[];
   status: UserStatus;
@@ -771,4 +773,11 @@ export interface ApiEmailPage {
   items: ApiEmailRow[];
   total: number;
   byStatus: Record<string, number>;
+}
+
+/** What happened when several people were put on a project at once. */
+export interface TeamResult {
+  added: { userId: string; fullName: string; roleKey: string; memberId: string }[];
+  skipped: { userId: string; fullName: string; reason: string }[];
+  organisationsAdded: { organisationId: string; organisationName: string; projectRole: OrganisationRole }[];
 }

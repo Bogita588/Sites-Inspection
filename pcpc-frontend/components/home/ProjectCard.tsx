@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { PHASE_LABEL, STATUS_LABEL, STATUS_TONE, formatDate } from '@/lib/format';
+import { projectHref } from '@/lib/project-route';
 import type { ApiOverviewProject, Project } from '@/types/api';
 
 /**
@@ -15,7 +16,7 @@ export function ProjectCard({ project, expanded, role, counts }: { project: Proj
   return (
     <li>
       <Link
-        href={`/projects/${project.id}`}
+        href={projectHref(project)}
         className="pcpc-card block h-full p-4 transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <div className="flex items-start justify-between gap-2">

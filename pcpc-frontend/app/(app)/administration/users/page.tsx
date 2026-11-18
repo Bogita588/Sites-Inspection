@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { NoAccess } from '@/components/ui/NoAccess';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { USER_STATUS_LABEL, USER_STATUS_TONE, formatDateTime } from '@/lib/format';
+import { ASSIGNABLE_ROLES, USER_STATUS_LABEL, USER_STATUS_TONE, formatDateTime } from '@/lib/format';
 import { canDo } from '@/lib/portal';
 import { useDisciplines, useInviteUser, useIssuePasswordReset, useResendInvite, useOrganisations, useSetUserStatus, useUsers } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -233,6 +233,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const orgs = useOrganisations();
   const disciplines = useDisciplines();
   const [disciplineKey, setDisciplineKey] = useState('');
+  const [usualRoleKey, setUsualRoleKey] = useState('');
   const [organisationId, setOrganisationId] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -247,7 +248,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     try {
       let created: LinkShown | null = null;
       await save(async () => {
-        const result = await invite.mutateAsync({ organisationId, fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, primaryDisciplineKey: disciplineKey || undefined });
+        const result = await invite.mutateAsync({ organisationId, fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || undefined, primaryDisciplineKey: disciplineKey || undefined, usualRoleKey: usualRoleKey || undefined });
         created = {
           title: 'Invitation link',
           person: result.user.fullName,
@@ -280,6 +281,14 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             <option value="">None</option>
             {(disciplines.data ?? []).map((d) => (
               <option key={d.id} value={d.key}>{d.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Usual role on projects" hint="Optional. It is ticked for them when a project team is chosen, and can be changed for one project.">
+          <select value={usualRoleKey} onChange={(e) => setUsualRoleKey(e.target.value)} className="pcpc-input">
+            <option value="">None</option>
+            {ASSIGNABLE_ROLES.map((r) => (
+              <option key={r.key} value={r.key}>{r.label}</option>
             ))}
           </select>
         </Field>

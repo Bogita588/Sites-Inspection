@@ -1,6 +1,5 @@
 'use client';
 
-import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { DocumentDialog } from '@/components/documents/DocumentDialog';
@@ -18,9 +17,10 @@ import { canDo } from '@/lib/portal';
 import { useDisciplines, useDocuments, useMembers, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { ApiDocument, DocumentCategory } from '@/types/api';
+import { useProjectId } from '@/lib/project-route';
 
 export default function DocumentsPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const projectId = useProjectId();
   const { session } = useSession();
   const mayView = canDo(session, 'document:view', projectId);
   const mayUpload = canDo(session, 'document:upload', projectId);

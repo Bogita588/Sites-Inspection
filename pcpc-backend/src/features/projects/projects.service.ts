@@ -5,12 +5,13 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
 import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { slugify } from '../../shared/utils/slug.js';
 import { diffRecord } from '../../shared/utils/record-changes.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getAccessSummary } from '../authorization/index.js';
 import * as repo from './projects.repository.js';
-import type { AddMemberInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+import type { AddMemberInput, AddTeamInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 /**
  * Where a note came from, as a key: the author's discipline when they have one ("architecture"), otherwise their role on the
@@ -29,6 +30,16 @@ export interface RequestMeta {
   requestId: string;
 }
 
+/** The first free address for a name: the name itself, then name-2, name-3. Looks at the addresses projects used to have too. */
+async function freeSlug(name: string, exceptProjectId: string | null, tx: Parameters<typeof repo.slugTaken>[2]): Promise<string> {
+  const base = slugify(name);
+  for (let n = 1; n < 1000; n += 1) {
+    const candidate = n === 1 ? base : `${base}-${n}`;
+    if (!(await repo.slugTaken(candidate, exceptProjectId, tx))) return candidate;
+  }
+  throw new ConflictError('Could not find a free web address for this project name');
+}
+
 export async function createProject(actor: AuthContext, input: CreateProjectInput, meta: RequestMeta) {
   // An administrator creates an empty workspace and adds people afterwards. A project manager (who holds the
   // permission through a project role) is placed on the project they create, with their own organisation as consultant,
@@ -41,7 +52,7 @@ export async function createProject(actor: AuthContext, input: CreateProjectInpu
   try {
     return await withTransaction(async (tx) => {
       // The reference is generated, never typed. The sequence only ever moves forward, so two people can never get the same one.
-      const project = await repo.insertProject({ ...input, reference: await repo.nextProjectReference(tx) }, tx);
+      const project = await repo.insertProject({ ...input, reference: await repo.nextProjectReference(tx), slug: await freeSlug(input.name, null, tx) }, tx);
       await recordAudit(tx, {
         actorUserId: actor.userId,
         action: 'project.created',
@@ -167,6 +178,112 @@ export async function addMember(actor: AuthContext, projectId: string, input: Ad
   });
 }
 
+/** The role an organisation takes on a project, from what kind of organisation it is. "Other" has to be chosen. */
+const PROJECT_ROLE_BY_ORGANISATION_TYPE: Record<string, 'consultant' | 'client' | 'contractor' | undefined> = {
+  pleng: 'consultant',
+  client: 'client',
+  contractor: 'contractor',
+};
+
+/**
+ * Puts several people on a project at once. Each person's organisation joins the project by itself (its role comes from its kind), and
+ * the clerk of works is placed under the client's organisation. People already on the project are left alone and reported back.
+ * It is all or nothing: if anything is wrong, nobody is added.
+ */
+export async function addTeam(actor: AuthContext, projectId: string, input: AddTeamInput, meta: RequestMeta) {
+  if (!(await repo.findProjectById(projectId))) throw new NotFoundError('Project not found');
+
+  const seen = new Set<string>();
+  for (const person of input.people) {
+    if (seen.has(person.userId)) throw new ValidationError('A person is listed twice');
+    seen.add(person.userId);
+  }
+
+  const people: { entry: AddTeamInput['people'][number]; user: NonNullable<Awaited<ReturnType<typeof repo.findUserOrganisation>>>; roleId: string; disciplineId: string | null }[] = [];
+  for (const entry of input.people) {
+    const user = await repo.findUserOrganisation(entry.userId);
+    if (!user) throw new NotFoundError('A person in the list was not found');
+    if (user.status === 'disabled') throw new ValidationError(`${user.fullName} is disabled and cannot be added`);
+    const role = await repo.findProjectRoleByKey(entry.roleKey);
+    if (!role) throw new ValidationError(`Unknown project role "${entry.roleKey}"`);
+    const discipline = entry.disciplineKey ? await repo.findDisciplineByKey(entry.disciplineKey) : null;
+    if (entry.disciplineKey && !discipline) throw new ValidationError(`Unknown discipline "${entry.disciplineKey}"`);
+    if (discipline && !discipline.isActive) throw new ValidationError('This discipline is no longer used');
+    people.push({ entry, user, roleId: role.id, disciplineId: discipline?.id ?? user.primaryDisciplineId ?? null });
+  }
+
+  // The role each organisation takes on this project.
+  const organisationRoleFor = (user: { organisationId: string; organisationName: string; organisationType: string }): 'consultant' | 'client' | 'contractor' => {
+    const chosen = input.organisationRoles?.[user.organisationId];
+    const fromKind = PROJECT_ROLE_BY_ORGANISATION_TYPE[user.organisationType];
+    const role = fromKind ?? chosen;
+    if (!role) throw new ValidationError(`Choose the role of ${user.organisationName} on this project (client, contractor or consultant)`);
+    return role;
+  };
+
+  return withTransaction(async (tx) => {
+    const alreadyOn = await repo.activeMemberUserIds(projectId, tx);
+    const added: { userId: string; fullName: string; roleKey: string; memberId: string }[] = [];
+    const skipped: { userId: string; fullName: string; reason: string }[] = [];
+    const organisationsAdded: { organisationId: string; organisationName: string; projectRole: string }[] = [];
+
+    const projectOrganisationFor = async (organisationId: string, organisationName: string, projectRole: 'consultant' | 'client' | 'contractor') => {
+      const existing = await repo.findProjectOrganisationByRole(projectId, organisationId, projectRole, tx);
+      if (existing) return existing;
+      const row = await repo.insertProjectOrganisation({ projectId, organisationId, projectRole }, tx);
+      if (!row) throw new ConflictError('The organisation could not be added to the project');
+      organisationsAdded.push({ organisationId, organisationName, projectRole });
+      await recordAudit(tx, {
+        actorUserId: actor.userId,
+        action: 'project.organisation_added',
+        entityType: 'project',
+        entityId: projectId,
+        projectId,
+        newValue: { organisationId, projectRole },
+        requestId: meta.requestId,
+      });
+      return row;
+    };
+
+    // People first, so the client's organisation exists before the clerk of works is placed under it.
+    const ordered = [...people.filter((p) => p.entry.roleKey !== 'clerk_of_works'), ...people.filter((p) => p.entry.roleKey === 'clerk_of_works')];
+    for (const { entry, user, roleId, disciplineId } of ordered) {
+      if (alreadyOn.has(entry.userId)) {
+        skipped.push({ userId: entry.userId, fullName: user.fullName, reason: 'Already on this project' });
+        continue;
+      }
+      let placement;
+      if (entry.roleKey === 'clerk_of_works') {
+        // The clerk of works works for PLENG (or the client) and sits under the client's organisation on the project.
+        if (user.organisationType !== 'pleng' && user.organisationType !== 'client') throw new ValidationError('The clerk of works works for PLENG or for the client');
+        const client = (await repo.listProjectOrganisations(projectId, tx)).find((o) => o.projectRole === 'client');
+        if (!client) throw new ValidationError('Add the client organisation first (tick someone from the client, or add the organisation), then the clerk of works');
+        placement = await repo.findProjectOrganisation(client.id, tx);
+      } else {
+        placement = await projectOrganisationFor(user.organisationId, user.organisationName, organisationRoleFor(user));
+      }
+      if (!placement) throw new ConflictError('The organisation could not be found on the project');
+      const member = await repo.insertMember({ projectId, userId: entry.userId, roleId, projectOrganisationId: placement.id, disciplineId }, tx);
+      if (!member) {
+        skipped.push({ userId: entry.userId, fullName: user.fullName, reason: 'Was on this project before in this role: end-dated membership stays as history' });
+        continue;
+      }
+      alreadyOn.add(entry.userId);
+      added.push({ userId: entry.userId, fullName: user.fullName, roleKey: entry.roleKey, memberId: member.id });
+      await recordAudit(tx, {
+        actorUserId: actor.userId,
+        action: 'project.member_added',
+        entityType: 'project',
+        entityId: projectId,
+        projectId,
+        newValue: { userId: entry.userId, role: entry.roleKey },
+        requestId: meta.requestId,
+      });
+    }
+    return { added, skipped, organisationsAdded };
+  });
+}
+
 export function listMembers(projectId: string) {
   return repo.listMembers(projectId);
 }
@@ -216,7 +333,16 @@ export async function updateProject(actor: AuthContext, projectId: string, input
   if (start && end && end < start) throw new ValidationError('The planned end date cannot be before the planned start date');
 
   return withTransaction(async (tx) => {
-    const row = await repo.updateProject(projectId, expectedVersion, changes as Parameters<typeof repo.updateProject>[2], tx);
+    const patch = { ...changes } as Parameters<typeof repo.updateProject>[2];
+    // A renamed project gets the address of its new name. The old one keeps working (it is kept in the history).
+    if ('name' in changes) {
+      const slug = await freeSlug(String(changes['name']), projectId, tx);
+      if (slug !== current.slug) {
+        patch.slug = slug;
+        await repo.insertSlugHistory(current.slug, projectId, tx);
+      }
+    }
+    const row = await repo.updateProject(projectId, expectedVersion, patch, tx);
     if (!row) throw new ConflictError('The project was changed by someone else. Reload and try again.');
     await recordAudit(tx, {
       actorUserId: actor.userId,
@@ -265,4 +391,15 @@ export async function changeProjectManager(actor: AuthContext, projectId: string
     });
     return listMembers(projectId);
   });
+}
+
+/**
+ * Finds the project an address (or an old link made from its id) points to, for the person asking. The answer is the project's id and its
+ * CURRENT address, so the page can send them to the right one. A project the person may not see looks the same as one that does not exist.
+ */
+export async function lookupProject(actor: AuthContext, key: string) {
+  const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
+  const project = isId ? await repo.findProjectById(key.toLowerCase()) : await repo.findProjectBySlug(key.toLowerCase());
+  if (!project || !(await can(actor.userId, 'project:view', { projectId: project.id }))) throw new NotFoundError('Project not found');
+  return { id: project.id, slug: project.slug };
 }

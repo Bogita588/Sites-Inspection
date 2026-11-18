@@ -3,10 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { TeamPicker } from '@/components/admin/TeamPicker';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { PHASE_LABEL } from '@/lib/format';
 import { useCreateProject } from '@/lib/queries';
+import { useOptionalSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ProjectPhase } from '@/types/api';
 
@@ -17,6 +19,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const save = useSave();
   const create = useCreateProject();
+  const session = useOptionalSession()?.session;
   const [name, setName] = useState('');
   const [locationText, setLocationText] = useState('');
   const [beneficiary, setBeneficiary] = useState('');
@@ -26,6 +29,9 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Once the project exists, the person may choose its team straight away or leave that for later.
+  const [createdAddress, setCreatedAddress] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState('');
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -37,7 +43,8 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     setProblem(null);
     setSaving(true);
     try {
-      let createdId = '';
+      let address = '';
+      let id = '';
       await save(async () => {
         const project = await create.mutateAsync({
           name: name.trim(),
@@ -48,16 +55,39 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
           plannedStartDate: start || undefined,
           plannedEndDate: end || undefined,
         });
-        createdId = project.id;
-      }, 'Project created. Now add its organisations and people.');
-      onClose();
-      // Straight to the team, where organisations and people are added.
-      if (createdId) router.push(`/projects/${createdId}/team`);
+        address = project.slug ?? project.id;
+        id = project.id;
+      }, 'Project created. Now choose its team.');
+      if (address) {
+        setCreatedId(id);
+        setCreatedAddress(address);
+      }
     } catch {
       // The reason was shown. The form stays open with everything typed.
     } finally {
       setSaving(false);
     }
+  }
+
+  const goToTeam = () => {
+    onClose();
+    if (createdAddress) router.push(`/projects/${createdAddress}/team`);
+  };
+
+  if (createdAddress) {
+    return (
+      <Modal title="Who works on this project?" onClose={goToTeam}>
+        <p className="mb-3 text-sm text-muted-foreground">Tick the people. Their organisations join the project by themselves. You can add more people later from the Team page.</p>
+        <TeamPicker
+          projectId={createdId}
+          alreadyOnProject={new Set(session?.user.userId ? [session.user.userId] : [])}
+          submitLabel="Add to project"
+          secondaryLabel="Skip for now"
+          onSecondary={goToTeam}
+          onDone={goToTeam}
+        />
+      </Modal>
+    );
   }
 
   return (

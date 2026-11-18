@@ -98,6 +98,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
+/** The session when there is one: for a dialog that is also used where none is provided. */
+export function useOptionalSession(): SessionContextValue | undefined {
+  return useContext(SessionContext);
+}
+
 export function useSession(): SessionContextValue {
   const context = useContext(SessionContext);
   if (!context) throw new Error('useSession must be used inside <SessionProvider>.');
