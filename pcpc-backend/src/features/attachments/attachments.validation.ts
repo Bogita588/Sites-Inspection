@@ -32,6 +32,8 @@ export const registerBody = z
     sizeBytes: z.number().int().positive().max(Math.max(env.MAX_UPLOAD_MB, env.MAX_VIDEO_MB) * BYTES_PER_MB),
     checksumSha256: z.string().regex(/^[a-f0-9]{64}$/i, 'must be a hex SHA-256').optional(),
     clientId: z.string().trim().min(8).max(64).optional(),
+    // What the photo shows, in a few words. Optional.
+    caption: z.string().trim().min(1).max(120).optional(),
     // 'sim_page' = a photo of a page of the physical Site Instruction Manual, attached to the record it belongs to.
     kind: z.enum(ATTACHMENT_KINDS).default('evidence'),
     simPageNumber: z.number().int().min(1).max(9999).optional(),

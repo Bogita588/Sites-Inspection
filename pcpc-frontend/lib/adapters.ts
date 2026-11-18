@@ -220,6 +220,7 @@ export function toObservationAttachment(api: ApiAttachment): ObservationAttachme
     mimeType: api.mimeType,
     url: '',
     uploadedAt: api.createdAt,
+    ...(api.caption ? { caption: api.caption } : {}),
     ...(api.thumbUrl ? { thumbUrl: api.thumbUrl } : {}),
     ...(api.mediumUrl ? { mediumUrl: api.mediumUrl } : {}),
     ...(api.largeUrl ? { largeUrl: api.largeUrl } : {}),

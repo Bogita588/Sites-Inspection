@@ -38,6 +38,8 @@ export const attachments = pgTable(
     height: integer('height'),
     placeholder: text('placeholder'),
     processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }),
+    // A short line the person who took the photo may write for it (what it shows). Optional; the viewer builds a plain line when it is empty.
+    caption: text('caption'),
     uploadedBy: uuid('uploaded_by').notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
@@ -52,6 +54,7 @@ export const attachments = pgTable(
     check('attachments_status_check', sql`${table.status} IN (${sqlValueList(ATTACHMENT_STATUSES)})`),
     check('attachments_size_check', sql`${table.sizeBytes} > 0`),
     check('attachments_dimensions_check', sql`(${table.width} IS NULL OR ${table.width} > 0) AND (${table.height} IS NULL OR ${table.height} > 0)`),
+    check('attachments_caption_check', sql`${table.caption} IS NULL OR char_length(${table.caption}) BETWEEN 1 AND 120`),
     check('attachments_kind_check', sql`${table.kind} IN (${sqlValueList(ATTACHMENT_KINDS)})`),
     check('attachments_sim_page_number_check', sql`${table.simPageNumber} IS NULL OR (${table.kind} = 'sim_page' AND ${table.simPageNumber} > 0)`),
     uniqueIndex('attachments_storage_key_unique').on(table.storageKey),

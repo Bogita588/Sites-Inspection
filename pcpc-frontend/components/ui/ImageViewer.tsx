@@ -7,14 +7,21 @@ import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api';
 import { downloadAttachment } from '@/lib/download';
 import { errorMessage } from '@/lib/errors';
+import { formatDateTime } from '@/lib/format';
+import { describeSize } from '@/lib/image';
 import { placeholderStyle } from '@/lib/placeholder';
 import type { DownloadTicket, ImageLinks } from '@/types/api';
 
 export interface ViewerItem {
   id: string;
   name: string;
-  /** A line under the photo (for example "Page 3 · signed by Peter Mwangi"). */
+  /** The tagline under the photo: what the person wrote for it, or (for a page of the paper manual) "Page 3 · signed by Peter Mwangi". */
   caption?: string;
+  /** Where the photo belongs, for example "Observation OBS-0012 · Block A". Shown at the top, and under the photo when there is no tagline. */
+  context?: string;
+  /** When it was added and how big it is, for the details line. */
+  takenAt?: string;
+  sizeBytes?: number;
   /** Links to the smaller sizes, when the server has made them. Without them the photo is fetched at full size. */
   links?: ImageLinks;
 }
@@ -33,6 +40,7 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   const [fastFailed, setFastFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const touchStart = useRef<number | null>(null);
   const fast = Boolean(current?.links?.mediumUrl) && !fastFailed;
 
   const ticket = useQuery({
@@ -68,6 +76,13 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   if (!current) return null;
   const failed = !fast && ticket.isError;
   const links = current.links;
+  const details = [
+    current.takenAt ? formatDateTime(current.takenAt) : null,
+    links?.width && links?.height ? `${links.width} \u00d7 ${links.height}` : null,
+    current.sizeBytes ? describeSize(current.sizeBytes) : null,
+  ].filter(Boolean).join(' \u00b7 ');
+  const tagline = current.caption ?? current.context ?? current.name;
+  const strip = items.length > 1 && items.every((item) => item.links?.thumbUrl);
 
   async function save() {
     if (!current || saving) return;
@@ -85,7 +100,10 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   return (
     <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] flex flex-col bg-black/90 text-white">
       <div className="flex items-center gap-2 px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-sm font-bold">{current.name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold">{current.context ?? current.name}</p>
+          {current.context && <p className="truncate text-2xs opacity-70">{current.name}</p>}
+        </div>
         {items.length > 1 && <p className="text-xs opacity-80" aria-live="polite">{`${index + 1} of ${items.length}`}</p>}
         <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className="min-h-11 rounded-md px-3 text-sm font-bold hover:bg-white/10">
           {zoomed ? 'Fit to screen' : 'Zoom in'}
@@ -98,7 +116,13 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
         </button>
       </div>
 
-      <div className={`relative flex min-h-0 flex-1 items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'}`} onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className={`relative flex min-h-0 flex-1 items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'}`} onClick={(event) => event.target === event.currentTarget && onClose()} onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
+          const start = touchStart.current;
+          touchStart.current = null;
+          const end = event.changedTouches[0]?.clientX;
+          if (zoomed || start === null || end === undefined || Math.abs(end - start) < 60) return;
+          go(end < start ? 1 : -1);
+        }}>
         {failed ? (
           <div className="space-y-3 text-center">
             <p className="text-sm font-bold">This photo could not be loaded.</p>
@@ -146,7 +170,28 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
       </div>
 
       {saveError && <p role="alert" className="px-4 py-2 text-center text-sm font-bold text-red-300">{saveError}</p>}
-      {current.caption && <p className="px-4 py-3 text-center text-sm">{current.caption}</p>}
+      <div className="space-y-1 px-4 py-3 text-center">
+        <p className="text-sm font-semibold" data-testid="viewer-tagline">{tagline}</p>
+        {details && <p className="text-2xs opacity-70">{details}</p>}
+      </div>
+      {strip && (
+        <ul className="flex justify-center gap-2 overflow-x-auto px-3 pb-3" aria-label="Photos on this record">
+          {items.map((item, position) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                aria-label={`Show photo ${position + 1}`}
+                aria-current={position === index}
+                onClick={() => position !== index && go(position - index)}
+                className={`size-14 overflow-hidden rounded-md border-2 ${position === index ? 'border-white' : 'border-transparent opacity-60 hover:opacity-100'}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.links!.thumbUrl} alt="" className="size-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

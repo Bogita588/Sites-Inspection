@@ -238,7 +238,7 @@ export function PaperManual({ projectId, files, canFile, onFile, onUpdate }: Pro
       {viewing !== null && (
         <ImageViewer
           projectId={projectId}
-          items={viewable.map((page) => ({ id: page.id, name: pageLabel(page), links: page, ...(captionFor(page) ? { caption: captionFor(page)! } : {}) }))}
+          items={viewable.map((page) => ({ id: page.id, name: pageLabel(page), links: page, takenAt: page.createdAt, sizeBytes: page.sizeBytes, ...(captionFor(page) ? { caption: captionFor(page)! } : {}) }))}
           index={viewing}
           onIndexChange={setViewing}
           onClose={() => setViewing(null)}

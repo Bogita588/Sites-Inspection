@@ -284,6 +284,8 @@ export interface ApiAttachment extends ImageLinks {
   originalFilename: string;
   mimeType: string;
   sizeBytes: number;
+  /** What the person who took the photo wrote for it. */
+  caption?: string | null;
   status: 'pending' | 'uploaded' | 'rejected';
   uploadedBy: string;
   confirmedAt: string | null;

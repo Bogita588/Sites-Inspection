@@ -131,6 +131,7 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
         sizeBytes: input.sizeBytes,
         checksumSha256: input.checksumSha256?.toLowerCase() ?? null,
         clientId: input.clientId ?? null,
+        caption: input.caption ?? null,
         kind: input.kind,
         simPageNumber: input.simPageNumber ?? null,
         signatoryName: input.signatoryName ?? null,

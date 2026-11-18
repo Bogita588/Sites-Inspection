@@ -76,3 +76,15 @@ describe('PhotoField', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/up to 3 photos/i);
   });
 });
+
+describe('photo tagline', () => {
+  it('keeps what is typed for a photo against that file, ready for the upload', async () => {
+    const { getCaption } = await import('@/lib/photo-caption');
+    const file = new File(['x'], 'one.jpg', { type: 'image/jpeg' });
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => {};
+    render(<PhotoField label="Photos" files={[file]} onChange={() => {}} />);
+    await userEvent.setup({ delay: null }).type(screen.getByLabelText('Tagline for one.jpg'), 'Cracked lintel');
+    expect(getCaption(file)).toBe('Cracked lintel');
+  });
+});

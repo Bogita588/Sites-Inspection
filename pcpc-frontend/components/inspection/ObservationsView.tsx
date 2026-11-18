@@ -423,6 +423,9 @@ export function ObservationsView({
                             links={att}
                             name="Site observation photo"
                             {...(att.caption ? { caption: att.caption } : {})}
+                            context={`Observation ${selectedObs.reference}${selectedObs.locationText ? ` \u00b7 ${selectedObs.locationText}` : ''}`}
+                            takenAt={att.uploadedAt}
+                            sizeBytes={att.fileSize}
                             className="w-full max-h-72 object-cover"
                           />
                         </figure>

@@ -14,6 +14,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 
 import { ApiError, api, apiEnvelope } from '@/lib/api';
 import { prepareImage } from '@/lib/image';
+import { getCaption } from '@/lib/photo-caption';
 import { SESSION_KEY } from '@/lib/session';
 import type {
   ApiNotificationPreference,
@@ -312,6 +313,8 @@ export interface UploadOptions {
   signatoryOrganisation?: string;
   signatoryRole?: string;
   signedOn?: string;
+  /** What the photo shows, in a few words. Taken from the photo's own tagline when left out. */
+  caption?: string;
 }
 
 export async function uploadEvidence(
@@ -332,6 +335,7 @@ export async function uploadEvidence(
       mimeType: file.type,
       sizeBytes: file.size,
       clientId: crypto.randomUUID(),
+      ...((options.caption ?? getCaption(original)) ? { caption: options.caption ?? getCaption(original) } : {}),
       ...(options.kind ? { kind: options.kind } : {}),
       ...(options.simPageNumber ? { simPageNumber: options.simPageNumber } : {}),
       ...(options.signatoryName ? { signatoryName: options.signatoryName } : {}),
