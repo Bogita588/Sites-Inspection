@@ -307,3 +307,20 @@ describe('the photo viewer: tagline and details', () => {
     expect(screen.getByText('2 of 2')).toBeInTheDocument();
   });
 });
+
+describe('the photo viewer: preloading', () => {
+  it('quietly fetches the next and previous photo while one is shown', async () => {
+    const { resetPreloaded } = await import('@/lib/preload');
+    resetPreloaded();
+    const made: string[] = [];
+    vi.stubGlobal('Image', class { decoding = ''; set src(value: string) { made.push(value); } });
+    const item = (id: string): ViewerItem => ({ id, name: `${id}.jpg`, links: { thumbUrl: `t/${id}`, mediumUrl: `m/${id}`, largeUrl: `l/${id}` } });
+    function Three() {
+      const [index, setIndex] = useState(0);
+      return <ImageViewer projectId="p" items={[item('a'), item('b'), item('c')]} index={index} onIndexChange={setIndex} onClose={() => {}} />;
+    }
+    render(wrap(<Three />));
+    expect(made).toEqual(expect.arrayContaining(['m/b', 'm/c']));
+    vi.unstubAllGlobals();
+  });
+});

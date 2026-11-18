@@ -21,7 +21,7 @@ import type { Suggestion } from '@/types/view';
 
 type Decision = Exclude<SuggestionStatus, 'submitted'>;
 
-function WithFiles({ projectId, suggestion, ...rest }: { projectId: string; suggestion: Suggestion; onDecide?: (decision: Decision) => void; open: boolean; onWriteInstruction?: () => void; instructionRefs: string[] }) {
+function WithFiles({ projectId, suggestion, ...rest }: { projectId: string; suggestion: Suggestion; onDecide?: (decision: Decision) => void; canAddPhotos?: boolean; open: boolean; onWriteInstruction?: () => void; instructionRefs: string[] }) {
   const files = useAttachments(projectId, 'suggestion', suggestion.id);
   return <SuggestionEntry projectId={projectId} suggestion={suggestion} {...(files.data ? { files: files.data } : {})} {...rest} />;
 }
@@ -78,7 +78,7 @@ export default function SuggestionsPage() {
       ) : (
         <ul className="space-y-2">
           {suggestions.map((suggestion) => (
-            <WithFiles key={suggestion.id} projectId={projectId} suggestion={suggestion} open={openId === suggestion.id} instructionRefs={refsFor(suggestion.id)} {...(mayInstruct ? { onWriteInstruction: () => router.push(path(`/instructions?suggestion=${suggestion.id}`)) } : {})} {...(mayDecide ? { onDecide: (decision: Decision) => setDeciding({ suggestion, decision }) } : {})} />
+            <WithFiles key={suggestion.id} projectId={projectId} suggestion={suggestion} {...(suggestion.status === 'submitted' && suggestion.recordedBy.userId === session?.user.userId ? { canAddPhotos: true } : {})} open={openId === suggestion.id} instructionRefs={refsFor(suggestion.id)} {...(mayInstruct ? { onWriteInstruction: () => router.push(path(`/instructions?suggestion=${suggestion.id}`)) } : {})} {...(mayDecide ? { onDecide: (decision: Decision) => setDeciding({ suggestion, decision }) } : {})} />
           ))}
         </ul>
       )}

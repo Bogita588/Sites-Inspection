@@ -10,6 +10,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { describeSize } from '@/lib/image';
 import { placeholderStyle } from '@/lib/placeholder';
+import { preloadImages } from '@/lib/preload';
 import type { DownloadTicket, ImageLinks } from '@/types/api';
 
 export interface ViewerItem {
@@ -60,6 +61,12 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
     triedAgain.current = false;
     onIndexChange((index + step + items.length) % items.length);
   };
+
+  // While one photo is shown, the next and the previous are fetched quietly, so stepping to them is instant.
+  useEffect(() => {
+    if (items.length < 2) return;
+    preloadImages([items[(index + 1) % items.length]?.links?.mediumUrl, items[(index - 1 + items.length) % items.length]?.links?.mediumUrl]);
+  }, [index, items]);
 
   useEffect(() => {
     closeRef.current?.focus();

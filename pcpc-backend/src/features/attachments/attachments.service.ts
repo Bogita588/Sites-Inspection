@@ -106,6 +106,8 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   const parent = await requireVisibleParent(actor, projectId, input.entityType, input.entityId, 'document:upload');
   // A report or a request belongs to the person who wrote it, and is closed to files once it has been sent or decided.
   if (parent.lockedReason) throw new ConflictError(parent.lockedReason);
+  // An observation's files are part of the record once its inspection is closed (taking one back is refused for the same reason).
+  if (input.entityType === 'observation' && parent.inspectionClosed) throw new ConflictError('This inspection is closed, so files can no longer be added.');
   if (parent.ownerOnlyWrites && parent.ownerUserId !== actor.userId) throw new ForbiddenError('Only the person who wrote this can add files to it');
   // Filing a page of the paper manual is a right of the people who file it (consultants, the project manager, the clerk of works), while the
   // inspection is open. Other files on an inspection follow who writes on its page.

@@ -8,6 +8,7 @@ import { ImageViewer, type ViewerItem } from '@/components/ui/ImageViewer';
 import { canShowInBrowser } from '@/lib/image';
 import { downloadAttachment } from '@/lib/download';
 import { openFile } from '@/lib/open-file';
+import { preloadImages } from '@/lib/preload';
 import type { ApiAttachment, ImageLinks } from '@/types/api';
 
 /** A photo this browser can show. A HEIC photo (from an iPhone) usually cannot be, so it is offered as a file to open instead. */
@@ -52,6 +53,10 @@ export function FileGallery({ projectId, files, size = 'md', context, onRemove }
               <button
                 type="button"
                 aria-label={`Open photo ${file.originalFilename}`}
+                // On the first sign of interest (finger down, pointer over, keyboard focus) the larger size starts to come.
+                onPointerEnter={() => preloadImages([file.mediumUrl])}
+                onFocus={() => preloadImages([file.mediumUrl])}
+                onTouchStart={() => preloadImages([file.mediumUrl])}
                 onClick={() => setViewing(photos.findIndex((photo) => photo.id === file.id))}
                 className={`${box} overflow-hidden rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2`}
               >

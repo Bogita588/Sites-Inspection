@@ -103,6 +103,7 @@ export default function SimPageRoute() {
         canSuggest={canDo(session, 'suggestion:create', projectId)}
         onAddSuggestion={() => setOpen({ kind: 'suggestion' })}
         {...(canDo(session, 'suggestion:decide', projectId) ? { onDecideSuggestion: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => setOpen({ kind: 'decide', suggestion, decision }) } : {})}
+        canAddSuggestionPhotos={(suggestion) => suggestion.status === 'submitted' && suggestion.recordedBy.userId === session?.user.userId}
         canFilePages={page.data.canFilePages}
         onAddObservation={() => setOpen({ kind: 'observation' })}
         onAddInstruction={() => setOpen({ kind: 'instruction' })}
