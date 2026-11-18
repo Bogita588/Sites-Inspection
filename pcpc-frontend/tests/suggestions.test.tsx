@@ -169,7 +169,7 @@ describe('writing an instruction from an accepted suggestion', () => {
     );
     expect(screen.getByText(/Written from the client's suggestion SUG-0001/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(/what is it for/i), within(screen.getByLabelText(/what is it for/i)).getAllByRole('option')[1]!);
-    await user.click(screen.getByRole('button', { name: /issue|save/i, hidden: false }));
+    await user.click(screen.getByRole('button', { name: /^(issue instruction|save as draft)$/i, hidden: false }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ suggestionId: 's1', body: 'Relocate the ramp' }));
   });
 });

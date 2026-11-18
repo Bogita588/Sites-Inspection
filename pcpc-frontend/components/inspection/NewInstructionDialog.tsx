@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
+import { SavedNote } from '@/components/ui/SavedNote';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import type { InstructionType, ProjectOrganisation } from '@/types/api';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
@@ -69,11 +70,17 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
   const [visitId, setVisitId] = useState(fixedVisitId ?? initialVisitId ?? '');
   const [observationId, setObservationId] = useState(initialObservationId ?? '');
   const [issueNow, setIssueNow] = useState(true);
+  const [saved, setSaved] = useState(0);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    await save(false);
+  }
+
+  /** Saves. With "again", the form stays open for the next one and keeps what the records share. */
+  async function save(again: boolean) {
     if (saving) return;
     if (!type) return setProblem('Choose what the instruction is for.');
     if (!body.trim()) return setProblem('Write the instruction.');
@@ -94,7 +101,13 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
         ...(organisationId ? { assignedProjectOrganisationId: organisationId } : {}),
         issueImmediately: issueNow,
       });
-      onClose();
+      if (again) {
+        // The type, deadline, contractor and the observation stay: several instructions often answer the same finding.
+        setBody('');
+        setTitle('');
+        setSaved((count) => count + 1);
+        document.getElementById('new-instruction-body')?.focus();
+      } else onClose();
     } catch {
       // The page has already said why. The form stays open so nothing typed is lost.
     } finally {
@@ -199,9 +212,11 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
           </div>
 
           {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
+          <SavedNote count={saved} what={saved === 1 ? 'instruction' : 'instructions'} />
 
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
-            <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary text-xs">Cancel</button>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+            <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary text-xs">{saved > 0 ? 'Done' : 'Cancel'}</button>
+            <button type="button" disabled={saving} onClick={() => void save(true)} className="pcpc-btn pcpc-btn-secondary text-xs disabled:opacity-60">{issueNow ? 'Issue and add another' : 'Save and add another'}</button>
             <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary text-xs disabled:opacity-60">
               {saving ? 'Saving...' : issueNow ? 'Issue Instruction' : 'Save as Draft'}
             </button>

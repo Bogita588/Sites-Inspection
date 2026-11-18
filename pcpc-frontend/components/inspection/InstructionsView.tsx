@@ -14,8 +14,10 @@ import {
 } from '@/lib/format';
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
+import { AcknowledgeSeveral } from '@/components/inspection/AcknowledgeSeveral';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
 import { InstructionPdfButton } from '@/components/inspection/InstructionPdfButton';
+import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
 import { useToast } from '@/lib/toast';
@@ -233,10 +235,20 @@ export function InstructionsView({
     if (ok) setReplyBody('');
   };
 
+  const numbering = numberingFor(instructions);
+
   const columns: Column<SiteInstruction>[] = [
     {
       header: 'Reference',
-      cell: (i) => <span className="pcpc-code font-bold">{i.reference}</span>,
+      cell: (i) => {
+        const place = numbering.get(i.id);
+        return (
+          <div>
+            <span className="pcpc-code font-bold">{i.reference}</span>
+            {place && <span className="block text-2xs text-muted-foreground">{`${place.n} of ${place.of} on ${place.observationReference}`}</span>}
+          </div>
+        );
+      },
     },
     {
       header: 'Title & Directive',
@@ -334,6 +346,8 @@ export function InstructionsView({
           </button>
         )}
       </div>
+
+      {canAcknowledge && <AcknowledgeSeveral instructions={instructions} onAcknowledge={(id, comment) => onTransitionInstruction(id, 'acknowledged', comment)} />}
 
       {/* KPI Tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
