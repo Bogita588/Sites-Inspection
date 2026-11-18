@@ -17,6 +17,7 @@ import { prepareImage } from '@/lib/image';
 import { getCaption } from '@/lib/photo-caption';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  ApiProjectOverview,
   ApiFolderCount,
   ApiFolderFiles,
   FileFolderKey,
@@ -697,6 +698,15 @@ export function fetchDownloadLink(projectId: string, attachmentId: string) {
 /* ------------------------- the Site Instruction Manual (SIM) ------------------------- */
 
 export const OVERVIEW_KEY = ['overview'] as const;
+
+/** One project's Overview page. Asked for again each time the page is opened, so it never shows yesterday's counts after work was done elsewhere. */
+export function useProjectOverview(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'overview'],
+    queryFn: () => api<ApiProjectOverview>(`/projects/${projectId}/overview`),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
 
 /** The first page: the person's open inspections across projects, and per project what is open and what waits on them. */
 export function useMyOverview({ enabled = true }: Gate = {}) {

@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 
-import { ProgressSummaryCard } from '@/components/progress/ProgressSummaryCard';
+import { OverviewView } from '@/components/overview/OverviewView';
 import { Badge } from '@/components/ui/Badge';
+import { LoadFailed } from '@/components/inspection/PageStates';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, PHASE_LABEL, STATUS_LABEL, STATUS_TONE, formatDate, roleLabel } from '@/lib/format';
-import { canDo, membershipsFor, sectionHref, sectionsFor } from '@/lib/portal';
-import { useProgressSummary, useProject } from '@/lib/queries';
+import { membershipsFor, sectionHref, sectionsFor } from '@/lib/portal';
+import { useProject, useProjectOverview } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useProjectId } from '@/lib/project-route';
 
@@ -17,7 +18,7 @@ export default function ProjectOverviewPage() {
   const projectId = useProjectId();
   const { session } = useSession();
   const { data: project, isPending, isError } = useProject(projectId);
-  const progress = useProgressSummary(projectId, { enabled: canDo(session, 'progress:view', projectId) });
+  const overview = useProjectOverview(projectId);
 
   if (isPending) return <LoadingBlock label="Loading project" />;
   if (isError) {
@@ -52,11 +53,15 @@ export default function ProjectOverviewPage() {
         </div>
       </section>
 
-      {progress.data && (
-        <div className="mt-4">
-          <ProgressSummaryCard summary={progress.data} />
-        </div>
-      )}
+      <div className="mt-4">
+        {overview.isPending ? (
+          <LoadingBlock label="Loading overview" />
+        ) : overview.isError ? (
+          <LoadFailed what="the overview" onRetry={() => void overview.refetch()} />
+        ) : (
+          <OverviewView projectId={projectId} data={overview.data} />
+        )}
+      </div>
 
       <h2 className="pcpc-eyebrow mt-6 mb-3">Work areas</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

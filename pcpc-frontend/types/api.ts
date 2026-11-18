@@ -853,3 +853,52 @@ export interface TeamResult {
   skipped: { userId: string; fullName: string; reason: string }[];
   organisationsAdded: { organisationId: string; organisationName: string; projectRole: OrganisationRole }[];
 }
+
+/* ------------------------------ a project's Overview page ------------------------------ */
+
+export type OverviewViewKind = 'project_manager' | 'consultant' | 'clerk_of_works' | 'contractor' | 'lead' | 'client' | 'other';
+
+export interface ApiWaitingItem {
+  kind: 'instruction' | 'report' | 'request' | 'extension' | 'suggestion';
+  id: string;
+  reference: string | null;
+  title: string;
+  status: string | null;
+  dueDate: string | null;
+  overdue: boolean;
+}
+
+export interface ApiActivityEntry {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reference: string | null;
+  title: string | null;
+  actorName: string | null;
+  occurredAt: string;
+}
+
+/** Every part is null when the person may not see it: the screen then leaves it out. All figures are worked out on the server. */
+export interface ApiProjectOverview {
+  view: OverviewViewKind;
+  banner: { id: string; reference: string; purpose: string; scheduledAt: string | null; more: number } | null;
+  waiting: { total: number; items: ApiWaitingItem[] } | null;
+  overdue: { instructions: number; requests: number } | null;
+  progress: ApiProgressSummary | null;
+  reports: {
+    openRequests: number;
+    overdueRequests: number;
+    awaitingSignOff: number;
+    signedOff: number;
+    latest: { id: string; reference: string; status: ReportStatus; periodStart: string; periodEnd: string } | null;
+  } | null;
+  instructions: {
+    total: number;
+    overdue: number;
+    groups: { issued: number; inProgress: number; awaitingVerification: number; completed: number; paused: number };
+  } | null;
+  latest: { id: string; reference: string; title: string; status: InstructionStatus; dueDate: string | null }[] | null;
+  inspections: { open: number; observations: number; lastClosedAt: string | null } | null;
+  activity: ApiActivityEntry[];
+}
