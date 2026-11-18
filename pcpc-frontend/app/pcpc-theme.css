@@ -46,7 +46,7 @@
   --ease-precision: cubic-bezier(0.2, 0, 0, 1);
 
   /* Small technical label size and a 44px touch target for site use */
-  --text-2xs: 0.6875rem;
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
   --spacing-touch: 2.75rem;
 }

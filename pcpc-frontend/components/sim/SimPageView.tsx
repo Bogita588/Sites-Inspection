@@ -69,7 +69,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="min-w-0">
       <dt className="pcpc-eyebrow">{label}</dt>
-      <dd className="mt-0.5 text-sm font-semibold break-words">{children}</dd>
+      <dd className="mt-0.5 text-base font-semibold text-foreground break-words">{children}</dd>
     </div>
   );
 }
