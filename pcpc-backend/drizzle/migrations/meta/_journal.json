@@ -148,6 +148,20 @@
       "when": 1794983056640,
       "tag": "0020_rich_william_stryker",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794984270282,
+      "tag": "0021_magical_fabian_cortez",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794985019422,
+      "tag": "0022_short_ironclad",
+      "breakpoints": true
     }
   ]
 }

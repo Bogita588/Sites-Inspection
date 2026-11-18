@@ -18,6 +18,8 @@ export const createInstructionBody = z.object({
   followsInstructionId: z.uuid().optional(),
   siteVisitId: z.uuid().optional(),
   observationId: z.uuid().optional(),
+  /** The accepted client suggestion this instruction is written from. */
+  suggestionId: z.uuid().optional(),
   disciplineKey: z.string().trim().min(2).max(60).optional(),
   assignedProjectOrganisationId: z.uuid().optional(),
 });

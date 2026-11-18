@@ -58,9 +58,13 @@ async function requireVisibleParent(
   entityId: string,
   permission: 'document:view' | 'document:upload',
 ): Promise<repo.ParentInfo> {
+  // Files on a client's suggestion follow the suggestion rights (the client holds no document rights); every other record follows the document rights.
+  const asSuggestion = entityType === 'suggestion';
+  const effective = asSuggestion ? (permission === 'document:upload' ? 'suggestion:create' : 'suggestion:view') : permission;
+  if (!asSuggestion && permission === 'document:upload' && !(await can(actor.userId, 'document:upload', { projectId }))) throw new ForbiddenError();
   const parent = await repo.findParent(projectId, entityType, entityId);
   if (!parent) throw new NotFoundError('Record not found');
-  const visibilities = await getVisibleVisibilities(actor.userId, permission, projectId);
+  const visibilities = await getVisibleVisibilities(actor.userId, effective, projectId);
   // The person who wrote a report or a request always reaches its files, whichever organisation they belong to.
   const isOwner = Boolean(parent.ownerOnlyWrites) && parent.ownerUserId === actor.userId;
   const allowed = isOwner || (visibilities.includes(parent.visibility as Visibility) && (!parent.isDraft || visibilities.includes('internal') || parent.ownerUserId === actor.userId));
@@ -274,7 +278,7 @@ export async function getDownloadUrl(actor: AuthContext, projectId: string, id: 
  * The uploaded files of records the CALLER HAS ALREADY BEEN SHOWN (the SIM page lists only entries the viewer may see, and a
  * file follows its record's audience). Returned by record id. Not for arbitrary ids: use listForEntity, which checks the parent.
  */
-export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'instruction', entityIds: string[]) {
+export async function listForVisibleRecords(projectId: string, entityType: 'observation' | 'instruction' | 'suggestion', entityIds: string[]) {
   const rows = await repo.listUploadedForEntities(projectId, entityType, entityIds);
   const byRecord: Record<string, Awaited<ReturnType<typeof withLinks>>[]> = {};
   const linked = await Promise.all(rows.map(withLinks));

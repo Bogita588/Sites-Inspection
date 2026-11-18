@@ -70,7 +70,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
         instruction.status === 'draft' ? 'Draft saved.' : 'Instruction edited. The contractor sees what changed and why.',
       ),
 
-    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, assignedProjectOrganisationId, issueImmediately }: InstructionFormData) =>
+    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, suggestionId, assignedProjectOrganisationId, issueImmediately }: InstructionFormData) =>
       save(async () => {
         const created = await createInstruction.mutateAsync({
           body,
@@ -80,6 +80,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
           ...(followsInstructionId ? { followsInstructionId } : {}),
           ...(siteVisitId ? { siteVisitId } : {}),
           ...(observationId ? { observationId } : {}),
+          ...(suggestionId ? { suggestionId } : {}),
           ...(assignedProjectOrganisationId ? { assignedProjectOrganisationId } : {}),
           ...(keyOf(disciplineId) ? { disciplineKey: keyOf(disciplineId)! } : {}),
         });

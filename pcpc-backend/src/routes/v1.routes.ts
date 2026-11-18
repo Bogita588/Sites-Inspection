@@ -14,6 +14,7 @@ import { createOversightRouter } from '../features/oversight/index.js';
 import type { HealthRepository } from '../features/health/index.js';
 import { createNotificationsRouter } from '../features/notifications/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
+import { createSuggestionsRouter } from '../features/suggestions/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
 import { createProjectsRouter } from '../features/projects/index.js';
 import { createSettingsRouter } from '../features/settings/index.js';
@@ -40,6 +41,7 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createSimRouter());
   router.use(createProgressRouter());
   router.use(createObservationsRouter());
+  router.use(createSuggestionsRouter());
   router.use(createSiteInstructionsRouter());
   router.use(createAttachmentsRouter());
   router.use(createDocumentsRouter());

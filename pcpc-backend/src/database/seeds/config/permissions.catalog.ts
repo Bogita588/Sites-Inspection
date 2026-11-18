@@ -14,6 +14,8 @@ export const PERMISSION_CATALOG = {
   instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify_site', 'verify'],
   // 'create' = log a factual note (everyone but the client); 'edit' = staff may correct any note.
   observation: ['create', 'edit'],
+  // A client's suggestion. 'create' = write one (the client, and PLENG on the client's behalf); 'decide' = accept, note or decline (the project manager).
+  suggestion: ['view', 'create', 'decide'],
   // 'review' = a consultant or clerk of works recommends; 'verify' = the project manager signs off (the only final authority).
   progress: ['view', 'submit', 'review', 'verify'],
   // Time: the contractor asks, the project manager decides. Consultants and the clerk of works can read.

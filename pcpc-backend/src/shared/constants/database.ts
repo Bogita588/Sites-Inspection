@@ -18,7 +18,7 @@ export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant']
 
 export const PROJECT_MEMBER_STATUSES = ['active', 'ended'] as const;
 
-export const RECORD_TYPES = ['site_visit', 'instruction', 'observation', 'document', 'progress_report', 'extension_request'] as const;
+export const RECORD_TYPES = ['site_visit', 'instruction', 'observation', 'document', 'progress_report', 'extension_request', 'suggestion'] as const;
 
 /** Human-readable reference prefixes (Engineering Rule 10), e.g. SV-0012. */
 export const RECORD_TYPE_PREFIXES = {
@@ -28,6 +28,7 @@ export const RECORD_TYPE_PREFIXES = {
   document: 'DOC',
   progress_report: 'PRG',
   extension_request: 'EOT',
+  suggestion: 'SUG',
 } as const satisfies Record<(typeof RECORD_TYPES)[number], string>;
 
 // ---- Stage 3: site operations -------------------------------------------
@@ -35,6 +36,10 @@ export const RECORD_TYPE_PREFIXES = {
 /** Who may see a record. Checked against the viewer's organisation role on the project. */
 // An AUDIENCE, not a level. internal = PLENG only; contractor = PLENG and the contractor; client = PLENG and the client;
 // all_parties = PLENG, the contractor and the client (the default for entries on a SIM page).
+/** A client's suggestion: submitted, then the project manager accepts it, notes it, or declines it (with a reason). */
+export const SUGGESTION_STATUSES = ['submitted', 'accepted', 'noted', 'declined'] as const;
+export const SUGGESTION_DECISIONS = ['accepted', 'noted', 'declined'] as const;
+
 export const VISIBILITIES = ['internal', 'contractor', 'client', 'all_parties'] as const;
 
 export const SITE_VISIT_TYPES = [
@@ -101,7 +106,7 @@ export const INSTRUCTION_TYPES = [
 // ---- Stage 4: evidence ----------------------------------------------------
 
 /** Records that evidence (photos, documents) can be attached to. */
-export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'document_revision', 'site_visit', 'progress_report', 'extension_request'] as const;
+export const ATTACHMENT_ENTITY_TYPES = ['observation', 'instruction', 'document_revision', 'site_visit', 'progress_report', 'extension_request', 'suggestion'] as const;
 
 export const ATTACHMENT_STATUSES = ['pending', 'uploaded', 'rejected'] as const;
 // 'sim_page' is a photo of a page of the physical Site Instruction Manual, attached to a record.
@@ -130,7 +135,7 @@ export const REVISION_STATUSES = ['for_review', 'approved', 'superseded', 'rejec
 
 export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
 
-export const NOTIFICATION_CATEGORIES = ['instruction'] as const;
+export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion'] as const;
 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;

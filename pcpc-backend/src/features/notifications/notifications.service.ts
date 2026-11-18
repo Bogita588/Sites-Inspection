@@ -3,7 +3,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { CATEGORY_LABELS, INSTRUCTION_RULES, type Audience, type InstructionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, INSTRUCTION_RULES, SUGGESTION_RULES, type Audience, type InstructionEvent, type SuggestionEvent } from './notifications.rules.js';
 import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
@@ -73,6 +73,40 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
   );
   // The same message also goes by email, to those who have not switched that off. The worker sends it after this commits.
   // The administrator's master switch: while email is off, nothing is queued (the bell still shows everything).
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  return recipients.length;
+}
+
+export interface SuggestionNotice {
+  event: SuggestionEvent;
+  actorUserId: string;
+  projectId: string;
+  suggestion: { id: string; reference: string; description: string; recordedBy: string };
+  /** The decision's reason, shown instead of the description when there is one. */
+  note?: string | null | undefined;
+}
+
+/** Tells the project manager a suggestion was raised, or the person who wrote it that it was decided. Call inside the change's transaction. */
+export async function notifySuggestion(tx: Tx, notice: SuggestionNotice): Promise<number> {
+  const rule = SUGGESTION_RULES[notice.event];
+  const wanted = rule.audience === 'recorder' ? [notice.suggestion.recordedBy] : await repo.activeMembersWithRole(notice.projectId, 'project_manager', null, tx);
+  const recipients = await repo.stillOnProject(notice.projectId, wanted.filter((userId) => userId !== notice.actorUserId), tx);
+  const text = (notice.note?.trim() || notice.suggestion.description).trim();
+  const body = text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text;
+  const created = await repo.insertMany(
+    recipients.map((userId) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'suggestion',
+      event: notice.event,
+      entityType: 'suggestion',
+      entityId: notice.suggestion.id,
+      title: rule.title(notice.suggestion.reference),
+      body,
+      actorUserId: notice.actorUserId,
+    })),
+    tx,
+  );
   if (await isEmailEnabled()) await repo.queueEmails(created, tx);
   return recipients.length;
 }

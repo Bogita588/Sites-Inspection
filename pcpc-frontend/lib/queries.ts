@@ -48,6 +48,8 @@ import type {
   ApiInstruction,
   ApiInstructionResponse,
   ApiObservation,
+  ApiSuggestion,
+  SuggestionStatus,
   ApiExtension,
   ApiProgressReport,
   ApiProgressReportDetail,
@@ -191,6 +193,35 @@ function useRefresh(projectId: string) {
 
 
 
+export function useApiSuggestions(projectId: string | undefined, { enabled = true }: Gate = {}) {
+  return useQuery({
+    queryKey: [...base(projectId), 'suggestions'],
+    queryFn: () => api<ApiSuggestion[]>(`/projects/${projectId}/suggestions`, { query: LIST }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** Writes a suggestion (the client's own, or PLENG's on the client's behalf, naming whose). */
+export function useCreateSuggestion(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: (body: { description: string; locationText?: string; siteVisitId?: string; onBehalfOfName?: string }) =>
+      api<ApiSuggestion>(`/projects/${projectId}/suggestions`, { method: 'POST', body }),
+    // An inspection's page lists its suggestions too.
+    onSuccess: () => Promise.all([refresh('suggestions'), refresh('sim')]),
+  });
+}
+
+/** The project manager's decision. A decline needs a reason; a decision is made once. */
+export function useDecideSuggestion(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; decision: Exclude<SuggestionStatus, 'submitted'>; reason?: string }) =>
+      api<ApiSuggestion>(`/projects/${projectId}/suggestions/${id}/decision`, { method: 'POST', body }),
+    onSuccess: () => Promise.all([refresh('suggestions'), refresh('sim')]),
+  });
+}
+
 export function useCreateObservation(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
@@ -216,7 +247,7 @@ export function useCreateInstruction(projectId: string) {
   return useMutation({
     mutationFn: (body: {
       title?: string; body: string; instructionType: InstructionType; dueDate: string; disciplineKey?: string;
-      followsInstructionId?: string; siteVisitId?: string; observationId?: string; assignedProjectOrganisationId?: string;
+      followsInstructionId?: string; siteVisitId?: string; observationId?: string; suggestionId?: string; assignedProjectOrganisationId?: string;
     }) => api<ApiInstruction>(`/projects/${projectId}/instructions`, { method: 'POST', body }),
     onSuccess: () => Promise.all([refresh('instructions'), refresh('sim')]),
   });

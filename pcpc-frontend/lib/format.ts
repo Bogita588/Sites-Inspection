@@ -166,6 +166,9 @@ export const INSTRUCTION_STATUS_LABEL: Record<InstructionStatus, string> = {
   reopened: 'Reopened',
 };
 
+export const SUGGESTION_STATUS_LABEL = { submitted: 'Waiting for a decision', accepted: 'Accepted', noted: 'Noted', declined: 'Declined' } as const;
+export const SUGGESTION_STATUS_TONE: Record<keyof typeof SUGGESTION_STATUS_LABEL, Tone> = { submitted: 'info', accepted: 'success', noted: 'neutral', declined: 'danger' };
+
 export const INSTRUCTION_STATUS_TONE: Record<InstructionStatus, Tone> = {
   draft: 'neutral',
   issued: 'brand',

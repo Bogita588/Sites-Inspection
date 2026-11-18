@@ -44,4 +44,15 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
 };
 
 /** How each category is named where a person switches it on or off. */
-export const CATEGORY_LABELS = { instruction: 'Instruction updates' } as const;
+export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions' } as const;
+
+export const SUGGESTION_EVENTS = ['suggestion.raised', 'suggestion.accepted', 'suggestion.noted', 'suggestion.declined'] as const;
+export type SuggestionEvent = (typeof SUGGESTION_EVENTS)[number];
+
+/** A raised suggestion goes to the project manager, who decides; a decision goes back to the person who wrote it. */
+export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_manager' | 'recorder'; title: (reference: string) => string }> = {
+  'suggestion.raised': { audience: 'project_manager', title: (r) => `${r}: a new client suggestion` },
+  'suggestion.accepted': { audience: 'recorder', title: (r) => `${r} accepted` },
+  'suggestion.noted': { audience: 'recorder', title: (r) => `${r} noted` },
+  'suggestion.declined': { audience: 'recorder', title: (r) => `${r} declined` },
+};

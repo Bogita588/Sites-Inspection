@@ -115,7 +115,7 @@ export type InstructionType =
   | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
-export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request';
+export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request' | 'suggestion';
 
 /* -------------------------------------------------------------------------- */
 /* What the API actually returns (records hold IDs; names come from lookups).  */
@@ -162,6 +162,29 @@ export interface ApiSiteVisit {
   attendees: ApiSiteVisitAttendee[];
 }
 
+export type SuggestionStatus = 'submitted' | 'accepted' | 'noted' | 'declined';
+
+/** A client's suggestion. The project manager accepts, notes or declines it; it never becomes anything else by itself. */
+export interface ApiSuggestion {
+  id: string;
+  projectId: string;
+  reference: string;
+  siteVisitId: string | null;
+  description: string;
+  locationText: string | null;
+  status: SuggestionStatus;
+  decisionReason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  /** When PLENG wrote it for the client: who in the client's team it came from. */
+  onBehalfOfName: string | null;
+  visibility: Visibility;
+  recordedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
 export interface ApiObservation {
   id: string;
   projectId: string;
@@ -185,6 +208,8 @@ export interface ApiInstruction {
   reference: string;
   siteVisitId: string | null;
   observationId: string | null;
+  /** The accepted client suggestion this instruction was written from. */
+  suggestionId?: string | null;
   title: string;
   body: string;
   dueDate: string | null;
@@ -394,7 +419,7 @@ export interface ApiDocument {
 
 /** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
-  counts: { observations: number; instructions: number; pages: number };
+  counts: { observations: number; instructions: number; suggestions?: number; pages: number };
   /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
   coverAttachmentId: string | null;
   /** Links to the cover's smaller sizes, when it has them. */
@@ -414,7 +439,7 @@ export interface ApiSimPage {
   canFilePages: boolean;
   /** Why the page cannot be written on right now. Null when it can. */
   lockedReason: string | null;
-  entries: { observations: ApiObservation[]; instructions: ApiInstruction[] };
+  entries: { observations: ApiObservation[]; instructions: ApiInstruction[]; suggestions?: ApiSuggestion[] };
   /** The files of each entry, by the entry's id (an entry with no files has no key). */
   attachments?: Record<string, ApiAttachment[]>;
   /** Files attached to the inspection itself (for example a photo of the paper page). */

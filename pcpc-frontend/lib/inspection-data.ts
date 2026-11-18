@@ -19,6 +19,7 @@ import {
   toInstructionResponse,
   toObservation,
   toObservationAttachment,
+  toSuggestion,
   toSiteVisit,
   type Lookups,
 } from '@/lib/adapters';
@@ -28,6 +29,7 @@ import {
   useApiInstructions,
   useApiObservations,
   useApiSiteVisits,
+  useApiSuggestions,
   useAttachments,
   useDisciplines,
   useInstructionHistory,
@@ -36,7 +38,7 @@ import {
   useProject,
 } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
+import type { Discipline, Observation, SiteInstruction, SiteVisit, Suggestion } from '@/types/view';
 
 export function useInspectionData(projectId: string | undefined) {
   const { session } = useSession();
@@ -50,6 +52,8 @@ export function useInspectionData(projectId: string | undefined) {
   const visitsQuery = useApiSiteVisits(projectId, { enabled: mayVisits });
   const observationsQuery = useApiObservations(projectId, { enabled: mayVisits });
   const instructionsQuery = useApiInstructions(projectId, { enabled: mayInstructions });
+  // Suggestions are read by every party; they are needed here to name the suggestion an instruction was written from.
+  const suggestionsQuery = useApiSuggestions(projectId, { enabled: canDo(session, 'suggestion:view', projectId) });
 
   const directory = useMemo(
     () => (project.data && members.data ? buildDirectory(members.data, project.data, session?.user) : undefined),
@@ -58,15 +62,17 @@ export function useInspectionData(projectId: string | undefined) {
   const disciplines = useMemo<Discipline[]>(() => (disciplinesQuery.data ?? []).map(toDiscipline), [disciplinesQuery.data]);
 
   const lookups = useMemo<Lookups | undefined>(
-    () => (directory ? buildLookups({ directory, disciplines, visits: visitsQuery.data, observations: observationsQuery.data }) : undefined),
-    [directory, disciplines, visitsQuery.data, observationsQuery.data],
+    () => (directory ? buildLookups({ directory, disciplines, visits: visitsQuery.data, observations: observationsQuery.data, suggestions: suggestionsQuery.data }) : undefined),
+    [directory, disciplines, visitsQuery.data, observationsQuery.data, suggestionsQuery.data],
   );
 
   const visits = useMemo<SiteVisit[]>(() => (lookups ? (visitsQuery.data ?? []).map((v) => toSiteVisit(v, lookups)) : []), [lookups, visitsQuery.data]);
   const observations = useMemo<Observation[]>(() => (lookups ? (observationsQuery.data ?? []).map((o) => toObservation(o, lookups)) : []), [lookups, observationsQuery.data]);
   const instructions = useMemo<SiteInstruction[]>(() => (lookups ? (instructionsQuery.data ?? []).map((i) => toInstruction(i, lookups)) : []), [lookups, instructionsQuery.data]);
 
-  const queries = [project, members, disciplinesQuery, visitsQuery, observationsQuery, instructionsQuery];
+  const suggestions = useMemo<Suggestion[]>(() => (lookups ? (suggestionsQuery.data ?? []).map((s) => toSuggestion(s, lookups)) : []), [lookups, suggestionsQuery.data]);
+
+  const queries = [project, members, disciplinesQuery, visitsQuery, observationsQuery, instructionsQuery, suggestionsQuery];
   return {
     project: project.data,
     members: members.data ?? [],
@@ -75,6 +81,7 @@ export function useInspectionData(projectId: string | undefined) {
     visits,
     observations,
     instructions,
+    suggestions,
     /** Still waiting for the first answer from something this screen needs. */
     isPending: queries.some((q) => q.isPending && q.fetchStatus !== 'idle'),
     /** The basics (project, people) could not be loaded. */

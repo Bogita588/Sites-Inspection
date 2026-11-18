@@ -93,6 +93,25 @@ export interface ObservationAttachment extends ImageLinks {
   uploadedAt: string;
 }
 
+export interface Suggestion {
+  id: string;
+  projectId: string;
+  reference: string;
+  siteVisitId?: string;
+  siteVisitReference?: string;
+  description: string;
+  locationText?: string;
+  status: 'submitted' | 'accepted' | 'noted' | 'declined';
+  decisionReason?: string;
+  decidedBy?: { userId: string; fullName: string; role: string };
+  decidedAt?: string;
+  /** When PLENG wrote it for the client: whose it is. */
+  onBehalfOfName?: string;
+  recordedBy: { userId: string; fullName: string; role: string };
+  recordedAt: string;
+  version: number;
+}
+
 export interface Observation {
   id: string;
   projectId: string;
@@ -152,6 +171,8 @@ export interface SiteInstruction {
   siteVisitReference?: string;
   observationId?: string;
   observationReference?: string;
+  suggestionId?: string;
+  suggestionReference?: string;
   disciplineId?: string;
   disciplineName?: string;
   assignedOrganisation?: {

@@ -57,6 +57,15 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
     router.replace(path(`/instructions`));
   }, [fromObservationId, path, router]);
 
+  // "Write an instruction from this suggestion" arrives as ?suggestion=<id>. Use it once; only an accepted suggestion can be used.
+  const fromSuggestionId = search.get('suggestion');
+  const [usedSuggestionId, setUsedSuggestionId] = useState<string | null>(null);
+  const fromSuggestion = fromSuggestionId && fromSuggestionId !== usedSuggestionId ? data.suggestions.find((s) => s.id === fromSuggestionId && s.status === 'accepted') ?? null : null;
+  const clearFromSuggestion = useCallback(() => {
+    setUsedSuggestionId(fromSuggestionId);
+    router.replace(path(`/instructions`));
+  }, [fromSuggestionId, path, router]);
+
   if (data.isPending || !persona) return <LoadingBlock label="Loading instructions" />;
   if (data.isError || !data.project) return <LoadFailed what="instructions" onRetry={() => void data.refetch()} />;
 
@@ -77,6 +86,8 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
       onSelectObservation={() => router.push(path(`/observations`))}
       initialObservationToInstruct={fromObservation}
       onClearInitialObservationToInstruct={clearFromObservation}
+      initialSuggestionToInstruct={fromSuggestion}
+      onClearInitialSuggestionToInstruct={clearFromSuggestion}
       onCreateInstruction={record.issueInstruction}
       onAmendInstruction={(id, edit) => record.editInstruction(data.instructions.find((entry) => entry.id === id)!, edit)}
       onTransitionInstruction={(instructionId, to, comment) =>

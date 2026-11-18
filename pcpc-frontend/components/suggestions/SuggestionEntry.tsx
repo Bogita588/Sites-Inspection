@@ -1,0 +1,62 @@
+import { EntryFiles } from '@/components/sim/SimEntries';
+import { Badge } from '@/components/ui/Badge';
+import { SUGGESTION_STATUS_LABEL, SUGGESTION_STATUS_TONE, formatDateTime } from '@/lib/format';
+import type { ApiAttachment, SuggestionStatus } from '@/types/api';
+import type { Suggestion } from '@/types/view';
+
+/** One suggestion: what was asked, who asked, and what was decided and why. The project manager gets the three decisions while it waits. */
+export function SuggestionEntry({
+  suggestion,
+  projectId,
+  files,
+  onDecide,
+  open = false,
+  onWriteInstruction,
+  instructionRefs = [],
+}: {
+  suggestion: Suggestion;
+  projectId: string;
+  files?: ApiAttachment[];
+  /** Given only to those who decide, and only while the suggestion waits. */
+  onDecide?: (decision: Exclude<SuggestionStatus, 'submitted'>) => void;
+  /** Opened from a link or a notification. */
+  open?: boolean;
+  /** Given only to those who write instructions, and only for an accepted suggestion. */
+  onWriteInstruction?: () => void;
+  /** References of the instructions already written from it. */
+  instructionRefs?: string[];
+}) {
+  const button = 'pcpc-btn pcpc-btn-secondary min-h-11 text-xs';
+  const writer = suggestion.onBehalfOfName ? `${suggestion.onBehalfOfName}, written by ${suggestion.recordedBy.fullName}` : suggestion.recordedBy.fullName;
+  return (
+    <li id={`suggestion-${suggestion.id}`} className={`rounded-lg border bg-card p-3 ${open ? 'border-primary' : 'border-border'}`}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="pcpc-eyebrow">{suggestion.reference}</span>
+        <Badge tone={SUGGESTION_STATUS_TONE[suggestion.status]}>{SUGGESTION_STATUS_LABEL[suggestion.status]}</Badge>
+        {suggestion.siteVisitReference && <Badge>{suggestion.siteVisitReference}</Badge>}
+      </div>
+      <p className="mt-1 whitespace-pre-line text-sm">{suggestion.description}</p>
+      <p className="mt-1 text-2xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
+      <EntryFiles projectId={projectId} files={files} />
+      {suggestion.status !== 'submitted' && (
+        <div className="mt-2 rounded-md border border-border bg-surface p-2 text-xs">
+          <p className="font-bold">{`${SUGGESTION_STATUS_LABEL[suggestion.status]} by ${suggestion.decidedBy?.fullName ?? 'the project manager'}${suggestion.decidedAt ? `, ${formatDateTime(suggestion.decidedAt)}` : ''}`}</p>
+          {suggestion.decisionReason && <p className="mt-0.5 whitespace-pre-line text-muted-foreground">{suggestion.decisionReason}</p>}
+        </div>
+      )}
+      {instructionRefs.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{`Instructions written from it: ${instructionRefs.join(', ')}`}</p>}
+      {onWriteInstruction && suggestion.status === 'accepted' && (
+        <div className="mt-2">
+          <button type="button" className={button} onClick={onWriteInstruction}>Write instruction from this suggestion</button>
+        </div>
+      )}
+      {onDecide && suggestion.status === 'submitted' && (
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Decide ${suggestion.reference}`}>
+          <button type="button" className={button} onClick={() => onDecide('accepted')}>Accept</button>
+          <button type="button" className={button} onClick={() => onDecide('noted')}>Note</button>
+          <button type="button" className={button} onClick={() => onDecide('declined')}>Decline</button>
+        </div>
+      )}
+    </li>
+  );
+}

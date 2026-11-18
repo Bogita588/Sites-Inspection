@@ -5,7 +5,7 @@ import { attachments } from '../../database/schema/attachments.js';
 import { documentRevisions, documents } from '../../database/schema/documents.js';
 import { extensionRequests, progressReports } from '../../database/schema/progress.js';
 import { projects } from '../../database/schema/projects.js';
-import { instructions, observations, siteVisits } from '../../database/schema/site-operations.js';
+import { instructions, observations, siteVisits, suggestions } from '../../database/schema/site-operations.js';
 import type { AttachmentEntityType } from '../../shared/constants/database.js';
 
 export type AttachmentRow = typeof attachments.$inferSelect;
@@ -196,6 +196,21 @@ export async function findParent(
       ownerUserId: row.createdBy,
       ownerOnlyWrites: true,
       ...(editable ? {} : { lockedReason: row.status === 'signed_off' ? 'This report is signed off, so its files are locked.' : 'This report has been submitted, so its files can no longer be changed.' }),
+    };
+  }
+  if (entityType === 'suggestion') {
+    const [row] = await executor
+      .select({ visibility: suggestions.visibility, status: suggestions.status, recordedBy: suggestions.recordedBy })
+      .from(suggestions)
+      .where(and(eq(suggestions.id, entityId), eq(suggestions.projectId, projectId), isNull(suggestions.deletedAt)))
+      .limit(1);
+    if (!row) return null;
+    return {
+      visibility: row.visibility,
+      isDraft: false,
+      ownerUserId: row.recordedBy,
+      ownerOnlyWrites: true,
+      ...(row.status === 'submitted' ? {} : { lockedReason: 'This suggestion has been decided, so its files can no longer be changed.' }),
     };
   }
   if (entityType === 'extension_request') {

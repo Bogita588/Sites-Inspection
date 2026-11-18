@@ -95,7 +95,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                       {[page.locationText, page.completedAt ? `Closed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' \u00b7 ')}
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground" aria-label="What is recorded">
-                      {`${page.counts.observations} observations \u00b7 ${page.counts.instructions} instructions \u00b7 ${page.counts.pages} ${page.counts.pages === 1 ? 'paper page' : 'paper pages'}`}
+                      {`${page.counts.observations} observations \u00b7 ${page.counts.instructions} instructions \u00b7 ${page.counts.suggestions ? `${page.counts.suggestions} ${page.counts.suggestions === 1 ? 'suggestion' : 'suggestions'} \u00b7 ` : ''}${page.counts.pages} ${page.counts.pages === 1 ? 'paper page' : 'paper pages'}`}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Link href={path(`/sim/${page.id}`)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">

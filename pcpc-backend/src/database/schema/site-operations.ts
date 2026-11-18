@@ -13,7 +13,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -118,6 +118,45 @@ export const observations = pgTable(
   ],
 );
 
+// A suggestion is the client's view of the work, written down. It is not an observation, a defect or an instruction, and never becomes
+// one automatically: the project manager accepts, notes or declines it, and an accepted one may later lead to an instruction.
+export const suggestions = pgTable(
+  'suggestions',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+    reference: text('reference').notNull(),
+    /** Optional: a suggestion may be raised during an inspection or at any other time. */
+    siteVisitId: uuid('site_visit_id'),
+    description: text('description').notNull(),
+    locationText: text('location_text'),
+    status: text('status').notNull().default('submitted'),
+    decisionReason: text('decision_reason'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** When PLENG writes it for the client: who the client's person was. */
+    onBehalfOfName: text('on_behalf_of_name'),
+    visibility: text('visibility').notNull().default('all_parties'),
+    recordedBy: uuid('recorded_by').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: deletedAt(),
+    version: versionColumn(),
+  },
+  (table) => [
+    foreignKey({ name: 'suggestions_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
+    foreignKey({ name: 'suggestions_site_visit_fk', columns: [table.siteVisitId], foreignColumns: [siteVisits.id] }).onDelete('restrict'),
+    foreignKey({ name: 'suggestions_decided_by_fk', columns: [table.decidedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    foreignKey({ name: 'suggestions_recorded_by_fk', columns: [table.recordedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('suggestions_status_check', sql`${table.status} IN (${sqlValueList(SUGGESTION_STATUSES)})`),
+    check('suggestions_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
+    check('suggestions_decision_check', sql`(${table.status} = 'submitted') = (${table.decidedBy} IS NULL)`),
+    uniqueIndex('suggestions_project_reference_unique').on(table.projectId, table.reference),
+    index('suggestions_project_idx').on(table.projectId),
+    index('suggestions_site_visit_idx').on(table.siteVisitId),
+  ],
+);
+
 // Once issued, the consultant's instruction text is never edited through the API
 // (contractors must not change it). Only status moves, each one audited.
 export const instructions = pgTable(
@@ -128,6 +167,8 @@ export const instructions = pgTable(
     reference: text('reference').notNull(),
     siteVisitId: uuid('site_visit_id'),
     observationId: uuid('observation_id'),
+    /** The accepted client suggestion this instruction was written from. A link only: it changes nothing on the suggestion. */
+    suggestionId: uuid('suggestion_id'),
     title: text('title').notNull(),
     body: text('body').notNull(),
     dueDate: date('due_date', { mode: 'string' }),
@@ -153,6 +194,7 @@ export const instructions = pgTable(
     foreignKey({ name: 'instructions_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_site_visit_fk', columns: [table.siteVisitId], foreignColumns: [siteVisits.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_observation_fk', columns: [table.observationId], foreignColumns: [observations.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instructions_suggestion_fk', columns: [table.suggestionId], foreignColumns: [suggestions.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_discipline_fk', columns: [table.disciplineId], foreignColumns: [disciplines.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_assigned_org_fk', columns: [table.assignedProjectOrganisationId], foreignColumns: [projectOrganisations.id] }).onDelete('restrict'),
     foreignKey({ name: 'instructions_created_by_fk', columns: [table.createdBy], foreignColumns: [users.id] }).onDelete('restrict'),
@@ -163,6 +205,7 @@ export const instructions = pgTable(
     uniqueIndex('instructions_project_reference_unique').on(table.projectId, table.reference),
     index('instructions_project_status_idx').on(table.projectId, table.status),
     index('instructions_observation_idx').on(table.observationId),
+    index('instructions_suggestion_idx').on(table.suggestionId),
     index('instructions_follows_idx').on(table.followsInstructionId),
   ],
 );

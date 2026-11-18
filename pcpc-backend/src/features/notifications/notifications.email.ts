@@ -51,6 +51,7 @@ const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_wor
 /** The link opens the project by its name (kilimani-primary-school); the id still works for links written before names were used. */
 export function linkFor(baseUrl: string, row: { entityType: string; entityId: string; projectId: string; projectSlug?: string; roleKey: string | null }): string {
   const project = `${baseUrl}/projects/${row.projectSlug ?? row.projectId}`;
+  if (row.entityType === 'suggestion') return `${project}/suggestions?open=${row.entityId}`;
   if (row.entityType !== 'instruction') return project;
   return `${project}${row.roleKey && WORKS_UNDER_PROGRESS.has(row.roleKey) ? '/progress/instructions' : '/instructions'}?open=${row.entityId}`;
 }

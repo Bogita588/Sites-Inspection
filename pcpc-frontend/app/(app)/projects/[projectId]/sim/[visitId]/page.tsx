@@ -6,12 +6,14 @@ import { useState } from 'react';
 import { EditInstructionDialog } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog } from '@/components/inspection/NewInstructionDialog';
 import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
+import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
+import { NewSuggestionDialog } from '@/components/suggestions/NewSuggestionDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { SimPageView } from '@/components/sim/SimPageView';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { toInstruction, toObservation, toSiteVisit } from '@/lib/adapters';
+import { toInstruction, toObservation, toSiteVisit, toSuggestion } from '@/lib/adapters';
 import { errorMessage } from '@/lib/errors';
 import { sourceLabel } from '@/lib/format';
 import { useInspectionData } from '@/lib/inspection-data';
@@ -20,11 +22,12 @@ import { usePersona } from '@/lib/persona';
 import { canDo, defaultDisciplineId } from '@/lib/portal';
 import { useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
+import { useSuggestionActions } from '@/lib/suggestions';
 import { useSave } from '@/lib/use-save';
-import type { Observation, SiteInstruction } from '@/types/view';
+import type { Observation, SiteInstruction, Suggestion } from '@/types/view';
 import { useProjectId } from '@/lib/project-route';
 
-type Open = { kind: 'observation' } | { kind: 'instruction' } | { kind: 'edit-observation'; observation: Observation } | { kind: 'edit-instruction'; instruction: SiteInstruction } | null;
+type Open = { kind: 'observation' } | { kind: 'instruction' } | { kind: 'edit-observation'; observation: Observation } | { kind: 'edit-instruction'; instruction: SiteInstruction } | { kind: 'suggestion' } | { kind: 'decide'; suggestion: Suggestion; decision: 'accepted' | 'noted' | 'declined' } | null;
 
 /**
  * One inspection's page of the Site Instruction Manual. Observations and instructions are written with the SAME dialogs as on the
@@ -37,6 +40,7 @@ export default function SimPageRoute() {
   const data = useInspectionData(projectId);
   const page = useSimPage(projectId, visitId);
   const record = useRecordActions(projectId, data.disciplines);
+  const suggestionActions = useSuggestionActions(projectId);
   const upload = useUploadEvidence(projectId);
   const visits = useVisitActions(projectId);
   const updatePaper = useUpdatePaperPage(projectId);
@@ -53,6 +57,7 @@ export default function SimPageRoute() {
   const visit = toSiteVisit(page.data.visit, lookups);
   const observations = page.data.entries.observations.map((entry) => toObservation(entry, lookups));
   const instructions = page.data.entries.instructions.map((entry) => toInstruction(entry, lookups));
+  const suggestions = (page.data.entries.suggestions ?? []).map((entry) => toSuggestion(entry, lookups));
 
   /**
    * Files the pages of the paper manual, one after the other. A page that fails to upload does not undo the others: its position is
@@ -93,7 +98,11 @@ export default function SimPageRoute() {
         sourceOf={(key) => sourceLabel(key, key ? disciplineNames.get(key) : undefined)}
         files={page.data.files}
         entryFiles={page.data.attachments ?? {}}
-        sections={{ observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId) }}
+        sections={{ observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId), suggestions: canDo(session, 'suggestion:view', projectId) }}
+        suggestions={suggestions}
+        canSuggest={canDo(session, 'suggestion:create', projectId)}
+        onAddSuggestion={() => setOpen({ kind: 'suggestion' })}
+        {...(canDo(session, 'suggestion:decide', projectId) ? { onDecideSuggestion: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => setOpen({ kind: 'decide', suggestion, decision }) } : {})}
         canFilePages={page.data.canFilePages}
         onAddObservation={() => setOpen({ kind: 'observation' })}
         onAddInstruction={() => setOpen({ kind: 'instruction' })}
@@ -105,6 +114,12 @@ export default function SimPageRoute() {
         onUpdatePage={updatePage}
       />
 
+      {open?.kind === 'suggestion' && (
+        <NewSuggestionDialog onBehalf={canDo(session, 'observation:create', projectId)} siteVisits={[visit]} fixedVisitId={visitId} onSave={suggestionActions.write} onClose={() => setOpen(null)} />
+      )}
+      {open?.kind === 'decide' && (
+        <DecideSuggestionDialog reference={open.suggestion.reference} decision={open.decision} onConfirm={(reason) => suggestionActions.decide(open.suggestion.id, open.decision, reason)} onClose={() => setOpen(null)} />
+      )}
       {open?.kind === 'observation' && (
         <NewObservationDialog disciplines={data.disciplines} defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)} siteVisits={[visit]} fixedVisitId={visitId} onSave={record.logObservation} onClose={() => setOpen(null)} />
       )}

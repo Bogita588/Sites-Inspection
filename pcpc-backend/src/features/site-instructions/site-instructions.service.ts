@@ -97,7 +97,7 @@ export function titleFor(title: string | undefined, body: string): string {
 
 async function checkLinks(
   projectId: string,
-  input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'assignedProjectOrganisationId' | 'followsInstructionId'>,
+  input: Pick<CreateInstructionInput, 'siteVisitId' | 'observationId' | 'suggestionId' | 'assignedProjectOrganisationId' | 'followsInstructionId'>,
   executor?: Tx,
 ) {
   if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId, executor))) {
@@ -105,6 +105,12 @@ async function checkLinks(
   }
   if (input.observationId && !(await repo.observationExists(projectId, input.observationId, executor))) {
     throw new ValidationError('observationId does not belong to this project');
+  }
+  if (input.suggestionId) {
+    const status = await repo.suggestionStatus(projectId, input.suggestionId, executor);
+    if (!status) throw new ValidationError('suggestionId does not belong to this project');
+    // Only a suggestion the project manager has accepted can be acted on. Writing the instruction changes nothing on the suggestion.
+    if (status !== 'accepted') throw new ValidationError('An instruction can only be written from an accepted suggestion');
   }
   if (input.followsInstructionId) {
     const earlier = await repo.findInstruction(projectId, input.followsInstructionId, executor);
@@ -130,6 +136,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
         reference,
         siteVisitId: input.siteVisitId ?? null,
         observationId: input.observationId ?? null,
+        suggestionId: input.suggestionId ?? null,
         title: titleFor(input.title, input.body),
         body: input.body,
         followsInstructionId: input.followsInstructionId ?? null,
@@ -149,7 +156,7 @@ export async function createInstruction(actor: AuthContext, projectId: string, i
       entityType: 'instruction',
       entityId: row.id,
       projectId,
-      newValue: { reference, status: row.status, instructionType: row.instructionType, followsInstructionId: row.followsInstructionId, dueDate: row.dueDate },
+      newValue: { reference, status: row.status, instructionType: row.instructionType, followsInstructionId: row.followsInstructionId, suggestionId: row.suggestionId, dueDate: row.dueDate },
       requestId: meta.requestId,
     });
     if (!options?.issueNow) return present(row);

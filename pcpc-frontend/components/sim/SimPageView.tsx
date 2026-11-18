@@ -10,7 +10,8 @@ import { Icon } from '@/components/ui/Icon';
 import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate } from '@/lib/format';
 import type { PendingPage } from '@/lib/paper';
 import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
-import type { Observation, SiteInstruction, SiteVisit } from '@/types/view';
+import { SuggestionEntry } from '@/components/suggestions/SuggestionEntry';
+import type { Observation, SiteInstruction, SiteVisit, Suggestion } from '@/types/view';
 import { useProjectPath } from '@/lib/project-route';
 
 const REPORT_KINDS: { key: SiteReportKind; label: string }[] = [
@@ -38,7 +39,14 @@ interface Props {
   /** The files of each entry, by the entry's id. */
   entryFiles?: Record<string, ApiAttachment[]>;
   /** Which sections this person's role may see at all. */
-  sections: { observations: boolean; instructions: boolean };
+  sections: { observations: boolean; instructions: boolean; suggestions?: boolean };
+  /** The client's suggestions that belong to this inspection. */
+  suggestions?: Suggestion[];
+  /** May this person write a suggestion (the client, or PLENG for them)? Allowed whether or not the inspection is open. */
+  canSuggest?: boolean;
+  onAddSuggestion?: () => void;
+  /** Given only to the project manager. */
+  onDecideSuggestion?: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => void;
   /** May this person file pages of the paper manual right now? */
   canFilePages: boolean;
   /** Opens the same dialog as the Observations page, with this inspection already chosen. */
@@ -93,6 +101,10 @@ export function SimPageView({
   files,
   entryFiles = {},
   sections,
+  suggestions = [],
+  canSuggest = false,
+  onAddSuggestion,
+  onDecideSuggestion,
   canFilePages,
   onAddObservation,
   onAddInstruction,
@@ -174,6 +186,7 @@ export function SimPageView({
       <div role="group" aria-label="Summary" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {sections.observations && <Tile label="Observations" value={observations.length} />}
         {sections.instructions && <Tile label="Instructions" value={instructions.length} />}
+        {sections.suggestions && <Tile label="Suggestions" value={suggestions.length} />}
         <Tile label="Present at the site visit" value={present.length}>
           {present.length > 0 ? (
             <ul className="mt-1 flex flex-wrap gap-1">
@@ -230,6 +243,30 @@ export function SimPageView({
               {instructions.map((instruction) => (
                 // A draft, or an issued instruction the contractor has not yet acknowledged, can be edited; after that a follow-up is issued.
                 <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* 4b. The client's suggestions: written at any time, whether or not the inspection is open */}
+      {sections.suggestions && (
+        <section role="region" aria-label="Suggestions" className="pcpc-card space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Suggestions <span className="text-sm font-normal text-muted-foreground">({suggestions.length})</span></h2>
+            {canSuggest && onAddSuggestion && (
+              <button type="button" className={primary} onClick={onAddSuggestion}>
+                <Icon name="plus" className="size-4" />
+                Write a suggestion
+              </button>
+            )}
+          </div>
+          {suggestions.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No suggestions on this page.</p>
+          ) : (
+            <ul className="space-y-2">
+              {suggestions.map((suggestion) => (
+                <SuggestionEntry key={suggestion.id} suggestion={suggestion} projectId={projectId} files={entryFiles[suggestion.id]} {...(onDecideSuggestion ? { onDecide: (decision: 'accepted' | 'noted' | 'declined') => onDecideSuggestion(suggestion, decision) } : {})} />
               ))}
             </ul>
           )}
