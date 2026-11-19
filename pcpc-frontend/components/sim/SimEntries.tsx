@@ -59,7 +59,7 @@ export function ObservationEntry({
         </span>
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{observation.description}</p>
-      <p className="mt-1 text-2xs text-muted-foreground">
+      <p className="mt-1 text-xs text-muted-foreground">
         {[observation.locationText, observation.disciplineName, `${observation.recordedBy.fullName}, ${formatDateTime(observation.recordedAt)}`].filter(Boolean).join(' \u00b7 ')}
       </p>
       <EntryFiles projectId={projectId} files={files} />
@@ -94,7 +94,7 @@ export function InstructionEntry({
       </div>
       <h4 className="mt-1 text-sm font-bold">{instruction.title}</h4>
       <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{instruction.body}</p>
-      <p className="mt-1 text-2xs text-muted-foreground">
+      <p className="mt-1 text-xs text-muted-foreground">
         {[instruction.assignedOrganisation && `For ${instruction.assignedOrganisation.name}`, instruction.dueDate && `Due ${formatDate(instruction.dueDate)}`, `Written by ${instruction.createdBy.fullName}`].filter(Boolean).join(' \u00b7 ')}
       </p>
       <EntryFiles projectId={projectId} files={files} />

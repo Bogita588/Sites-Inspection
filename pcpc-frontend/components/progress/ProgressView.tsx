@@ -61,7 +61,7 @@ export function ProgressView({ projectId, summary, extensions, nameOf, currentUs
               </h2>
               <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">{extension.reason}</p>
               {extension.decisionReason && <p className="mt-1 text-xs"><strong>Decision: </strong>{extension.decisionReason}</p>}
-              <p className="mt-1 text-2xs text-muted-foreground">{`Requested by ${nameOf(extension.requestedBy)}, ${formatDate(extension.createdAt)}`}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{`Requested by ${nameOf(extension.requestedBy)}, ${formatDate(extension.createdAt)}`}</p>
               <ExtensionFiles projectId={projectId} extensionId={extension.id} />
               {extension.status === 'requested' && (mayDecide || (mayRequest && extension.requestedBy === currentUserId)) && (
                 <div className="mt-3 flex flex-wrap gap-2">

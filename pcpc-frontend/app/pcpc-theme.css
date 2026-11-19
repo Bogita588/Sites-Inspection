@@ -45,6 +45,10 @@
 
   --ease-precision: cubic-bezier(0.2, 0, 0, 1);
 
+  /* Supporting text is 14px (text-xs). 12px (text-2xs) is only for small uppercase labels and badges. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+
   /* Small technical label size and a 44px touch target for site use */
   --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
@@ -67,7 +71,7 @@
 
     /* Brand */
     --primary: #0e1438;
-    --primary-hover: #162054;
+    --primary-hover: #26357f;
     --primary-foreground: #ffffff;
     --secondary: #eef0f8;                /* navy-50 */
     --secondary-foreground: #0e1438;
@@ -75,7 +79,7 @@
     /* Neutrals */
     --muted: #eceef2;
     --muted-foreground: #475569;         /* slate-600, AA on background */
-    --accent: #eff6ff;                   /* hover wash */
+    --accent: #cbd8f1;                   /* hover wash: clearly darker than a white card, text stays far above 4.5:1 */
     --accent-foreground: #0e1438;
     --border: #e2e8f0;
     --input: #8592a6;                    /* >= 3:1 against white for form edges */
@@ -100,7 +104,7 @@
     /* Sidebar (navy in the Internal and Contractor portals) */
     --sidebar: #0e1438;
     --sidebar-foreground: #e2e8f0;
-    --sidebar-accent: #162054;
+    --sidebar-accent: #222f75;
     --sidebar-border: rgb(255 255 255 / 0.08);
 
     /* Engineering drafting ink */
@@ -148,7 +152,7 @@
 
     --muted: #1d2450;
     --muted-foreground: #b4bbd6;
-    --accent: #232c62;
+    --accent: #323f8a;
     --accent-foreground: #f0f2f8;
     --border: #323b73;
     --input: #8490c8;
@@ -173,7 +177,7 @@
 
     --sidebar: #0e1438;
     --sidebar-foreground: #e2e8f0;
-    --sidebar-accent: #162054;
+    --sidebar-accent: #222f75;
     --sidebar-border: rgb(255 255 255 / 0.08);
 
     --blueprint-minor: rgb(148 166 230 / 0.07);

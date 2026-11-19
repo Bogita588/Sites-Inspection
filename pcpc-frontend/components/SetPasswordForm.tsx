@@ -13,7 +13,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 const COPY = {
   invite: {
     path: '/auth/accept-invite',
-    title: 'Welcome to PCPC',
+    title: 'Welcome to Pleng Project Control',
     lead: 'Choose a password to finish setting up your account.',
     button: 'Set password',
     done: 'Your account is ready.',

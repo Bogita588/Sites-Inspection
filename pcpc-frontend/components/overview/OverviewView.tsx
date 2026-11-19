@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { INSTRUCTION_STATUS_LABEL, INSTRUCTION_STATUS_TONE, REPORT_STATUS_LABEL, REPORT_STATUS_TONE, formatDate, formatDateTime } from '@/lib/format';
+import { ACCENT, type Accent } from '@/lib/accent';
 import { GROUP_LABEL, activityPath, activitySummary, instructionPath, kpisFor, stackWidths, waitingPath } from '@/lib/overview';
 import type { ApiProjectOverview } from '@/types/api';
 
@@ -15,6 +16,8 @@ const GROUP_TONE: Record<keyof typeof GROUP_LABEL, string> = {
   completed: 'bg-success',
   paused: 'bg-muted-foreground/50',
 };
+
+const KPI_STRIPE = { warning: 'border-l-warning bg-warning-soft', danger: 'border-l-danger bg-danger-soft' } as const;
 
 const KIND_LABEL = { instruction: 'Instruction', report: 'Report', request: 'Report request', extension: 'Extension of time', suggestion: 'Suggestion' } as const;
 
@@ -48,7 +51,7 @@ export function OverviewView({ projectId, data }: { projectId: string; data: Api
         <ul aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {kpis.map((kpi) => (
             <li key={kpi.key}>
-              <Link href={`${base}${kpi.path ?? ''}`} className="pcpc-card block h-full p-3 hover:bg-accent md:p-4" data-tone={kpi.tone}>
+              <Link href={`${base}${kpi.path ?? ''}`} className={`pcpc-card block h-full border-l-4 p-3 hover:brightness-95 md:p-4 ${kpi.tone ? KPI_STRIPE[kpi.tone] : 'border-l-primary'}`} data-tone={kpi.tone}>
                 <span className="block text-xs font-bold text-muted-foreground">{kpi.label}</span>
                 <span className={`mt-1 block text-2xl font-bold tabular-nums ${kpi.tone === 'danger' ? 'text-danger' : ''}`}>{kpi.value}</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">{kpi.note}</span>
@@ -74,11 +77,11 @@ export function OverviewView({ projectId, data }: { projectId: string; data: Api
   );
 }
 
-function Card({ title, label, children, action }: { title: string; label?: string; children: React.ReactNode; action?: React.ReactNode }) {
+function Card({ title, label, children, action, accent = 'neutral' }: { title: string; label?: string; children: React.ReactNode; action?: React.ReactNode; accent?: Accent }) {
   return (
-    <section aria-label={label ?? title} className="pcpc-card bg-card">
-      <div className="flex items-center justify-between gap-3 border-b border-border p-3 md:p-4">
-        <h2 className="text-sm font-bold">{title}</h2>
+    <section aria-label={label ?? title} className={`pcpc-card overflow-hidden border-t-4 bg-card ${ACCENT[accent].top}`}>
+      <div className={`flex items-center justify-between gap-3 border-b border-border p-3 md:p-4 ${ACCENT[accent].head}`}>
+        <h2 className="text-base font-bold">{title}</h2>
         {action}
       </div>
       {children}
@@ -90,7 +93,7 @@ function ActionRequired({ projectId, data }: { projectId: string; data: ApiProje
   const waiting = data.waiting!;
   const base = `/projects/${projectId}`;
   return (
-    <Card title="Action required" label="Waiting on you" action={waiting.total > 0 ? <Badge tone="warning">{`${waiting.total} waiting`}</Badge> : undefined}>
+    <Card title="Action required" label="Waiting on you" accent="warning" action={waiting.total > 0 ? <Badge tone="warning">{`${waiting.total} waiting`}</Badge> : undefined}>
       {waiting.items.length === 0 ? (
         <div className="p-4">
           <EmptyState title="Nothing is waiting on you">When something needs you, it shows up here.</EmptyState>
@@ -122,7 +125,7 @@ function ActionRequired({ projectId, data }: { projectId: string; data: ApiProje
 function Latest({ base, data }: { base: string; data: ApiProjectOverview }) {
   const rows = data.latest ?? [];
   return (
-    <Card title="Latest instructions" label="Latest">
+    <Card title="Latest instructions" label="Latest" accent="info">
       {rows.length === 0 ? (
         <div className="p-4">
           <EmptyState title="No instructions yet">Instructions appear here once they are issued.</EmptyState>
@@ -153,7 +156,7 @@ function ReportsCard({ base, data }: { base: string; data: ApiProjectOverview })
     ? [['Signed off', reports.signedOff]]
     : [['Requested', reports.openRequests], ['Late', reports.overdueRequests], ...(data.view === 'project_manager' || data.view === 'lead' ? ([['To sign off', reports.awaitingSignOff]] as [string, number][]) : [])];
   return (
-    <Card title="Reports" action={<Link href={`${base}/reports`} className="text-xs font-bold underline">Open reports</Link>}>
+    <Card title="Reports" accent="success" action={<Link href={`${base}/reports`} className="text-xs font-bold underline">Open reports</Link>}>
       <div className="space-y-3 p-3 md:p-4">
         <dl className="grid grid-cols-3 gap-3">
           {figures.map(([label, value]) => (
@@ -182,7 +185,7 @@ function Breakdown({ base, data }: { base: string; data: ApiProjectOverview }) {
   const widths = stackWidths(instructions.groups);
   const keys = Object.keys(GROUP_LABEL) as (keyof typeof GROUP_LABEL)[];
   return (
-    <Card title="Instructions" action={<Link href={`${base}${instructionPath(data.view)}`} className="text-xs font-bold underline">Open</Link>}>
+    <Card title="Instructions" accent="primary" action={<Link href={`${base}${instructionPath(data.view)}`} className="text-xs font-bold underline">Open</Link>}>
       <div className="space-y-3 p-3 md:p-4">
         {instructions.total === 0 ? (
           <p className="text-sm text-muted-foreground">No instructions issued yet.</p>

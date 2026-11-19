@@ -120,7 +120,7 @@ export function ObservationsView({
       cell: (o) => (
         <div className="max-w-md">
           <p className="line-clamp-2 text-xs text-foreground font-medium">{o.description}</p>
-          <div className="flex items-center gap-2 mt-0.5 text-2xs text-muted-foreground">
+          <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
             {o.locationText && <span>{o.locationText}</span>}
             {o.attachments && o.attachments.length > 0 && (
               <>
@@ -142,7 +142,7 @@ export function ObservationsView({
             {o.siteVisitReference}
           </span>
         ) : (
-          <span className="text-2xs text-muted-foreground italic">Standalone</span>
+          <span className="text-xs text-muted-foreground italic">Standalone</span>
         ),
     },
     {
@@ -151,7 +151,7 @@ export function ObservationsView({
       cell: (o) => (
         <div className="text-right">
           <p className="num text-xs text-foreground font-medium">{formatDate(o.recordedAt)}</p>
-          <p className="text-2xs text-muted-foreground">{o.recordedBy.fullName.split(' ')[0]}</p>
+          <p className="text-xs text-muted-foreground">{o.recordedBy.fullName.split(' ')[0]}</p>
         </div>
       ),
     },
@@ -187,12 +187,12 @@ export function ObservationsView({
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Total Findings</div>
           <div className="pcpc-kpi-value text-foreground">{totalObs}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Logged on project</div>
+          <div className="text-xs text-muted-foreground mt-1">Logged on project</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Linked to Site Visits</div>
           <div className="pcpc-kpi-value text-info">{linkedObs}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Recorded during inspections</div>
+          <div className="text-xs text-muted-foreground mt-1">Recorded during inspections</div>
         </div>
       </div>
 
@@ -230,7 +230,7 @@ export function ObservationsView({
           <select
             value={visitFilter}
             onChange={(e) => setVisitFilter(e.target.value)}
-            className="pcpc-input text-xs w-auto py-1 px-2.5 h-9"
+            className="pcpc-input text-xs w-auto py-1 px-2.5 h-11"
           >
             <option value="all">All Records</option>
             <option value="linked">Linked to Visit</option>
@@ -243,7 +243,7 @@ export function ObservationsView({
               placeholder="Search findings..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pcpc-input text-xs pl-8 h-9"
+              className="pcpc-input text-xs pl-8 h-11"
             />
             <div className="absolute left-2.5 top-2.5 text-muted-foreground pointer-events-none">
               <Icon name="filter" className="size-4" />
@@ -295,7 +295,7 @@ export function ObservationsView({
                 <span className="pcpc-code font-bold">{o.reference}</span>
                 <div className="flex items-center gap-1.5">
                   {o.siteVisitReference && (
-                    <span className="pcpc-code bg-secondary text-primary font-bold text-2xs">
+                    <span className="pcpc-code bg-secondary text-primary font-bold text-xs">
                       {o.siteVisitReference}
                     </span>
                   )}
@@ -316,7 +316,7 @@ export function ObservationsView({
                 {o.description}
               </p>
 
-              <div className="flex items-center justify-between text-2xs text-muted-foreground pt-1 border-t border-border/60">
+              <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/60">
                 <span className="truncate">{o.locationText || 'Location not specified'}</span>
                 <span className="num shrink-0 font-medium">{formatDate(o.recordedAt)}</span>
               </div>
@@ -345,7 +345,7 @@ export function ObservationsView({
               <button
                 type="button"
                 onClick={() => setSelectedObs(null)}
-                className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+                className="flex size-11 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
               >
                 <Icon name="close" className="size-5" />
               </button>
@@ -383,7 +383,7 @@ export function ObservationsView({
                   <span className="font-semibold text-foreground">
                     {selectedObs.recordedBy.fullName}
                   </span>
-                  <span className="text-2xs text-muted-foreground block">
+                  <span className="text-xs text-muted-foreground block">
                     {selectedObs.recordedBy.role} · {formatDateTime(selectedObs.recordedAt)}
                   </span>
                 </div>
@@ -404,7 +404,7 @@ export function ObservationsView({
                             setSelectedObs(null);
                             if (visitId) onSelectVisit(visitId);
                           }}
-                          className="text-2xs text-primary font-semibold hover:underline"
+                          className="text-xs text-primary font-semibold hover:underline"
                         >
                           View Site Visit →
                         </button>
@@ -453,7 +453,7 @@ export function ObservationsView({
                   <Icon name="alert" className="size-4 text-portal" />
                   What happens next?
                 </div>
-                <p className="text-muted-foreground text-2xs leading-relaxed">
+                <p className="text-muted-foreground text-xs leading-relaxed">
                   This is a record of fact. If something on site must be done about it, a consultant or the
                   project manager can order it formally by issuing a <strong>Site Instruction</strong>.
                 </p>
@@ -474,10 +474,7 @@ export function ObservationsView({
               </div>
             </div>
 
-            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-between">
-              <span className="text-2xs text-muted-foreground font-mono">
-                Version {selectedObs.version}
-              </span>
+            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-end">
               <div className="flex items-center gap-2">
                 {canDo(activePersona.session, 'observation:edit', project.id) && canDo(activePersona.session, 'document:upload', project.id) && !['closed', 'completed'].includes(siteVisits.find((visit) => visit.id === selectedObs.siteVisitId)?.status ?? '') && (
                   <AddPhotos projectId={project.id} entityType="observation" entityId={selectedObs.id} reference={selectedObs.reference} />

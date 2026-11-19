@@ -62,7 +62,8 @@ function heldAnywhere(session: Session | null, permission: string): boolean {
   return hasSystemPermission(session, permission) || session.access.memberships.some((membership) => membership.permissions.includes(permission));
 }
 
-export const canCreateProject = (session: Session | null): boolean => heldAnywhere(session, 'project:create');
+/** Only the ICT administrator and the Project Lead create projects: a platform permission, never one a project role gives. */
+export const canCreateProject = (session: Session | null): boolean => hasSystemPermission(session, 'project:create');
 export const canLookUpPeople = (session: Session | null): boolean => heldAnywhere(session, 'user:view');
 /** The management view across projects: the main consultant, and a project manager (for their own projects). */
 export const canViewOversight = (session: Session | null): boolean => heldAnywhere(session, 'oversight:view');

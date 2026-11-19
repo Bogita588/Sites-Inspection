@@ -32,7 +32,7 @@ export default function TeamPage() {
   const mayChangeManager = canDo(session, 'project:change_manager', projectId);
   const [changingManager, setChangingManager] = useState(false);
 
-  // Only the project manager (and an administrator, for support) changes who is on the project and its details.
+  // The project manager changes who is on the project. Its details are changed by the Project Lead and the ICT administrator.
   const mayManage = canDo(session, 'project:manage_members', projectId);
   const mayEdit = canDo(session, 'project:edit', projectId);
   // Choosing people and organisations needs the list of registered people, which a project manager can load.
@@ -67,7 +67,7 @@ export default function TeamPage() {
         <div>
           <h1 className="text-xl md:text-2xl">Team</h1>
           <p className="mt-1 text-sm text-muted-foreground">People and organisations on this project.</p>
-          {!mayManage && <p className="mt-1 text-xs text-muted-foreground">Only the project manager changes who is on the project and its details.</p>}
+          {!mayManage && <p className="mt-1 text-xs text-muted-foreground">The project manager changes who is on the project; the Project Lead and ICT change its details.</p>}
         </div>
         {(mayAdd || mayEdit || mayChangeManager) && (
           <div className="flex flex-wrap gap-2">

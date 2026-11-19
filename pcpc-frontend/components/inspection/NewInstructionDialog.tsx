@@ -123,7 +123,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
             <Icon name="clipboard" className="size-5 text-primary" />
             <h3 className="font-bold text-foreground">Issue Site Instruction</h3>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
             <Icon name="close" className="size-5" />
           </button>
         </div>
@@ -136,11 +136,11 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
               <option value="">Choose a type</option>
               {INSTRUCTION_TYPES.map((entry) => <option key={entry} value={entry}>{INSTRUCTION_TYPE_INFO[entry].label}</option>)}
             </select>
-            <p className="mt-1 text-2xs italic text-muted-foreground">Fixed once the instruction is issued.</p>
+            <p className="mt-1 text-xs italic text-muted-foreground">Fixed once the instruction is issued.</p>
           </div>
 
           {followsInstructionId && (
-            <p className="rounded border border-info/30 bg-info-soft/30 p-2 text-2xs text-muted-foreground">
+            <p className="rounded border border-info/30 bg-info-soft/30 p-2 text-xs text-muted-foreground">
               {`This is a follow-up to ${followed?.reference ?? 'an earlier instruction'}. The contractor has already acknowledged it, so it cannot be edited; this instruction carries the change.`}
             </p>
           )}
@@ -155,7 +155,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
               placeholder="Specify exact contractual instructions, drawings, required rectification standards, and conditions to be met..."
               className="pcpc-input h-auto py-2 text-xs"
             />
-            <p className="mt-1 text-2xs italic text-muted-foreground">After the contractor acknowledges it, this text can no longer be edited.</p>
+            <p className="mt-1 text-xs italic text-muted-foreground">After the contractor acknowledges it, this text can no longer be edited.</p>
           </div>
 
           <div>
@@ -193,7 +193,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
                 <option value="">None (Independent Instruction)</option>
                 {siteVisits.map((visit) => <option key={visit.id} value={visit.id}>{`${visit.reference} \u2014 ${visit.purpose.slice(0, 30)}...`}</option>)}
               </select>
-              {fixedVisitId && <p className="mt-1 text-2xs italic text-muted-foreground">This instruction goes on this page.</p>}
+              {fixedVisitId && <p className="mt-1 text-xs italic text-muted-foreground">This instruction goes on this page.</p>}
             </div>
             <div>
               <label htmlFor="new-instruction-observation" className="pcpc-eyebrow mb-1 block">Link to Observation</label>

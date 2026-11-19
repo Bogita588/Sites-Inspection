@@ -10,11 +10,11 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', displa
 const ibmPlexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-ibm-plex-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  applicationName: 'PCPC',
-  title: { default: 'PCPC | Pleng Construction Project Control', template: '%s | PCPC' },
-  description: 'Pleng Construction Project Control: inspections, instructions, progress and project records.',
+  applicationName: 'Pleng Project Control',
+  title: { default: 'Pleng Project Control', template: '%s | Pleng Project Control' },
+  description: 'Pleng Project Control: inspections, instructions, progress and project records.',
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: 'PCPC', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Pleng Project Control', statusBarStyle: 'default' },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },

@@ -27,6 +27,7 @@ import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { BrandMark } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { initials, roleLabel } from '@/lib/format';
+import { pageTitle } from '@/lib/page-title';
 import { canViewOversight, inSection, isAdmin, membershipsFor, onScreen, portalForProject, sectionsFor, systemRoleLabel, type IconName } from '@/lib/portal';
 import { useMyOverview, useProject, useProjectLookup } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -58,7 +59,7 @@ interface NavItem {
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const flag = item.badge ? (
     <>
-      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground md:hidden lg:inline">{item.badge}</span>
+      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground md:hidden lg:inline">{item.badge}</span>
       <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-attention md:block lg:hidden" />
     </>
   ) : null;
@@ -67,7 +68,6 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
       <Icon name={item.icon} />
       <span className="md:sr-only lg:not-sr-only">{item.label}</span>
       {flag}
-      {!item.ready && <span className="ml-auto text-2xs font-bold tracking-wide uppercase md:hidden lg:inline">Soon</span>}
     </>
   );
   return item.ready ? (
@@ -75,7 +75,7 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
       {content}
     </Link>
   ) : (
-    <span aria-disabled="true" title={`${item.label} (coming soon)`} className="pcpc-nav-item cursor-not-allowed opacity-50 md:justify-center lg:justify-start">
+    <span aria-disabled="true" title={item.label} className="pcpc-nav-item cursor-not-allowed opacity-50 md:justify-center lg:justify-start">
       {content}
     </span>
   );
@@ -111,7 +111,7 @@ function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => 
         aria-expanded={open}
         aria-label="Account menu"
         onClick={() => setOpen((value) => !value)}
-        className="flex size-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary-hover md:size-10"
+        className="flex size-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary-hover"
       >
         {initials(session.user.fullName)}
       </button>
@@ -168,7 +168,6 @@ function MoreSheet({ items, onClose, onSignOut }: { items: NavItem[]; onClose: (
                 <span aria-disabled="true" className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold opacity-50">
                   <Icon name={item.icon} />
                   {item.label}
-                  <span className="ml-auto text-2xs font-bold tracking-wide uppercase">Soon</span>
                 </span>
               )}
             </li>
@@ -205,6 +204,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
 
   const portal = portalForProject(session, projectId);
+
+  // Every page names itself to the browser tab and to screen readers (WCAG 2.4.2).
+  const title = pageTitle(pathname, project ?? null);
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
 
   const overview = useMyOverview({ enabled: Boolean(session) });
   const base = resolved ? `/projects/${resolved.slug}` : '';
@@ -282,11 +287,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Tablet rail and wide sidebar */}
       <aside className="pcpc-sidebar sticky top-0 hidden h-dvh w-16 shrink-0 flex-col md:flex lg:w-60">
-        <Link href="/projects" className="flex items-center justify-center gap-3 px-3 py-4 lg:justify-start" aria-label="PCPC home">
+        <Link href="/projects" className="flex items-center justify-center gap-3 px-3 py-4 lg:justify-start" aria-label="Pleng Project Control home">
           <BrandMark className="size-9" />
           <span className="hidden lg:block">
-            <span className="block text-base leading-none font-extrabold tracking-tight">PCPC</span>
-            <span className="mt-1 block text-2xs leading-none font-bold tracking-[0.08em] uppercase opacity-60">Project control</span>
+            <span className="block text-base leading-none font-extrabold tracking-tight">Pleng</span>
+            <span className="mt-1 block text-2xs leading-none font-bold tracking-[0.08em] uppercase opacity-60">Project Control</span>
           </span>
         </Link>
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 pb-4 lg:px-3">
@@ -312,7 +317,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                           <li key={child.key}>
                             <Link href={child.href} aria-current={child.active ? 'page' : undefined} className={`block rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 ${child.active ? 'bg-accent/10' : 'opacity-80'}`}>
                               {child.label}
-                              {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-attention px-1.5 text-2xs font-bold text-attention-foreground">{child.badge}</span> : null}
+                              {child.badge ? <span aria-label={`${child.badge} waiting for you`} className="ml-2 rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground">{child.badge}</span> : null}
                             </Link>
                           </li>
                         ))}
@@ -348,9 +353,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Icon name="back" />
               </Link>
             ) : (
-              <Link href="/projects" aria-label="PCPC home" className="flex items-center gap-2 md:hidden">
+              <Link href="/projects" aria-label="Pleng Project Control home" className="flex items-center gap-2 md:hidden">
                 <BrandMark className="size-8" />
-                <span className="font-extrabold tracking-tight">PCPC</span>
+                <span className="text-sm font-extrabold tracking-tight">Pleng Project Control</span>
               </Link>
             )}
             <div className="min-w-0 flex-1">
@@ -368,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main id="main" className={`pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 md:pt-6 md:pb-8 ${showTabBar ? 'pb-28' : 'pb-8'}`}>
+        <main id="main" tabIndex={-1} className={`outline-none pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 md:pt-6 md:pb-8 ${showTabBar ? 'pb-28' : 'pb-8'}`}>
           {projectId && <SectionTabs projectId={projectId} />}
           {children}
         </main>
@@ -380,14 +385,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabItems.length + 1}, minmax(0, 1fr))` }}>
             {tabItems.map((item) => {
               const active = item.active;
-              const cell = 'flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 text-2xs font-bold';
+              const cell = 'flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 text-xs font-bold';
               return (
                 <li key={item.key}>
                   {item.ready ? (
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
                       <span className="relative">
                         <Icon name={item.icon} className="size-6" />
-                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-attention px-1 text-center text-2xs font-bold leading-4 text-attention-foreground">{item.badge}</span> : null}
+                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-attention px-1 text-center text-xs font-bold leading-4 text-attention-foreground">{item.badge}</span> : null}
                       </span>
                       {item.label}
                     </Link>
@@ -402,7 +407,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
             {(
               <li>
-                <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 w-full flex-col items-center justify-center gap-1 border-t-2 border-transparent text-2xs font-bold text-muted-foreground">
+                <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 w-full flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs font-bold text-muted-foreground">
                   <Icon name="more" className="size-6" />
                   More
                 </button>

@@ -60,10 +60,10 @@ export function ReportsView({ projectId, reports, requests, nameOf, mayWrite, ma
                   </div>
                   <h3 className="mt-1 text-sm font-bold">{REPORT_KIND_LABEL[request.kind]}</h3>
                   <p className="mt-0.5 text-xs">{`${formatDate(request.periodStart)} to ${formatDate(request.periodEnd)}`}</p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground">{`Due ${formatDate(request.dueDate)} · asked by ${nameOf(request.createdBy)}`}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{`Due ${formatDate(request.dueDate)} · asked by ${nameOf(request.createdBy)}`}</p>
                   {request.note && <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">{request.note}</p>}
                   {request.skipReason && <p className="mt-1 text-xs"><strong>No report: </strong>{request.skipReason}</p>}
-                  {request.report && <p className="mt-1 text-2xs text-muted-foreground">{`${request.report.reference} · ${REPORT_STATUS_LABEL[request.report.status]}`}</p>}
+                  {request.report && <p className="mt-1 text-xs text-muted-foreground">{`${request.report.reference} · ${REPORT_STATUS_LABEL[request.report.status]}`}</p>}
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     {mayWrite && request.status === 'open' && !request.report && (

@@ -21,7 +21,7 @@ export function ProjectTimelines({ timeline }: { timeline: Timeline }) {
           {timeline.today !== null && (
             <div className="pointer-events-none absolute inset-y-0 z-10" style={{ left: `${timeline.today}%` }} aria-hidden>
               <div className="h-full w-px bg-danger" />
-              <span className="absolute -top-1 left-1 rounded bg-danger px-1 text-2xs font-bold text-white">Today</span>
+              <span className="absolute -top-1 left-1 rounded bg-danger px-1 text-xs font-bold text-white">Today</span>
             </div>
           )}
           <ul className="space-y-3 pt-4">

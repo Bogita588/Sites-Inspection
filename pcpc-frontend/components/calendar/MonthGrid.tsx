@@ -43,18 +43,18 @@ export function MonthGrid({ grid, days, today, selected, onSelect }: Props) {
             >
               <span className="flex items-center justify-between">
                 <span className={`inline-flex size-7 items-center justify-center rounded-full text-xs font-bold ${isToday ? 'bg-primary text-primary-foreground' : cell.inMonth ? '' : 'opacity-60'}`}>{cell.day}</span>
-                {items.length > 0 && <span className="hidden pr-1 text-2xs font-semibold text-muted-foreground sm:inline">{items.length}</span>}
+                {items.length > 0 && <span className="hidden pr-1 text-xs font-semibold text-muted-foreground sm:inline">{items.length}</span>}
               </span>
               {items.length > 0 && (
                 <>
                   <span className="hidden min-w-0 flex-col gap-0.5 sm:flex">
                     {shown.map((item) => (
-                      <span key={item.id} className={`truncate rounded px-1.5 py-0.5 text-2xs font-semibold ${chipTone(item)} ${cell.inMonth ? '' : 'opacity-70'}`}>
+                      <span key={item.id} className={`truncate rounded px-1.5 py-0.5 text-xs font-semibold ${chipTone(item)} ${cell.inMonth ? '' : 'opacity-70'}`}>
                         {item.time ? `${item.time} ` : ''}
                         {item.title}
                       </span>
                     ))}
-                    {items.length > shown.length && <span className="px-1 text-2xs font-semibold text-muted-foreground">{`+${items.length - shown.length} more`}</span>}
+                    {items.length > shown.length && <span className="px-1 text-xs font-semibold text-muted-foreground">{`+${items.length - shown.length} more`}</span>}
                   </span>
                   <span className="flex flex-wrap gap-0.5 px-0.5 sm:hidden" aria-hidden>
                     {items.slice(0, 4).map((item) => (

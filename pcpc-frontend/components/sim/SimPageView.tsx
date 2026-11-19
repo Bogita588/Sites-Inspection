@@ -198,7 +198,7 @@ export function SimPageView({
               ))}
             </ul>
           ) : (
-            <p className="mt-0.5 text-2xs text-muted-foreground">{visit.status === 'open' ? 'Recorded when the inspection is closed' : 'Nobody was recorded'}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{visit.status === 'open' ? 'Recorded when the inspection is closed' : 'Nobody was recorded'}</p>
           )}
         </Tile>
       </div>

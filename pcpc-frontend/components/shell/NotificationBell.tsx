@@ -29,6 +29,8 @@ const ACT_ON = new Set([
 
 /** The page a message opens. */
 export function notificationHref(item: ApiNotification, canWorkInstructions: boolean): string {
+  // A project update (a new phase) opens the project itself.
+  if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
   const section = ACT_ON.has(item.event) && canWorkInstructions ? '/progress/instructions' : '/instructions';
   return `/projects/${item.projectSlug ?? item.projectId}${section}?open=${item.entityId}`;
 }
@@ -86,11 +88,11 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         onClick={() => setOpen((value) => !value)}
-        className="relative flex size-11 items-center justify-center rounded-full hover:bg-accent md:size-10"
+        className="relative flex size-11 items-center justify-center rounded-full hover:bg-accent"
       >
         <Icon name="bell" />
         {unread > 0 && (
-          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-attention px-1 text-center text-2xs leading-4 font-bold text-attention-foreground">
+          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-attention px-1 text-center text-xs leading-4 font-bold text-attention-foreground">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

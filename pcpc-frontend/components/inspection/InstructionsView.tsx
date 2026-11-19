@@ -245,7 +245,7 @@ export function InstructionsView({
         return (
           <div>
             <span className="pcpc-code font-bold">{i.reference}</span>
-            {place && <span className="block text-2xs text-muted-foreground">{`${place.n} of ${place.of} on ${place.observationReference}`}</span>}
+            {place && <span className="block text-xs text-muted-foreground">{`${place.n} of ${place.of} on ${place.observationReference}`}</span>}
           </div>
         );
       },
@@ -264,25 +264,25 @@ export function InstructionsView({
                 </span>
               )}
             </div>
-            <p className="line-clamp-1 text-2xs text-muted-foreground mt-0.5">{i.body}</p>
-            <div className="flex items-center gap-2 mt-1 text-2xs text-muted-foreground">
+            <p className="line-clamp-1 text-xs text-muted-foreground mt-0.5">{i.body}</p>
+            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
               {i.disciplineName && <span>{i.disciplineName}</span>}
               {i.siteVisitReference && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="pcpc-code text-2xs bg-secondary">{i.siteVisitReference}</span>
+                  <span className="pcpc-code text-xs bg-secondary">{i.siteVisitReference}</span>
                 </>
               )}
               {i.observationReference && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="pcpc-code text-2xs bg-secondary">{i.observationReference}</span>
+                  <span className="pcpc-code text-xs bg-secondary">{i.observationReference}</span>
                 </>
               )}
               {i.suggestionReference && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="pcpc-code text-2xs bg-secondary">{`From ${i.suggestionReference}`}</span>
+                  <span className="pcpc-code text-xs bg-secondary">{`From ${i.suggestionReference}`}</span>
                 </>
               )}
             </div>
@@ -315,7 +315,7 @@ export function InstructionsView({
       cell: (i) => (
         <div className="text-xs">
           <p className="font-medium text-foreground">{i.issuedBy?.fullName || i.createdBy.fullName}</p>
-          <p className="text-2xs text-muted-foreground">{i.issuedAt ? formatDate(i.issuedAt) : 'Draft'}</p>
+          <p className="text-xs text-muted-foreground">{i.issuedAt ? formatDate(i.issuedAt) : 'Draft'}</p>
         </div>
       ),
     },
@@ -354,24 +354,24 @@ export function InstructionsView({
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Total Registered</div>
           <div className="pcpc-kpi-value text-foreground">{totalCount}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Contractual directives</div>
+          <div className="text-xs text-muted-foreground mt-1">Contractual directives</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Action Required</div>
           <div className="pcpc-kpi-value text-warning">{actionNeededCount}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Issued or in-progress</div>
+          <div className="text-xs text-muted-foreground mt-1">Issued or in-progress</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Under Verification</div>
           <div className="pcpc-kpi-value text-info">{underVerificationCount}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Proof submitted by contractor</div>
+          <div className="text-xs text-muted-foreground mt-1">Proof submitted by contractor</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Overdue Non-Compliance</div>
           <div className={`pcpc-kpi-value ${overdueCount > 0 ? 'text-danger' : 'text-success'}`}>
             {overdueCount}
           </div>
-          <div className="text-2xs text-muted-foreground mt-1">
+          <div className="text-xs text-muted-foreground mt-1">
             {overdueCount > 0 ? 'Exceeded due date' : 'All within deadline'}
           </div>
         </div>
@@ -411,7 +411,7 @@ export function InstructionsView({
               placeholder="Search instructions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pcpc-input text-xs pl-8 h-9"
+              className="pcpc-input text-xs pl-8 h-11"
             />
             <div className="absolute left-2.5 top-2.5 text-muted-foreground pointer-events-none">
               <Icon name="filter" className="size-4" />
@@ -473,7 +473,7 @@ export function InstructionsView({
                 <div className="flex items-center gap-2">
                   <p className="font-bold text-foreground text-sm line-clamp-1">{i.title}</p>
                   {overdue && (
-                    <span className="text-2xs font-bold text-danger bg-danger-soft px-1.5 py-0.2 rounded shrink-0">
+                    <span className="text-xs font-bold text-danger bg-danger-soft px-1.5 py-0.2 rounded shrink-0">
                       OVERDUE
                     </span>
                   )}
@@ -481,7 +481,7 @@ export function InstructionsView({
 
                 <p className="text-xs text-muted-foreground line-clamp-2">{i.body}</p>
 
-                <div className="flex items-center justify-between text-2xs text-muted-foreground pt-1.5 border-t border-border/60">
+                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1.5 border-t border-border/60">
                   <span className="num">
                     Due: {i.dueDate ? formatDate(i.dueDate) : 'No due date'}
                   </span>
@@ -521,7 +521,7 @@ export function InstructionsView({
                   type="button"
                   onClick={() => setSelectedIns(null)}
                   aria-label="Close"
-                  className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+                  className="flex size-11 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
                 >
                   <Icon name="close" className="size-5" />
                 </button>
@@ -578,7 +578,7 @@ export function InstructionsView({
                   <span className="font-semibold text-foreground">
                     {selectedIns.issuedBy?.fullName || selectedIns.createdBy.fullName}
                   </span>
-                  <span className="text-2xs text-muted-foreground block">
+                  <span className="text-xs text-muted-foreground block">
                     {selectedIns.issuedAt ? formatDateTime(selectedIns.issuedAt) : 'Draft'}
                   </span>
                 </div>
@@ -715,12 +715,12 @@ export function InstructionsView({
                     >
                       Issue a follow-up instruction
                     </button>
-                    <p className="text-2xs text-muted-foreground">The contractor has acknowledged this, so it can no longer be edited. A follow-up leaves it as it is.</p>
+                    <p className="text-xs text-muted-foreground">The contractor has acknowledged this, so it can no longer be edited. A follow-up leaves it as it is.</p>
                   </div>
                 )}
 
                 {(selectedIns.status === 'submitted_for_verification' && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
-                  <p className="text-2xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {selectedIns.status === 'site_verified' ? 'Verified on site. Waiting for the project manager to verify and close it.' : 'Submitted. Waiting for it to be verified.'}
                   </p>
                 ) : null}
@@ -732,7 +732,7 @@ export function InstructionsView({
                       <Icon name="alert" className="size-4" />
                       Verify on site
                     </div>
-                    <p className="text-2xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Check the finished work on site. Attach your own photograph of it under Evidence first, then say what you checked. The
                       project manager then verifies and closes it.
                     </p>
@@ -772,13 +772,13 @@ export function InstructionsView({
                       <Icon name="alert" className="size-4" />
                       {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works'}
                     </div>
-                    <p className="text-2xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {selectedIns.status === 'site_verified'
                         ? 'The clerk of works has verified this on site. Verify it yourself to close it, or send it back.'
                         : 'The clerk of works has not verified this on site yet. If the project has one, you can still close it, but you must say why. With no clerk of works, close it directly.'}
                     </p>
                     {selectedIns.status === 'site_verified' && siteCheck && (
-                      <p className="rounded border border-border bg-card px-2 py-1.5 text-2xs">
+                      <p className="rounded border border-border bg-card px-2 py-1.5 text-xs">
                         <span className="font-bold">{`${siteCheck.actorName ?? 'Clerk of works'} checked on site: `}</span>
                         {siteCheck.comment ?? 'verified.'}
                       </p>
@@ -868,9 +868,9 @@ export function InstructionsView({
                           <span className="font-bold text-foreground">
                             {entry.newStatus ? INSTRUCTION_STATUS_LABEL[entry.newStatus as InstructionStatus] ?? entry.newStatus : entry.action}
                           </span>
-                          <span className="num text-2xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                          <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                         </div>
-                        <div className="text-2xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
+                        <div className="text-xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
                         {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
                       </li>
                     ))}
@@ -902,7 +902,7 @@ export function InstructionsView({
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 font-bold text-foreground">
                             <span>{resp.author.fullName}</span>
-                            <span className="text-2xs font-normal text-muted-foreground">
+                            <span className="text-xs font-normal text-muted-foreground">
                               ({roleLabel(resp.author.role)})
                             </span>
                           </div>
@@ -930,7 +930,7 @@ export function InstructionsView({
                       <select
                         value={replyKind}
                         onChange={(e) => setReplyKind(e.target.value as ResponseKind)}
-                        className="pcpc-input text-2xs w-auto py-0.5 px-2 h-7"
+                        className="pcpc-input text-xs w-auto py-0.5 px-2 h-7"
                       >
                         <option value="response">Progress Update</option>
                         <option value="clarification_request">Clarification Request</option>
@@ -958,10 +958,7 @@ export function InstructionsView({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-between">
-              <span className="text-2xs text-muted-foreground font-mono">
-                Version {selectedIns.version}
-              </span>
+            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedIns(null)}

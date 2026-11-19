@@ -109,7 +109,7 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
       <div className="flex items-center gap-2 px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold">{current.context ?? current.name}</p>
-          {current.context && <p className="truncate text-2xs opacity-70">{current.name}</p>}
+          {current.context && <p className="truncate text-xs opacity-70">{current.name}</p>}
         </div>
         {items.length > 1 && <p className="text-xs opacity-80" aria-live="polite">{`${index + 1} of ${items.length}`}</p>}
         <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className="min-h-11 rounded-md px-3 text-sm font-bold hover:bg-white/10">
@@ -123,6 +123,8 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
         </button>
       </div>
 
+      {/* Clicking beside the photo closes it, and swiping changes photo: shortcuts. Keyboard users have Escape, the Close button and the arrow buttons. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div className={`relative flex min-h-0 flex-1 items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'}`} onClick={(event) => event.target === event.currentTarget && onClose()} onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
           const start = touchStart.current;
           touchStart.current = null;
@@ -136,7 +138,8 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
             <button type="button" onClick={() => void ticket.refetch()} className="pcpc-btn pcpc-btn-secondary min-h-11">Try again</button>
           </div>
         ) : fast && links ? (
-          // eslint-disable-next-line @next/next/no-img-element
+          // Clicking the photo zooms it, as a shortcut; keyboard users have the Zoom button in the toolbar.
+          // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
           <img
             key={`${current.id}-${zoomed ? 'large' : 'medium'}`}
             src={zoomed ? (links.largeUrl ?? links.mediumUrl) : links.mediumUrl}
@@ -151,7 +154,7 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
         ) : !ticket.data ? (
           <p role="status" className="text-sm opacity-80">Loading the photo...</p>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
+          // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
           <img
             src={ticket.data.url}
             alt={current.name}
@@ -179,7 +182,7 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
       {saveError && <p role="alert" className="px-4 py-2 text-center text-sm font-bold text-red-300">{saveError}</p>}
       <div className="space-y-1 px-4 py-3 text-center">
         <p className="text-sm font-semibold" data-testid="viewer-tagline">{tagline}</p>
-        {details && <p className="text-2xs opacity-70">{details}</p>}
+        {details && <p className="text-xs opacity-70">{details}</p>}
       </div>
       {strip && (
         <ul className="flex justify-center gap-2 overflow-x-auto px-3 pb-3" aria-label="Photos on this record">

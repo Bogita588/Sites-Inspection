@@ -78,7 +78,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                     {page.coverAttachmentId ? (
                       <AttachmentImage projectId={projectId} attachmentId={page.coverAttachmentId} links={page.coverLinks} alt={`First page of the paper manual for ${page.reference}`} className="size-full object-cover" />
                     ) : (
-                      <span className="flex size-full flex-col items-center justify-center gap-1 px-1 text-center text-2xs font-semibold text-muted-foreground">
+                      <span className="flex size-full flex-col items-center justify-center gap-1 px-1 text-center text-xs font-semibold text-muted-foreground">
                         <Icon name="camera" className="size-5" />
                         No paper pages yet
                       </span>
@@ -91,7 +91,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                       <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
                     </div>
                     <h2 className="mt-1 text-sm font-bold">{page.purpose}</h2>
-                    <p className="mt-0.5 text-2xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {[page.locationText, page.completedAt ? `Closed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' \u00b7 ')}
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground" aria-label="What is recorded">

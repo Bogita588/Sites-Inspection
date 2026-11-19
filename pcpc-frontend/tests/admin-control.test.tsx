@@ -123,8 +123,8 @@ describe('organisations', () => {
 describe('all projects', () => {
   beforeEach(() => {
     projects = [
-      { id: 'p1', reference: 'PRJ-1', name: 'Tower', status: 'active', lifecyclePhase: 'implementation', plannedStartDate: null, plannedEndDate: null, managerName: 'Pat PM', teamSize: 6, openInstructions: 4, lateInstructions: 2, needsManager: false },
-      { id: 'p2', reference: 'PRJ-2', name: 'Bridge', status: 'on_hold', lifecyclePhase: 'design', plannedStartDate: null, plannedEndDate: null, managerName: null, teamSize: 1, openInstructions: 0, lateInstructions: 0, needsManager: true },
+      { id: 'p1', reference: 'PRJ-1', name: 'Tower', status: 'active', lifecyclePhase: 'in_progress', plannedStartDate: null, plannedEndDate: null, managerName: 'Pat PM', teamSize: 6, openInstructions: 4, lateInstructions: 2, needsManager: false },
+      { id: 'p2', reference: 'PRJ-2', name: 'Bridge', status: 'on_hold', lifecyclePhase: 'design_stage', plannedStartDate: null, plannedEndDate: null, managerName: null, teamSize: 1, openInstructions: 0, lateInstructions: 0, needsManager: true },
     ];
   });
 

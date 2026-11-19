@@ -136,13 +136,13 @@ export function PaperManual({ projectId, files, canFile, onFile, onUpdate }: Pro
                   <Preview file={item.file} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold">{item.file.name}</p>
-                    <p className="text-2xs text-muted-foreground">{describeSize(item.file.size)}</p>
+                    <p className="text-xs text-muted-foreground">{describeSize(item.file.size)}</p>
                     <label className="mt-1 flex items-center gap-2 text-xs">
                       <span className="font-bold">Page</span>
-                      <input type="number" min={1} max={9999} aria-label={`Page number of ${item.file.name}`} className="pcpc-input h-9 w-20" value={item.pageNumber} onChange={(event) => update(item.key, { pageNumber: event.target.value })} />
+                      <input type="number" min={1} max={9999} aria-label={`Page number of ${item.file.name}`} className="pcpc-input h-11 w-20" value={item.pageNumber} onChange={(event) => update(item.key, { pageNumber: event.target.value })} />
                     </label>
                   </div>
-                  <button type="button" aria-label={`Remove ${item.file.name}`} className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-surface" onClick={() => setPending((current) => current.filter((entry) => entry.key !== item.key))}>
+                  <button type="button" aria-label={`Remove ${item.file.name}`} className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => setPending((current) => current.filter((entry) => entry.key !== item.key))}>
                     <Icon name="close" className="size-4" />
                   </button>
                 </div>
@@ -153,23 +153,23 @@ export function PaperManual({ projectId, files, canFile, onFile, onUpdate }: Pro
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <label className="text-xs">
                       <span className="pcpc-eyebrow mb-1 block">Name</span>
-                      <input className="pcpc-input h-10" maxLength={120} value={item.signatoryName} onChange={(event) => update(item.key, { signatoryName: event.target.value })} />
+                      <input className="pcpc-input h-11" maxLength={120} value={item.signatoryName} onChange={(event) => update(item.key, { signatoryName: event.target.value })} />
                     </label>
                     <label className="text-xs">
                       <span className="pcpc-eyebrow mb-1 block">Organisation</span>
-                      <input className="pcpc-input h-10" maxLength={120} value={item.signatoryOrganisation} onChange={(event) => update(item.key, { signatoryOrganisation: event.target.value })} />
+                      <input className="pcpc-input h-11" maxLength={120} value={item.signatoryOrganisation} onChange={(event) => update(item.key, { signatoryOrganisation: event.target.value })} />
                     </label>
                     <label className="text-xs">
                       <span className="pcpc-eyebrow mb-1 block">Role</span>
-                      <input className="pcpc-input h-10" maxLength={120} value={item.signatoryRole} onChange={(event) => update(item.key, { signatoryRole: event.target.value })} />
+                      <input className="pcpc-input h-11" maxLength={120} value={item.signatoryRole} onChange={(event) => update(item.key, { signatoryRole: event.target.value })} />
                     </label>
                     <label className="text-xs">
                       <span className="pcpc-eyebrow mb-1 block">Date signed</span>
-                      <input type="date" className="pcpc-input h-10" value={item.signedOn} onChange={(event) => update(item.key, { signedOn: event.target.value })} />
+                      <input type="date" className="pcpc-input h-11" value={item.signedOn} onChange={(event) => update(item.key, { signedOn: event.target.value })} />
                     </label>
                   </div>
                 )}
-                {problems[index] && <p role="alert" className="mt-1 text-2xs text-danger">{problems[index]}</p>}
+                {problems[index] && <p role="alert" className="mt-1 text-xs text-danger">{problems[index]}</p>}
               </li>
             ))}
           </ul>
@@ -212,12 +212,12 @@ export function PaperManual({ projectId, files, canFile, onFile, onUpdate }: Pro
                 <div className="space-y-0.5 p-2">
                   <p className="text-sm font-bold">{pageLabel(page)}</p>
                   {signed ? (
-                    <p className="text-2xs">{`Signed by ${signed}${when ? `, ${when}` : ''}`}</p>
+                    <p className="text-xs">{`Signed by ${signed}${when ? `, ${when}` : ''}`}</p>
                   ) : (
-                    <p className="text-2xs text-muted-foreground">{when ? `Signed ${when}` : 'Nobody named'}</p>
+                    <p className="text-xs text-muted-foreground">{when ? `Signed ${when}` : 'Nobody named'}</p>
                   )}
                   {canFile && (
-                    <button type="button" aria-label={`Edit details of ${pageLabel(page).toLowerCase()}`} className="pt-1 text-2xs font-bold text-info hover:underline" onClick={() => setEditing(page)}>
+                    <button type="button" aria-label={`Edit details of ${pageLabel(page).toLowerCase()}`} className="pt-1 text-xs font-bold text-info hover:underline" onClick={() => setEditing(page)}>
                       Edit details
                     </button>
                   )}

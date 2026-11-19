@@ -1,15 +1,12 @@
 import Image from 'next/image';
 
-/**
- * To use the real PLENG logo, copy `Pleng-logo.jpeg` into `public/images/` and change this
- * constant to '/images/Pleng-logo.jpeg'. Until then a simple drafting-style mark is shown.
- */
-export const BRAND_LOGO_SRC = '/images/Pleng-logo.jpeg';
+/** The round emblem has no background and a navy ring, so it sits on a white disc: visible on the navy sidebar and on light screens alike. */
+export const BRAND_LOGO_SRC = '/images/pleng-emblem.png';
 
 export function BrandMark({ className = 'size-9' }: { className?: string }) {
   return (
-    <span className={`relative inline-flex shrink-0 ${className}`}>
-      <Image src={BRAND_LOGO_SRC} alt="PLENG" width={40} height={40} priority className="h-full w-full object-contain" />
+    <span className={`relative inline-block shrink-0 rounded-full bg-white ${className}`}>
+      <Image src={BRAND_LOGO_SRC} alt="PLENG" width={120} height={112} priority className="absolute inset-[1%] h-[98%] w-[98%] object-contain" />
     </span>
   );
 }

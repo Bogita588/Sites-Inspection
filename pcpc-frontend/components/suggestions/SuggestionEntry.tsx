@@ -40,7 +40,7 @@ export function SuggestionEntry({
         {suggestion.siteVisitReference && <Badge>{suggestion.siteVisitReference}</Badge>}
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{suggestion.description}</p>
-      <p className="mt-1 text-2xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
       <EntryFiles projectId={projectId} files={files} />
       {canAddPhotos && (
         <div className="mt-2">

@@ -142,7 +142,7 @@ export default function UsersPage() {
       <div className="mt-1 mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl md:text-2xl">People</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Everyone who can sign in to PCPC.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Everyone who can sign in to Pleng Project Control.</p>
         </div>
         {mayManage && (
           <button type="button" onClick={() => setInviting(true)} className="pcpc-btn pcpc-btn-primary min-h-11">
@@ -220,7 +220,7 @@ export default function UsersPage() {
             <CopyBox label={`Link for ${shown.person}`} value={shown.url} />
             <div className="rounded-md border border-warning/40 bg-warning-soft p-3 text-xs">
               <p className="font-semibold">Copy it now.</p>
-              <p className="mt-1">This link is shown once and cannot be shown again. It expires {formatDateTime(shown.expiresAt)}. PCPC does not send email yet, so send it yourself (for example by WhatsApp or email). Anyone with the link can set the password, so send it only to {shown.person}.</p>
+              <p className="mt-1">This link is shown once and cannot be shown again. It expires {formatDateTime(shown.expiresAt)}. Anyone with the link can set the password, so send it only to {shown.person}.</p>
             </div>
             <div className="flex justify-end border-t border-border pt-4">
               <button type="button" onClick={() => setShown(null)} className="pcpc-btn pcpc-btn-primary min-h-11">Done</button>
@@ -313,7 +313,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <Field label="Platform access" hint="Only for the Project Lead or an administrator. Leave as None for everyone else.">
           <select value={platformRole} onChange={(e) => setPlatformRole(e.target.value)} className="pcpc-input">
             <option value="">None</option>
-            <option value="main_consultant">Project Lead (sees every project, read only)</option>
+            <option value="main_consultant">Project Lead (sees every project, creates projects and sets their phase)</option>
             <option value="ict_admin">ICT administrator (people, projects and settings)</option>
           </select>
         </Field>

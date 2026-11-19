@@ -117,7 +117,7 @@ export function TeamPicker({
                 {needsRole && (
                   <label className="flex items-center gap-2 text-xs">
                     <span>Their role on this project</span>
-                    <select value={otherRoles[group.id] ?? 'consultant'} onChange={(e) => setOtherRoles((c) => ({ ...c, [group.id]: e.target.value as OrganisationRole }))} className="pcpc-input h-9 w-auto py-0 text-xs">
+                    <select value={otherRoles[group.id] ?? 'consultant'} onChange={(e) => setOtherRoles((c) => ({ ...c, [group.id]: e.target.value as OrganisationRole }))} className="pcpc-input h-11 w-auto py-0 text-xs">
                       {(Object.keys(ORG_ROLE_LABEL) as OrganisationRole[]).map((r) => (
                         <option key={r} value={r}>{ORG_ROLE_LABEL[r]}</option>
                       ))}
@@ -131,11 +131,11 @@ export function TeamPicker({
                   const isTicked = Boolean(ticked[person.id]);
                   return (
                     <li key={person.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                      <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-3">
+                      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
                         <input type="checkbox" checked={isTicked || onIt} disabled={onIt} onChange={() => toggle(person)} className="size-5 shrink-0" aria-label={person.fullName} />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-semibold">{person.fullName}</span>
-                          <span className="block truncate text-2xs text-muted-foreground">{person.email}{person.status === 'invited' ? ' · invited' : ''}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{person.email}{person.status === 'invited' ? ' · invited' : ''}</span>
                         </span>
                       </label>
                       {onIt ? (
@@ -145,14 +145,14 @@ export function TeamPicker({
                           aria-label={`Role of ${person.fullName}`}
                           value={ticked[person.id]}
                           onChange={(e) => setTicked((c) => ({ ...c, [person.id]: e.target.value }))}
-                          className="pcpc-input h-9 w-auto py-0 text-xs"
+                          className="pcpc-input h-11 w-auto py-0 text-xs"
                         >
                           {ASSIGNABLE_ROLES.map((r) => (
                             <option key={r.key} value={r.key}>{r.label}</option>
                           ))}
                         </select>
                       ) : person.usualRoleKey ? (
-                        <span className="text-2xs text-muted-foreground">{roleLabel(person.usualRoleKey)}</span>
+                        <span className="text-xs text-muted-foreground">{roleLabel(person.usualRoleKey)}</span>
                       ) : null}
                     </li>
                   );

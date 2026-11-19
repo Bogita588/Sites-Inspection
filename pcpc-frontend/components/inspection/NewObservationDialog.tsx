@@ -97,15 +97,15 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
             <Icon name="camera" className="size-5 text-primary" />
             <h3 className="font-bold text-foreground">{editing ? 'Edit Site Observation' : 'Log Site Observation'}</h3>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
             <Icon name="close" className="size-5" />
           </button>
         </div>
 
         <form onSubmit={submit} noValidate className="space-y-4 overflow-y-auto p-4 sm:p-6">
           <div>
-            <label className="pcpc-eyebrow mb-1 block">Discipline (optional, tap again to clear)</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <p id="new-observation-discipline" className="pcpc-eyebrow mb-1 block">Discipline (optional, tap again to clear)</p>
+            <div role="group" aria-labelledby="new-observation-discipline" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {disciplines.map((entry) => (
                 <button
                   key={entry.id}
@@ -115,7 +115,7 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
                   className={`rounded-md border px-3 py-2 text-left text-xs font-semibold transition-colors ${disciplineId === entry.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-accent'}`}
                 >
                   <span className="block font-bold">{entry.code}</span>
-                  <span className="block truncate text-2xs opacity-80">{entry.name}</span>
+                  <span className="block truncate text-xs opacity-80">{entry.name}</span>
                 </button>
               ))}
             </div>
@@ -148,7 +148,7 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
                     <option key={visit.id} value={visit.id}>{`${visit.reference} - ${visit.purpose.slice(0, 30)}...`}</option>
                   ))}
                 </select>
-                {lockedVisit && <p className="mt-1 text-2xs italic text-muted-foreground">This observation goes on this page.</p>}
+                {lockedVisit && <p className="mt-1 text-xs italic text-muted-foreground">This observation goes on this page.</p>}
               </div>
             )}
           </div>
@@ -159,10 +159,10 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
             <div>
               <label htmlFor="observation-reason" className="pcpc-eyebrow mb-1 block">Why are you changing it? *</label>
               <textarea id="observation-reason" rows={2} value={reason} onChange={(event) => setReason(event.target.value)} className="pcpc-input h-auto py-2 text-xs" />
-              <p className="mt-1 text-2xs italic text-muted-foreground">This inspection is closed. A reason is kept with the change.</p>
+              <p className="mt-1 text-xs italic text-muted-foreground">This inspection is closed. A reason is kept with the change.</p>
             </div>
           )}
-          {editing && !requireReason && <p className="text-2xs italic text-muted-foreground">The observation is marked as edited, and the change is recorded.</p>}
+          {editing && !requireReason && <p className="text-xs italic text-muted-foreground">The observation is marked as edited, and the change is recorded.</p>}
 
           {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
           {!editing && <SavedNote count={saved} what={saved === 1 ? 'observation' : 'observations'} />}

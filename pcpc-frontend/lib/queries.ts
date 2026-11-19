@@ -48,6 +48,7 @@ import type {
   InviteResult,
   OneTimeLink,
   OrganisationType,
+  PhaseHistoryEntry,
   ProjectPhase,
   ApiHistoryEntry,
   ApiInstruction,
@@ -113,11 +114,11 @@ export function useProjectLookup(key: string | undefined) {
   });
 }
 
-export function useMembers(projectId: string | undefined) {
+export function useMembers(projectId: string | undefined, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: [...base(projectId), 'members'],
     queryFn: () => api<ProjectMember[]>(`/projects/${projectId}/members`),
-    enabled: Boolean(projectId),
+    enabled: Boolean(projectId) && enabled,
   });
 }
 
@@ -578,21 +579,56 @@ export function useChangePassword() {
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; description?: string; locationText?: string; beneficiary?: string; lifecyclePhase?: ProjectPhase; plannedStartDate?: string; plannedEndDate?: string }) =>
-      api<Project>('/projects', { method: 'POST', body }),
-    // Whoever creates a project becomes its project manager. What a person may do comes from their session, so it is fetched
-    // again before they are sent to the new project's Team page; otherwise the page would hide the buttons they just earned.
-    onSuccess: async () => {
-      await Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.refetchQueries({ queryKey: SESSION_KEY })]);
-    },
+    mutationFn: (body: {
+      reference: string;
+      name: string;
+      clientOrganisationId: string;
+      contractorOrganisationId?: string;
+      projectManagerUserId: string;
+      clientPhase?: string;
+      county?: string;
+      budget?: number;
+      description?: string;
+      locationText?: string;
+      beneficiary?: string;
+      lifecyclePhase?: ProjectPhase;
+      plannedStartDate?: string;
+      plannedEndDate?: string;
+    }) => api<Project>('/projects', { method: 'POST', body }),
+    // The creator (ICT administrator or Project Lead) is not put on the project: the project manager they chose is.
+    onSuccess: () => client.invalidateQueries({ queryKey: ['projects'] }),
   });
 }
 
-/** Changes a project's details. Only the project manager may; the server refuses a stale version. */
+/** Moves a project to another phase. The project manager, Project Lead and ICT administrator may; the server refuses a stale version. */
+export function useChangePhase(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { expectedVersion: number; toPhase: ProjectPhase; effectiveDate?: string; note?: string }) =>
+      api<{ id: string; lifecyclePhase: ProjectPhase; version: number }>(`/projects/${projectId}/phase`, { method: 'POST', body }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['projects'] }),
+        client.invalidateQueries({ queryKey: ['phase-history', projectId] }),
+        client.invalidateQueries({ queryKey: ['notifications'] }),
+      ]),
+  });
+}
+
+/** PLENG only: how the project got to its phase. Switch it off for contractors and clients, who are refused. */
+export function usePhaseHistory(projectId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['phase-history', projectId],
+    queryFn: () => api<PhaseHistoryEntry[]>(`/projects/${projectId}/phase-history`),
+    enabled: enabled && Boolean(projectId),
+  });
+}
+
+/** Changes a project's details. Only the ICT administrator and the Project Lead may; the server refuses a stale version. */
 export function useUpdateProject(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; beneficiary?: string | null; lifecyclePhase?: ProjectPhase; plannedStartDate?: string | null; plannedEndDate?: string | null }) =>
+    mutationFn: (body: { expectedVersion: number; reason?: string; name?: string; description?: string | null; locationText?: string | null; beneficiary?: string | null; plannedStartDate?: string | null; plannedEndDate?: string | null; county?: string | null; clientPhase?: string | null; budget?: number | null }) =>
       api<Project>(`/projects/${projectId}`, { method: 'PATCH', body }),
     // A renamed project has a new address: the page it is open on moves to it once this is fetched again.
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.invalidateQueries({ queryKey: ['project-lookup'] })]),

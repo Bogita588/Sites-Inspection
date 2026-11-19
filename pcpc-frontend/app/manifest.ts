@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Pleng Construction Project Control',
-    short_name: 'PCPC',
+    name: 'Pleng Project Control',
+    short_name: 'Pleng Control',
     description: 'Inspections, instructions, progress and project records for PLENG projects.',
     start_url: '/projects',
     scope: '/',

@@ -25,7 +25,7 @@ export function InstructionPdfButton({ projectId, instructionId, reference }: { 
   }
 
   return (
-    <button type="button" onClick={() => void download()} disabled={busy} className="pcpc-btn pcpc-btn-secondary min-h-9 text-xs disabled:opacity-60" aria-label={`Download ${reference} as PDF`}>
+    <button type="button" onClick={() => void download()} disabled={busy} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs disabled:opacity-60" aria-label={`Download ${reference} as PDF`}>
       <Icon name="file" className="size-4" />
       {busy ? 'Preparing…' : 'Download PDF'}
     </button>

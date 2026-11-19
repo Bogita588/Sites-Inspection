@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
-import { NewProjectDialog } from '@/components/admin/NewProjectDialog';
 import { defaultDisciplineId, hasSystemPermission } from '@/lib/portal';
 import { ToastProvider } from '@/lib/toast';
 import type { ProjectDetail, ProjectMember, Session } from '@/types/api';
@@ -23,41 +22,6 @@ const wrap = (ui: React.ReactNode) => (
     <ToastProvider>{ui}</ToastProvider>
   </QueryClientProvider>
 );
-
-describe('NewProjectDialog', () => {
-  it('does not ask for a reference: the system generates it', () => {
-    render(wrap(<NewProjectDialog onClose={() => {}} />));
-    expect(screen.queryByLabelText(/^Reference/)).toBeNull();
-    expect(screen.getByLabelText(/^Project name/)).toBeInTheDocument();
-  });
-
-  it('will not send a project whose end date is before its start', async () => {
-    const user = userEvent.setup();
-    render(wrap(<NewProjectDialog onClose={() => {}} />));
-    await user.type(screen.getByLabelText(/^Project name/), 'Test Tower');
-    await user.type(screen.getByLabelText(/^Planned start/), '2026-12-10');
-    await user.type(screen.getByLabelText(/^Planned end/), '2026-12-01');
-    await user.click(screen.getByRole('button', { name: /create project/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/before the start date/);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the form and what was typed when the server refuses', async () => {
-    fetchMock.mockResolvedValue(json({ success: false, error: { code: 'CONFLICT', message: 'The project could not be created. Try again.', details: [] } }, 409));
-    const user = userEvent.setup();
-    render(wrap(<NewProjectDialog onClose={() => {}} />));
-    await user.type(screen.getByLabelText(/^Project name/), 'Duplicate');
-    await user.click(screen.getByRole('button', { name: /create project/i }));
-    expect(await screen.findByText('The project could not be created. Try again.')).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Project name/)).toHaveValue('Duplicate');
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
-  it('keeps the create button off until the required fields are filled', async () => {
-    render(wrap(<NewProjectDialog onClose={() => {}} />));
-    expect(screen.getByRole('button', { name: /create project/i })).toBeDisabled();
-  });
-});
 
 describe('AddMemberDialog', () => {
   const emptyProject = { id: 'p', organisations: [] } as unknown as ProjectDetail;

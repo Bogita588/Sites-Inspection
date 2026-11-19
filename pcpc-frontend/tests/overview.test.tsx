@@ -10,6 +10,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const base: ApiProjectOverview = {
   view: 'project_manager',
+  phaseNudge: null,
   banner: null,
   waiting: { total: 1, items: [] },
   overdue: { instructions: 2, requests: 1 },

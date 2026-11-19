@@ -13,7 +13,7 @@ function Bar({ label, percent, tone, note }: { label: string; percent: number | 
       <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} {...(percent === null ? {} : { 'aria-valuenow': percent })} className="mt-1 h-2.5 overflow-hidden rounded-full bg-secondary">
         <div className={`h-full rounded-full ${tone}`} style={{ width: barWidth(percent) }} />
       </div>
-      {note && <p className="mt-0.5 text-2xs text-muted-foreground">{note}</p>}
+      {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
 }

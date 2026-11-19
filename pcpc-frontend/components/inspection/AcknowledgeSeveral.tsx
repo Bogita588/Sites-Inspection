@@ -96,9 +96,9 @@ export function AcknowledgeSeveral({ instructions, onAcknowledge }: { instructio
                         <input type="checkbox" checked={chosen.has(entry.id)} onChange={(event) => toggle([entry.id], event.target.checked)} className="mt-0.5 size-4" />
                         <span>
                           <span className="pcpc-code font-bold">{entry.reference}</span>
-                          {place && <span className="ml-1.5 text-2xs text-muted-foreground">{`${place.n} of ${place.of}`}</span>}
+                          {place && <span className="ml-1.5 text-xs text-muted-foreground">{`${place.n} of ${place.of}`}</span>}
                           <span className="block font-semibold">{entry.title}</span>
-                          {entry.dueDate && <span className="block text-2xs text-muted-foreground">{`Due ${formatDate(entry.dueDate)}`}</span>}
+                          {entry.dueDate && <span className="block text-xs text-muted-foreground">{`Due ${formatDate(entry.dueDate)}`}</span>}
                         </span>
                       </label>
                     </li>
