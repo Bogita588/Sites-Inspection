@@ -1,8 +1,8 @@
 'use client';
 
-import { InstructionsScreen } from '@/components/inspection/InstructionsScreen';
+import { MovedTo } from '@/components/shell/MovedTo';
 
-/** Progress > Instructions: where instructions are acted on (acknowledged, worked, submitted, verified, closed). */
-export default function ProgressInstructionsPage() {
-  return <InstructionsScreen mode="progress" />;
+/** Moved into the Site Instruction Book. */
+export default function Moved() {
+  return <MovedTo to="/sim/instructions" />;
 }

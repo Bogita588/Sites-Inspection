@@ -11,28 +11,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-import { canDo } from '@/lib/portal';
 import { useInbox, useMarkAllNotificationsRead, useMarkNotificationRead } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { ApiNotification } from '@/types/api';
 
-/** Events that ask the person to DO something: they open where instructions are worked on. The rest open where they are written. */
-const ACT_ON = new Set([
-  'instruction.issued',
-  'instruction.follow_up_issued',
-  'instruction.amended',
-  'instruction.clarification_replied',
-  'instruction.submitted',
-  'instruction.site_verified',
-  'instruction.sent_back',
-]);
-
-/** The page a message opens. */
-export function notificationHref(item: ApiNotification, canWorkInstructions: boolean): string {
+/** The page a message opens: the instruction, in the Site Instruction Book, where everyone reads and acts on it. */
+export function notificationHref(item: ApiNotification): string {
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
-  const section = ACT_ON.has(item.event) && canWorkInstructions ? '/progress/instructions' : '/sim/instructions';
-  return `/projects/${item.projectSlug ?? item.projectId}${section}?open=${item.entityId}`;
+  return `/projects/${item.projectSlug ?? item.projectId}/sim/instructions?open=${item.entityId}`;
 }
 
 export function timeAgo(value: string, now: number = Date.now()): string {
@@ -77,7 +64,7 @@ export function NotificationBell() {
   const choose = (item: ApiNotification) => {
     if (!item.readAt) markRead.mutate(item.id);
     setOpen(false);
-    router.push(notificationHref(item, canDo(session, 'progress:view', item.projectId)));
+    router.push(notificationHref(item));
   };
 
   return (

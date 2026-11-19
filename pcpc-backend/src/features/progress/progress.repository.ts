@@ -3,6 +3,7 @@ import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { extensionRequests, progressRecommendations, progressReports, reportRequests } from '../../database/schema/progress.js';
 import { projects } from '../../database/schema/projects.js';
+import { users } from '../../database/schema/users.js';
 import type { ExtensionStatus, ProgressReportStatus, ReportRequestRole, ReportRequestStatus } from '../../shared/constants/database.js';
 
 export type ReportRow = typeof progressReports.$inferSelect;
@@ -227,4 +228,11 @@ export async function requestHasReport(requestId: string, executor: DbExecutor =
     .where(and(eq(progressReports.requestId, requestId), isNull(progressReports.deletedAt)))
     .limit(1);
   return row !== undefined;
+}
+
+/** Full names for a handful of user ids, for the figures that say who wrote or signed off a report. */
+export async function userNames(ids: string[], executor: DbExecutor = db): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await executor.select({ id: users.id, name: users.fullName }).from(users).where(inArray(users.id, ids));
+  return new Map(rows.map((row) => [row.id, row.name]));
 }

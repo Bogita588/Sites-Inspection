@@ -403,4 +403,48 @@ describe('an instruction opened on its inspection page', () => {
     expect(screen.queryByPlaceholderText(/progress update, photo notes/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /acknowledge|verify|submit/i })).toBeNull();
   });
+
+  it('can show only the instructions waiting for this person, with how many', async () => {
+    const onTransition = vi.fn();
+    render(
+      <InstructionsView
+        mode="inspection"
+        startOnWaiting
+        project={project}
+        instructions={[instruction('issued', { awaitingYou: true }), instruction('completed', { id: 'i2', reference: 'INS-0002' })]}
+        siteVisits={[]}
+        observations={[]}
+        disciplines={[]}
+        activePersona={buildPersona(session(CONTRACTOR), 'p')}
+        selectedInstruction={null}
+        onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
+        onTransitionInstruction={onTransition}
+        onAddResponse={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Waiting for you (1)' })).toBeInTheDocument();
+    expect(screen.getAllByText('INS-0001').length).toBeGreaterThan(0);
+    expect(screen.queryByText('INS-0002')).toBeNull();
+  });
+
+  it('marks, in the list, each instruction that waits on this person, in words', () => {
+    render(
+      <InstructionsView
+        mode="inspection"
+        project={project}
+        instructions={[instruction('issued', { awaitingYou: true }), instruction('issued', { id: 'i2', reference: 'INS-0002' })]}
+        siteVisits={[]}
+        observations={[]}
+        disciplines={[]}
+        activePersona={buildPersona(session(CONTRACTOR), 'p')}
+        selectedInstruction={null}
+        onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
+        onTransitionInstruction={vi.fn()}
+        onAddResponse={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText('Waiting for you').length).toBeGreaterThan(0);
+  });
 });

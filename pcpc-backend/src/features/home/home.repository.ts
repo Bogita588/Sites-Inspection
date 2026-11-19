@@ -49,24 +49,23 @@ export async function openInspectionCounts(projectIds: string[], executor: DbExe
   return new Map(rows.map((row) => [row.projectId, Number(row.n)]));
 }
 
-/** How many instructions of a project are in these statuses and shown to these audiences. */
-export async function countInstructions(projectId: string, statuses: string[], visibilities: string[], executor: DbExecutor = db): Promise<number> {
-  if (statuses.length === 0 || visibilities.length === 0) return 0;
-  const [row] = await executor
-    .select({ n: sql<number>`count(*)::int` })
+/** The instructions of a project in these statuses and shown to these audiences: which ones, and the inspection each belongs to. */
+export async function listInstructionRows(projectId: string, statuses: string[], visibilities: string[], executor: DbExecutor = db): Promise<{ id: string; siteVisitId: string | null }[]> {
+  if (statuses.length === 0 || visibilities.length === 0) return [];
+  return executor
+    .select({ id: instructions.id, siteVisitId: instructions.siteVisitId })
     .from(instructions)
     .where(and(sql`${instructions.projectId} = ${projectId}`, inArray(instructions.status, statuses), inArray(instructions.visibility, visibilities), isNull(instructions.deletedAt)));
-  return Number(row?.n ?? 0);
 }
 
 /**
  * Instructions this person wrote that the contractor has asked a question about and nobody has answered yet: the latest of the
  * question and reply entries is a question. Instructions in `excludeStatuses` are left out so nothing is counted twice.
  */
-export async function countOpenClarifications(projectId: string, authorId: string, visibilities: string[], excludeStatuses: string[], executor: DbExecutor = db): Promise<number> {
-  if (visibilities.length === 0) return 0;
-  const [row] = await executor
-    .select({ n: sql<number>`count(*)::int` })
+export async function listOpenClarificationRows(projectId: string, authorId: string, visibilities: string[], excludeStatuses: string[], executor: DbExecutor = db): Promise<{ id: string; siteVisitId: string | null }[]> {
+  if (visibilities.length === 0) return [];
+  return executor
+    .select({ id: instructions.id, siteVisitId: instructions.siteVisitId })
     .from(instructions)
     .where(
       and(
@@ -79,5 +78,4 @@ export async function countOpenClarifications(projectId: string, authorId: strin
         sql`(select r.kind from ${instructionResponses} r where r.instruction_id = ${instructions.id} and r.kind in ('clarification_request', 'clarification_reply') order by r.created_at desc, r.id desc limit 1) = 'clarification_request'`,
       ),
     );
-  return Number(row?.n ?? 0);
 }

@@ -232,6 +232,8 @@ export interface ApiObservation {
 }
 
 export interface ApiInstruction {
+  /** Does this instruction wait on the viewer? The same answer the sidebar's number is made from. */
+  awaitingYou?: boolean;
   id: string;
   projectId: string;
   reference: string;
@@ -462,6 +464,8 @@ export interface ApiDocument {
 /** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
   counts: { observations: number; instructions: number; suggestions?: number; pages: number };
+  /** How many instructions written on this inspection wait on the viewer. */
+  awaitingYou?: number;
   /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
   coverAttachmentId: string | null;
   /** Links to the cover's smaller sizes, when it has them. */
@@ -641,8 +645,8 @@ export interface ApiProgressSummary {
   originalStartDate: string | null;
   originalEndDate: string | null;
   plannedPercent: number | null;
-  reported: { reportId: string; reference: string; percent: number | null; periodEnd: string; submittedAt: string | null } | null;
-  verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null } | null;
+  reported: { reportId: string; reference: string; percent: number | null; periodEnd: string; submittedAt: string | null; byName: string | null; byOrganisationRole: OrganisationRole } | null;
+  verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null; signedOffByName: string | null } | null;
   extension: { grantedDays: number; extendedEndDate: string | null; /** Null for people who may not see requests. */ pending: number | null };
 }
 

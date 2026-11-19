@@ -128,10 +128,10 @@ export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
 }
 
 /** Where an item opens. People who work through instructions (the contractor, the clerk of works, the project manager) do so under Progress. */
-export function itemHref(item: Pick<CalendarItem, 'kind' | 'projectId' | 'entityId'>, worksUnderProgress: boolean): string {
+export function itemHref(item: Pick<CalendarItem, 'kind' | 'projectId' | 'entityId'>): string {
   const project = `/projects/${item.projectId}`;
   if (item.kind === 'inspection' || item.kind === 'inspection_done') return `${project}/sim/${item.entityId}`;
-  if (item.kind === 'instruction_due' || item.kind === 'instruction_done') return `${project}${worksUnderProgress ? '/progress/instructions' : '/sim/instructions'}?open=${item.entityId}`;
+  if (item.kind === 'instruction_due' || item.kind === 'instruction_done') return `${project}/sim/instructions?open=${item.entityId}`;
   return project;
 }
 

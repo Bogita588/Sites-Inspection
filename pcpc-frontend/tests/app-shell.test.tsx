@@ -168,19 +168,20 @@ describe('a project\'s sidebar', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('flags Site Instruction Book with how many inspections are open, and flags nothing when none is', () => {
-    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 3, awaitingYou: 0 }], inspections: [] };
+  it('flags the Site Instruction Book with how many instructions wait on this person, and flags nothing when none does', () => {
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 3, awaitingYou: 5 }], inspections: [] };
     const first = open();
-    expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('3');
+    expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('5');
     expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).not.toHaveTextContent(/\d/);
     first.unmount();
-    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 0 }], inspections: [] };
+    // Open inspections alone are not something waiting on the person, so they do not make a number.
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 3, awaitingYou: 0 }], inspections: [] };
     open();
     expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).not.toHaveTextContent(/\d/);
   });
 
-  it('flags only the open inspections of THIS project', () => {
-    overview = { projects: [{ projectId: 'p2', role: 'consultant', organisationRole: 'consultant', openInspections: 5, awaitingYou: 0 }], inspections: [] };
+  it('flags only what waits on this person on THIS project', () => {
+    overview = { projects: [{ projectId: 'p2', role: 'consultant', organisationRole: 'consultant', openInspections: 5, awaitingYou: 4 }], inspections: [] };
     open();
     expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).not.toHaveTextContent(/\d/);
   });
@@ -199,13 +200,11 @@ describe('a project\'s sidebar', () => {
     expect(within(sidebar()).getByRole('link', { name: /^progress/i })).not.toHaveAttribute('aria-current');
   });
 
-  it('opens Progress to its screens, and keeps the two apart', () => {
-    open('/projects/p1/progress/instructions');
-    const screens = within(sidebar()).getByRole('list', { name: /progress screens/i });
-    expect(within(screens).getAllByRole('link').map((link) => link.textContent)).toEqual(['Instructions', 'Progress and time']);
-    expect(within(screens).getByRole('link', { name: 'Instructions' })).toHaveAttribute('aria-current', 'page');
-    expect(within(screens).getByRole('link', { name: /progress and time/i })).not.toHaveAttribute('aria-current');
-    expect(within(sidebar()).queryByRole('list', { name: /site instruction book screens/i })).toBeNull();
+  it('has Progress as one entry, with no Instructions screen of its own', () => {
+    open('/projects/p1/progress');
+    expect(within(sidebar()).queryByRole('list', { name: /progress screens/i })).toBeNull();
+    expect(within(sidebar()).getByRole('link', { name: /^progress/i })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).not.toHaveAttribute('aria-current');
   });
 
   it('keeps the person in Reports on a field report', () => {
@@ -247,12 +246,11 @@ describe('a project\'s sidebar', () => {
     expect(within(sheet).getByRole('button', { name: /sign out/i })).toBeInTheDocument();
   });
 
-  it('flags Progress, and its Instructions screen, with the instructions waiting on a contractor, clerk of works or project manager', () => {
+  it('flags the Site Instruction Book with the instructions waiting on a contractor, clerk of works or project manager, and not Progress', () => {
     overview = { projects: [{ projectId: 'p1', role: 'project_manager', organisationRole: 'consultant', openInspections: 0, awaitingYou: 4 }], inspections: [] };
     open('/projects/p1/progress');
-    expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).toHaveTextContent('4');
-    expect(within(sidebar()).getByRole('link', { name: /^instructions/i })).toHaveTextContent('4');
-    expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).not.toHaveTextContent(/\d/);
+    expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('4');
+    expect(within(sidebar()).getByRole('link', { name: /^progress/i })).not.toHaveTextContent(/\d/);
   });
 
   it('flags the consultants\' questions to answer on Site Instruction Book, and flags nothing when nothing waits', () => {
@@ -267,7 +265,7 @@ describe('a project\'s sidebar', () => {
   });
 
   it('shows the flag on the phone\'s Site Instruction Book tab too', () => {
-    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 2, awaitingYou: 0 }], inspections: [] };
+    overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 2 }], inspections: [] };
     open();
     const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
     expect(within(bar).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('2');

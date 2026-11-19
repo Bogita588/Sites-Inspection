@@ -28,7 +28,7 @@ export function AttentionPanel({ projects, counts }: { projects: Project[]; coun
         <ul className="divide-y divide-border">
           {lines.map(({ entry, project }) => (
             <li key={project.id}>
-              <Link href={`/projects/${project.id}/progress/instructions`} className="flex items-center gap-3 px-3 py-3 hover:bg-accent md:px-4">
+              <Link href={`/projects/${project.id}/sim/instructions`} className="flex items-center gap-3 px-3 py-3 hover:bg-accent md:px-4">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-sm font-bold text-warning ring-1 ring-warning/40">{entry.awaitingYou}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-bold">{`${entry.awaitingYou} ${entry.awaitingYou === 1 ? 'instruction' : 'instructions'}`}</span>

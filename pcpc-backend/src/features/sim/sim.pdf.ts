@@ -292,3 +292,73 @@ export function renderInspectionPdf(page: PrintPage): Promise<Buffer> {
   doc.end();
   return done;
 }
+
+// ---- the whole book ---------------------------------------------------------------------------------------------------------------------
+
+export interface BookCover {
+  project: { name: string; reference: string; beneficiary: string | null };
+  client: PrintParty | null;
+  consultant: PrintParty | null;
+  period: string;
+  inspections: number;
+  printedBy: string;
+  printedOn: Date;
+}
+export interface ContentsEntry {
+  reference: string;
+  title: string;
+  date: string;
+  page: number;
+}
+
+/** How many entries fit on one contents page. */
+export const CONTENTS_PER_PAGE = 34;
+
+/** The first page of the book: who and what it is, and what it covers. */
+export function drawBookCover(doc: Doc, cover: BookCover): void {
+  letterhead(doc, { ...emptyPage(), client: cover.client, consultant: cover.consultant }, 'SITE INSTRUCTION BOOK');
+  doc.y = 250;
+  doc.font('Helvetica-Bold').fontSize(22).fillColor(INK).text(text(cover.project.name), MARGIN, doc.y, { width: CONTENT, align: 'center' });
+  doc.moveDown(0.4);
+  doc.font('Helvetica').fontSize(13).fillColor(MUTED).text(text(cover.project.reference), MARGIN, doc.y, { width: CONTENT, align: 'center' });
+  if (cover.project.beneficiary) doc.moveDown(0.3).text(text(cover.project.beneficiary), MARGIN, doc.y, { width: CONTENT, align: 'center' });
+  doc.moveDown(2);
+  doc.moveTo(MARGIN + 120, doc.y).lineTo(PAGE.width - MARGIN - 120, doc.y).lineWidth(0.8).strokeColor(RULE).stroke();
+  doc.moveDown(1.2);
+  for (const [label, value] of [['Covers', cover.period], ['Inspections', String(cover.inspections)], ['Printed', nairobiDate(cover.printedOn)], ['Printed by', cover.printedBy]] as const) {
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text(label.toUpperCase(), MARGIN, doc.y, { width: CONTENT, align: 'center' });
+    doc.font('Helvetica').fontSize(12).fillColor(INK).text(text(value), MARGIN, doc.y + 1, { width: CONTENT, align: 'center' });
+    doc.moveDown(0.8);
+  }
+}
+
+const emptyPage = (): PrintPage => ({
+  project: { name: '', reference: '', beneficiary: null },
+  client: null,
+  consultant: null,
+  visit: { reference: '', title: '', rows: [] },
+  inspectionPhotos: [],
+  inspectionMissingPhotos: 0,
+  observations: [],
+  instructions: [],
+  suggestions: [],
+  scans: [],
+  printedOn: new Date(),
+});
+
+/** Writes the contents list on the pages reserved for it, once every inspection has been drawn and its page is known. */
+export function drawContents(doc: Doc, firstPageIndex: number, entries: ContentsEntry[]): void {
+  const pages = Math.max(1, Math.ceil(entries.length / CONTENTS_PER_PAGE));
+  for (let pageNumber = 0; pageNumber < pages; pageNumber += 1) {
+    doc.switchToPage(firstPageIndex + pageNumber);
+    doc.font('Helvetica-Bold').fontSize(14).fillColor(INK).text(pageNumber === 0 ? 'CONTENTS' : 'CONTENTS (continued)', MARGIN, MARGIN, { width: CONTENT, lineBreak: false });
+    doc.moveTo(MARGIN, MARGIN + 24).lineTo(PAGE.width - MARGIN, MARGIN + 24).lineWidth(1).strokeColor(INK).stroke();
+    entries.slice(pageNumber * CONTENTS_PER_PAGE, (pageNumber + 1) * CONTENTS_PER_PAGE).forEach((entry, position) => {
+      const y = MARGIN + 38 + position * 19;
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(INK).text(text(entry.reference), MARGIN, y, { width: 70, lineBreak: false });
+      doc.font('Helvetica').fontSize(9.5).fillColor(INK).text(text(entry.title), MARGIN + 74, y, { width: CONTENT - 74 - 150, lineBreak: false, ellipsis: true });
+      doc.fillColor(MUTED).text(text(entry.date), PAGE.width - MARGIN - 145, y, { width: 100, lineBreak: false });
+      doc.fillColor(INK).text(`p. ${entry.page}`, PAGE.width - MARGIN - 40, y, { width: 40, align: 'right', lineBreak: false });
+    });
+  }
+}

@@ -160,4 +160,24 @@ describe('printing the whole book', () => {
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Download PDF' })).toBeEnabled();
   });
+
+  it('reminds the person how many instructions wait for them, with a way straight to them', () => {
+    setup([page('1', 'open')], { waiting: 3 });
+    const reminder = screen.getByRole('region', { name: 'Waiting for you' });
+    expect(within(reminder).getByText('3 instructions are waiting for you')).toBeInTheDocument();
+    expect(within(reminder).getByRole('link', { name: 'Show them' })).toHaveAttribute('href', '/projects/p/sim/instructions?waiting=1');
+  });
+
+  it('says nothing when nothing waits', () => {
+    setup([page('1', 'open')], { waiting: 0 });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+  });
+
+  it('marks the inspections that have something waiting on the person, with how many, and puts them first', () => {
+    const waiting = { ...page('1', 'closed'), awaitingYou: 2 } as ApiSimIndexEntry;
+    expect(sortPages([page('2', 'open'), waiting])[0]?.id).toBe(waiting.id);
+    setup([page('2', 'open'), waiting]);
+    expect(screen.getByText('2 waiting for you')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open and act' })).toBeInTheDocument();
+  });
 });

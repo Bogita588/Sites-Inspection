@@ -1,5 +1,6 @@
 import { withTransaction } from '../../database/transaction.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
+import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { listAttachmentsFor, listAttachmentsForVisibleRecords, paperPageSummaries, photosForPdf, type PdfImage } from '../attachments/index.js';
@@ -7,10 +8,11 @@ import { can } from '../authorization/index.js';
 import { countObservationsByVisit, createObservation, listObservations } from '../observations/index.js';
 import { countSuggestionsByVisit, listSuggestions } from '../suggestions/index.js';
 import { INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, countInstructionsByVisit, createInstruction, instructionTimelines, listInstructions } from '../site-instructions/index.js';
+import { waitingInstructions } from '../home/index.js';
 import { assertSimWriter, getSimAccess, listVisits } from '../site-visits/index.js';
-import { renderInspectionPdf, type PrintPage, type PrintPhoto } from './sim.pdf.js';
+import { CONTENTS_PER_PAGE, addFooters, drawBookCover, drawContents, drawInspection, newDocument, renderInspectionPdf, type ContentsEntry, type PrintPage, type PrintPhoto } from './sim.pdf.js';
 import * as repo from './sim.repository.js';
-import type { SaveEntriesInput } from './sim.validation.js';
+import type { BookQuery, SaveEntriesInput } from './sim.validation.js';
 
 export interface RequestMeta {
   requestId: string;
@@ -24,19 +26,24 @@ const PAGE = { limit: 200, offset: 0 } as const;
  */
 export async function listPages(actor: AuthContext, projectId: string) {
   const visits = await listVisits(projectId, { ...PAGE } as Parameters<typeof listVisits>[1]);
-  const [observations, instructions, suggestions, writer, closer, paper] = await Promise.all([
+  const [observations, instructions, suggestions, writer, closer, paper, waiting] = await Promise.all([
     countObservationsByVisit(actor, projectId),
     countInstructionsByVisit(actor, projectId),
     countSuggestionsByVisit(actor, projectId),
     can(actor.userId, 'observation:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
     paperPageSummaries(projectId, visits.map((visit) => visit.id)),
+    waitingInstructions(actor, projectId),
   ]);
+  const waitingByVisit = new Map<string, number>();
+  for (const entry of waiting) if (entry.siteVisitId) waitingByVisit.set(entry.siteVisitId, (waitingByVisit.get(entry.siteVisitId) ?? 0) + 1);
   return visits.map((visit) => ({
     ...visit,
     counts: { observations: observations[visit.id] ?? 0, instructions: instructions[visit.id] ?? 0, suggestions: suggestions[visit.id] ?? 0, pages: paper.get(visit.id)?.pages ?? 0 },
     // The first photo of the paper manual, which the list shows as the inspection's cover. Null when no page is filed yet.
     coverAttachmentId: paper.get(visit.id)?.coverAttachmentId ?? null,
+    /** How many instructions written on this inspection wait on the viewer. */
+    awaitingYou: waitingByVisit.get(visit.id) ?? 0,
     canWrite: visit.status === 'open' && writer,
     canClose: visit.status === 'open' && closer,
   }));
@@ -226,4 +233,57 @@ const nairobiDay = (value: Date): string => value.toLocaleDateString('en-GB', { 
 export async function pagePdf(actor: AuthContext, projectId: string, siteVisitId: string, options: { scans?: boolean } = {}) {
   const { fileName, ...printed } = await buildPrintPage(actor, projectId, siteVisitId, options);
   return { buffer: await renderInspectionPdf(printed), filename: fileName };
+}
+
+/** The most inspections one book holds. A longer period is printed in parts, by choosing the dates. */
+const BOOK_LIMIT = 120;
+const dayOf = (value: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(value);
+
+/**
+ * The whole Site Instruction Book as one PDF: a cover, a contents list, then every inspection's page, oldest first, each starting on a new
+ * page. Each inspection is drawn from exactly what the person may read on screen. Photos are prepared one inspection at a time, so a long book
+ * does not hold every photo in memory at once.
+ */
+export async function bookPdf(actor: AuthContext, projectId: string, query: BookQuery = {}) {
+  const all = await listPages(actor, projectId);
+  const dated = (visit: (typeof all)[number]): string => dayOf(visit.scheduledAt ?? visit.createdAt);
+  const chosen = all
+    .filter((visit) => (!query.from || dated(visit) >= query.from) && (!query.to || dated(visit) <= query.to))
+    .sort((first, second) => dated(first).localeCompare(dated(second)) || first.createdAt.getTime() - second.createdAt.getTime());
+  if (chosen.length === 0) throw new ValidationError('There are no inspections to print for these dates.');
+  if (chosen.length > BOOK_LIMIT) throw new ValidationError(`That is ${chosen.length} inspections, more than one book holds (${BOOK_LIMIT}). Choose a shorter period.`);
+
+  const context = await repo.printContext(projectId, [actor.userId], []);
+  const printedOn = new Date();
+  const { doc, done } = newDocument({ title: `Site Instruction Book ${context.project.reference}`, subject: context.project.name });
+  drawBookCover(doc, {
+    project: context.project,
+    client: context.client,
+    consultant: context.consultant,
+    period: query.from || query.to ? [query.from ? `from ${plainDay(query.from)}` : null, query.to ? `to ${plainDay(query.to)}` : null].filter(Boolean).join(' ') : 'Every inspection',
+    inspections: chosen.length,
+    printedBy: context.users.get(actor.userId) ?? actor.fullName,
+    printedOn,
+  });
+
+  // The contents pages are reserved now and filled last, when each inspection's page number is known.
+  const contentsPages = Math.max(1, Math.ceil(chosen.length / CONTENTS_PER_PAGE));
+  for (let index = 0; index < contentsPages; index += 1) doc.addPage();
+
+  const entries: ContentsEntry[] = [];
+  const labels: string[] = [];
+  const firstFront = doc.bufferedPageRange().count - contentsPages - 1;
+  for (let index = 0; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Book ${context.project.reference}`;
+  for (const visit of chosen) {
+    const printed: PrintPage = await buildPrintPage(actor, projectId, visit.id, { scans: query.scans !== 'false' });
+    doc.addPage();
+    const start = doc.bufferedPageRange().count - 1;
+    drawInspection(doc, printed);
+    for (let index = start; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Manual ${visit.reference}`;
+    entries.push({ reference: visit.reference, title: visit.purpose, date: nairobiDay(visit.scheduledAt ?? visit.createdAt), page: start + 1 });
+  }
+  drawContents(doc, firstFront + 1, entries);
+  addFooters(doc, (index) => labels[index] ?? `Site Instruction Book ${context.project.reference}`, printedOn);
+  doc.end();
+  return { buffer: await done, filename: `${context.project.reference}-Site-Instruction-Book.pdf`.replace(/[^A-Za-z0-9._-]/g, '_') };
 }

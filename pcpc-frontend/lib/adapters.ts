@@ -174,6 +174,7 @@ export function toInstruction(api: ApiInstruction, lookups: Lookups, responses?:
     body: api.body,
     followsInstructionId: api.followsInstructionId ?? null,
     amendmentCount: api.amendmentCount ?? 0,
+    ...(api.awaitingYou ? { awaitingYou: true } : {}),
     status: api.status,
     dueDate: opt(api.dueDate),
     siteVisitId: opt(api.siteVisitId),

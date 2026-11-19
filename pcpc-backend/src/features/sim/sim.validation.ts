@@ -60,3 +60,9 @@ export const saveEntriesBody = z
   });
 
 export type SaveEntriesInput = z.infer<typeof saveEntriesBody>;
+
+/** The whole book as a PDF. Both dates are optional (without them every inspection is printed); the paper manual's scans are in unless "false". */
+export const bookQuery = z
+  .object({ from: z.iso.date().optional(), to: z.iso.date().optional(), scans: z.enum(['true', 'false']).optional() })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, { message: 'The first day must not be after the last day.', path: ['to'] });
+export type BookQuery = z.infer<typeof bookQuery>;

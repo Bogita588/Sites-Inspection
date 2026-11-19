@@ -112,13 +112,15 @@ export default function SimPageRoute() {
         onAddSuggestion={() => setOpen({ kind: 'suggestion' })}
         onOpenInstruction={(instruction) => setDetailId(instruction.id)}
         waitingFor={(instruction) =>
-          waitingForYou(instruction.status, {
-            issue: canDo(session, 'instruction:issue', projectId),
-            acknowledge: canDo(session, 'instruction:acknowledge', projectId),
-            respond: canDo(session, 'instruction:respond', projectId),
-            verifySite: canDo(session, 'instruction:verify_site', projectId),
-            verify: canDo(session, 'instruction:verify', projectId),
-          })
+          instruction.awaitingYou
+            ? (waitingForYou(instruction.status, {
+                issue: canDo(session, 'instruction:issue', projectId),
+                acknowledge: canDo(session, 'instruction:acknowledge', projectId),
+                respond: canDo(session, 'instruction:respond', projectId),
+                verifySite: canDo(session, 'instruction:verify_site', projectId),
+                verify: canDo(session, 'instruction:verify', projectId),
+              }) ?? 'Answer the contractor\'s question')
+            : null
         }
         {...(canDo(session, 'suggestion:decide', projectId) ? { onDecideSuggestion: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => setOpen({ kind: 'decide', suggestion, decision }) } : {})}
         canAddSuggestionPhotos={(suggestion) => suggestion.status === 'submitted' && suggestion.recordedBy.userId === session?.user.userId}

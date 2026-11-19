@@ -45,9 +45,9 @@ describe('the tiles at the top', () => {
 });
 
 describe('links', () => {
-  it('send those who work through instructions to Progress, and the rest to Site inspection', () => {
+  it('send everyone to the instruction in the Site Instruction Book', () => {
     const item = { kind: 'instruction', id: 'i1', reference: 'INS-1', title: 't', status: 'issued', dueDate: null, overdue: false } as const;
-    expect(waitingPath('contractor', item)).toBe('/progress/instructions?open=i1');
+    expect(waitingPath('contractor', item)).toBe('/sim/instructions?open=i1');
     expect(waitingPath('consultant', item)).toBe('/sim/instructions?open=i1');
   });
 });
@@ -77,7 +77,7 @@ describe('the Overview', () => {
     const item = { kind: 'instruction', id: 'i1', reference: 'INS-0001', title: 'Pour slab', status: 'issued', dueDate: '2020-01-01', overdue: true } as const;
     const { unmount } = render(<OverviewView projectId="p" data={as({ view: 'contractor', waiting: { total: 6, items: [item] } })} />);
     const panel = screen.getByRole('region', { name: 'Waiting on you' });
-    expect(within(panel).getByRole('link', { name: /pour slab/i })).toHaveAttribute('href', '/projects/p/progress/instructions?open=i1');
+    expect(within(panel).getByRole('link', { name: /pour slab/i })).toHaveAttribute('href', '/projects/p/sim/instructions?open=i1');
     expect(within(panel).getByText('Overdue')).toBeInTheDocument();
     expect(panel).toHaveTextContent('And 5 more.');
     unmount();

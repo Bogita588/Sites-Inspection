@@ -477,6 +477,8 @@ describe('the progress figures on the project page', () => {
     await submitted('contractor', { periodStart: '2026-10-01', periodEnd: '2026-10-31', reportedPercent: 35 });
     for (const who of ['pm', 'consultant', 'contractor']) expect((await figures(who)).reported.percent, who).toBe(35);
     expect((await figures('client')).reported).toBeNull();
+    // It says who wrote it, and in what capacity.
+    expect((await figures('pm')).reported).toMatchObject({ byName: 'contractor', byOrganisationRole: 'contractor' });
     expect((await figures('pm')).verified).toBeNull();
   });
 
@@ -487,6 +489,7 @@ describe('the progress figures on the project page', () => {
       const summary = await figures(who);
       expect(summary.reported.percent, who).toBe(50);
       expect(summary.verified.percent, who).toBe(44);
+      expect(summary.verified.signedOffByName, who).toBe('pm');
     }
   });
 

@@ -137,3 +137,44 @@ describe('the page of the Site Instruction Manual as a PDF', () => {
     expect(without.scans).toHaveLength(0);
   });
 });
+
+describe('the whole Site Instruction Book as a PDF', () => {
+  const book = (who: string, query = '') =>
+    fx.get(who, `${P()}/sim/book/pdf${query}`).buffer(true).parse((res, done) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => done(null, Buffer.concat(chunks)));
+    });
+  const pagesOf = (response: { body: unknown }): number => ((response.body as Buffer).toString('latin1').match(/\/Type \/Page(?!s)/g) ?? []).length;
+
+  it('is one PDF with a cover, a contents page and every inspection, named for the project', async () => {
+    const second = await open();
+    expect((await fx.post('consultant', `${sim(second)}/entries`, { observations: [{ description: 'Formwork in place', visibility: 'all_parties' }] })).status).toBe(201);
+    const response = await book('pm');
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toMatch(/application\/pdf/);
+    expect(response.headers['content-disposition']).toMatch(/filename="[^"]+-Site-Instruction-Book\.pdf"/);
+    expect((response.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    // Cover + contents + the first inspection (its page, two scans) + the second inspection's page.
+    expect(pagesOf(response)).toBeGreaterThanOrEqual(6);
+  });
+
+  it('leaves the paper manual\'s scans out when asked, which makes the book shorter', async () => {
+    const withScans = pagesOf(await book('pm'));
+    const without = pagesOf(await book('pm', '?scans=false'));
+    expect(without).toBe(withScans - 2);
+  });
+
+  it('can be limited to a period, and says so plainly when nothing falls inside it', async () => {
+    const empty = await fx.get('pm', `${P()}/sim/book/pdf?from=2001-01-01&to=2001-12-31`);
+    expect(empty.status).toBe(400);
+    expect(JSON.stringify(empty.body)).toMatch(/no inspections to print for these dates/i);
+    expect((await fx.get('pm', `${P()}/sim/book/pdf?from=2026-12-31&to=2026-01-01`)).status).toBe(400);
+    expect((await fx.get('pm', `${P()}/sim/book/pdf?from=yesterday`)).status).toBe(400);
+  });
+
+  it('is printed by the contractor and the client too, and is closed to people who are not on the project', async () => {
+    for (const who of ['contractor', 'client', 'cow']) expect((await book(who)).status, who).toBe(200);
+    expect((await fx.get('ict', `${P()}/sim/book/pdf`)).status).toBe(403);
+  });
+});

@@ -41,6 +41,8 @@ interface InstructionsViewProps {
   mode?: InstructionsMode;
   /** Shows only the open instruction (and its dialogs), without the list: the inspection page has its own list. */
   detailOnly?: boolean;
+  /** Starts on the instructions waiting for this person (a link from the Site Instruction Book's reminder). */
+  startOnWaiting?: boolean;
   project: ProjectDetail;
   instructions: SiteInstruction[];
   siteVisits: SiteVisit[];
@@ -73,6 +75,7 @@ interface InstructionsViewProps {
 export function InstructionsView({
   mode = 'authoring',
   detailOnly = false,
+  startOnWaiting = false,
   project,
   instructions,
   siteVisits,
@@ -119,7 +122,7 @@ export function InstructionsView({
     setInternalSelectedIns(ins);
   };
 
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(startOnWaiting ? 'waiting_you' : 'all');
   const [searchQuery, setSearchQuery] = useState('');
   // The instruction being written, and where it started from: an observation, an inspection, or an earlier instruction it follows up.
   const [creating, setCreating] = useState<{ observationId?: string; suggestionId?: string; suggestionReference?: string; visitId?: string; followsId?: string; initial?: { title?: string; body?: string; disciplineId?: string } } | null>(null);
@@ -196,11 +199,17 @@ export function InstructionsView({
   const canVerify = hasVerify;
   const canAmend = writes && canDo(activePersona.session, 'instruction:amend', project.id);
 
+  // What waits on this person: the server's answer, the same one the sidebar's number is made from.
+  const waitsOnMe = (ins: SiteInstruction) => ins.awaitingYou === true;
+  const waitingCount = instructions.filter(waitsOnMe).length;
+
   // Filter instructions
   const visibleInstructions = instructions.filter((ins) => {
     // A draft is still being written. Nothing is acted on until it is issued, so it never appears where instructions are worked through.
     if (mode === 'progress' && ins.status === 'draft') return false;
-    if (statusFilter === 'action_needed') {
+    if (statusFilter === 'waiting_you') {
+      if (!waitsOnMe(ins)) return false;
+    } else if (statusFilter === 'action_needed') {
       if (!['issued', 'acknowledged', 'in_progress', 'reopened'].includes(ins.status)) return false;
     } else if (statusFilter === 'verification') {
       if (!['submitted_for_verification', 'site_verified'].includes(ins.status)) return false;
@@ -259,6 +268,7 @@ export function InstructionsView({
         return (
           <div>
             <span className="pcpc-code font-bold">{i.reference}</span>
+            {i.awaitingYou && <div className="mt-1"><Badge tone="warning">Waiting for you</Badge></div>}
             {place && <span className="block text-xs text-muted-foreground">{`${place.n} of ${place.of} on ${place.observationReference}`}</span>}
           </div>
         );
@@ -343,10 +353,12 @@ export function InstructionsView({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            {authoring ? 'Site Instructions (INS)' : 'Instructions to act on'}
+            {mode === 'progress' ? 'Instructions to act on' : 'Site Instructions (INS)'}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-            {authoring
+            {mode === 'inspection'
+              ? 'Every instruction on the project. Open one to read its thread and act on it: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued.'
+              : authoring
               ? 'Formal directives written by the consultants and the project manager. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued. Everyone else views them here.'
               : 'Work through the instructions: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes.'}
           </p>
@@ -399,6 +411,7 @@ export function InstructionsView({
         <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
             { id: 'all', label: 'All Instructions' },
+            ...(waitingCount > 0 || statusFilter === 'waiting_you' ? [{ id: 'waiting_you', label: `Waiting for you (${waitingCount})` }] : []),
             { id: 'action_needed', label: `Action Needed (${actionNeededCount})` },
             { id: 'verification', label: `Verification (${underVerificationCount})` },
             { id: 'completed', label: `Completed (${completedCount})` },
@@ -480,6 +493,7 @@ export function InstructionsView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="pcpc-code font-bold">{i.reference}</span>
                   <div className="flex items-center gap-1.5">
+                    {i.awaitingYou && <Badge tone="warning">Waiting for you</Badge>}
                     <Badge tone={INSTRUCTION_STATUS_TONE[i.status]}>
                       {INSTRUCTION_STATUS_LABEL[i.status]}
                     </Badge>

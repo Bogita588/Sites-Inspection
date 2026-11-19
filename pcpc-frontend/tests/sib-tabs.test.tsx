@@ -40,6 +40,16 @@ describe('the screens of the Site Instruction Book', () => {
     const { container } = render(<SibTabs projectId="p1" current="inspections" />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('puts the number of instructions waiting for the person on the Instructions tab, and says so in words', () => {
+    render(<SibTabs projectId="p1" current="inspections" waiting={3} />);
+    expect(screen.getByRole('link', { name: /instructions 3 instructions waiting for you/i })).toBeInTheDocument();
+  });
+
+  it('shows no number when nothing waits', () => {
+    render(<SibTabs projectId="p1" current="inspections" waiting={0} />);
+    expect(screen.getByRole('link', { name: 'Instructions' })).toBeInTheDocument();
+  });
 });
 
 describe('the old addresses of those screens', () => {

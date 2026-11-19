@@ -20,9 +20,9 @@ const MATCHES: Record<Filter, (page: ApiSimIndexEntry) => boolean> = {
   closed: (page) => !isOpenVisit(page.status),
 };
 
-// Open pages first (that is where the work is), then closed ones; newest first within each.
+// Pages with something waiting on the person first, then open pages (that is where the work is), then closed ones; newest first within each.
 export const sortPages = (pages: ApiSimIndexEntry[]): ApiSimIndexEntry[] =>
-  [...pages].sort((a, b) => Number(isOpenVisit(b.status)) - Number(isOpenVisit(a.status)) || b.createdAt.localeCompare(a.createdAt));
+  [...pages].sort((a, b) => (b.awaitingYou ?? 0) - (a.awaitingYou ?? 0) || Number(isOpenVisit(b.status)) - Number(isOpenVisit(a.status)) || b.createdAt.localeCompare(a.createdAt));
 
 interface Props {
   projectId: string;
@@ -32,10 +32,12 @@ interface Props {
   onOpen: () => void;
   /** Called when the project manager chooses to close an inspection. */
   onClosePage: (page: ApiSimIndexEntry) => void;
+  /** How many instructions on the project are waiting on this person. */
+  waiting?: number;
 }
 
 /** A project's Site Instruction Book: one Site Instruction Manual sheet for every inspection. */
-export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }: Props) {
+export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage, waiting = 0 }: Props) {
   const path = useProjectPath(projectId);
   const [filter, setFilter] = useState<Filter>('all');
   const [printing, setPrinting] = useState(false);
@@ -65,6 +67,12 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
           {newButton}
         </div>
       </div>
+      {waiting > 0 && (
+        <section aria-label="Waiting for you" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
+          <p className="text-sm font-bold">{waiting === 1 ? '1 instruction is waiting for you' : `${waiting} instructions are waiting for you`}</p>
+          <Link href={path('/sim/instructions?waiting=1')} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Show them</Link>
+        </section>
+      )}
       {printing && <DownloadBookDialog projectId={projectId} onClose={() => setPrinting(false)} />}
 
       {pages.length === 0 ? (
@@ -100,6 +108,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                       <span className="pcpc-eyebrow">{page.reference}</span>
                       <Badge tone={SIM_STATE_TONE[page.status]}>{SIM_STATE_LABEL[page.status]}</Badge>
                       <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
+                      {(page.awaitingYou ?? 0) > 0 && <Badge tone="warning">{`${page.awaitingYou} waiting for you`}</Badge>}
                     </div>
                     <h2 className="mt-1 text-sm font-bold">{page.purpose}</h2>
                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -110,7 +119,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Link href={path(`/sim/${page.id}`)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
-                        {page.canWrite ? 'Open and write' : 'Open page'}
+                        {(page.awaitingYou ?? 0) > 0 ? 'Open and act' : page.canWrite ? 'Open and write' : 'Open page'}
                       </Link>
                       {page.canClose && (
                         <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => onClosePage(page)}>Close inspection</button>

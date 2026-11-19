@@ -193,6 +193,25 @@ export function SimPageView({
         )}
       </header>
 
+      {(() => {
+        const mine = onOpenInstruction && waitingFor ? instructions.map((instruction) => ({ instruction, what: waitingFor(instruction) })).filter((entry): entry is { instruction: SiteInstruction; what: string } => entry.what !== null) : [];
+        if (mine.length === 0) return null;
+        return (
+          <section aria-label="Waiting for you" className="rounded-lg border border-warning/40 bg-warning-soft p-3">
+            <h2 className="text-sm font-bold">{mine.length === 1 ? '1 instruction on this page is waiting for you' : `${mine.length} instructions on this page are waiting for you`}</h2>
+            <ul className="mt-2 space-y-1.5">
+              {mine.map(({ instruction, what }) => (
+                <li key={instruction.id} className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="pcpc-eyebrow">{instruction.reference}</span>
+                  <span className="min-w-0 flex-1 font-semibold">{`${instruction.title}: ${what}`}</span>
+                  <button type="button" aria-label={`${what}: ${instruction.reference}`} onClick={() => onOpenInstruction?.(instruction)} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Open and act</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
+
       {!canWrite && lockedReason && <p role="status" className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">{lockedReason}</p>}
 
       {/* 2. The figures */}

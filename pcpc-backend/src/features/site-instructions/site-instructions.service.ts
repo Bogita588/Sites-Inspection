@@ -12,6 +12,7 @@ import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
 import { countAttachmentsUploadedBy } from '../attachments/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
+import { waitingInstructions } from '../home/index.js';
 import { notifyInstruction, type InstructionNotice } from '../notifications/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
@@ -254,7 +255,9 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
 export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
   const scope = await viewerScope(actor, projectId);
   const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
-  return rows.map(present);
+  // Which of these wait on the viewer: the same answer the sidebar's number is made from.
+  const waiting = new Set((await waitingInstructions(actor, projectId)).map((entry) => entry.id));
+  return rows.map((row) => ({ ...present(row), awaitingYou: waiting.has(row.id) }));
 }
 
 export const TYPE_LABEL: Record<string, string> = {

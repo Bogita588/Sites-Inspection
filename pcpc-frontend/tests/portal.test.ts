@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canDo, inSection, isAdmin, onScreen, portalForProject, sectionsFor } from '@/lib/portal';
+import { canDo, inSection, isAdmin, portalForProject, sectionsFor } from '@/lib/portal';
 import type { Membership, Session } from '@/types/api';
 
 const ALL = ['project:view', 'site_visit:view', 'instruction:view', 'document:view', 'meeting:view', 'sim_page:view'];
@@ -68,12 +68,11 @@ describe('sectionsFor', () => {
     expect(childKeys(ALL, 'site-inspection')).toBeUndefined();
   });
 
-  it('puts working through instructions, and the field reports, inside Progress', () => {
-    expect(childKeys([...ALL, 'progress:view'], 'progress')).toEqual(['progress-instructions', 'progress-reports']);
+  it('has no screens under Progress: instructions are worked on in the Site Instruction Book', () => {
+    expect(childKeys([...ALL, 'progress:view'], 'progress')).toBeUndefined();
   });
 
   it('shows each person only the screens they may open', () => {
-    expect(childKeys(['project:view', 'progress:view'], 'progress')).toEqual(['progress-reports']);
   });
 
   it('hides a section the person has no permission for', () => {
@@ -101,20 +100,12 @@ describe('which section and screen a path belongs to', () => {
   });
 
   it('keeps the person in Progress on its screens and on a field report', () => {
-    for (const path of ['/progress', '/progress/instructions', '/progress/report-1']) expect(inSection(section('progress'), path), path).toBe(true);
+    for (const path of ['/progress', '/progress/report-1']) expect(inSection(section('progress'), path), path).toBe(true);
     expect(inSection(section('progress'), '/sim/instructions')).toBe(false);
   });
 
   it('is the Overview only on the overview itself', () => {
     expect(inSection(section('overview'), '')).toBe(true);
     expect(inSection(section('overview'), '/sim')).toBe(false);
-  });
-
-  it('does not let Field reports claim the instructions screen of Progress', () => {
-    const [instructions, reports] = section('progress').children!;
-    expect(onScreen(instructions!, '/progress/instructions')).toBe(true);
-    expect(onScreen(reports!, '/progress/instructions')).toBe(false);
-    expect(onScreen(reports!, '/progress')).toBe(true);
-    expect(onScreen(reports!, '/progress/report-1')).toBe(true);
   });
 });

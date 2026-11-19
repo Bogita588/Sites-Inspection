@@ -11,7 +11,7 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { Icon } from '@/components/ui/Icon';
 import { applyFilters, byDay, gridRange, itemHref, loadFilters, saveFilters, wantsHistory, DEFAULT_FILTERS, type CalendarFilters as Filters, monthGrid, monthLabel, monthOf, sameMonth, shiftMonth, timeline, toItems, type CalendarItem, type ItemKind, type MonthRef } from '@/lib/calendar';
-import { canDo, membershipsFor } from '@/lib/portal';
+import { canDo } from '@/lib/portal';
 import { useCalendar, useOpenInspection, useProjects } from '@/lib/queries';
 import { dayKey } from '@/lib/schedule';
 import { useSession } from '@/lib/session';
@@ -24,7 +24,6 @@ const longDay = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString(
 const shortDay = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const LEGEND: ItemKind[] = ['inspection', 'instruction_due', 'project_start', 'project_end', 'inspection_done', 'instruction_done'];
 // The people who work through instructions (and verify them) do so under Progress; the consultants write them under Site inspection.
-const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_works', 'project_manager']);
 
 /**
  * Everyone's calendar: when each project starts and is due to end, the inspections scheduled, and the deadlines of instructions,
@@ -66,8 +65,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
   const projectId = filters.projectIds?.length === 1 ? filters.projectIds[0]! : '';
 
   const inspectable = (projects.data ?? []).filter((project) => canDo(session, 'sim_page:open', project.id));
-  const worksUnderProgress = (id: string) => WORKS_UNDER_PROGRESS.has(membershipsFor(session, id)[0]?.role ?? '');
-  const hrefOf = (item: CalendarItem) => itemHref(item, worksUnderProgress(item.projectId));
+  const hrefOf = (item: CalendarItem) => itemHref(item);
 
   const goTo = (next: MonthRef) => {
     setMonth(next);

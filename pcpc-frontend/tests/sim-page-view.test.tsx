@@ -300,4 +300,22 @@ describe('the paper manual is the last part', () => {
     setup({ canWrite: false, onOpenInstruction: vi.fn() });
     expect(screen.getByRole('button', { name: 'Open instruction INS-0001' })).toBeInTheDocument();
   });
+
+  it('says at the top how many instructions on the page wait for this person, and opens each from there', async () => {
+    const onOpenInstruction = vi.fn();
+    const { user } = setup({
+      instructions: [instruction({ id: 'i1', reference: 'INS-0001', title: 'Repair column C4' }), instruction({ id: 'i2', reference: 'INS-0002', title: 'Test the cubes' })],
+      onOpenInstruction,
+      waitingFor: (item) => (item.id === 'i1' ? 'Acknowledge it' : null),
+    });
+    const banner = screen.getByRole('region', { name: 'Waiting for you' });
+    expect(within(banner).getByText('1 instruction on this page is waiting for you')).toBeInTheDocument();
+    await user.click(within(banner).getByRole('button', { name: 'Acknowledge it: INS-0001' }));
+    expect(onOpenInstruction).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
+  });
+
+  it('shows no reminder when nothing waits for this person', () => {
+    setup({ onOpenInstruction: vi.fn(), waitingFor: () => null });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+  });
 });

@@ -121,3 +121,29 @@ describe('what is waiting on me', () => {
     expect(mine(await overview('consultant')).awaitingYou).toBe(0);
   });
 });
+
+describe('where what is waiting on me is marked', () => {
+  const make = (over: object = {}) => f.post('consultant', `${P()}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-02-01', body: 'Do the work described here', ...over });
+
+  it('marks each instruction that waits on the viewer, and counts them on the inspection they were written on', async () => {
+    const visit = (await open('pm', { purpose: 'Marked inspection' })).body.data.id as string;
+    const onVisit = (await make({ title: 'Written on the visit', siteVisitId: visit })).body.data.id as string;
+    const elsewhere = (await make({ title: 'Written elsewhere' })).body.data.id as string;
+    for (const id of [onVisit, elsewhere]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
+
+    // To the contractor, both wait. The list says which, and the inspection list counts the one written on it.
+    const marked = (await f.get('contractor', `${P()}/instructions`)).body.data as { id: string; awaitingYou: boolean }[];
+    expect(marked.find((entry) => entry.id === onVisit)?.awaitingYou).toBe(true);
+    expect(marked.find((entry) => entry.id === elsewhere)?.awaitingYou).toBe(true);
+    const pages = (await f.get('contractor', `${P()}/sim`)).body.data as { id: string; awaitingYou: number }[];
+    expect(pages.find((page) => page.id === visit)?.awaitingYou).toBe(1);
+    // Everything the contractor is waited on for adds up to the number the sidebar shows.
+    expect(marked.filter((entry) => entry.awaitingYou).length).toBe(mine(await overview('contractor')).awaitingYou);
+
+    // To the consultant who wrote them, nothing waits yet.
+    const theirs = (await f.get('consultant', `${P()}/instructions`)).body.data as { awaitingYou: boolean }[];
+    expect(theirs.every((entry) => entry.awaitingYou === false)).toBe(true);
+    const theirPages = (await f.get('consultant', `${P()}/sim`)).body.data as { id: string; awaitingYou: number }[];
+    expect(theirPages.every((page) => page.awaitingYou === 0)).toBe(true);
+  });
+});

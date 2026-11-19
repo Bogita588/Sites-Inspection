@@ -30,7 +30,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const path = useProjectPath(projectId);
   const router = useRouter();
   const search = useSearchParams();
-  const home = mode === 'progress' ? '/progress/instructions' : '/sim/instructions';
+  const home = '/sim/instructions';
   const persona = usePersona(projectId);
   const { session } = useSession();
   const data = useInspectionData(projectId);
@@ -73,6 +73,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   return (
     <InstructionsView
       mode={mode}
+      startOnWaiting={search.get('waiting') === '1'}
       project={data.project}
       instructions={data.instructions}
       siteVisits={data.visits}

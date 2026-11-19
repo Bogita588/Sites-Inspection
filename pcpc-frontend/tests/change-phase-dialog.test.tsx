@@ -98,6 +98,6 @@ describe('the phase history', () => {
 describe('the bell', () => {
   it('opens the project itself for a project update', () => {
     const item = { entityType: 'project', entityId: 'p1', projectId: 'p1', projectSlug: 'school-2', event: 'project.phase_changed' } as ApiNotification;
-    expect(notificationHref(item, true)).toBe('/projects/school-2');
+    expect(notificationHref(item)).toBe('/projects/school-2');
   });
 });

@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './sim.service.js';
-import type { SaveEntriesInput } from './sim.validation.js';
+import type { BookQuery, SaveEntriesInput } from './sim.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -22,6 +22,14 @@ export const save: RequestHandler = async (request, response) => {
 
 export const pdf: RequestHandler = async (request, response) => {
   const { buffer, filename } = await service.pagePdf(getAuth(request), projectId(request), siteVisitId(request), { scans: request.query['scans'] !== 'false' });
+  response.setHeader('Content-Type', 'application/pdf');
+  response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.send(buffer);
+};
+
+export const bookPdf: RequestHandler = async (request, response) => {
+  const { buffer, filename } = await service.bookPdf(getAuth(request), projectId(request), request.query as unknown as BookQuery);
   response.setHeader('Content-Type', 'application/pdf');
   response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   response.setHeader('Cache-Control', 'private, no-store');

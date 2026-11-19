@@ -201,7 +201,7 @@ describe('what is waiting on the person', () => {
     ];
     render(<AttentionPanel projects={PROJECTS} counts={counts} />);
     const links = screen.getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/projects/1/progress/instructions', '/projects/2/progress/instructions']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/projects/1/sim/instructions', '/projects/2/sim/instructions']);
     expect(links[0]).toHaveTextContent('4 instructions');
     expect(links[1]).toHaveTextContent('1 instruction');
     expect(links[0]).toHaveTextContent('Karen Villas');

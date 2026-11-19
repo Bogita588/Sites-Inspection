@@ -215,12 +215,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const base = resolved ? `/projects/${resolved.slug}` : '';
   const under = projectId && pathname.startsWith(base) ? pathname.slice(base.length) : '';
   const mine = overview.data?.projects.find((entry) => entry.projectId === projectId);
-  const openInspections = mine?.openInspections ?? 0;
-  // Instructions waiting on this person. The contractor, the clerk of works and the project manager work through them under Progress;
-  // the consultants answer questions about theirs under Site inspection.
+  // Instructions waiting on this person: everyone works on them in the Site Instruction Book.
   const awaiting = mine?.awaitingYou ?? 0;
-  const worksUnderProgress = mine?.role === 'contractor_representative' || mine?.role === 'clerk_of_works' || mine?.role === 'project_manager';
-  const homeOfInstructions = worksUnderProgress ? 'progress' : 'site-inspection';
 
   // The workspace group: the same four places on every screen. Opening a project adds a block below it; none of these move.
   const workspaceItems: NavItem[] = [
@@ -246,7 +242,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           // A flag on Site inspection while an inspection is open: that is where there is something to write on.
           // The same flag carries what waits on the person: instructions to act on sit with the section where they are worked through.
           ...(() => {
-            const total = (section.key === 'site-inspection' ? openInspections : 0) + (section.key === homeOfInstructions ? awaiting : 0);
+            const total = (section.key === 'site-inspection' ? awaiting : 0);
             return total > 0 ? { badge: total } : {};
           })(),
           ...(section.children
@@ -256,7 +252,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   label: child.label,
                   href: `${base}${child.path}`,
                   active: onScreen(child, under),
-                  ...(awaiting > 0 && section.key === homeOfInstructions && child.key.endsWith('instructions') ? { badge: awaiting } : {}),
                 })),
               }
             : {}),

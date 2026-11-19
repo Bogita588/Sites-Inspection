@@ -749,6 +749,12 @@ export function useMyOverview({ enabled = true }: Gate = {}) {
   return useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<ApiOverview>('/me/overview'), enabled, staleTime: 30_000 });
 }
 
+/** How many instructions are waiting on this person on a project (what the Site Instruction Book flags). */
+export function useAwaitingYou(projectId: string): number {
+  const overview = useMyOverview({ enabled: Boolean(projectId) });
+  return overview.data?.projects.find((entry) => entry.projectId === projectId)?.awaitingYou ?? 0;
+}
+
 /** The management view across the projects the person oversees, for one month (YYYY-MM). */
 export function useOversight(month: string, { enabled = true }: Gate = {}) {
   return useQuery({ queryKey: ['oversight', month], queryFn: () => api<ApiOversight>('/oversight/summary', { query: { month } }), enabled, staleTime: 60_000 });

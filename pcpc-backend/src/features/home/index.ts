@@ -1,2 +1,2 @@
 export { createHomeRouter } from './home.routes.js';
-export { awaitingStatuses } from './home.service.js';
+export { awaitingStatuses, waitingInstructions, type WaitingInstruction } from './home.service.js';

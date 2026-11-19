@@ -9,6 +9,7 @@ import { SibTabs } from '@/components/sim/SibTabs';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData, useObservationDetail } from '@/lib/inspection-data';
 import { sourceLabel } from '@/lib/format';
+import { useAwaitingYou } from '@/lib/queries';
 import { usePersona } from '@/lib/persona';
 import { defaultDisciplineId } from '@/lib/portal';
 import { useRecordActions } from '@/lib/record';
@@ -21,6 +22,7 @@ export default function ObservationsPage() {
   const router = useRouter();
   const persona = usePersona(projectId);
   const { session } = useSession();
+  const awaiting = useAwaitingYou(projectId);
   const data = useInspectionData(projectId);
   const record = useRecordActions(projectId, data.disciplines);
 
@@ -33,7 +35,7 @@ export default function ObservationsPage() {
 
   return (
     <>
-      <SibTabs projectId={projectId} current="observations" />
+      <SibTabs projectId={projectId} waiting={awaiting} current="observations" />
     <ObservationsView
       project={data.project}
       observations={data.observations}
