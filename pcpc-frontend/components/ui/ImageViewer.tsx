@@ -74,11 +74,19 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
       if (event.key === 'Escape') onClose();
       else if (event.key === 'ArrowLeft') go(-1);
       else if (event.key === 'ArrowRight') go(1);
+      else if (event.key === 'Home' && index !== 0) go(-index);
+      else if (event.key === 'End' && index !== items.length - 1) go(items.length - 1 - index);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, items.length, onClose]);
+
+  // The small picture of the photo being shown stays in view when the strip is longer than the screen.
+  const stripRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    stripRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [index]);
 
   if (!current) return null;
   const failed = !fast && ticket.isError;
@@ -104,104 +112,124 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
     }
   }
 
+  const imageClass = zoomed ? 'm-auto max-w-none cursor-zoom-out' : 'm-auto h-auto max-h-full w-auto max-w-full cursor-zoom-in rounded-sm object-contain shadow-2xl';
+  const bar = 'flex min-h-11 items-center rounded-lg border border-white/15 bg-white/5 px-3 text-sm font-bold hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60';
+  const arrow = 'absolute top-1/2 flex size-11 -translate-y-1/2 sm:size-12 items-center justify-center rounded-full bg-black/60 ring-1 ring-white/25 backdrop-blur hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white';
+
   return (
-    <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] flex flex-col bg-black/90 text-white">
-      <div className="flex items-center gap-2 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">{current.context ?? current.name}</p>
-          {current.context && <p className="truncate text-xs opacity-70">{current.name}</p>}
-        </div>
-        {items.length > 1 && <p className="text-xs opacity-80" aria-live="polite">{`${index + 1} of ${items.length}`}</p>}
-        <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className="min-h-11 rounded-md px-3 text-sm font-bold hover:bg-white/10">
-          {zoomed ? 'Fit to screen' : 'Zoom in'}
-        </button>
-        <button type="button" disabled={saving} onClick={() => void save()} className="flex min-h-11 items-center rounded-md px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-60">
-          {saving ? 'Saving...' : 'Download'}
-        </button>
-        <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md hover:bg-white/10">
-          <Icon name="close" />
-        </button>
-      </div>
-
-      {/* Clicking beside the photo closes it, and swiping changes photo: shortcuts. Keyboard users have Escape, the Close button and the arrow buttons. */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <div className={`relative flex min-h-0 flex-1 items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'}`} onClick={(event) => event.target === event.currentTarget && onClose()} onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
-          const start = touchStart.current;
-          touchStart.current = null;
-          const end = event.changedTouches[0]?.clientX;
-          if (zoomed || start === null || end === undefined || Math.abs(end - start) < 60) return;
-          go(end < start ? 1 : -1);
-        }}>
-        {failed ? (
-          <div className="space-y-3 text-center">
-            <p className="text-sm font-bold">This photo could not be loaded.</p>
-            <button type="button" onClick={() => void ticket.refetch()} className="pcpc-btn pcpc-btn-secondary min-h-11">Try again</button>
+    // The dark area around the panel closes the viewer when pressed: a shortcut. Keyboard users have Escape and the Close button.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] bg-black/80 text-white backdrop-blur-sm sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="mx-auto flex h-full max-w-6xl flex-col overflow-hidden bg-[#0c1230] shadow-2xl sm:rounded-2xl sm:border sm:border-white/10">
+        <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 sm:px-4">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold">{current.context ?? current.name}</p>
+            {current.context && <p className="truncate text-xs opacity-70">{current.name}</p>}
           </div>
-        ) : fast && links ? (
-          // Clicking the photo zooms it, as a shortcut; keyboard users have the Zoom button in the toolbar.
-          // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-          <img
-            key={`${current.id}-${zoomed ? 'large' : 'medium'}`}
-            src={zoomed ? (links.largeUrl ?? links.mediumUrl) : links.mediumUrl}
-            alt={current.name}
-            {...(links.width && links.height ? { width: links.width, height: links.height } : {})}
-            // The thumbnail the page already has shows behind the sharper size while it arrives; the blurred preview behind that.
-            style={links.thumbUrl ? { backgroundImage: `url(${links.thumbUrl})`, backgroundSize: '100% 100%' } : placeholderStyle(links.placeholder)}
-            onClick={() => setZoomed((value) => !value)}
-            onError={() => setFastFailed(true)}
-            className={zoomed ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'}
-          />
-        ) : !ticket.data ? (
-          <p role="status" className="text-sm opacity-80">Loading the photo...</p>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-          <img
-            src={ticket.data.url}
-            alt={current.name}
-            onClick={() => setZoomed((value) => !value)}
-            onError={() => {
-              if (triedAgain.current) return;
-              triedAgain.current = true;
-              void ticket.refetch();
-            }}
-            className={zoomed ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'}
-          />
-        )}
-        {items.length > 1 && (
-          <>
-            <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-2 flex size-12 items-center justify-center rounded-full bg-black/50 hover:bg-black/70">
-              <Icon name="back" />
-            </button>
-            <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 flex size-12 rotate-180 items-center justify-center rounded-full bg-black/50 hover:bg-black/70">
-              <Icon name="back" />
-            </button>
-          </>
-        )}
-      </div>
+          <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)} className={bar}>
+            {zoomed ? 'Fit to screen' : 'Zoom in'}
+          </button>
+          <button type="button" disabled={saving} onClick={() => void save()} className={bar}>
+            {saving ? 'Saving...' : 'Download'}
+          </button>
+          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+            <Icon name="close" />
+          </button>
+        </div>
 
-      {saveError && <p role="alert" className="px-4 py-2 text-center text-sm font-bold text-red-300">{saveError}</p>}
-      <div className="space-y-1 px-4 py-3 text-center">
-        <p className="text-sm font-semibold" data-testid="viewer-tagline">{tagline}</p>
-        {details && <p className="text-xs opacity-70">{details}</p>}
-      </div>
-      {strip && (
-        <ul className="flex justify-center gap-2 overflow-x-auto px-3 pb-3" aria-label="Photos on this record">
-          {items.map((item, position) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                aria-label={`Show photo ${position + 1}`}
-                aria-current={position === index}
-                onClick={() => position !== index && go(position - index)}
-                className={`size-14 overflow-hidden rounded-md border-2 ${position === index ? 'border-white' : 'border-transparent opacity-60 hover:opacity-100'}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.links!.thumbUrl} alt="" className="size-full object-cover" />
+        {/* The stage: every photo is fitted inside it whole, tall or wide, small or large. Zooming shows it at its own size and the stage scrolls. */}
+        <div className="relative min-h-0 flex-1 bg-black/50">
+          {/* Swiping changes photo: a shortcut. Keyboard users have the arrow keys and the Previous and Next buttons. */}
+          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
+          <div
+            className="absolute inset-0 flex overflow-auto"
+            onClick={(event) => event.target === event.currentTarget && !zoomed && onClose()}
+            onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }}
+            onTouchEnd={(event) => {
+              const start = touchStart.current;
+              touchStart.current = null;
+              const end = event.changedTouches[0]?.clientX;
+              if (zoomed || start === null || end === undefined || Math.abs(end - start) < 60) return;
+              go(end < start ? 1 : -1);
+            }}
+          >
+            {failed ? (
+              <div className="m-auto space-y-3 text-center">
+                <p className="text-sm font-bold">This photo could not be loaded.</p>
+                <button type="button" onClick={() => void ticket.refetch()} className="pcpc-btn pcpc-btn-secondary min-h-11">Try again</button>
+              </div>
+            ) : fast && links ? (
+              // Clicking the photo zooms it, as a shortcut; keyboard users have the Zoom button in the toolbar.
+              // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+              <img
+                key={`${current.id}-${zoomed ? 'large' : 'medium'}`}
+                src={zoomed ? (links.largeUrl ?? links.mediumUrl) : links.mediumUrl}
+                alt={current.name}
+                {...(links.width && links.height ? { width: links.width, height: links.height } : {})}
+                // The thumbnail the page already has shows behind the sharper size while it arrives; the blurred preview behind that.
+                style={links.thumbUrl ? { backgroundImage: `url(${links.thumbUrl})`, backgroundSize: '100% 100%' } : placeholderStyle(links.placeholder)}
+                onClick={() => setZoomed((value) => !value)}
+                onError={() => setFastFailed(true)}
+                className={imageClass}
+              />
+            ) : !ticket.data ? (
+              <p role="status" className="m-auto text-sm opacity-80">Loading the photo...</p>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+              <img
+                src={ticket.data.url}
+                alt={current.name}
+                onClick={() => setZoomed((value) => !value)}
+                onError={() => {
+                  if (triedAgain.current) return;
+                  triedAgain.current = true;
+                  void ticket.refetch();
+                }}
+                className={imageClass}
+              />
+            )}
+          </div>
+          {items.length > 1 && (
+            <>
+              <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className={`${arrow} left-2 sm:left-4`}>
+                <Icon name="back" />
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
+              <button type="button" aria-label="Next photo" onClick={() => go(1)} className={`${arrow} right-2 rotate-180 sm:right-4`}>
+                <Icon name="back" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {saveError && <p role="alert" className="px-4 py-2 text-center text-sm font-bold text-red-300">{saveError}</p>}
+        <div className="border-t border-white/10 px-4 py-3 text-center">
+          {items.length > 1 && <p className="mb-1 inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold" aria-live="polite">{`${index + 1} of ${items.length}`}</p>}
+          <p className="text-sm font-semibold" data-testid="viewer-tagline">{tagline}</p>
+          {details && <p className="mt-0.5 text-xs opacity-70">{details}</p>}
+        </div>
+        {items.length > 1 && (
+          <ul ref={stripRef} className="mx-auto flex w-max max-w-full gap-2 overflow-x-auto px-3 pb-3" aria-label="Photos on this record">
+            {items.map((item, position) => (
+              <li key={item.id} className="shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Show photo ${position + 1}`}
+                  aria-current={position === index}
+                  onClick={() => position !== index && go(position - index)}
+                  className={`flex size-14 items-center justify-center overflow-hidden rounded-lg border-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${position === index ? 'border-white bg-white/20' : 'border-transparent bg-white/5 opacity-70 hover:opacity-100'}`}
+                >
+                  {strip ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.links!.thumbUrl} alt="" className="size-full object-cover" />
+                  ) : (
+                    position + 1
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
