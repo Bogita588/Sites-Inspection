@@ -1,6 +1,6 @@
 'use client';
 
-import { ProgressSummaryCard } from '@/components/progress/ProgressSummaryCard';
+import { ProgressGauge } from '@/components/progress/ProgressGauge';
 import { EntryFiles } from '@/components/sim/SimEntries';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -43,7 +43,7 @@ export function ProgressView({ projectId, summary, extensions, nameOf, currentUs
         </div>
       </div>
 
-      {summary && <ProgressSummaryCard summary={summary} />}
+      {summary && <ProgressGauge summary={summary} />}
 
       {!showTime ? null : (extensions ?? []).length === 0 ? (
         <EmptyState title="No requests for time">{mayRequest ? 'If the work was held up, ask for an extension of time.' : 'Requests from the contractor appear here.'}</EmptyState>

@@ -31,7 +31,7 @@ const ACT_ON = new Set([
 export function notificationHref(item: ApiNotification, canWorkInstructions: boolean): string {
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
-  const section = ACT_ON.has(item.event) && canWorkInstructions ? '/progress/instructions' : '/instructions';
+  const section = ACT_ON.has(item.event) && canWorkInstructions ? '/progress/instructions' : '/sim/instructions';
   return `/projects/${item.projectSlug ?? item.projectId}${section}?open=${item.entityId}`;
 }
 

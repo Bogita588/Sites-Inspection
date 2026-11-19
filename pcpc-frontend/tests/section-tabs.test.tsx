@@ -22,22 +22,6 @@ beforeEach(() => {
 });
 
 describe('the tabs across the top of a section (for phones and tablets)', () => {
-  it('show the screens of Site inspection while the person is anywhere in it', () => {
-    for (const path of ['/projects/p1/sim', '/projects/p1/sim/abc', '/projects/p1/observations', '/projects/p1/instructions']) {
-      pathname = path;
-      const { unmount } = render(<SectionTabs projectId="p1" />);
-      expect(tabs(), path).toEqual(['Site Instruction Book', 'Observations', 'Instructions']);
-      unmount();
-    }
-  });
-
-  it('mark the screen the person is on', () => {
-    pathname = '/projects/p1/observations';
-    render(<SectionTabs projectId="p1" />);
-    expect(screen.getByRole('link', { name: 'Observations' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Site Instruction Book' })).not.toHaveAttribute('aria-current');
-  });
-
   it('show the screens of Progress, and keep Instructions and Progress apart', () => {
     pathname = '/projects/p1/progress/instructions';
     render(<SectionTabs projectId="p1" />);
@@ -47,23 +31,20 @@ describe('the tabs across the top of a section (for phones and tablets)', () => 
   });
 
   it('link to the screens of the project', () => {
+    pathname = '/projects/p1/progress';
     render(<SectionTabs projectId="p1" />);
-    expect(screen.getByRole('link', { name: 'Instructions' })).toHaveAttribute('href', '/projects/p1/instructions');
+    expect(screen.getByRole('link', { name: 'Instructions' })).toHaveAttribute('href', '/projects/p1/progress/instructions');
   });
 
   it('show only the screens the person may open, and nothing when there is only one', () => {
-    session = as(['project:view', 'sim_page:view', 'site_visit:view']);
-    const first = render(<SectionTabs projectId="p1" />);
-    expect(tabs()).toEqual(['Site Instruction Book', 'Observations']);
-    first.unmount();
-    session = as(['project:view', 'instruction:view']);
-    pathname = '/projects/p1/instructions';
+    pathname = '/projects/p1/progress';
+    session = as(['project:view', 'progress:view']);
     const { container } = render(<SectionTabs projectId="p1" />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it('are not shown on screens that are not inside a section with screens', () => {
-    for (const path of ['/projects/p1', '/projects/p1/team', '/projects/p1/documents', '/projects/p1/reports']) {
+    for (const path of ['/projects/p1', '/projects/p1/team', '/projects/p1/documents', '/projects/p1/reports', '/projects/p1/sim', '/projects/p1/sim/observations']) {
       pathname = path;
       const { container, unmount } = render(<SectionTabs projectId="p1" />);
       expect(container, path).toBeEmptyDOMElement();
@@ -72,6 +53,7 @@ describe('the tabs across the top of a section (for phones and tablets)', () => 
   });
 
   it('give way to the sidebar, which lists the same screens, on wide screens', () => {
+    pathname = '/projects/p1/progress';
     render(<SectionTabs projectId="p1" />);
     expect(screen.getByRole('navigation').className).toMatch(/lg:hidden/);
   });

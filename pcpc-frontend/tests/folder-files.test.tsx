@@ -28,7 +28,7 @@ describe('the Docs folders', () => {
     expect(screen.getByRole('button', { name: /observation photos/i })).toHaveTextContent('2 files');
     await user.click(screen.getByRole('button', { name: /observation photos/i }));
     const files = screen.getByRole('list', { name: 'Files' });
-    expect(within(files).getByRole('link', { name: /OBS-0001/ })).toHaveAttribute('href', '/projects/p/observations');
+    expect(within(files).getByRole('link', { name: /OBS-0001/ })).toHaveAttribute('href', '/projects/p/sim/observations');
     expect(useFolderFiles).toHaveBeenLastCalledWith('p', 'observations', {}, 60);
   });
 

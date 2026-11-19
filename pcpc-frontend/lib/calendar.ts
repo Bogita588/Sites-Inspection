@@ -131,7 +131,7 @@ export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
 export function itemHref(item: Pick<CalendarItem, 'kind' | 'projectId' | 'entityId'>, worksUnderProgress: boolean): string {
   const project = `/projects/${item.projectId}`;
   if (item.kind === 'inspection' || item.kind === 'inspection_done') return `${project}/sim/${item.entityId}`;
-  if (item.kind === 'instruction_due' || item.kind === 'instruction_done') return `${project}${worksUnderProgress ? '/progress/instructions' : '/instructions'}?open=${item.entityId}`;
+  if (item.kind === 'instruction_due' || item.kind === 'instruction_done') return `${project}${worksUnderProgress ? '/progress/instructions' : '/sim/instructions'}?open=${item.entityId}`;
   return project;
 }
 

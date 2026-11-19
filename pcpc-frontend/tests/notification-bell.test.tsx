@@ -117,8 +117,8 @@ describe('the notification bell', () => {
 describe('where a message opens', () => {
   it('opens the working screen for things to act on, and the writing screen for the rest', () => {
     expect(notificationHref(note('1', { event: 'instruction.issued' }), true)).toBe('/projects/p1/progress/instructions?open=i-1');
-    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }), true)).toBe('/projects/p1/instructions?open=i-1');
-    expect(notificationHref(note('1', { event: 'instruction.issued' }), false)).toBe('/projects/p1/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }), true)).toBe('/projects/p1/sim/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.issued' }), false)).toBe('/projects/p1/sim/instructions?open=i-1');
   });
 
   it('words the age of a message plainly', () => {

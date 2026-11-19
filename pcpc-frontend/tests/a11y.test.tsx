@@ -6,7 +6,9 @@ import { ProjectsPanel } from '@/components/home/ProjectsPanel';
 import { SchedulePanel } from '@/components/home/SchedulePanel';
 import { OverviewView } from '@/components/overview/OverviewView';
 import { OversightScreen } from '@/components/oversight/OversightScreen';
+import { ProgressGauge } from '@/components/progress/ProgressGauge';
 import { ProjectHero } from '@/components/projects/ProjectHero';
+import { DownloadBookDialog } from '@/components/sim/DownloadBookDialog';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { Field } from '@/components/ui/Field';
 import type { ApiOversight, ApiOverviewInspection, ApiProjectOverview, Project } from '@/types/api';
@@ -64,6 +66,16 @@ describe('accessibility checks (structure, names, roles, labels)', () => {
 
   it('a form dialog, with its fields, hints and errors', async () => {
     const { baseElement } = render(<OpenInspectionDialog projects={[{ id: 'p1', label: 'Githumu Hospital' }]} onClose={() => {}} onConfirm={async () => {}} />);
+    await expectNoAxeViolations(baseElement);
+  });
+
+  it('the progress band', async () => {
+    const { container } = render(<ProgressGauge summary={{ originalStartDate: '2026-01-01', originalEndDate: '2026-11-30', plannedPercent: 62.1, reported: null, verified: null, extension: { grantedDays: 0, extendedEndDate: null, pending: 0 } }} />);
+    await expectNoAxeViolations(container);
+  });
+
+  it('the dialog for printing the book, with its days and its tick box', async () => {
+    const { baseElement } = render(<DownloadBookDialog projectId="p1" onClose={() => {}} />);
     await expectNoAxeViolations(baseElement);
   });
 

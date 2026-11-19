@@ -10,6 +10,7 @@ import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { phaseSince } from '@/lib/project-hero';
 import { PhaseNudge } from '@/components/projects/PhaseNudge';
 import { PhaseHistory } from '@/components/projects/PhaseHistory';
+import { ProgressGauge } from '@/components/progress/ProgressGauge';
 import { OverviewView } from '@/components/overview/OverviewView';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -82,6 +83,8 @@ export default function ProjectOverviewPage() {
         {...(mayChangePhase ? { onChangePhase: () => { setSuggested(undefined); setChangingPhase(true); } } : {})}
       />
 
+      {overview.data?.progress && <ProgressGauge summary={overview.data.progress} />}
+
       {opening && (
         <OpenInspectionDialog
           onClose={() => setOpening(false)}
@@ -96,7 +99,6 @@ export default function ProjectOverviewPage() {
         />
       )}
 
-      {history.data && <PhaseHistory entries={history.data} />}
       {changingPhase && <ChangePhaseDialog project={project} history={history.data} {...(suggested ? { suggested } : {})} onClose={() => setChangingPhase(false)} />}
 
       {mayChangePhase && overview.data && (
@@ -124,6 +126,8 @@ export default function ProjectOverviewPage() {
           </li>
         ))}
       </ul>
+
+      {history.data && <div className="mt-4"><PhaseHistory entries={history.data} /></div>}
     </>
   );
 }

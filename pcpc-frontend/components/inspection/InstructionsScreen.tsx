@@ -30,6 +30,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const path = useProjectPath(projectId);
   const router = useRouter();
   const search = useSearchParams();
+  const home = mode === 'progress' ? '/progress/instructions' : '/sim/instructions';
   const persona = usePersona(projectId);
   const { session } = useSession();
   const data = useInspectionData(projectId);
@@ -45,7 +46,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const selected = useInstructionDetail(projectId, data.instructions.find((i) => i.id === selectedId), data.lookups);
   const closeSelected = () => {
     setPickedId(null);
-    if (openId) router.replace(mode === 'progress' ? path(`/progress/instructions`) : path(`/instructions`));
+    if (openId) router.replace(path(home));
   };
 
   // "Issue an instruction from this observation" arrives as ?observation=<id>. Use it once.
@@ -54,8 +55,8 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const fromObservation = fromObservationId && fromObservationId !== usedObservationId ? data.observations.find((o) => o.id === fromObservationId) ?? null : null;
   const clearFromObservation = useCallback(() => {
     setUsedObservationId(fromObservationId);
-    router.replace(path(`/instructions`));
-  }, [fromObservationId, path, router]);
+    router.replace(path(home));
+  }, [fromObservationId, path, router, home]);
 
   // "Write an instruction from this suggestion" arrives as ?suggestion=<id>. Use it once; only an accepted suggestion can be used.
   const fromSuggestionId = search.get('suggestion');
@@ -63,8 +64,8 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
   const fromSuggestion = fromSuggestionId && fromSuggestionId !== usedSuggestionId ? data.suggestions.find((s) => s.id === fromSuggestionId && s.status === 'accepted') ?? null : null;
   const clearFromSuggestion = useCallback(() => {
     setUsedSuggestionId(fromSuggestionId);
-    router.replace(path(`/instructions`));
-  }, [fromSuggestionId, path, router]);
+    router.replace(path(home));
+  }, [fromSuggestionId, path, router, home]);
 
   if (data.isPending || !persona) return <LoadingBlock label="Loading instructions" />;
   if (data.isError || !data.project) return <LoadFailed what="instructions" onRetry={() => void data.refetch()} />;
@@ -83,7 +84,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
       onSelectInstruction={(instruction) => setPickedId(instruction.id)}
       onClearSelectedInstruction={closeSelected}
       onSelectVisit={() => router.push(path(`/sim`))}
-      onSelectObservation={() => router.push(path(`/observations`))}
+      onSelectObservation={() => router.push(path(`/sim/observations`))}
       initialObservationToInstruct={fromObservation}
       onClearInitialObservationToInstruct={clearFromObservation}
       initialSuggestionToInstruct={fromSuggestion}

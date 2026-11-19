@@ -48,7 +48,7 @@ describe('links', () => {
   it('send those who work through instructions to Progress, and the rest to Site inspection', () => {
     const item = { kind: 'instruction', id: 'i1', reference: 'INS-1', title: 't', status: 'issued', dueDate: null, overdue: false } as const;
     expect(waitingPath('contractor', item)).toBe('/progress/instructions?open=i1');
-    expect(waitingPath('consultant', item)).toBe('/instructions?open=i1');
+    expect(waitingPath('consultant', item)).toBe('/sim/instructions?open=i1');
   });
 });
 

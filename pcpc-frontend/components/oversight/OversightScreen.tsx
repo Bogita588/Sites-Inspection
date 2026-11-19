@@ -12,7 +12,7 @@ import { useOversight } from '@/lib/queries';
 import type { ApiOversight, ApiOversightStep } from '@/types/api';
 
 const currentMonth = (): string => new Date().toISOString().slice(0, 7);
-const instructionHref = (projectId: string, instructionId: string): string => `/projects/${projectId}/instructions?open=${instructionId}`;
+const instructionHref = (projectId: string, instructionId: string): string => `/projects/${projectId}/sim/instructions?open=${instructionId}`;
 const days = (n: number): string => (n === 1 ? '1 day' : `${n} days`);
 const monthName = (month: string): string => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 

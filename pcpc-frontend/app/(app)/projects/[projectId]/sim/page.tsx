@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
+import { SibTabs } from '@/components/sim/SibTabs';
 import { SimIndexView } from '@/components/sim/SimIndexView';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { canDo } from '@/lib/portal';
@@ -32,6 +33,7 @@ export default function SimIndexPage() {
 
   return (
     <>
+      <SibTabs projectId={projectId} current="inspections" />
       <SimIndexView projectId={projectId} pages={pages.data} mayOpen={canDo(session, 'sim_page:open', projectId)} onOpen={() => setOpening(true)} onClosePage={setClosing} />
 
       {opening && (

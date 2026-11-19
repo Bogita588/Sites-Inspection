@@ -37,13 +37,13 @@ describe('the management view', () => {
     render(<OversightScreen />);
     expect(screen.getByRole('heading', { name: 'Management' })).toBeInTheDocument();
     const worst = within(screen.getByRole('table', { name: 'Most overdue instructions' }));
-    expect(worst.getByRole('link', { name: /INS-0007/ })).toHaveAttribute('href', '/projects/p1/instructions?open=i1');
+    expect(worst.getByRole('link', { name: /INS-0007/ })).toHaveAttribute('href', '/projects/p1/sim/instructions?open=i1');
     expect(worst.getByText('40 days')).toBeInTheDocument();
     const contractors = within(screen.getByRole('table', { name: 'Contractor response' }));
     expect(contractors.getByText('BuildCo')).toBeInTheDocument();
     expect(contractors.getByText('3 days')).toBeInTheDocument();
     expect(screen.getByText('Waiting for the clerk of works')).toBeInTheDocument();
-    expect(within(screen.getByRole('table', { name: 'Longest waiting' })).getByRole('link', { name: /INS-0009/ })).toHaveAttribute('href', '/projects/p1/instructions?open=i2');
+    expect(within(screen.getByRole('table', { name: 'Longest waiting' })).getByRole('link', { name: /INS-0009/ })).toHaveAttribute('href', '/projects/p1/sim/instructions?open=i2');
     const monthly = within(screen.getByRole('table', { name: 'Project performance' }));
     expect(monthly.getByText('(before: 2)')).toBeInTheDocument();
     expect(monthly.getByText('(before: 3)')).toBeInTheDocument();

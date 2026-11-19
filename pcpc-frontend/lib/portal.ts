@@ -123,7 +123,7 @@ export interface SectionDef {
 /**
  * Order matters: it is the order of the menu and of the phone bottom bar.
  *
- *   Site inspection   where the consultants write: the SIM pages, the observations and the instructions
+ *   Site Instruction Book   where the consultants write: the inspections, and the observations, instructions and suggestions in them
  *   Progress          where the work is acted on: the contractor and the clerk of works work through instructions, the project
  *                     manager verifies and closes them, and the progress figures and extensions of time sit beside them
  *   Reports           the field reports: requested by the project manager, written by the contractor and the clerk of works
@@ -132,20 +132,14 @@ export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, tab: true, summary: 'Project details and your role.' },
   {
     key: 'site-inspection',
-    label: 'Site inspection',
+    label: 'Site Instruction Book',
     icon: 'clipboard',
     path: '/sim',
     anyOf: ['sim_page:view', 'site_visit:view', 'instruction:view', 'suggestion:view'],
-    matches: ['/sim', '/observations', '/instructions', '/suggestions'],
-    children: [
-      { key: 'sim', label: 'Site Instruction Book', path: '/sim', permission: 'sim_page:view' },
-      { key: 'observations', label: 'Observations', path: '/observations', permission: 'site_visit:view' },
-      { key: 'instructions', label: 'Instructions', path: '/instructions', permission: 'instruction:view' },
-      { key: 'suggestions', label: 'Suggestions', path: '/suggestions', permission: 'suggestion:view' },
-    ],
+    matches: ['/sim'],
     ready: true,
     tab: true,
-    summary: 'The Site Instruction Book (every inspection\'s sheet), observations and instructions.',
+    summary: 'Every inspection\'s sheet, and the observations, instructions and suggestions written in them.',
   },
   {
     key: 'progress',

@@ -1,6 +1,5 @@
 import Link from 'next/link';
 
-import { ProgressSummaryCard } from '@/components/progress/ProgressSummaryCard';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
@@ -65,7 +64,6 @@ export function OverviewView({ projectId, data }: { projectId: string; data: Api
         <div className="min-w-0 space-y-4">
           {firstColumn === 'waiting' && data.waiting && <ActionRequired projectId={projectId} data={data} />}
           {firstColumn === 'latest' && data.latest && <Latest base={base} data={data} />}
-          {data.progress && <ProgressSummaryCard summary={data.progress} />}
           {data.reports && <ReportsCard base={base} data={data} />}
         </div>
         <div className="min-w-0 space-y-4">

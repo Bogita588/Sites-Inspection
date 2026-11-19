@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { DownloadBookDialog } from '@/components/sim/DownloadBookDialog';
 import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -37,6 +38,7 @@ interface Props {
 export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }: Props) {
   const path = useProjectPath(projectId);
   const [filter, setFilter] = useState<Filter>('all');
+  const [printing, setPrinting] = useState(false);
   const shown = sortPages(pages).filter(MATCHES[filter]);
   const count = (key: Filter) => pages.filter(MATCHES[key]).length;
   const newButton = mayOpen && (
@@ -53,8 +55,17 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
           <h1 className="text-lg font-bold">Site Instruction Book</h1>
           <p className="text-xs text-muted-foreground">One page for every inspection. Everyone on the project can read it; each entry is shown only to its audience.</p>
         </div>
-        {newButton}
+        <div className="flex flex-wrap items-center gap-2">
+          {pages.length > 0 && (
+            <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => setPrinting(true)}>
+              <Icon name="file" className="size-4" />
+              Download book (PDF)
+            </button>
+          )}
+          {newButton}
+        </div>
       </div>
+      {printing && <DownloadBookDialog projectId={projectId} onClose={() => setPrinting(false)} />}
 
       {pages.length === 0 ? (
         <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its Site Instruction Manual sheet is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
