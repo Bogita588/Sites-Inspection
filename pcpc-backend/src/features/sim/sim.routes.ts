@@ -12,6 +12,7 @@ export function createSimRouter(): Router {
   const base = '/projects/:projectId/sim';
   router.get(base, authenticate, validateRequest({ params: projectParams }), requirePermission('sim_page:view', projectIdFromParams), controller.list);
   router.get(`${base}/:siteVisitId`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), controller.get);
+  router.get(`${base}/:siteVisitId/pdf`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), controller.pdf);
   router.post(`${base}/:siteVisitId/entries`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), validateRequest({ body: saveEntriesBody }), controller.save);
   return router;
 }

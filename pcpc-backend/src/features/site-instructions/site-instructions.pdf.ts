@@ -7,7 +7,11 @@ import type { SheetParty } from './site-instructions.repository.js';
  * on it is typed twice. The same code later prints the progress report.
  */
 
-export const PLENG_CONTACT = 'West End Park Court, Muthaiga North Road, Off Kiambu Rd., P.O. Box 24866, Nairobi, Kenya  |  020 232 1649  |  0724 250 556  |  pleng@pleng.net';
+/** The letterhead lines at the foot of every printed page: the address, then the telephone numbers and email addresses. One place to change them. */
+export const PLENG_CONTACT_LINES: readonly string[] = [
+  'West End Park Court, Muthaiga North Road, Off Kiambu Rd., P.O. Box 24866, Nairobi, Kenya',
+  'Tel: 0724 250 556  |  0111 254 1975  |  0713 256 669  |  Email: info@pleng.net  |  pleng@pleng.net',
+];
 const CLAUSE_TEXT =
   'This Site Instruction is issued under Clause ........ of the Contract. The Contractor shall comply immediately. If the Contractor considers that the instruction will result in an adjustment to the Contract Sum or the Time for Completion, the Contractor shall notify the Consultant in writing before executing the work.';
 const IMPACT_OPTIONS = ['No cost/time impact expected', 'Potential cost impact: contractor to submit quotation', 'Potential time impact: contractor to submit programme adjustment', 'Other (specify)'];
@@ -176,8 +180,9 @@ export function renderInstructionSheet(data: SheetData, options: { compress?: bo
       }
       doc.opacity(1);
       doc.moveTo(MARGIN, FOOTER_TOP).lineTo(PAGE.width - MARGIN, FOOTER_TOP).lineWidth(0.6).strokeColor(RULE).stroke();
-      doc.font('Helvetica').fontSize(7.5).fillColor(MUTED).text(PLENG_CONTACT, MARGIN, FOOTER_TOP + 6, { width: CONTENT, align: 'center', lineBreak: false });
-      doc.text(`Site Instruction ${data.reference}  |  Printed ${nairobiDate(data.printedOn)} from Pleng Project Control  |  Page ${index + 1} of ${range.count}`, MARGIN, FOOTER_TOP + 20, { width: CONTENT, align: 'center', lineBreak: false });
+      doc.font('Helvetica').fontSize(7.5).fillColor(MUTED);
+      PLENG_CONTACT_LINES.forEach((line, position) => doc.text(line, MARGIN, FOOTER_TOP + 6 + position * 10, { width: CONTENT, align: 'center', lineBreak: false }));
+      doc.text(`Site Instruction ${data.reference}  |  Printed ${nairobiDate(data.printedOn)} from Pleng Project Control  |  Page ${index + 1} of ${range.count}`, MARGIN, FOOTER_TOP + 6 + PLENG_CONTACT_LINES.length * 10, { width: CONTENT, align: 'center', lineBreak: false });
       doc.page.margins.bottom = bottom;
     }
     doc.end();

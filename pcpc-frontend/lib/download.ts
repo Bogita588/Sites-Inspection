@@ -12,9 +12,9 @@ export function saveBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** The printed Site Instruction, for the people who may see the instruction. */
-export async function downloadInstructionPdf(projectId: string, instructionId: string, fallbackName: string): Promise<void> {
-  const { blob, filename } = await apiBlob(`/projects/${projectId}/instructions/${instructionId}/pdf`);
+/** One inspection's page of the Site Instruction Manual as a PDF, for the people who may read the page. */
+export async function downloadSimPagePdf(projectId: string, visitId: string, fallbackName: string): Promise<void> {
+  const { blob, filename } = await apiBlob(`/projects/${projectId}/sim/${visitId}/pdf`);
   saveBlob(blob, filename ?? `${fallbackName}.pdf`);
 }
 

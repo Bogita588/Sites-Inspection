@@ -16,7 +16,6 @@ import { EditInstructionDialog, type InstructionEdit } from '@/components/inspec
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import { AcknowledgeSeveral } from '@/components/inspection/AcknowledgeSeveral';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
-import { InstructionPdfButton } from '@/components/inspection/InstructionPdfButton';
 import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
@@ -516,7 +515,6 @@ export function InstructionsView({
                 {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
               </div>
               <div className="flex items-center gap-2">
-                <InstructionPdfButton projectId={project.id} instructionId={selectedIns.id} reference={selectedIns.reference} />
                 <button
                   type="button"
                   onClick={() => setSelectedIns(null)}

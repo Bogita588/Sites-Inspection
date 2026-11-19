@@ -19,3 +19,11 @@ export const get: RequestHandler = async (request, response) => {
 export const save: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.saveEntries(getAuth(request), projectId(request), siteVisitId(request), request.body as SaveEntriesInput, meta(request)), 201);
 };
+
+export const pdf: RequestHandler = async (request, response) => {
+  const { buffer, filename } = await service.pagePdf(getAuth(request), projectId(request), siteVisitId(request), { scans: request.query['scans'] !== 'false' });
+  response.setHeader('Content-Type', 'application/pdf');
+  response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.send(buffer);
+};

@@ -13,6 +13,7 @@ import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types
 import { SuggestionEntry } from '@/components/suggestions/SuggestionEntry';
 import type { Observation, SiteInstruction, SiteVisit, Suggestion } from '@/types/view';
 import { useProjectPath } from '@/lib/project-route';
+import { SimPagePdfButton } from '@/components/sim/SimPagePdfButton';
 
 const REPORT_KINDS: { key: SiteReportKind; label: string }[] = [
   { key: 'site_report', label: 'Site report' },
@@ -152,7 +153,10 @@ export function SimPageView({
             <h1 className="text-xl font-bold leading-tight md:text-2xl">{visit.purpose}</h1>
             {(visit.locationText || visit.constructionStage) && <p className="text-xs text-muted-foreground">{[visit.locationText, visit.constructionStage].filter(Boolean).join(' \u00b7 ')}</p>}
           </div>
-          {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
+          <div className="flex flex-wrap items-start gap-2">
+            <SimPagePdfButton projectId={projectId} visitId={visit.id} reference={visit.reference} />
+            {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
+          </div>
         </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">

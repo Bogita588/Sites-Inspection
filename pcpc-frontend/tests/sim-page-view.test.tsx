@@ -60,6 +60,11 @@ function setup(over: Partial<React.ComponentProps<typeof SimPageView>> = {}) {
 }
 
 describe('the top of the sheet: what it is', () => {
+  it('offers the page as a PDF to everyone who can open it, the client and the contractor included', () => {
+    setup({ canWrite: false, canClose: false });
+    expect(screen.getByRole('button', { name: 'Download SV-0004 as PDF' })).toBeInTheDocument();
+  });
+
   it('shows the company (contractor), the project, the date, the number and who reported', () => {
     setup();
     const header = screen.getByRole('banner', { name: /site instruction manual sheet/i });

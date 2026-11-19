@@ -2,12 +2,14 @@ import { withTransaction } from '../../database/transaction.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { listAttachmentsFor, listAttachmentsForVisibleRecords, paperPageSummaries } from '../attachments/index.js';
+import { listAttachmentsFor, listAttachmentsForVisibleRecords, paperPageSummaries, photosForPdf, type PdfImage } from '../attachments/index.js';
 import { can } from '../authorization/index.js';
 import { countObservationsByVisit, createObservation, listObservations } from '../observations/index.js';
 import { countSuggestionsByVisit, listSuggestions } from '../suggestions/index.js';
-import { countInstructionsByVisit, createInstruction, listInstructions } from '../site-instructions/index.js';
+import { INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, countInstructionsByVisit, createInstruction, instructionTimelines, listInstructions } from '../site-instructions/index.js';
 import { assertSimWriter, getSimAccess, listVisits } from '../site-visits/index.js';
+import { renderInspectionPdf, type PrintPage, type PrintPhoto } from './sim.pdf.js';
+import * as repo from './sim.repository.js';
 import type { SaveEntriesInput } from './sim.validation.js';
 
 export interface RequestMeta {
@@ -120,4 +122,108 @@ export async function saveEntries(actor: AuthContext, projectId: string, siteVis
 
     return { siteVisitId, created };
   });
+}
+
+const plainDay = (value: string): string => {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+};
+const when = (value: Date): string => value.toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const VISIT_STATUS: Record<string, string> = { open: 'Open', closed: 'Closed' };
+
+type PageFile = { id: string; mimeType: string; caption?: string | null; kind?: string | null; simPageNumber?: number | null; signatoryName?: string | null; signatoryOrganisation?: string | null; signatoryRole?: string | null; signedOn?: string | null; createdAt: Date };
+const isPhoto = (file: PageFile): boolean => file.mimeType.startsWith('image/');
+
+/**
+ * Everything an inspection's page holds, ready to print: the same entries and files the viewer sees on screen, no more. Instructions carry their
+ * history. Photos that cannot be placed in a PDF are counted so the page can say so.
+ */
+export async function buildPrintPage(actor: AuthContext, projectId: string, siteVisitId: string, options: { scans?: boolean } = {}): Promise<PrintPage & { fileName: string }> {
+  const page = await getPage(actor, projectId, siteVisitId);
+  const { observations, instructions, suggestions } = page.entries;
+  const byRecord = page.attachments as Record<string, PageFile[]>;
+  const inspectionFiles = (page.files as PageFile[]).filter((file) => file.kind !== 'sim_page');
+  const scanFiles = options.scans === false ? [] : (page.files as PageFile[]).filter((file) => file.kind === 'sim_page').sort((first, second) => (first.simPageNumber ?? 9999) - (second.simPageNumber ?? 9999) || first.createdAt.getTime() - second.createdAt.getTime());
+
+  const photoIds = [...Object.values(byRecord).flat(), ...inspectionFiles, ...scanFiles].filter(isPhoto).map((file) => file.id);
+  const [timelines, photos] = await Promise.all([instructionTimelines(actor, projectId, instructions.map((entry) => entry.id)), photosForPdf(projectId, photoIds)]);
+
+  const userIds = new Set<string>();
+  const disciplineIds = new Set<string>();
+  observations.forEach((entry) => { userIds.add(entry.recordedBy); if (entry.disciplineId) disciplineIds.add(entry.disciplineId); });
+  instructions.forEach((entry) => { userIds.add(entry.createdBy); if (entry.issuedBy) userIds.add(entry.issuedBy); if (entry.disciplineId) disciplineIds.add(entry.disciplineId); });
+  suggestions.forEach((entry) => userIds.add(entry.recordedBy));
+  const context = await repo.printContext(projectId, [...userIds], [...disciplineIds]);
+  const person = (id: string | null): string => (id ? (context.users.get(id) ?? 'A team member') : '');
+
+  const photosOf = (files: PageFile[] | undefined): { photos: PrintPhoto[]; missing: number } => {
+    const wanted = (files ?? []).filter(isPhoto);
+    const found = wanted.flatMap((file) => { const image: PdfImage | undefined = photos.get(file.id); return image ? [{ image, caption: file.caption ?? null }] : []; });
+    return { photos: found, missing: wanted.length - found.length };
+  };
+  const join = (parts: (string | null | undefined | false)[]): string => parts.filter(Boolean).join('  |  ');
+
+  const visit = page.visit;
+  const inspection = photosOf(inspectionFiles);
+  const printed: PrintPage & { fileName: string } = {
+    project: context.project,
+    client: context.client,
+    consultant: context.consultant,
+    visit: {
+      reference: visit.reference,
+      title: visit.purpose,
+      rows: [
+        ['Date', nairobiDay(visit.scheduledAt ?? visit.createdAt)],
+        ...(visit.locationText ? [['Location', visit.locationText] as [string, string]] : []),
+        ...(visit.constructionStage ? [['Construction stage', visit.constructionStage] as [string, string]] : []),
+        ['Status', VISIT_STATUS[visit.status] ?? visit.status],
+      ],
+    },
+    inspectionPhotos: inspection.photos,
+    inspectionMissingPhotos: inspection.missing,
+    observations: observations.map((entry) => {
+      const shown = photosOf(byRecord[entry.id]);
+      return { reference: entry.reference, description: entry.description, meta: join([entry.locationText, entry.disciplineId ? context.disciplines.get(entry.disciplineId) : null, `${person(entry.recordedBy)}, ${when(entry.createdAt)}`]), photos: shown.photos, missingPhotos: shown.missing };
+    }),
+    instructions: instructions.map((entry) => {
+      const shown = photosOf(byRecord[entry.id]);
+      return {
+        reference: entry.reference,
+        title: entry.title,
+        body: entry.body,
+        status: INSTRUCTION_STATUS_LABEL[entry.status] ?? entry.status,
+        meta: join([
+          entry.instructionType ? (INSTRUCTION_TYPE_LABEL[entry.instructionType] ?? entry.instructionType) : null,
+          entry.assignedProjectOrganisationId ? `For ${context.organisations.get(entry.assignedProjectOrganisationId) ?? 'the contractor'}` : null,
+          entry.dueDate ? `Due ${plainDay(entry.dueDate)}` : null,
+          `Written by ${person(entry.createdBy)}`,
+          entry.issuedAt ? `Issued ${when(entry.issuedAt)}` : null,
+          entry.amendmentCount ? `Amended ${entry.amendmentCount} ${entry.amendmentCount === 1 ? 'time' : 'times'}` : null,
+        ]),
+        photos: shown.photos,
+        missingPhotos: shown.missing,
+        history: timelines[entry.id] ?? [],
+      };
+    }),
+    suggestions: suggestions.map((entry) => {
+      const shown = photosOf(byRecord[entry.id]);
+      return { reference: entry.reference, description: entry.description, meta: join([entry.locationText, entry.onBehalfOfName ? `On behalf of ${entry.onBehalfOfName}` : null, `${person(entry.recordedBy)}, ${when(entry.createdAt)}`]), photos: shown.photos, missingPhotos: shown.missing };
+    }),
+    scans: scanFiles.map((file, position) => ({
+      label: file.simPageNumber ? `page ${file.simPageNumber}` : `page ${position + 1}`,
+      detail: join([file.signatoryName && `Signed by ${file.signatoryName}`, file.signatoryRole, file.signatoryOrganisation, file.signedOn ? plainDay(file.signedOn) : null]) || null,
+      photo: photos.get(file.id) ?? null,
+    })),
+    printedOn: new Date(),
+    fileName: `${context.project.reference}-${visit.reference}-SIM.pdf`.replace(/[^A-Za-z0-9._-]/g, '_'),
+  };
+  return printed;
+}
+
+const nairobiDay = (value: Date): string => value.toLocaleDateString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'long', year: 'numeric' });
+
+/** One inspection's page as a PDF, for anyone who may read it. The paper manual's scans come last, one to a page, unless left out. */
+export async function pagePdf(actor: AuthContext, projectId: string, siteVisitId: string, options: { scans?: boolean } = {}) {
+  const { fileName, ...printed } = await buildPrintPage(actor, projectId, siteVisitId, options);
+  return { buffer: await renderInspectionPdf(printed), filename: fileName };
 }

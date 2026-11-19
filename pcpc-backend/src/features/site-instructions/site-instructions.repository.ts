@@ -245,3 +245,17 @@ export async function sheetContext(projectId: string, instruction: InstructionRo
     ],
   };
 }
+
+/** The names a printed history needs: people by id, and the organisations of a project by their place on the project. */
+export async function historyNames(projectId: string, userIds: string[], executor: DbExecutor = db) {
+  const people = userIds.length > 0 ? await executor.select({ id: users.id, name: users.fullName }).from(users).where(inArray(users.id, userIds)) : [];
+  const organisationRows = await executor
+    .select({ id: projectOrganisations.id, name: organisations.name })
+    .from(projectOrganisations)
+    .innerJoin(organisations, eq(organisations.id, projectOrganisations.organisationId))
+    .where(eq(projectOrganisations.projectId, projectId));
+  return {
+    users: new Map(people.map((row) => [row.id, row.name])),
+    organisations: new Map(organisationRows.map((row) => [row.id, row.name])),
+  };
+}
