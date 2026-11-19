@@ -24,6 +24,8 @@ describe('role permission config', () => {
       'project:manage_members',
       // Only the administrator can put someone else in charge of a project (the manager is on leave, or has left).
       'project:change_manager',
+      // The ICT administrator may also move a project to another phase (and reopen a closed one).
+      'project:update_phase',
       'organisation:create',
       'settings:view',
       'settings:manage',
@@ -103,10 +105,13 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets consultants and project managers start projects, and only the PM and main consultant close them', () => {
-    expect(ROLE_PERMISSIONS.project_manager).toEqual(expect.arrayContaining(['project:create', 'project:close']));
-    expect(ROLE_PERMISSIONS.consultant).toContain('project:create');
-    for (const role of ['clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+  it('lets only the ICT administrator and the Project Lead create projects and edit their details, and the PM and Project Lead close them', () => {
+    expect(ROLE_PERMISSIONS.project_manager).toContain('project:close');
+    for (const role of ['ict_admin', 'main_consultant'] as const) expect(ROLE_PERMISSIONS[role], role).toEqual(expect.arrayContaining(['project:create', 'project:edit']));
+    for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+      expect(ROLE_PERMISSIONS[role], role).not.toContain('project:edit');
+    }
+    for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
       expect(ROLE_PERMISSIONS[role], role).not.toContain('project:create');
     }
     for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
@@ -114,16 +119,16 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets only the project manager (and the administrator, for support) edit a project and its parties', () => {
+  it('lets the ICT administrator and the Project Lead edit project details, and the project manager (and the administrator) edit its parties', () => {
     const editors = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:edit')).map(([role]) => role).sort();
-    expect(editors).toEqual(['ict_admin', 'project_manager']);
+    expect(editors).toEqual(['ict_admin', 'main_consultant']);
     const managers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:manage_members')).map(([role]) => role).sort();
     expect(managers).toEqual(['ict_admin', 'project_manager']);
   });
 
-  it('lets only the project manager and the administrator create organisations', () => {
+  it('lets only the project manager, the Project Lead and the administrator create organisations', () => {
     const creators = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('organisation:create')).map(([role]) => role).sort();
-    expect(creators).toEqual(['ict_admin', 'project_manager']);
+    expect(creators).toEqual(['ict_admin', 'main_consultant', 'project_manager']);
   });
 
   it('has no request or approval of visits at all: inspections are opened and closed, and the only visit permission left is to read them', () => {

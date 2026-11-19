@@ -51,6 +51,7 @@ describe('email: preferences', () => {
     expect(first.body.data.categories).toEqual([
       { category: 'instruction', label: expect.any(String), emailEnabled: true },
       { category: 'suggestion', label: expect.any(String), emailEnabled: true },
+      { category: 'project', label: expect.any(String), emailEnabled: true },
     ]);
     expect((await putPref('cow', 'instruction', { emailEnabled: false })).body.data.emailEnabled).toBe(false);
     expect((await f.get('cow', '/me/notification-preferences')).body.data.categories[0].emailEnabled).toBe(false);

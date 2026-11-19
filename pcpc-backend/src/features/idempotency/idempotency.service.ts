@@ -25,10 +25,10 @@ export async function begin(
   const existing = await idempotencyRepository.find(userId, key);
   if (!existing) {
     // Only reachable if the row was purged between the two statements.
-    throw new ConflictError('Idempotency key state changed concurrently; retry the request');
+    throw new ConflictError('Something changed while saving. Try again.');
   }
   if (existing.requestHash !== requestHash) {
-    throw new ConflictError('Idempotency key was already used with a different request');
+    throw new ConflictError('This request was already sent with different details. Reload the page and try again.');
   }
   if (existing.responseStatus === null) {
     return { status: 'in_progress' };

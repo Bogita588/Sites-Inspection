@@ -73,7 +73,7 @@ describe('who may see the management view', () => {
   });
 
   it('shows a project manager only the projects they manage, and the main consultant all of them', async () => {
-    const created = await f.post('ict', '/projects', { reference: 'PRJ-T-002', name: 'Another project', lifecyclePhase: 'implementation' });
+    const created = await f.post('ict', '/projects', { reference: 'PRJ-T-002', name: 'Another project', lifecyclePhase: 'in_progress', projectManagerUserId: f.ids['consultant'] });
     expect(created.status).toBe(201);
     expect((await summary('mce')).projectsCovered).toBe(2);
     const own = await summary('pm');

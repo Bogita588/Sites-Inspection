@@ -67,27 +67,29 @@ export async function buildFixture(): Promise<Fixture> {
   const [mainConsultantRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, 'main_consultant'));
   await db.insert(userSystemRoles).values({ userId: ids['mce']!, roleId: mainConsultantRole!.id });
 
-  const post = (who: string, path: string, body: object = {}) => request(app).post(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
+  // Creating a project needs a typed Project ID, a client organisation and a project manager. Tests that do not care fill them in here.
+  let projectCounter = 0;
+  const withProjectDefaults = (path: string, body: object): object =>
+    path === '/projects' ? { reference: `T-${(projectCounter += 1)}`, clientOrganisationId: clientOrg, projectManagerUserId: ids['pm'], ...body } : body;
+  const post = (who: string, path: string, body: object = {}) => request(app).post(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(withProjectDefaults(path, body));
   const patch = (who: string, path: string, body: object = {}) => request(app).patch(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
   const get = (who: string, path: string) => request(app).get(`/api/v1${path}`).set('Cookie', jar[who]!);
   const del = (who: string, path: string) => request(app).delete(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!);
 
-  const created = await post('ict', '/projects', { reference: 'PRJ-T-001', name: 'Test Project', lifecyclePhase: 'implementation' });
+  const created = await post('ict', '/projects', { reference: 'PRJ-T-001', name: 'Test Project', lifecyclePhase: 'in_progress' });
   expect(created.status).toBe(201);
   const projectId = created.body.data.id as string;
 
-  const linkOrg = async (organisationId: string, projectRole: string) => {
-    const response = await post('ict', `/projects/${projectId}/organisations`, { organisationId, projectRole });
-    expect(response.status).toBe(201);
-    return response.body.data.id as string;
-  };
-  const consultantOrg = await linkOrg(pleng, 'consultant');
-  const contractorOrg = await linkOrg(builder, 'contractor');
-  const clientProjectOrg = await linkOrg(clientOrg, 'client');
+  // Creating the project already put the client and PLENG (the project manager's organisation) on it. Only the contractor is added here.
+  const onProject = (await get('ict', `/projects/${projectId}`)).body.data.organisations as { id: string; projectRole: string }[];
+  const consultantOrg = onProject.find((o) => o.projectRole === 'consultant')!.id;
+  const clientProjectOrg = onProject.find((o) => o.projectRole === 'client')!.id;
+  const contractorLink = await post('ict', `/projects/${projectId}/organisations`, { organisationId: builder, projectRole: 'contractor' });
+  expect(contractorLink.status).toBe(201);
+  const contractorOrg = contractorLink.body.data.id as string;
   ids['contractorOrg'] = contractorOrg;
 
   const members: [string, string, string][] = [
-    ['pm', 'project_manager', consultantOrg],
     ['consultant', 'consultant', consultantOrg],
     // The clerk of works works for PLENG, and is the client's eyes on site: they are placed under the CLIENT's organisation on the
     // project, so they see what the client sees, and they report to the project manager.

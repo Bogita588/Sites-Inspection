@@ -32,49 +32,44 @@ beforeAll(async () => {
   await addSystemMainConsultant();
 });
 
-describe('a project manager creates and runs projects', () => {
+describe('a project manager runs the project the Project Lead made for them', () => {
   let newProjectId: string;
 
-  it('may create a project, and is placed on it as its project manager', async () => {
-    const created = await fx.post('pm', '/projects', { reference: 'PRJ-PM-1', name: 'Built by the PM', lifecyclePhase: 'implementation' });
+  it('cannot create a project: that is for the ICT administrator and the Project Lead', async () => {
+    const refused = await fx.post('pm', '/projects', { reference: 'PRJ-PM-1', name: 'Built by the PM', lifecyclePhase: 'in_progress' });
+    expect(refused.status).toBe(403);
+  });
+
+  it('is placed on the project as its project manager when it is created for them', async () => {
+    const created = await fx.post('ict', '/projects', { reference: 'mf-02-24', name: 'Made for the PM', lifecyclePhase: 'in_progress' });
     expect(created.status).toBe(201);
     newProjectId = created.body.data.id as string;
-    // Nobody types a reference: the system generates it, and ignores one that is sent.
-    expect(created.body.data.reference).toMatch(/^PRJ-\d{4}$/);
-    expect(created.body.data.reference).not.toBe('PRJ-PM-1');
+    // The Project ID is the one typed, in capitals.
+    expect(created.body.data.reference).toBe('MF-02-24');
 
     const members = await fx.get('pm', `/projects/${newProjectId}/members`);
     expect(members.status).toBe(200);
     const me = (members.body.data as { userId: string; roleKey?: string; role?: string }[]).find((m) => m.userId === fx.ids['pm']);
-    expect(me, 'the creator is a member').toBeTruthy();
+    expect(me, 'the chosen manager is a member').toBeTruthy();
     expect(me!.roleKey ?? me!.role).toBe('project_manager');
   });
 
-  it('puts the PM\'s own organisation on the project as the consultant', async () => {
+  it('puts the client and the PM\'s own organisation on the project', async () => {
     const project = await fx.get('pm', `/projects/${newProjectId}`);
-    const organisationsOnProject = project.body.data.organisations as { projectRole: string; organisationName?: string }[];
-    expect(organisationsOnProject.map((o) => o.projectRole)).toEqual(['consultant']);
+    const organisationsOnProject = project.body.data.organisations as { projectRole: string }[];
+    expect(organisationsOnProject.map((o) => o.projectRole).sort()).toEqual(['client', 'consultant']);
   });
 
-  it('records who created it and how they got on it', async () => {
+  it('records who created it and how people got on it', async () => {
     const entries = await db.select({ action: auditLogs.action, actor: auditLogs.actorUserId }).from(auditLogs).where(eq(auditLogs.projectId, newProjectId));
-    expect(entries.map((entry) => entry.action).sort()).toEqual(['project.created', 'project.member_added']);
-    for (const entry of entries) expect(entry.actor).toBe(fx.ids['pm']);
-  });
-
-  it('gives every project its own generated reference, in order, so two projects can never share one', async () => {
-    const first = await fx.post('pm', '/projects', { name: 'Same name', lifecyclePhase: 'implementation' });
-    const second = await fx.post('pm', '/projects', { name: 'Same name', lifecyclePhase: 'implementation' });
-    expect([first.status, second.status]).toEqual([201, 201]);
-    const [a, b] = [first.body.data.reference as string, second.body.data.reference as string];
-    expect(a).toMatch(/^PRJ-\d{4}$/);
-    expect(b).toMatch(/^PRJ-\d{4}$/);
-    expect(Number(b.slice(4))).toBeGreaterThan(Number(a.slice(4)));
+    expect(entries.map((entry) => entry.action).sort()).toEqual(['project.created', 'project.member_added', 'project.organisation_added']);
+    for (const entry of entries) expect(entry.actor).toBe(fx.ids['ict']);
   });
 
   let elsewhereId = '';
   it('sees their own projects only, not every project', async () => {
-    elsewhereId = (await fx.post('ict', '/projects', { name: 'Not the PM\'s', lifecyclePhase: 'implementation' })).body.data.id as string;
+    // Made by the administrator with someone else as its manager, so the PM is not on it.
+    elsewhereId = (await fx.post('ict', '/projects', { name: 'Not the PM\'s', lifecyclePhase: 'in_progress', projectManagerUserId: fx.ids['consultant'] })).body.data.id as string;
     const mine = await fx.get('pm', '/projects');
     const ids = (mine.body.data as { id: string }[]).map((p) => p.id);
     expect(ids).toContain(newProjectId);
@@ -82,7 +77,7 @@ describe('a project manager creates and runs projects', () => {
     expect(ids).not.toContain(elsewhereId);
   });
 
-  it('can look up people and organisations to add them, which was refused before', async () => {
+  it('can look up people and organisations to add them', async () => {
     expect((await fx.get('pm', '/users')).status).toBe(200);
     expect((await fx.get('pm', '/organisations')).status).toBe(200);
   });
@@ -94,14 +89,14 @@ describe('a project manager creates and runs projects', () => {
 
   it('is not open to the clerk of works, the contractor or the client, who can neither create projects nor look people up', async () => {
     for (const who of ['cow', 'contractor', 'client']) {
-      const created = await fx.post(who, '/projects', { reference: `PRJ-${who}`, name: 'No', lifecyclePhase: 'implementation' });
+      const created = await fx.post(who, '/projects', { reference: `PRJ-${who}`, name: 'No', lifecyclePhase: 'in_progress' });
       expect(created.status, `${who} create`).toBe(403);
       expect((await fx.get(who, '/users')).status, `${who} list users`).toBe(403);
     }
   });
 
-  it('does not let a consultant look people up until they run a project of their own', async () => {
-    expect((await fx.get('consultant', '/users')).status).toBe(403);
+  it('does not let a consultant create projects', async () => {
+    expect((await fx.post('consultant', '/projects', { name: 'No', lifecyclePhase: 'in_progress' })).status).toBe(403);
   });
 });
 
@@ -136,10 +131,11 @@ describe('the main consultant is a system role', () => {
     expect(closing.status).toBe(403);
   });
 
-  it('cannot issue instructions, verify work, create projects or manage people', async () => {
+  it('cannot issue instructions, verify work or manage people', async () => {
     expect((await fx.post('smce', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
-    expect((await fx.post('smce', '/projects', { reference: 'PRJ-NO', name: 'No', lifecyclePhase: 'implementation' })).status).toBe(403);
-    expect((await fx.get('smce', '/users')).status).toBe(403);
+    // The Project Lead looks people up to choose a project manager, but cannot invite or manage them.
+    expect((await fx.get('smce', '/users')).status).toBe(200);
+    expect((await fx.post('smce', '/users', { organisationId: '00000000-0000-7000-8000-000000000000', email: 'y@test.local', fullName: 'Y' })).status).toBe(403);
   });
 });
 

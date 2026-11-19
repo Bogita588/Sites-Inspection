@@ -1,3 +1,4 @@
+import './shared/validation/plain-messages.js';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';

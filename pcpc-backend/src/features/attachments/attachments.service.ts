@@ -93,7 +93,7 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   if (input.clientId) {
     const existing = await repo.findByClientId(actor.userId, input.clientId);
     if (existing) {
-      if (existing.projectId !== projectId) throw new ConflictError('clientId was already used for another project');
+      if (existing.projectId !== projectId) throw new ConflictError('This file was already added to a different project. Reload the page and try again.');
       const upload =
         existing.status === 'pending'
           ? uploadInstructions(

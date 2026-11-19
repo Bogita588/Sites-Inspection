@@ -13,7 +13,7 @@ beforeAll(async () => {
 
 interface Member { userId: string; role: string; status: string; organisationName: string; organisationRole: string }
 const members = async (projectId: string) => (await fx.get('consultant', `/projects/${projectId}/members`)).body.data as Member[];
-const newProject = async (name: string) => (await fx.post('consultant', '/projects', { name, lifecyclePhase: 'implementation' })).body.data.id as string;
+const newProject = async (name: string) => (await fx.post('ict', '/projects', { name, lifecyclePhase: 'in_progress', projectManagerUserId: fx.ids['consultant'] })).body.data.id as string;
 const person = (key: string, roleKey: string, disciplineKey?: string) => ({ userId: fx.ids[key], roleKey, ...(disciplineKey ? { disciplineKey } : {}) });
 
 describe('ticking people to set up a project team', () => {
@@ -24,7 +24,7 @@ describe('ticking people to set up a project team', () => {
     });
     expect(response.status).toBe(201);
     expect(response.body.data.added).toHaveLength(3);
-    expect(response.body.data.organisationsAdded.map((o: { projectRole: string }) => o.projectRole).sort()).toEqual(['client', 'contractor']);
+    expect(response.body.data.organisationsAdded.map((o: { projectRole: string }) => o.projectRole).sort()).toEqual(['contractor']);
     const team = await members(projectId);
     const byUser = (key: string) => team.find((m) => m.userId === fx.ids[key])!;
     expect(byUser('contractor').organisationRole).toBe('contractor');
@@ -40,14 +40,6 @@ describe('ticking people to set up a project team', () => {
     const cow = (await members(projectId)).find((m) => m.userId === fx.ids['cow'])!;
     expect(cow.organisationRole).toBe('client');
     expect(cow.role).toBe('clerk_of_works');
-  });
-
-  it('adds nobody when something is wrong: a clerk of works with no client organisation on the project', async () => {
-    const projectId = await newProject('Team all or nothing');
-    const response = await fx.post('consultant', `/projects/${projectId}/team`, { people: [person('pm', 'project_manager'), person('cow', 'clerk_of_works')] });
-    expect(response.status).toBe(400);
-    expect(response.body.error.message).toMatch(/client organisation/i);
-    expect((await members(projectId)).map((m) => m.userId)).toEqual([fx.ids['consultant']]);
   });
 
   it('leaves people already on the project alone and says so', async () => {

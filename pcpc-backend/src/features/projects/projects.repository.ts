@@ -4,17 +4,16 @@ import type { DbExecutor } from '../../database/transaction.js';
 import { roles } from '../../database/schema/access-control.js';
 import { disciplines } from '../../database/schema/disciplines.js';
 import { organisations } from '../../database/schema/organisations.js';
-import { projectMembers, projectOrganisations, projectSlugHistory, projects } from '../../database/schema/projects.js';
+import { projectMembers, projectOrganisations, projectPhaseHistory, projectSlugHistory, projects } from '../../database/schema/projects.js';
 import { users } from '../../database/schema/users.js';
 
 export type ProjectRow = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 
-/** The next generated project reference: PRJ-0001, PRJ-0002... Nobody types one. */
-export async function nextProjectReference(executor: DbExecutor = db): Promise<string> {
-  const result = await executor.execute<{ n: string }>(sql`select nextval('project_reference_seq') as n`);
-  const n = Number(result.rows[0]?.n);
-  return `PRJ-${String(n).padStart(4, '0')}`;
+/** Whether a Project ID is already used (the ID is stored in capitals, so this is not case-sensitive). */
+export async function referenceTaken(reference: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await executor.select({ id: projects.id }).from(projects).where(eq(projects.reference, reference.toUpperCase())).limit(1);
+  return Boolean(row);
 }
 
 /** Gives an existing member a different role on the project (used when the project manager is changed). */
@@ -26,6 +25,11 @@ export async function insertProject(values: NewProject, executor: DbExecutor = d
   const [row] = await executor.insert(projects).values(values).returning();
   if (!row) throw new Error('Project insert returned no row');
   return row;
+}
+
+/** The first line of a project's phase history: the phase it was created in. */
+export async function insertFirstPhase(values: { projectId: string; toPhase: string; effectiveDate: string; changedBy: string }, executor: DbExecutor = db): Promise<void> {
+  await executor.insert(projectPhaseHistory).values({ ...values, fromPhase: null });
 }
 
 export async function findProjectById(id: string, executor: DbExecutor = db): Promise<ProjectRow | null> {
@@ -63,7 +67,7 @@ export async function listProjectsForMember(userId: string, executor: DbExecutor
 
 export async function findOrganisation(id: string, executor: DbExecutor = db) {
   const [row] = await executor
-    .select({ id: organisations.id, name: organisations.name })
+    .select({ id: organisations.id, name: organisations.name, type: organisations.type })
     .from(organisations)
     .where(and(eq(organisations.id, id), isNull(organisations.deletedAt), eq(organisations.isActive, true)))
     .limit(1);

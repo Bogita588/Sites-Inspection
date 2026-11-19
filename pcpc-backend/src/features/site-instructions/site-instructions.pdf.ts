@@ -59,7 +59,7 @@ export function renderInstructionSheet(data: SheetData, options: { compress?: bo
       margins: { top: MARGIN, bottom: 70, left: MARGIN, right: MARGIN },
       bufferPages: true,
       compress: options.compress ?? true,
-      info: { Title: `Site Instruction ${data.reference}`, Author: 'PLENG Limited', Subject: data.project.name, Creator: 'PCPC' },
+      info: { Title: `Site Instruction ${data.reference}`, Author: 'PLENG Limited', Subject: data.project.name, Creator: 'Pleng Project Control' },
     });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -177,7 +177,7 @@ export function renderInstructionSheet(data: SheetData, options: { compress?: bo
       doc.opacity(1);
       doc.moveTo(MARGIN, FOOTER_TOP).lineTo(PAGE.width - MARGIN, FOOTER_TOP).lineWidth(0.6).strokeColor(RULE).stroke();
       doc.font('Helvetica').fontSize(7.5).fillColor(MUTED).text(PLENG_CONTACT, MARGIN, FOOTER_TOP + 6, { width: CONTENT, align: 'center', lineBreak: false });
-      doc.text(`Site Instruction ${data.reference}  |  Printed ${nairobiDate(data.printedOn)} from PCPC  |  Page ${index + 1} of ${range.count}`, MARGIN, FOOTER_TOP + 20, { width: CONTENT, align: 'center', lineBreak: false });
+      doc.text(`Site Instruction ${data.reference}  |  Printed ${nairobiDate(data.printedOn)} from Pleng Project Control  |  Page ${index + 1} of ${range.count}`, MARGIN, FOOTER_TOP + 20, { width: CONTENT, align: 'center', lineBreak: false });
       doc.page.margins.bottom = bottom;
     }
     doc.end();

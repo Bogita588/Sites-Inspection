@@ -13,8 +13,8 @@ export function buildAccountEmail(parts: { kind: AccountEmailKind; fullName: str
   const invite = parts.kind === 'invite';
   const link = `${parts.baseUrl}/${invite ? 'accept-invite' : 'reset-password'}?token=${encodeURIComponent(parts.token)}`;
   const first = parts.fullName.trim().split(/\s+/)[0] ?? '';
-  const subject = invite ? 'You are invited to PCPC' : 'Reset your PCPC password';
-  const lead = invite ? 'You have been invited to PCPC, PLENG Construction Project Control. Open the link to choose a password and sign in.' : 'A password reset was requested for your PCPC account. Open the link to choose a new password.';
+  const subject = invite ? 'You are invited to Pleng Project Control' : 'Reset your Pleng Project Control password';
+  const lead = invite ? 'You have been invited to Pleng Project Control. Open the link to choose a password and sign in.' : 'A password reset was requested for your Pleng Project Control account. Open the link to choose a new password.';
   const button = invite ? 'Accept invitation' : 'Choose a new password';
   const until = parts.expiresAt.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' });
   const text = [
@@ -27,11 +27,11 @@ export function buildAccountEmail(parts: { kind: AccountEmailKind; fullName: str
     invite ? 'If you were not expecting this, you can ignore the email.' : 'If you did not expect this, tell your administrator. Your password has not changed.',
     '',
     '--',
-    'PCPC · PLENG Construction Project Control',
+    'Pleng Project Control',
   ].join('\n');
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px">
-<tr><td style="padding:20px 24px;background:#0e1438;color:#ffffff;border-radius:8px 8px 0 0;font-weight:bold">PCPC · Project control</td></tr>
+<tr><td style="padding:20px 24px;background:#0e1438;color:#ffffff;border-radius:8px 8px 0 0;font-weight:bold">Pleng Project Control</td></tr>
 <tr><td style="padding:24px">
 <p style="margin:0 0 12px">${first ? `Hello ${escapeHtml(first)},` : 'Hello,'}</p>
 <p style="margin:0 0 20px">${escapeHtml(lead)}</p>

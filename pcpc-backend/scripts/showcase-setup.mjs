@@ -160,22 +160,38 @@ const orgs = await step('organisations', async () => {
   return { consultant: pleng, contractor: await find('Showcase Builders Ltd', 'contractor'), client: await find('Showcase Client Ltd', 'client') };
 });
 
-const project = await step(`project ${PROJECT_NAME}`, () =>
-  admin.call('POST', '/projects', { name: PROJECT_NAME, locationText: 'Nairobi', lifecyclePhase: 'implementation', description: 'Demonstration project with made-up data.' }));
-
-const projectOrgs = await step('attach the three organisations to the project', async () => ({
-  consultant: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: orgs.consultant.id, projectRole: 'consultant' }),
-  contractor: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: orgs.contractor.id, projectRole: 'contractor' }),
-  client: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: orgs.client.id, projectRole: 'client' }),
-}));
-
-await step('create the five accounts and put each on the project', async () => {
+await step('create the five accounts', async () => {
   for (const person of PEOPLE) {
     const invited = await admin.call('POST', '/users', { organisationId: orgs[person.home ?? person.team].id, email: person.email, fullName: person.name });
     person.id = invited.user.id;
     await new Actor(person.title).call('POST', '/auth/accept-invite', { token: invited.invite.token, password: person.password });
-    await admin.call('POST', `/projects/${project.id}/members`, { userId: person.id, roleKey: person.role, projectOrganisationId: projectOrgs[person.team].id });
   }
+});
+
+// The Project ID is typed (SHOWCASE_REFERENCE, default SHOWCASE-<tag>), and the client and the project manager are chosen when it is created.
+const project = await step(`project ${PROJECT_NAME}`, () =>
+  admin.call('POST', '/projects', {
+    reference: process.env.SHOWCASE_REFERENCE ?? `SHOWCASE${TAG ? `-${TAG}` : '-1'}`,
+    name: PROJECT_NAME,
+    clientOrganisationId: orgs.client.id,
+    projectManagerUserId: PEOPLE.find((p) => p.key === 'pm').id,
+    locationText: 'Nairobi',
+    lifecyclePhase: 'in_progress',
+    description: 'Demonstration project with made-up data.',
+  }));
+
+const projectOrgs = await step('put the people and the contractor on the project', async () => {
+  // Creating the project already attached the client and PLENG (the project manager's organisation) and made the PM its manager.
+  const attached = (await admin.call('GET', `/projects/${project.id}`)).organisations;
+  const found = {
+    consultant: attached.find((o) => o.projectRole === 'consultant'),
+    client: attached.find((o) => o.projectRole === 'client'),
+    contractor: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: orgs.contractor.id, projectRole: 'contractor' }),
+  };
+  for (const person of PEOPLE.filter((p) => p.key !== 'pm')) {
+    await admin.call('POST', `/projects/${project.id}/members`, { userId: person.id, roleKey: person.role, projectOrganisationId: found[person.team].id });
+  }
+  return found;
 });
 
 const who = {};

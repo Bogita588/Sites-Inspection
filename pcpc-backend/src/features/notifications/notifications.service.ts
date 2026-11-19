@@ -3,7 +3,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { CATEGORY_LABELS, INSTRUCTION_RULES, SUGGESTION_RULES, type Audience, type InstructionEvent, type SuggestionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, INSTRUCTION_RULES, SUGGESTION_RULES, type Audience, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
 import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
@@ -109,6 +109,43 @@ export async function notifySuggestion(tx: Tx, notice: SuggestionNotice): Promis
   );
   if (await isEmailEnabled()) await repo.queueEmails(created, tx);
   return recipients.length;
+}
+
+export interface ProjectNotice {
+  event: ProjectEvent;
+  actorUserId: string;
+  projectId: string;
+  title: string;
+  body: string;
+}
+
+/**
+ * Tells a project's project managers and the Project Leads that something happened to the project itself (for example its phase
+ * changed). Call inside the change's transaction. The person who made the change is not told.
+ */
+export async function notifyProject(tx: Tx, notice: ProjectNotice): Promise<number> {
+  const wanted = new Set<string>([
+    ...(await repo.activeMembersWithRole(notice.projectId, 'project_manager', null, tx)),
+    ...(await repo.activeSystemRoleHolders('main_consultant', tx)),
+  ]);
+  wanted.delete(notice.actorUserId);
+  const text = notice.body.trim();
+  const created = await repo.insertMany(
+    [...wanted].map((userId) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'project',
+      event: notice.event,
+      entityType: 'project',
+      entityId: notice.projectId,
+      title: notice.title,
+      body: text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text,
+      actorUserId: notice.actorUserId,
+    })),
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  return created.length;
 }
 
 const present = (row: repo.NotificationRow) => ({

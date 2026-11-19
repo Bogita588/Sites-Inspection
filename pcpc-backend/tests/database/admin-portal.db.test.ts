@@ -29,7 +29,7 @@ describe('the administrator overview', () => {
     expect(data.people.invited).toBeGreaterThanOrEqual(1);
     expect(data.people.locked).toBeGreaterThanOrEqual(1);
     expect(data.projects.byStatus.active).toBeGreaterThanOrEqual(1);
-    expect(data.projects.activeByPhase.implementation).toBeGreaterThanOrEqual(1);
+    expect(data.projects.activeByPhase.in_progress).toBeGreaterThanOrEqual(1);
     expect(Object.keys(data.organisations).length).toBeGreaterThan(0);
     expect(data.email).toMatchObject({ enabled: false });
     expect(data.attention.staleInvites.map((u: { id: string }) => u.id)).toContain(staleId);
@@ -40,10 +40,10 @@ describe('the administrator overview', () => {
   });
 
   it('does not flag a project that has a manager', async () => {
-    const created = await f.post('ict', '/projects', { reference: 'PRJ-NOPM', name: 'No Manager Yet', lifecyclePhase: 'scoping' });
+    const created = await f.post('ict', '/projects', { reference: 'PRJ-NOPM', name: 'No Manager Yet', lifecyclePhase: 'design_stage' });
     expect(created.status).toBe(201);
     const withoutPm = (await f.get('ict', '/admin/overview')).body.data.attention.projectsWithoutManager as { reference: string }[];
-    // The creator becomes its manager, so it is not flagged until that changes.
+    // A manager is chosen when it is created, so it is not flagged until that changes.
     expect(withoutPm.map((p) => p.reference)).not.toContain('PRJ-NOPM');
   });
 });

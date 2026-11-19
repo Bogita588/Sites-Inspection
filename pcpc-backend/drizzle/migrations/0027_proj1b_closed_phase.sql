@@ -1,0 +1,2 @@
+ALTER TABLE "projects" DROP CONSTRAINT "projects_lifecycle_phase_check";--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_lifecycle_phase_check" CHECK ("projects"."lifecycle_phase" IN ('design_stage', 'dr_submitted', 'tendering', 'pending_ter', 're_tendering', 'pending_ter_approval', 'in_progress', 'completed', 'closed', 'on_hold'));

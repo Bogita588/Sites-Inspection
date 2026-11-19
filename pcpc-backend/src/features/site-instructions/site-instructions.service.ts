@@ -325,7 +325,7 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
   const current = await getVisibleOrThrow(actor, projectId, id);
   const from = current.status as InstructionStatus;
   const permission = requiredPermission(INSTRUCTION_WORKFLOW, from, input.to);
-  if (!permission) throw new ConflictError(`An instruction cannot move from ${from} to ${input.to}`);
+  if (!permission) throw new ConflictError('This instruction is not in a state where that can be done.');
   const visibility = current.visibility as Visibility;
   let allowed = await can(actor.userId, permission, { projectId, visibility });
   // Either verifier (the clerk of works, or the project manager) may send work back to the contractor.
@@ -399,7 +399,7 @@ const NO_RESPONSES: readonly InstructionStatus[] = ['draft', 'withdrawn', 'compl
 export async function addResponse(actor: AuthContext, projectId: string, id: string, input: ResponseInput, meta: RequestMeta) {
   const current = await getVisibleOrThrow(actor, projectId, id);
   if (NO_RESPONSES.includes(current.status as InstructionStatus)) {
-    throw new ConflictError(`Responses cannot be added while an instruction is ${current.status}`);
+    throw new ConflictError('Responses cannot be added to this instruction in its current state.');
   }
   if (!(await can(actor.userId, RESPONSE_PERMISSION[input.kind], { projectId, visibility: current.visibility as Visibility }))) {
     throw new ForbiddenError();

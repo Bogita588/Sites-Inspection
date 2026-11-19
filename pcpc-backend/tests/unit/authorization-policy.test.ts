@@ -67,9 +67,10 @@ describe('evaluateAccess', () => {
   });
 
   describe('permissions a project role may grant without naming a project', () => {
-    it('lets a project manager create projects and look people up, but nothing else project-wide', () => {
+    it('lets a project manager look people up, but never create a project, and nothing else project-wide', () => {
       const p = profile({ memberships: [member({ roleKey: 'project_manager', permissions: set('project:create', 'user:view', 'project:view', 'instruction:issue') })] });
-      expect(evaluateAccess(p, 'project:create')).toBe(true);
+      // Even a role carrying the permission cannot use it through a project: creating a project comes only from a platform role.
+      expect(evaluateAccess(p, 'project:create')).toBe(false);
       expect(evaluateAccess(p, 'user:view')).toBe(true);
       // These stay project-scoped: no project given means no access.
       expect(evaluateAccess(p, 'project:view')).toBe(false);

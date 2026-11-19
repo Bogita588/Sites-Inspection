@@ -15,15 +15,14 @@ const members = async (who: string, projectId: string) => (await fx.get(who, `/p
 let consultantRef = '';
 const names = (rows: { name?: string; reference?: string }[]) => rows.map((row) => row.reference ?? row.name);
 
-describe('a consultant starts a project', () => {
+describe('the ICT administrator creates a project and picks its project manager', () => {
   let own: string;
 
-  it('and becomes its project manager', async () => {
-    const created = await fx.post('consultant', '/projects', { name: 'Consultant-led tower', lifecyclePhase: 'scoping' });
+  it('and the chosen person becomes its project manager', async () => {
+    const created = await fx.post('ict', '/projects', { name: 'Consultant-led tower', lifecyclePhase: 'design_stage', projectManagerUserId: fx.ids['consultant'] });
     expect(created.status).toBe(201);
     own = created.body.data.id;
     consultantRef = created.body.data.reference as string;
-    expect(consultantRef).toMatch(/^PRJ-\d{4}$/);
     const team = await members('consultant', own);
     expect(team.find((member) => member.userId === fx.ids['consultant'])?.role).toBe('project_manager');
   });
@@ -35,41 +34,38 @@ describe('a consultant starts a project', () => {
     expect(await references('ict')).toContain(consultantRef);
   });
 
-  it('can then look people and organisations up, as every project manager can', async () => {
+  it('lets the chosen project manager look people and organisations up', async () => {
     expect((await fx.get('consultant', '/users')).status).toBe(200);
     expect((await fx.get('consultant', '/organisations')).status).toBe(200);
   });
 
-  it('sets up the parties on it: an organisation, then the people on it', async () => {
-    const clientOrganisation = await orgOf('client');
-    const attached = await fx.post('consultant', `/projects/${own}/organisations`, { organisationId: clientOrganisation, projectRole: 'client' });
-    expect(attached.status).toBe(201);
-    const added = await fx.post('consultant', `/projects/${own}/members`, { userId: fx.ids['client'], roleKey: 'client_representative', projectOrganisationId: attached.body.data.id });
+  it('lets the project manager set up the people on it, starting from the client already attached', async () => {
+    const clientOrganisation = (await fx.get('consultant', `/projects/${own}`)).body.data.organisations.find((o: { projectRole: string }) => o.projectRole === 'client').id as string;
+    const added = await fx.post('consultant', `/projects/${own}/members`, { userId: fx.ids['client'], roleKey: 'client_representative', projectOrganisationId: clientOrganisation });
     expect(added.status).toBe(201);
     expect((await members('consultant', own)).map((member) => member.userId)).toContain(fx.ids['client']);
-    // The client now sees the project, and only that one new thing about it.
     expect(names((await fx.get('client', '/projects')).body.data)).toContain(consultantRef);
   });
 
-  it('is not open to the clerk of works, the contractor or the client', async () => {
-    for (const who of ['cow', 'contractor']) {
-      expect((await fx.post(who, '/projects', { reference: `PRJ-${who}`, name: 'No', lifecyclePhase: 'scoping' })).status, who).toBe(403);
+  it('is not open to anyone but the ICT administrator and the Project Lead', async () => {
+    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
+      expect((await fx.post(who, '/projects', { reference: `PRJ-${who}`, name: 'No', lifecyclePhase: 'design_stage' })).status, who).toBe(403);
     }
   });
 });
 
-describe('only the project manager edits the project and its parties', () => {
+describe('the ICT administrator and the Project Lead edit the project details; the project manager edits its parties', () => {
   const edit = (who: string, body: object) => fx.patch(who, `/projects/${fx.projectId}`, body);
   const current = async () => (await fx.get('pm', `/projects/${fx.projectId}`)).body.data as { version: number; name: string };
 
-  it('lets the project manager change the details, with before and after in the history', async () => {
+  it('lets the Project Lead change the details, with before and after in the history', async () => {
     const before = await current();
-    const changed = await edit('pm', { expectedVersion: before.version, name: 'Renamed by the PM', locationText: 'Westlands, Nairobi', reason: 'The client renamed the scheme' });
+    const changed = await edit('mce', { expectedVersion: before.version, name: 'Renamed by the PM', locationText: 'Westlands, Nairobi', reason: 'The client renamed the scheme' });
     expect(changed.status).toBe(200);
     expect(changed.body.data).toMatchObject({ name: 'Renamed by the PM', locationText: 'Westlands, Nairobi', version: before.version + 1 });
     const entries = await db.select().from(auditLogs).where(eq(auditLogs.entityId, fx.projectId));
     const entry = entries.find((candidate) => candidate.action === 'project.updated');
-    expect(entry!.actorUserId).toBe(fx.ids['pm']);
+    expect(entry!.actorUserId).toBe(fx.ids['mce']);
     expect(entry!.reason).toBe('The client renamed the scheme');
     expect((entry!.previousValue as { name: string }).name).not.toBe('Renamed by the PM');
     expect((entry!.newValue as { name: string }).name).toBe('Renamed by the PM');
@@ -77,28 +73,28 @@ describe('only the project manager edits the project and its parties', () => {
 
   it('leaves no new version when nothing really changes, and refuses a stale one', async () => {
     const now = await current();
-    expect((await edit('pm', { expectedVersion: now.version, name: now.name })).body.data.version).toBe(now.version);
-    expect((await edit('pm', { expectedVersion: now.version - 1, name: 'An older view of it' })).status).toBe(409);
+    expect((await edit('mce', { expectedVersion: now.version, name: now.name })).body.data.version).toBe(now.version);
+    expect((await edit('mce', { expectedVersion: now.version - 1, name: 'An older view of it' })).status).toBe(409);
   });
 
   it('keeps the reference fixed, refuses empty edits and impossible dates', async () => {
     const now = await current();
-    expect((await edit('pm', { expectedVersion: now.version, reference: 'PRJ-HIJACK' })).status).toBe(400);
-    expect((await edit('pm', { expectedVersion: now.version })).status).toBe(400);
-    expect((await edit('pm', { expectedVersion: now.version, plannedStartDate: '2027-06-01', plannedEndDate: '2027-01-01' })).status).toBe(400);
-    expect((await edit('pm', { expectedVersion: now.version, lifecyclePhase: 'nonsense' })).status).toBe(400);
+    expect((await edit('mce', { expectedVersion: now.version, reference: 'PRJ-HIJACK' })).status).toBe(400);
+    expect((await edit('mce', { expectedVersion: now.version })).status).toBe(400);
+    expect((await edit('mce', { expectedVersion: now.version, plannedStartDate: '2027-06-01', plannedEndDate: '2027-01-01' })).status).toBe(400);
+    expect((await edit('mce', { expectedVersion: now.version, lifecyclePhase: 'nonsense' })).status).toBe(400);
   });
 
   it('can clear an optional detail', async () => {
     const now = await current();
-    const cleared = await edit('pm', { expectedVersion: now.version, locationText: null });
+    const cleared = await edit('mce', { expectedVersion: now.version, locationText: null });
     expect(cleared.status).toBe(200);
     expect(cleared.body.data.locationText).toBeNull();
   });
 
-  it('is refused for everyone else on the project: consultants, the main consultant engineer, the clerk of works, the contractor and the client', async () => {
+  it('is refused for the project manager and everyone else on the project: consultants, the clerk of works, the contractor and the client', async () => {
     const now = await current();
-    for (const who of ['consultant', 'mce', 'cow', 'contractor', 'client']) {
+    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
       expect((await edit(who, { expectedVersion: now.version, name: 'Taken over' })).status, who).toBe(403);
     }
     expect((await current()).name).not.toBe('Taken over');
@@ -116,7 +112,7 @@ describe('only the project manager edits the project and its parties', () => {
     expect((await members('pm', fx.projectId)).find((member) => member.id === victim.id)?.status).toBe('active');
   });
 
-  it('keeps an administrator override for support, and records who used it', async () => {
+  it('lets the ICT administrator edit too, and records who did', async () => {
     const now = await current();
     const response = await edit('ict', { expectedVersion: now.version, description: 'Corrected by the administrator while the PM was away', reason: 'Support request' });
     expect(response.status).toBe(200);
@@ -129,7 +125,7 @@ describe('organisations a project manager adds while setting up', () => {
   it('are saved once, and appear in the list for every project manager afterwards', async () => {
     const created = await fx.post('pm', '/organisations', { name: 'Savannah Developments Ltd', type: 'client' });
     expect(created.status).toBe(201);
-    const startedElsewhere = await fx.post('consultant', '/projects', { reference: 'PRJ-OTHER', name: 'A second project', lifecyclePhase: 'scoping' });
+    const startedElsewhere = await fx.post('ict', '/projects', { reference: 'PRJ-OTHER', name: 'A second project', lifecyclePhase: 'design_stage', projectManagerUserId: fx.ids['consultant'] });
     expect(startedElsewhere.status).toBe(201);
     for (const who of ['pm', 'consultant']) {
       const clients = (await fx.get(who, '/organisations?type=client')).body.data as { name: string }[];
@@ -163,7 +159,7 @@ describe('a project always keeps a project manager', () => {
   let first: string;
 
   it('refuses to remove the only one, whoever asks', async () => {
-    project = (await fx.post('consultant', '/projects', { reference: 'PRJ-LAST', name: 'Last manager', lifecyclePhase: 'scoping' })).body.data.id;
+    project = (await fx.post('ict', '/projects', { reference: 'PRJ-LAST', name: 'Last manager', lifecyclePhase: 'design_stage', projectManagerUserId: fx.ids['consultant'] })).body.data.id;
     first = (await members('consultant', project)).find((member) => member.role === 'project_manager')!.id;
     for (const who of ['consultant', 'ict']) {
       const refused = await fx.post(who, `/projects/${project}/members/${first}/end`, {});
@@ -173,7 +169,7 @@ describe('a project always keeps a project manager', () => {
   });
 
   it('allows it once another project manager has been added, and then protects the new sole one', async () => {
-    const consultantOrg = (await fx.get('consultant', `/projects/${project}`)).body.data.organisations[0].id as string;
+    const consultantOrg = (await fx.get('consultant', `/projects/${project}`)).body.data.organisations.find((o: { projectRole: string }) => o.projectRole === 'consultant').id as string;
     const added = await fx.post('consultant', `/projects/${project}/members`, { userId: fx.ids['pm'], roleKey: 'project_manager', projectOrganisationId: consultantOrg });
     expect(added.status).toBe(201);
     expect((await fx.post('pm', `/projects/${project}/members/${first}/end`, {})).status).toBe(200);

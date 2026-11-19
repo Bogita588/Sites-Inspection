@@ -198,3 +198,31 @@ export async function activity(projectId: string, scope: ActivityScope, limit: n
     executor,
   );
 }
+
+/** The phase a project is in now. */
+export async function projectPhase(projectId: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await rows<{ phase: string }>(sql`SELECT lifecycle_phase AS phase FROM projects WHERE id = ${projectId}::uuid AND deleted_at IS NULL`, executor);
+  return row?.phase ?? null;
+}
+
+/** Whether any site work (an inspection, an observation or an issued instruction) has been recorded on the project. */
+export async function siteWorkStarted(projectId: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await rows<{ started: boolean }>(
+    sql`SELECT (EXISTS (SELECT 1 FROM site_visits WHERE project_id = ${projectId}::uuid AND deleted_at IS NULL)
+             OR EXISTS (SELECT 1 FROM observations WHERE project_id = ${projectId}::uuid AND deleted_at IS NULL)
+             OR EXISTS (SELECT 1 FROM instructions WHERE project_id = ${projectId}::uuid AND deleted_at IS NULL AND status <> 'draft')) AS started`,
+    executor,
+  );
+  return Boolean(row?.started);
+}
+
+/** The verified percentage of the most recently signed-off report, or null when none has been signed off. */
+export async function latestVerifiedPercent(projectId: string, executor: DbExecutor = db): Promise<number | null> {
+  const [row] = await rows<{ percent: string | null }>(
+    sql`SELECT verified_percent AS percent FROM progress_reports
+        WHERE project_id = ${projectId}::uuid AND deleted_at IS NULL AND status = 'signed_off'
+        ORDER BY decided_at DESC NULLS LAST, created_at DESC LIMIT 1`,
+    executor,
+  );
+  return row?.percent == null ? null : Number(row.percent);
+}

@@ -56,7 +56,7 @@ describe('the address of a project', () => {
   });
 
   it('cannot be used to find a project the person has no part in: it looks the same as one that does not exist', async () => {
-    const own = await fx.post('consultant', '/projects', { name: 'Consultant-led tower' });
+    const own = await fx.post('ict', '/projects', { name: 'Consultant-led tower', projectManagerUserId: fx.ids['consultant'] });
     expect(own.status).toBe(201);
     expect((await lookup('consultant', own.body.data.slug)).status).toBe(200);
     for (const who of ['contractor', 'client', 'cow', 'pm']) {
@@ -74,9 +74,9 @@ describe('the address of a project', () => {
 
 describe('renaming a project', () => {
   it('gives it the address of its new name, and the old address still finds it, pointing to the new one', async () => {
-    const created = await fx.post('consultant', '/projects', { name: 'Old Hospital Wing' });
+    const created = await fx.post('ict', '/projects', { name: 'Old Hospital Wing', projectManagerUserId: fx.ids['consultant'] });
     const id = created.body.data.id as string;
-    const renamed = await fx.patch('consultant', `/projects/${id}`, { expectedVersion: created.body.data.version, name: 'Mama Lucy Hospital Wing' });
+    const renamed = await fx.patch('ict', `/projects/${id}`, { expectedVersion: created.body.data.version, name: 'Mama Lucy Hospital Wing' });
     expect(renamed.status).toBe(200);
     expect(renamed.body.data.slug).toBe('mama-lucy-hospital-wing');
 
@@ -92,10 +92,10 @@ describe('renaming a project', () => {
   });
 
   it('lets the project take its own old address back', async () => {
-    const created = await fx.post('consultant', '/projects', { name: 'Library Annex' });
+    const created = await fx.post('ict', '/projects', { name: 'Library Annex', projectManagerUserId: fx.ids['consultant'] });
     const id = created.body.data.id as string;
-    const once = await fx.patch('consultant', `/projects/${id}`, { expectedVersion: created.body.data.version, name: 'Library Extension' });
-    const back = await fx.patch('consultant', `/projects/${id}`, { expectedVersion: once.body.data.version, name: 'Library Annex' });
+    const once = await fx.patch('ict', `/projects/${id}`, { expectedVersion: created.body.data.version, name: 'Library Extension' });
+    const back = await fx.patch('ict', `/projects/${id}`, { expectedVersion: once.body.data.version, name: 'Library Annex' });
     expect(back.status).toBe(200);
     expect(back.body.data.slug).toBe('library-annex');
     expect((await lookup('consultant', 'library-annex')).body.data).toEqual({ id, slug: 'library-annex' });
@@ -103,8 +103,8 @@ describe('renaming a project', () => {
   });
 
   it('keeps the address when something other than the name changes', async () => {
-    const created = await fx.post('consultant', '/projects', { name: 'Stable Address Plaza' });
-    const changed = await fx.patch('consultant', `/projects/${created.body.data.id}`, { expectedVersion: created.body.data.version, description: 'Now with a description' });
+    const created = await fx.post('ict', '/projects', { name: 'Stable Address Plaza', projectManagerUserId: fx.ids['consultant'] });
+    const changed = await fx.patch('ict', `/projects/${created.body.data.id}`, { expectedVersion: created.body.data.version, description: 'Now with a description' });
     expect(changed.body.data.slug).toBe('stable-address-plaza');
     expect(await db.select().from(projectSlugHistory).where(eq(projectSlugHistory.projectId, created.body.data.id))).toHaveLength(0);
   });

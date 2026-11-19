@@ -74,7 +74,7 @@ describe('who sees what', () => {
   });
 
   it('shows the main consultant every project, and nobody a project they are not on', async () => {
-    const another = await f.post('ict', '/projects', { reference: 'PRJ-T-002', name: 'Another project', lifecyclePhase: 'implementation' });
+    const another = await f.post('ict', '/projects', { reference: 'PRJ-T-002', name: 'Another project', lifecyclePhase: 'in_progress' });
     expect(another.status).toBe(201);
     expect((await view('mce')).projects.map((p: { name: string }) => p.name)).toEqual(['Another project', 'Test Project']);
     expect((await view('contractor')).projects.map((p: { name: string }) => p.name)).toEqual(['Test Project']);

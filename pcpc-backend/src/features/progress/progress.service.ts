@@ -475,7 +475,7 @@ async function loadVisibleExtension(actor: AuthContext, projectId: string, exten
 export async function withdrawExtension(actor: AuthContext, projectId: string, extensionId: string, expectedVersion: number, meta: RequestMeta) {
   const row = await loadVisibleExtension(actor, projectId, extensionId);
   if (row.requestedBy !== actor.userId) throw new ForbiddenError('Only the person who made the request can withdraw it');
-  if (row.status !== 'requested') throw new ConflictError(`This request is already ${row.status}`);
+  if (row.status !== 'requested') throw new ConflictError('This request has already been dealt with.');
 
   return withTransaction(async (tx) => {
     const updated = await repo.updateExtension(extensionId, expectedVersion, { status: 'withdrawn' }, tx);
@@ -500,7 +500,7 @@ export async function withdrawExtension(actor: AuthContext, projectId: string, e
  */
 export async function decideExtension(actor: AuthContext, projectId: string, extensionId: string, input: DecideExtensionInput, meta: RequestMeta) {
   const row = await loadVisibleExtension(actor, projectId, extensionId);
-  if (row.status !== 'requested') throw new ConflictError(`This request is already ${row.status}`);
+  if (row.status !== 'requested') throw new ConflictError('This request has already been dealt with.');
 
   const granting = input.decision === 'grant';
   const days = granting ? (input.grantedDays ?? row.requestedDays) : null;

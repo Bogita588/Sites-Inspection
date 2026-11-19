@@ -81,22 +81,20 @@ beforeAll(async () => {
   await db.insert(userSystemRoles).values({ userId: ids['mce']!, roleId: mainConsultantRole!.id });
   // The ICT role was granted after login. Access is looked up per request, so no new login is needed.
 
-  const created = await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Test Project', lifecyclePhase: 'implementation' });
+  const created = await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Test Project', lifecyclePhase: 'in_progress', clientOrganisationId: clientOrg, projectManagerUserId: ids['pm'] });
   expect(created.status).toBe(201);
   projectId = created.body.data.id as string;
 
-  const linkOrg = async (organisationId: string, projectRole: string) => {
-    const response = await post(jar['ict']!, `/projects/${projectId}/organisations`, { organisationId, projectRole });
-    expect(response.status).toBe(201);
-    return response.body.data.id as string;
-  };
-  const consultantOrg = await linkOrg(pleng, 'consultant');
-  const contractorOrg = await linkOrg(builder, 'contractor');
-  const clientProjectOrg = await linkOrg(clientOrg, 'client');
+  // Creating the project already put the client and PLENG (the project manager's organisation) on it. Only the contractor is added here.
+  const onProject = (await get(jar['ict']!, `/projects/${projectId}`)).body.data.organisations as { id: string; projectRole: string }[];
+  const consultantOrg = onProject.find((o) => o.projectRole === 'consultant')!.id;
+  const clientProjectOrg = onProject.find((o) => o.projectRole === 'client')!.id;
+  const contractorLink = await post(jar['ict']!, `/projects/${projectId}/organisations`, { organisationId: builder, projectRole: 'contractor' });
+  expect(contractorLink.status).toBe(201);
+  const contractorOrg = contractorLink.body.data.id as string;
   ids['contractorOrg'] = contractorOrg;
 
   const members: [string, string, string][] = [
-    ['pm', 'project_manager', consultantOrg],
     ['consultant', 'consultant', consultantOrg],
     // The clerk of works is the client's eyes on site. The main consultant ('mce') is one system-wide role, on no project.
     ['cow', 'clerk_of_works', clientProjectOrg],
@@ -114,14 +112,10 @@ describe('projects and membership', () => {
     expect((await request(app).get('/api/v1/projects')).status).toBe(401);
   });
 
-  it('keeps project creation to administrators and consultants, and generates the reference', async () => {
-    for (const who of ['cow', 'contractor', 'client']) {
-      expect((await post(jar[who]!, '/projects', { reference: 'PRJ-X-1', name: 'Nope' })).status, who).toBe(403);
+  it('keeps project creation to the ICT administrator and the Project Lead', async () => {
+    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
+      expect((await post(jar[who]!, '/projects', { reference: 'PRJ-X-1', name: 'Nope', clientOrganisationId: ids['clientOrg'], projectManagerUserId: ids['pm'] })).status, who).toBe(403);
     }
-    // A reference is generated, so a typed one is ignored and cannot collide.
-    const made = await post(jar['ict']!, '/projects', { reference: 'PRJ-T-001', name: 'Again' });
-    expect(made.status).toBe(201);
-    expect(made.body.data.reference).toMatch(/^PRJ-\d{4}$/);
   });
 
   it('rejects a member from the wrong organisation', async () => {

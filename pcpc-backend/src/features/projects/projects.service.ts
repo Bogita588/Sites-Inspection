@@ -26,6 +26,9 @@ export async function memberSourceKey(projectId: string, userId: string): Promis
 /** Whether the project has a clerk of works. Without one, the project manager verifies completed work directly. */
 export const projectHasClerkOfWorks = (projectId: string): Promise<boolean> => repo.hasActiveClerkOfWorks(projectId);
 
+/** Today's date where PLENG works (Kenya), as YYYY-MM-DD. */
+export const todayInNairobi = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date());
+
 export interface RequestMeta {
   requestId: string;
 }
@@ -37,49 +40,91 @@ async function freeSlug(name: string, exceptProjectId: string | null, tx: Parame
     const candidate = n === 1 ? base : `${base}-${n}`;
     if (!(await repo.slugTaken(candidate, exceptProjectId, tx))) return candidate;
   }
-  throw new ConflictError('Could not find a free web address for this project name');
+  throw new ConflictError('This project name is too like an existing one. Change the name a little.');
 }
 
+/**
+ * Whether this person may see a project's budget: the platform roles (ICT administrator, Project Lead) and PLENG's consultants on that
+ * project. Contractors and clients never do, whatever else they can see of the project.
+ */
+type Viewer = Awaited<ReturnType<typeof getAccessSummary>>;
+const viewerOf = (actor: AuthContext): Promise<Viewer> => getAccessSummary(actor.userId);
+function canSeeBudget(viewer: Viewer, projectId: string): boolean {
+  if (viewer.systemPermissions.includes('project:view')) return true;
+  return viewer.memberships.some((membership) => membership.projectId === projectId && membership.organisationRole === 'consultant');
+}
+/** A project as sent to a person: without the budget when they may not see it. */
+function shapeProject<T extends { id: string }>(row: T, viewer: Viewer): Omit<T, 'deletedAt'> {
+  const record = publicRecord(row);
+  if (canSeeBudget(viewer, row.id)) return record;
+  return Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'budget')) as Omit<T, 'deletedAt'>;
+}
+
+/**
+ * Creates a project from the company's project list. Only the ICT administrator and the Project Lead may (a platform permission, so it
+ * cannot come from being a consultant on some project). The Project ID is typed, not generated. The client organisation and the project
+ * manager are attached in the same transaction; the manager's own organisation joins as the consultant, and the manager then builds the team.
+ */
 export async function createProject(actor: AuthContext, input: CreateProjectInput, meta: RequestMeta) {
-  // An administrator creates an empty workspace and adds people afterwards. A project manager (who holds the
-  // permission through a project role) is placed on the project they create, with their own organisation as consultant,
-  // so they can see and run it straight away.
-  const bySystemRole = (await getAccessSummary(actor.userId)).systemPermissions.includes('project:create');
-  const creator = bySystemRole ? null : await repo.findUserOrganisation(actor.userId);
-  const managerRole = bySystemRole ? null : await repo.findProjectRoleByKey('project_manager');
-  if (!bySystemRole && (!creator || !managerRole)) throw new ValidationError('Your account has no organisation or the project manager role is not set up');
+  const { clientOrganisationId, contractorOrganisationId, projectManagerUserId, budget, ...fields } = input;
+
+  if (await repo.referenceTaken(input.reference)) throw new ConflictError(`The Project ID ${input.reference} is already used by another project`);
+  const client = await repo.findOrganisation(clientOrganisationId);
+  if (!client) throw new NotFoundError('Client organisation not found');
+  if (client.type !== 'client') throw new ValidationError('Choose a client organisation. Contractors and PLENG cannot be the client.');
+  const contractor = contractorOrganisationId ? await repo.findOrganisation(contractorOrganisationId) : null;
+  if (contractorOrganisationId) {
+    if (!contractor) throw new NotFoundError('Contractor organisation not found');
+    if (contractor.type !== 'contractor') throw new ValidationError('Choose a contractor organisation. Clients and PLENG cannot be the contractor.');
+  }
+  const manager = await repo.findUserOrganisation(projectManagerUserId);
+  if (!manager) throw new NotFoundError('Project manager not found');
+  if (manager.status === 'disabled') throw new ValidationError('That person\'s account is disabled');
+  if (manager.organisationType !== 'pleng') throw new ValidationError('The project manager must be a PLENG consultant');
+  const managerRole = await repo.findProjectRoleByKey('project_manager');
+  if (!managerRole) throw new ValidationError('The project manager role is not set up');
 
   try {
     return await withTransaction(async (tx) => {
-      // The reference is generated, never typed. The sequence only ever moves forward, so two people can never get the same one.
-      const project = await repo.insertProject({ ...input, reference: await repo.nextProjectReference(tx), slug: await freeSlug(input.name, null, tx) }, tx);
+      const project = await repo.insertProject(
+        { ...fields, budget: budget === undefined ? null : budget.toFixed(2), slug: await freeSlug(input.name, null, tx) },
+        tx,
+      );
       await recordAudit(tx, {
         actorUserId: actor.userId,
         action: 'project.created',
         entityType: 'project',
         entityId: project.id,
         projectId: project.id,
-        newValue: { reference: project.reference, name: project.name },
+        newValue: { reference: project.reference, name: project.name, client: client.name, projectManager: manager.fullName },
         requestId: meta.requestId,
       });
-      if (creator && managerRole) {
-        const projectOrganisation = await repo.insertProjectOrganisation({ projectId: project.id, organisationId: creator.organisationId, projectRole: 'consultant' }, tx);
-        if (!projectOrganisation) throw new ConflictError('Could not attach your organisation to the new project');
-        await repo.insertMember({ projectId: project.id, userId: actor.userId, roleId: managerRole.id, projectOrganisationId: projectOrganisation.id, disciplineId: null }, tx);
+      await repo.insertFirstPhase({ projectId: project.id, toPhase: project.lifecyclePhase, effectiveDate: todayInNairobi(), changedBy: actor.userId }, tx);
+      const clientOrganisation = await repo.insertProjectOrganisation({ projectId: project.id, organisationId: client.id, projectRole: 'client' }, tx);
+      if (!clientOrganisation) throw new ConflictError('The project was not created because the client could not be added. Try again.');
+      await recordAudit(tx, {
+        actorUserId: actor.userId, action: 'project.organisation_added', entityType: 'project', entityId: project.id, projectId: project.id,
+        newValue: { organisationId: client.id, projectRole: 'client' }, requestId: meta.requestId,
+      });
+      if (contractor) {
+        const contractorLink = await repo.insertProjectOrganisation({ projectId: project.id, organisationId: contractor.id, projectRole: 'contractor' }, tx);
+        if (!contractorLink) throw new ConflictError('The project was not created because the contractor could not be added. Try again.');
         await recordAudit(tx, {
-          actorUserId: actor.userId,
-          action: 'project.member_added',
-          entityType: 'project',
-          entityId: project.id,
-          projectId: project.id,
-          newValue: { userId: actor.userId, role: 'project_manager', reason: 'creator of the project' },
-          requestId: meta.requestId,
+          actorUserId: actor.userId, action: 'project.organisation_added', entityType: 'project', entityId: project.id, projectId: project.id,
+          newValue: { organisationId: contractor.id, projectRole: 'contractor' }, requestId: meta.requestId,
         });
       }
+      const consultantOrganisation = await repo.insertProjectOrganisation({ projectId: project.id, organisationId: manager.organisationId, projectRole: 'consultant' }, tx);
+      if (!consultantOrganisation) throw new ConflictError('The project was not created because the project manager could not be added. Try again.');
+      await repo.insertMember({ projectId: project.id, userId: manager.id, roleId: managerRole.id, projectOrganisationId: consultantOrganisation.id, disciplineId: null }, tx);
+      await recordAudit(tx, {
+        actorUserId: actor.userId, action: 'project.member_added', entityType: 'project', entityId: project.id, projectId: project.id,
+        newValue: { userId: manager.id, role: 'project_manager', reason: 'chosen when the project was created' }, requestId: meta.requestId,
+      });
       return publicRecord(project);
     });
   } catch (error) {
-    if (isUniqueViolation(error)) throw new ConflictError('The project could not be created because its reference is already in use. Try again.');
+    if (isUniqueViolation(error)) throw new ConflictError(`The Project ID ${input.reference} is already used by another project`);
     throw error;
   }
 }
@@ -89,14 +134,15 @@ export async function listProjects(actor: AuthContext) {
   const rows = (await can(actor.userId, 'project:view'))
     ? await repo.listAllProjects()
     : await repo.listProjectsForMember(actor.userId);
-  return rows.map(publicRecord);
+  const viewer = await viewerOf(actor);
+  return rows.map((row) => shapeProject(row, viewer));
 }
 
-export async function getProject(projectId: string) {
+export async function getProject(actor: AuthContext, projectId: string) {
   const project = await repo.findProjectById(projectId);
   if (!project) throw new NotFoundError('Project not found');
   return {
-    ...publicRecord(project),
+    ...shapeProject(project, await viewerOf(actor)),
     organisations: await repo.listProjectOrganisations(projectId),
   };
 }
@@ -317,16 +363,19 @@ export async function endMember(actor: AuthContext, projectId: string, memberId:
 }
 
 /**
- * Changes a project's details. Only the project manager may (an administrator keeps an audited override for support). The reference
+ * Changes a project's details. Only the ICT administrator and the Project Lead may (the route requires project:edit). The reference
  * never changes. Every change is a new version with its before and after in the history; a stale version is refused.
  */
 export async function updateProject(actor: AuthContext, projectId: string, input: UpdateProjectInput, meta: RequestMeta) {
   const current = await repo.findProjectById(projectId);
   if (!current) throw new NotFoundError('Project not found');
 
-  const { expectedVersion, reason, ...fields } = input;
+  const { expectedVersion, reason, budget, ...rest } = input;
+  // The budget is stored as exact money text ("1500000.00"), so it is compared and saved in that form.
+  const fields = budget === undefined ? rest : { ...rest, budget: budget === null ? null : budget.toFixed(2) };
   const { changes, previous, next } = diffRecord(current, fields);
-  if (Object.keys(changes).length === 0) return publicRecord(current);
+  const viewer = await viewerOf(actor);
+  if (Object.keys(changes).length === 0) return shapeProject(current, viewer);
 
   const start = 'plannedStartDate' in changes ? (changes['plannedStartDate'] as string | null) : current.plannedStartDate;
   const end = 'plannedEndDate' in changes ? (changes['plannedEndDate'] as string | null) : current.plannedEndDate;
@@ -355,7 +404,7 @@ export async function updateProject(actor: AuthContext, projectId: string, input
       reason: reason ?? null,
       requestId: meta.requestId,
     });
-    return publicRecord(row);
+    return shapeProject(row, viewer);
   });
 }
 

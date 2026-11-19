@@ -96,7 +96,7 @@ describe('audit_logs immutability (trigger)', () => {
 
 describe('recordAudit inside withTransaction', () => {
   it('rolls back the audit entry together with the change when the transaction throws', async () => {
-    const reference = `PRJ-${newId()}`;
+    const reference = `PRJ-${newId()}`.toUpperCase();
     const entityId = newId();
     const failure = new Error('boom');
 
@@ -117,7 +117,7 @@ describe('recordAudit inside withTransaction', () => {
   });
 
   it('persists the audit entry and the change when the transaction commits', async () => {
-    const reference = `PRJ-${newId()}`;
+    const reference = `PRJ-${newId()}`.toUpperCase();
     const entityId = newId();
 
     await withTransaction(async (tx) => {

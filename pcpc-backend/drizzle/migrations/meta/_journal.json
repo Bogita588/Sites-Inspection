@@ -183,6 +183,27 @@
       "when": 1795006829118,
       "tag": "0025_flaky_polaris",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795074326790,
+      "tag": "0026_proj1_project_list_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795076464571,
+      "tag": "0027_proj1b_closed_phase",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795077142672,
+      "tag": "0028_proj3a_phase_history",
+      "breakpoints": true
     }
   ]
 }
