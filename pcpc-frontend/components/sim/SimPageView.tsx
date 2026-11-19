@@ -43,6 +43,10 @@ interface Props {
   sections: { observations: boolean; instructions: boolean; suggestions?: boolean };
   /** The client's suggestions that belong to this inspection. */
   suggestions?: Suggestion[];
+  /** Opens an instruction to read its thread and act on it (acknowledge, reply, verify). Offered to everyone who may see instructions. */
+  onOpenInstruction?: (instruction: SiteInstruction) => void;
+  /** What waits on this person for an instruction, in words, or null. */
+  waitingFor?: (instruction: SiteInstruction) => string | null;
   /** May this person write a suggestion (the client, or PLENG for them)? Allowed whether or not the inspection is open. */
   canSuggest?: boolean;
   onAddSuggestion?: () => void;
@@ -107,6 +111,8 @@ export function SimPageView({
   suggestions = [],
   canSuggest = false,
   onAddSuggestion,
+  onOpenInstruction,
+  waitingFor,
   onDecideSuggestion,
   canAddSuggestionPhotos,
   canFilePages,
@@ -249,7 +255,7 @@ export function SimPageView({
             <ul className="space-y-2">
               {instructions.map((instruction) => (
                 // A draft, or an issued instruction the contractor has not yet acknowledged, can be edited; after that a follow-up is issued.
-                <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
+                <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(onOpenInstruction ? { onOpen: () => onOpenInstruction(instruction) } : {})} {...(waitingFor ? { waiting: waitingFor(instruction) } : {})} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
               ))}
             </ul>
           )}

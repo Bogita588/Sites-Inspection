@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { EditInstructionDialog } from '@/components/inspection/EditInstructionDialog';
+import { InstructionsView } from '@/components/inspection/InstructionsView';
 import { NewInstructionDialog } from '@/components/inspection/NewInstructionDialog';
 import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
 import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
@@ -16,11 +17,12 @@ import { LoadingBlock } from '@/components/ui/Spinner';
 import { toInstruction, toObservation, toSiteVisit, toSuggestion } from '@/lib/adapters';
 import { errorMessage } from '@/lib/errors';
 import { sourceLabel } from '@/lib/format';
-import { useInspectionData } from '@/lib/inspection-data';
+import { useInspectionData, useInstructionDetail } from '@/lib/inspection-data';
+import { waitingForYou } from '@/lib/instruction-waiting';
 import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { usePersona } from '@/lib/persona';
 import { canDo, defaultDisciplineId } from '@/lib/portal';
-import { useSimPage, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
+import { useAddResponse, useSimPage, useTransitionInstruction, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
 import { useSuggestionActions } from '@/lib/suggestions';
 import { useSave } from '@/lib/use-save';
@@ -47,6 +49,12 @@ export default function SimPageRoute() {
   const save = useSave();
   const [open, setOpen] = useState<Open>(null);
   const [closing, setClosing] = useState(false);
+  // The instruction open for reading and acting on, where it was written.
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const transition = useTransitionInstruction(projectId);
+  const addResponse = useAddResponse(projectId);
+  const pageInstructions = page.data?.entries.instructions;
+  const opened = useInstructionDetail(projectId, data.lookups && pageInstructions && detailId ? (() => { const entry = pageInstructions.find((item) => item.id === detailId); return entry ? toInstruction(entry, data.lookups) : undefined; })() : undefined, data.lookups);
 
   if (data.isPending || page.isPending || !persona) return <LoadingBlock label="Loading the Site Instruction Manual page" />;
   if (page.isError || data.isError || !data.project || !data.lookups) return <LoadFailed what="this Site Instruction Manual page" onRetry={() => void page.refetch()} />;
@@ -102,6 +110,16 @@ export default function SimPageRoute() {
         suggestions={suggestions}
         canSuggest={canDo(session, 'suggestion:create', projectId)}
         onAddSuggestion={() => setOpen({ kind: 'suggestion' })}
+        onOpenInstruction={(instruction) => setDetailId(instruction.id)}
+        waitingFor={(instruction) =>
+          waitingForYou(instruction.status, {
+            issue: canDo(session, 'instruction:issue', projectId),
+            acknowledge: canDo(session, 'instruction:acknowledge', projectId),
+            respond: canDo(session, 'instruction:respond', projectId),
+            verifySite: canDo(session, 'instruction:verify_site', projectId),
+            verify: canDo(session, 'instruction:verify', projectId),
+          })
+        }
         {...(canDo(session, 'suggestion:decide', projectId) ? { onDecideSuggestion: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => setOpen({ kind: 'decide', suggestion, decision }) } : {})}
         canAddSuggestionPhotos={(suggestion) => suggestion.status === 'submitted' && suggestion.recordedBy.userId === session?.user.userId}
         canFilePages={page.data.canFilePages}
@@ -115,6 +133,25 @@ export default function SimPageRoute() {
         onUpdatePage={updatePage}
       />
 
+      {opened && data.project && (
+        <InstructionsView
+          mode="inspection"
+          detailOnly
+          project={data.project}
+          instructions={instructions}
+          siteVisits={[visit]}
+          observations={observations}
+          disciplines={data.disciplines}
+          activePersona={persona}
+          selectedInstruction={opened}
+          onClearSelectedInstruction={() => setDetailId(null)}
+          onSelectInstruction={() => undefined}
+          onCreateInstruction={record.issueInstruction}
+          onAmendInstruction={(id, edit) => record.editInstruction(instructions.find((entry) => entry.id === id)!, edit)}
+          onTransitionInstruction={(instructionId, to, comment) => save(async () => void (await transition.mutateAsync({ instructionId, to, comment: comment?.trim() || undefined })), 'Instruction updated.')}
+          onAddResponse={(instructionId, kind, body) => save(async () => void (await addResponse.mutateAsync({ instructionId, kind, body })), 'Reply sent.')}
+        />
+      )}
       {open?.kind === 'suggestion' && (
         <NewSuggestionDialog onBehalf={canDo(session, 'observation:create', projectId)} siteVisits={[visit]} fixedVisitId={visitId} onSave={suggestionActions.write} onClose={() => setOpen(null)} />
       )}

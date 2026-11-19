@@ -72,12 +72,18 @@ export function InstructionEntry({
   projectId,
   files,
   onEdit,
+  onOpen,
+  waiting,
 }: {
   instruction: SiteInstruction;
   projectId: string;
   files?: ApiAttachment[];
   /** Given only to those who write instructions, and only while the contractor has not acknowledged it. */
   onEdit?: () => void;
+  /** Opens the instruction to read its thread and act on it. */
+  onOpen?: () => void;
+  /** What waits on the viewer for this instruction, in words. */
+  waiting?: string | null;
 }) {
   return (
     <li className={card}>
@@ -98,6 +104,16 @@ export function InstructionEntry({
         {[instruction.assignedOrganisation && `For ${instruction.assignedOrganisation.name}`, instruction.dueDate && `Due ${formatDate(instruction.dueDate)}`, `Written by ${instruction.createdBy.fullName}`].filter(Boolean).join(' \u00b7 ')}
       </p>
       <EntryFiles projectId={projectId} files={files} />
+      {(onOpen || waiting) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {waiting && <Badge tone="warning">{`Waiting for you: ${waiting}`}</Badge>}
+          {onOpen && (
+            <button type="button" aria-label={`Open instruction ${instruction.reference}`} onClick={onOpen} className={`pcpc-btn min-h-11 text-xs ${waiting ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
+              {waiting ? 'Open and act' : 'Open'}
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

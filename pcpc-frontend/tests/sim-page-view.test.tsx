@@ -287,4 +287,17 @@ describe('the paper manual is the last part', () => {
     expect(screen.getByRole('button', { name: /take photo/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /add observation/i })).toBeNull();
   });
+
+  it('offers to open each instruction, and says in words what is waiting on this person', async () => {
+    const onOpenInstruction = vi.fn();
+    const { user } = setup({ onOpenInstruction, waitingFor: () => 'Acknowledge it' });
+    expect(screen.getByText('Waiting for you: Acknowledge it')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open instruction INS-0001' }));
+    expect(onOpenInstruction).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
+  });
+
+  it('opens an instruction even on a page that is closed to writing, so the thread can go on', () => {
+    setup({ canWrite: false, onOpenInstruction: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Open instruction INS-0001' })).toBeInTheDocument();
+  });
 });

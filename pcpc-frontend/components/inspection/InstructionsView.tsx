@@ -29,12 +29,18 @@ import type { InstructionStatus, ProjectDetail, ResponseKind } from '@/types/api
  *   authoring  Site inspection > Instructions. Where they are WRITTEN: issued, edited, followed up. Everyone else only views them.
  *   progress   Progress > Instructions. Where they are ACTED ON: the contractor acknowledges, works and submits; the clerk of works
  *              verifies on site; the project manager verifies and closes. The people who wrote them only view them.
+ *   inspection An inspection's page of the Site Instruction Book: writing AND acting together, each by the person's own permission, so
+ *              the contractor, the clerk of works, the consultants and the project manager all work on an instruction where it was written.
  */
-export type InstructionsMode = 'authoring' | 'progress';
+const REPLY_KIND_LABEL: Record<ResponseKind, string> = { response: 'Progress update', clarification_request: 'Clarification request', clarification_reply: 'Clarification' };
+
+export type InstructionsMode = 'authoring' | 'progress' | 'inspection';
 
 interface InstructionsViewProps {
   /** Where the screen is shown. Defaults to authoring. */
   mode?: InstructionsMode;
+  /** Shows only the open instruction (and its dialogs), without the list: the inspection page has its own list. */
+  detailOnly?: boolean;
   project: ProjectDetail;
   instructions: SiteInstruction[];
   siteVisits: SiteVisit[];
@@ -66,6 +72,7 @@ interface InstructionsViewProps {
 
 export function InstructionsView({
   mode = 'authoring',
+  detailOnly = false,
   project,
   instructions,
   siteVisits,
@@ -165,26 +172,34 @@ export function InstructionsView({
 
   // Permissions based on active role
   const authoring = mode === 'authoring';
+  // Writing happens in the book (authoring, inspection); acting happens in Progress and on an inspection's page. Each is still limited by permission.
+  const writes = mode !== 'progress';
+  const acts = mode !== 'authoring';
   // What a person may do depends on where they are: writing happens in Site inspection, acting happens in Progress.
-  const canCreate = authoring && canDo(activePersona.session, 'instruction:create', project.id);
-  const canIssue = authoring && canDo(activePersona.session, 'instruction:issue', project.id);
-  const canAcknowledge = !authoring && canDo(activePersona.session, 'instruction:acknowledge', project.id);
+  const canCreate = writes && canDo(activePersona.session, 'instruction:create', project.id);
+  const canIssue = writes && canDo(activePersona.session, 'instruction:issue', project.id);
+  const canAcknowledge = acts && canDo(activePersona.session, 'instruction:acknowledge', project.id);
   const mayRespond = canDo(activePersona.session, 'instruction:respond', project.id);
-  const canRespond = !authoring && mayRespond;
+  const canRespond = acts && mayRespond;
   // Questions and answers go both ways: the contractor asks in Progress, and the people who write instructions answer where they write.
-  const canReply = mayRespond && (!authoring || activePersona.portal === 'internal');
+  // The contractor sends progress updates and asks questions; the people who write instructions answer them. Each kind needs its own permission.
+  const replyKinds: ResponseKind[] = [
+    ...(acts && mayRespond ? (['response', 'clarification_request'] as const) : []),
+    ...(canDo(activePersona.session, 'instruction:create', project.id) ? (['clarification_reply'] as const) : []),
+  ];
+  const canReply = replyKinds.length > 0;
+  const kindToPost: ResponseKind = replyKinds.includes(replyKind) ? replyKind : (replyKinds[0] ?? 'response');
   // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes. Both are shown wherever the
   // instruction is opened (the project manager works from Site inspection too), to whoever holds the permission at that step.
   const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
   const hasVerify = canDo(activePersona.session, 'instruction:verify', project.id);
   const canVerify = hasVerify;
-  const canAmend = authoring && canDo(activePersona.session, 'instruction:amend', project.id);
-  const userPortal = activePersona.portal;
+  const canAmend = writes && canDo(activePersona.session, 'instruction:amend', project.id);
 
   // Filter instructions
   const visibleInstructions = instructions.filter((ins) => {
     // A draft is still being written. Nothing is acted on until it is issued, so it never appears where instructions are worked through.
-    if (!authoring && ins.status === 'draft') return false;
+    if (mode === 'progress' && ins.status === 'draft') return false;
     if (statusFilter === 'action_needed') {
       if (!['issued', 'acknowledged', 'in_progress', 'reopened'].includes(ins.status)) return false;
     } else if (statusFilter === 'verification') {
@@ -230,7 +245,7 @@ export function InstructionsView({
   const handlePostResponse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedIns || !replyBody.trim()) return;
-    const ok = await attempt(() => onAddResponse(selectedIns.id, replyKind, replyBody.trim()));
+    const ok = await attempt(() => onAddResponse(selectedIns.id, kindToPost, replyBody.trim()));
     if (ok) setReplyBody('');
   };
 
@@ -322,6 +337,8 @@ export function InstructionsView({
 
   return (
     <div className="space-y-6">
+      {!detailOnly && (
+      <>
       {/* Title & Issue Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -492,6 +509,9 @@ export function InstructionsView({
             );
           }}
         />
+      )}
+
+      </>
       )}
 
       {/* ------------------------------------------------------------------ */}
@@ -925,17 +945,20 @@ export function InstructionsView({
                       <span className="text-2xs font-bold uppercase text-muted-foreground">
                         Post Thread Update / Query
                       </span>
-                      <select
-                        value={replyKind}
-                        onChange={(e) => setReplyKind(e.target.value as ResponseKind)}
-                        className="pcpc-input text-xs w-auto py-0.5 px-2 h-7"
-                      >
-                        <option value="response">Progress Update</option>
-                        <option value="clarification_request">Clarification Request</option>
-                        {userPortal === 'internal' && (
-                          <option value="clarification_reply">Consultant Clarification</option>
-                        )}
-                      </select>
+                      {replyKinds.length > 1 ? (
+                        <select
+                          aria-label="Kind of update"
+                          value={kindToPost}
+                          onChange={(e) => setReplyKind(e.target.value as ResponseKind)}
+                          className="pcpc-input text-xs w-auto py-0.5 px-2 h-7"
+                        >
+                          {replyKinds.map((kind) => (
+                            <option key={kind} value={kind}>{REPLY_KIND_LABEL[kind]}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-xs font-semibold">{REPLY_KIND_LABEL[kindToPost]}</span>
+                      )}
                     </div>
                     <textarea
                       rows={2}
