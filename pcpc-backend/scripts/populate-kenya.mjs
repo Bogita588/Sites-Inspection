@@ -1,4 +1,4 @@
-/* global process, console, fetch, Buffer */
+/* global process, console, fetch, Buffer, setTimeout */
 // Populates a LOCAL PCPC with a realistic Kenyan story, through the real API (so every rule, reference number and audit entry is real).
 //   PLENG: 5 architects, 6 engineers (structural, civil, mechanical, electrical, quantity surveyor), 2 project managers, 3 clerks of works
 //   6 foundations/trusts (clients), 7 contractors, 20 projects (schools, hospitals, water, shelters) at every stage of the workflow
