@@ -71,7 +71,7 @@ export function NewSuggestionDialog({ onBehalf, siteVisits, fixedVisitId, onSave
             <Icon name="clipboard" className="size-5 text-primary" />
             <h3 className="font-bold text-foreground">Write a suggestion</h3>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
             <Icon name="close" className="size-5" />
           </button>
         </div>

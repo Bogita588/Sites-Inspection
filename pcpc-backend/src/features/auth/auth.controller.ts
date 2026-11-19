@@ -19,7 +19,7 @@ export const login: RequestHandler = async (request, response) => {
 
 export const refresh: RequestHandler = async (request, response) => {
   const token = readCookie(request, REFRESH_COOKIE);
-  if (!token) throw new UnauthorizedError('Session is invalid or has expired');
+  if (!token) throw new UnauthorizedError('Your session has ended. Sign in again.');
   try {
     const session = await service.refresh(token, metaFrom(request));
     setSessionCookies(response, session.accessToken, session.refreshToken);

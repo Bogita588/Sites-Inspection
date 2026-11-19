@@ -13,7 +13,7 @@ export const CSRF_HEADER = 'x-csrf-protection';
  */
 export const csrfGuard: RequestHandler = (request, _response, next) => {
   if (MUTATING_METHODS.has(request.method) && request.get(CSRF_HEADER) !== '1') {
-    next(new ForbiddenError('Missing CSRF protection header'));
+    next(new ForbiddenError('Your session could not be checked. Reload the page and sign in again.'));
     return;
   }
   next();

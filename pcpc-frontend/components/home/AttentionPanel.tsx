@@ -15,10 +15,10 @@ export function AttentionPanel({ projects, counts }: { projects: Project[]; coun
     .sort((a, b) => b.entry.awaitingYou - a.entry.awaitingYou);
 
   return (
-    <section aria-label="Waiting on you" className="pcpc-card">
-      <div className="border-b border-border p-3 md:p-4">
-        <h2 className="text-lg font-bold">Waiting on you</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">Instructions that need your action.</p>
+    <section aria-label="Waiting on you" className="pcpc-card overflow-hidden border-t-4 border-t-warning">
+      <div className="border-b border-border bg-warning-soft p-3 md:p-4">
+        <h2 className="text-xl font-bold">Waiting on you</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Instructions that need your action.</p>
       </div>
       {lines.length === 0 ? (
         <div className="p-4">
@@ -28,11 +28,11 @@ export function AttentionPanel({ projects, counts }: { projects: Project[]; coun
         <ul className="divide-y divide-border">
           {lines.map(({ entry, project }) => (
             <li key={project.id}>
-              <Link href={`/projects/${project.id}/progress/instructions`} className="flex items-center gap-3 px-3 py-3 hover:bg-accent md:px-4">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning/20 text-sm font-bold">{entry.awaitingYou}</span>
+              <Link href={`/projects/${project.id}/sim/instructions`} className="flex items-center gap-3 px-3 py-3 hover:bg-accent md:px-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-sm font-bold text-warning ring-1 ring-warning/40">{entry.awaitingYou}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-bold">{`${entry.awaitingYou} ${entry.awaitingYou === 1 ? 'instruction' : 'instructions'}`}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{`${project.name} \u00b7 ${project.reference}`}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{`${project.name} \u00b7 ${project.reference}`}</span>
                 </span>
               </Link>
             </li>

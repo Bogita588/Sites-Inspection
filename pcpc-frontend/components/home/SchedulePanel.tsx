@@ -39,16 +39,16 @@ export function SchedulePanel({ inspections, now }: { inspections: ApiOverviewIn
   ];
 
   return (
-    <section aria-label="Schedule" className="pcpc-card">
-      <div className="border-b border-border p-3 md:p-4">
+    <section aria-label="Schedule" className="pcpc-card overflow-hidden border-t-4 border-t-info">
+      <div className="border-b border-border bg-info-soft p-3 md:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Schedule</h2>
+          <h2 className="text-xl font-bold">Schedule</h2>
           <Link href="/calendar" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
             <Icon name="calendar" className="size-4" />
             Open calendar
           </Link>
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="mt-0.5 text-sm text-muted-foreground">
           Your open site inspections.{summary.overdue > 0 ? ` ${summary.overdue} still open after the day they were scheduled.` : ''}
         </p>
         <div role="group" aria-label="Filter the schedule" className="mt-3 flex flex-wrap gap-2">

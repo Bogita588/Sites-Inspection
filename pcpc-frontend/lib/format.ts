@@ -47,12 +47,25 @@ export function formatDateTime(value: string | null | undefined): string {
 }
 
 export const PHASE_LABEL: Record<ProjectPhase, string> = {
-  scoping: 'Scoping',
-  design: 'Design',
+  design_stage: 'Design Stage',
+  dr_submitted: 'DR Submitted',
   tendering: 'Tendering',
-  implementation: 'Implementation',
-  completion: 'Completion',
+  pending_ter: 'Pending TER',
+  re_tendering: 'Re-Tendering',
+  pending_ter_approval: 'Pending TER Approval',
+  in_progress: 'In Progress',
+  completed: 'Completed',
+  closed: 'Closed',
+  on_hold: 'On Hold',
 };
+
+const kesFormat = new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', maximumFractionDigits: 2, minimumFractionDigits: 0 });
+/** `"1500000.50"` -> `KES 1,500,000.50`. Money stays text until it is shown, so it never loses a cent. */
+export function formatKes(value: string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '';
+  const amount = Number(value);
+  return Number.isFinite(amount) ? kesFormat.format(amount).replace(/\u00a0/g, ' ') : '';
+}
 
 export const STATUS_LABEL: Record<ProjectStatus, string> = {
   active: 'Active',

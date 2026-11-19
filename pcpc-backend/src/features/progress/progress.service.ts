@@ -422,13 +422,16 @@ export async function summary(actor: AuthContext, projectId: string) {
     repo.extensionTotals(projectId),
     can(actor.userId, 'extension:view', { projectId }),
   ]);
+  // Who wrote the report behind each figure, and who signed one off. Only reports this viewer may see were counted, so no one is named
+  // who is not already shown on the report itself.
+  const names = await repo.userNames([reportedRow?.createdBy, verifiedRow?.decidedBy].filter((id): id is string => Boolean(id)));
   const end = dates?.end ?? null;
   return {
     originalStartDate: dates?.start ?? null,
     originalEndDate: end,
     plannedPercent: plannedPercent(dates?.start ?? null, end, today()),
-    reported: reportedRow ? { reportId: reportedRow.id, reference: reportedRow.reference, percent: num(reportedRow.reportedPercent), periodEnd: reportedRow.periodEnd, submittedAt: reportedRow.submittedAt } : null,
-    verified: verifiedRow ? { reportId: verifiedRow.id, reference: verifiedRow.reference, percent: num(verifiedRow.verifiedPercent), periodEnd: verifiedRow.periodEnd, signedOffAt: verifiedRow.decidedAt } : null,
+    reported: reportedRow ? { reportId: reportedRow.id, reference: reportedRow.reference, percent: num(reportedRow.reportedPercent), periodEnd: reportedRow.periodEnd, submittedAt: reportedRow.submittedAt, byName: names.get(reportedRow.createdBy) ?? null, byOrganisationRole: reportedRow.authorOrganisationRole } : null,
+    verified: verifiedRow ? { reportId: verifiedRow.id, reference: verifiedRow.reference, percent: num(verifiedRow.verifiedPercent), periodEnd: verifiedRow.periodEnd, signedOffAt: verifiedRow.decidedAt, signedOffByName: verifiedRow.decidedBy ? (names.get(verifiedRow.decidedBy) ?? null) : null } : null,
     extension: {
       grantedDays: totals.grantedDays,
       extendedEndDate: end && totals.grantedDays > 0 ? addDays(end, totals.grantedDays) : null,
@@ -475,7 +478,7 @@ async function loadVisibleExtension(actor: AuthContext, projectId: string, exten
 export async function withdrawExtension(actor: AuthContext, projectId: string, extensionId: string, expectedVersion: number, meta: RequestMeta) {
   const row = await loadVisibleExtension(actor, projectId, extensionId);
   if (row.requestedBy !== actor.userId) throw new ForbiddenError('Only the person who made the request can withdraw it');
-  if (row.status !== 'requested') throw new ConflictError(`This request is already ${row.status}`);
+  if (row.status !== 'requested') throw new ConflictError('This request has already been dealt with.');
 
   return withTransaction(async (tx) => {
     const updated = await repo.updateExtension(extensionId, expectedVersion, { status: 'withdrawn' }, tx);
@@ -500,7 +503,7 @@ export async function withdrawExtension(actor: AuthContext, projectId: string, e
  */
 export async function decideExtension(actor: AuthContext, projectId: string, extensionId: string, input: DecideExtensionInput, meta: RequestMeta) {
   const row = await loadVisibleExtension(actor, projectId, extensionId);
-  if (row.status !== 'requested') throw new ConflictError(`This request is already ${row.status}`);
+  if (row.status !== 'requested') throw new ConflictError('This request has already been dealt with.');
 
   const granting = input.decision === 'grant';
   const days = granting ? (input.grantedDays ?? row.requestedDays) : null;

@@ -83,7 +83,7 @@ export function ReportFormDialog({ report, request, onSave, onClose }: Props) {
             <div key={index} className="flex items-center gap-2">
               <input className="pcpc-input min-w-0 flex-1" aria-label={`Work item ${index + 1} name`} placeholder="For example: Superstructure" value={item.name} onChange={(event) => setItem(index, { name: event.target.value })} />
               <input className="pcpc-input w-24" aria-label={`Work item ${index + 1} percentage`} inputMode="decimal" placeholder="%" value={item.percent} onChange={(event) => setItem(index, { percent: event.target.value })} />
-              <button type="button" aria-label={`Remove work item ${index + 1}`} className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-surface" onClick={() => set('workItems', form.workItems.filter((_, position) => position !== index))}>
+              <button type="button" aria-label={`Remove work item ${index + 1}`} className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => set('workItems', form.workItems.filter((_, position) => position !== index))}>
                 <Icon name="close" className="size-4" />
               </button>
             </div>

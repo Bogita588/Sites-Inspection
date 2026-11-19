@@ -86,8 +86,8 @@
   :root { --sidebar-indicator: #8f9acb; }   /* readable on the navy sidebar */
 
   [data-portal="internal"] {
-    --control-h: 2.25rem;
-    --row-h: 2.25rem;
+    --control-h: 2.5rem;
+    --row-h: 2.5rem;
     --portal-accent: #2c3a7a;
   }
   .dark [data-portal="internal"] { --portal-accent: #62bcc9; --attention: #e2b25f; --attention-foreground: #1c1500; --sidebar-indicator: #e2b25f; }
@@ -113,6 +113,14 @@
     --sidebar-accent: #f1f5f9;
     --sidebar-border: #e2e8f0;
     --sidebar-indicator: #2563eb;
+  }
+
+  /* Anyone using a touch screen, in any portal, gets 44px targets (a phone on site, or a tablet). */
+  @media (pointer: coarse) {
+    [data-portal] {
+      --control-h: 2.75rem;
+      --row-h: 3rem;
+    }
   }
   .dark [data-portal="client"] {
     --portal-accent: #62bcc9;
@@ -155,7 +163,7 @@
     background: var(--sunken);
     color: var(--muted-foreground);
     font-family: var(--font-mono);
-    font-size: var(--text-2xs);
+    font-size: 0.8125rem; /* 13px: a Project ID is information, not a decoration */
     font-variant-numeric: tabular-nums slashed-zero;
     letter-spacing: 0.02em;
   }
@@ -209,7 +217,7 @@
   .pcpc-btn-primary:hover { background: var(--primary-hover); }
 
   .pcpc-btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--input); }
-  .pcpc-btn-secondary:hover { background: var(--accent); }
+  .pcpc-btn-secondary:hover { background: var(--accent); border-color: var(--primary); }
 
   .pcpc-btn-ghost { background: transparent; color: var(--foreground); }
   .pcpc-btn-ghost:hover { background: var(--accent); }

@@ -22,7 +22,7 @@ export const errorHandler: ErrorRequestHandler = (
     }));
 
     const mapped = new ValidationError(
-      'Request validation failed',
+      'Some details are missing or wrong. Check the form and try again.',
       details,
     );
 

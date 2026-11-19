@@ -171,7 +171,7 @@ export async function setStatus(actor: AuthContext, id: string, status: 'active'
   if (id === actor.userId) throw new ValidationError('You cannot change your own status');
   const user = await findUserOrThrow(id);
   if (user.status === 'invited') throw new ConflictError('This person has not accepted their invitation yet');
-  if (user.status === status) throw new ConflictError(`The user is already ${status}`);
+  if (user.status === status) throw new ConflictError(`This person is already ${status === 'active' ? 'active' : status === 'disabled' ? 'disabled' : 'invited'}`);
 
   await withTransaction(async (tx) => {
     await repo.setStatus(id, status, tx);

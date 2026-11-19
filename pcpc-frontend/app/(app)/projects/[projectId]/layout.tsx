@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
+import { PhaseNotice } from '@/components/projects/PhaseNotice';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ProjectRouteProvider } from '@/lib/project-route';
 import { useProjectLookup } from '@/lib/queries';
@@ -38,5 +39,10 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
   }
   // On the way to the current address.
   if (current.slug !== segment) return <LoadingBlock label="Opening the project" />;
-  return <ProjectRouteProvider value={current}>{children}</ProjectRouteProvider>;
+  return (
+    <ProjectRouteProvider value={current}>
+      <PhaseNotice projectId={current.id} />
+      {children}
+    </ProjectRouteProvider>
+  );
 }

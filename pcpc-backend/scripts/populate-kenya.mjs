@@ -318,44 +318,38 @@ for (const [index, [name, place, clientIdx, contractorIdx, stage]] of PROJECTS.e
   const contractor = contractorReps[contractorIdx][0];
   process.stdout.write(`  ${String(index + 1).padStart(2)}. ${name} [stage ${stage}] ... `);
   try {
-    let project;
-    let creatorIsPm = false;
-    const body = { name, locationText: place, lifecyclePhase: 'implementation', description: `${name}, funded by ${CLIENTS[clientIdx].name}. Demonstration data.` };
-    if (index === PROJECTS.length - 1) {
-      try {
-        const starter = await login(architects[0]);
-        project = await starter.call('POST', '/projects', body);
-        creatorIsPm = true;
-      } catch (error) {
-        warnings.push(`A consultant could not start a project, so the administrator did: ${error.message.slice(0, 160)}`);
-      }
-    }
-    project ??= await admin.call('POST', '/projects', body);
+    // The Project ID is typed, and the client and the project manager are chosen when the project is created (by the administrator here).
+    const body = {
+      reference: `KE-${String(index + 1).padStart(2, '0')}-26`,
+      name,
+      clientOrganisationId: clientOrgs[clientIdx].id,
+      projectManagerUserId: pm.id,
+      locationText: place,
+      lifecyclePhase: 'in_progress',
+      description: `${name}, funded by ${CLIENTS[clientIdx].name}. Demonstration data.`,
+    };
+    const project = await admin.call('POST', '/projects', body);
+    // Creating the project already attached the client and PLENG (the project manager's organisation) and made the PM its manager.
+    const attached = (await admin.call('GET', `/projects/${project.id}`)).organisations;
     const po = {
-      consultant: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: pleng.id, projectRole: 'consultant' }),
+      consultant: attached.find((o) => o.projectRole === 'consultant'),
       contractor: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: contractorOrgs[contractorIdx].id, projectRole: 'contractor' }),
-      client: await admin.call('POST', `/projects/${project.id}/organisations`, { organisationId: clientOrgs[clientIdx].id, projectRole: 'client' }),
+      client: attached.find((o) => o.projectRole === 'client'),
     };
     const add = (p, roleKey, team) => admin.call('POST', `/projects/${project.id}/members`, { userId: p.id, roleKey, projectOrganisationId: po[team].id });
-    const starterId = creatorIsPm ? architects[0].id : null;
-    if (starterId) {
-      // The consultant who started the project is its project manager already; the other PM is not needed.
-    } else {
-      await add(pm, 'project_manager', 'consultant');
-    }
     const team = [[arch, 'consultant'], [eng, 'consultant']];
     if (index % 3 === 0) team.push([engineers[5], 'consultant']);
     if (index % 4 === 1) team.push([engineers[(index + 2) % 5], 'consultant']);
-    for (const [p, roleKey] of team) if (p.id !== starterId) await add(p, roleKey, 'consultant');
+    for (const [p, roleKey] of team) await add(p, roleKey, 'consultant');
     await add(cow, 'clerk_of_works', 'client');
     for (const r of contractorReps[contractorIdx]) await add(r, 'contractor_representative', 'contractor');
     for (const r of clientReps[clientIdx]) await add(r, 'client_representative', 'client');
-    const projectManager = creatorIsPm ? architects[0] : pm;
+    const projectManager = pm;
     if (stage > 0) {
       await story(project, { P: `/projects/${project.id}`, pm: projectManager, cow, arch, eng, contractor, contractorOrgId: po.contractor.id }, stage, index);
     }
     summary.push([project.reference, name, projectManager.name, stage]);
-    console.log(`ok ${project.reference}${creatorIsPm ? ' (started by a consultant, who became its PM)' : ''}`);
+    console.log(`ok ${project.reference}`);
   } catch (error) {
     failures.push(`${name}: ${error.message}`);
     console.log('FAILED');

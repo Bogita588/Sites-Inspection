@@ -62,7 +62,8 @@ function heldAnywhere(session: Session | null, permission: string): boolean {
   return hasSystemPermission(session, permission) || session.access.memberships.some((membership) => membership.permissions.includes(permission));
 }
 
-export const canCreateProject = (session: Session | null): boolean => heldAnywhere(session, 'project:create');
+/** Only the ICT administrator and the Project Lead create projects: a platform permission, never one a project role gives. */
+export const canCreateProject = (session: Session | null): boolean => hasSystemPermission(session, 'project:create');
 export const canLookUpPeople = (session: Session | null): boolean => heldAnywhere(session, 'user:view');
 /** The management view across projects: the main consultant, and a project manager (for their own projects). */
 export const canViewOversight = (session: Session | null): boolean => heldAnywhere(session, 'oversight:view');
@@ -122,7 +123,7 @@ export interface SectionDef {
 /**
  * Order matters: it is the order of the menu and of the phone bottom bar.
  *
- *   Site inspection   where the consultants write: the SIM pages, the observations and the instructions
+ *   Site Instruction Book   where the consultants write: the inspections, and the observations, instructions and suggestions in them
  *   Progress          where the work is acted on: the contractor and the clerk of works work through instructions, the project
  *                     manager verifies and closes them, and the progress figures and extensions of time sit beside them
  *   Reports           the field reports: requested by the project manager, written by the contractor and the clerk of works
@@ -131,20 +132,14 @@ export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'overview', label: 'Overview', icon: 'home', path: '', ready: true, tab: true, summary: 'Project details and your role.' },
   {
     key: 'site-inspection',
-    label: 'Site inspection',
+    label: 'Site Instruction Book',
     icon: 'clipboard',
     path: '/sim',
     anyOf: ['sim_page:view', 'site_visit:view', 'instruction:view', 'suggestion:view'],
-    matches: ['/sim', '/observations', '/instructions', '/suggestions'],
-    children: [
-      { key: 'sim', label: 'Site Instruction Book', path: '/sim', permission: 'sim_page:view' },
-      { key: 'observations', label: 'Observations', path: '/observations', permission: 'site_visit:view' },
-      { key: 'instructions', label: 'Instructions', path: '/instructions', permission: 'instruction:view' },
-      { key: 'suggestions', label: 'Suggestions', path: '/suggestions', permission: 'suggestion:view' },
-    ],
+    matches: ['/sim'],
     ready: true,
     tab: true,
-    summary: 'The Site Instruction Book (every inspection\'s sheet), observations and instructions.',
+    summary: 'Every inspection\'s sheet, and the observations, instructions and suggestions written in them.',
   },
   {
     key: 'progress',
@@ -153,13 +148,9 @@ export const PROJECT_SECTIONS: SectionDef[] = [
     path: '/progress',
     permission: 'progress:view',
     matches: ['/progress'],
-    children: [
-      { key: 'progress-instructions', label: 'Instructions', path: '/progress/instructions', permission: 'instruction:view' },
-      { key: 'progress-reports', label: 'Progress and time', path: '/progress', permission: 'progress:view', except: ['/progress/instructions'] },
-    ],
     ready: true,
     tab: true,
-    summary: 'Working through instructions, how far along the work is, and time.',
+    summary: 'How far along the work is, and time.',
   },
   { key: 'reports', label: 'Reports', icon: 'list', path: '/reports', permission: 'progress:view', ready: true, summary: 'Field reports: what was asked for, what was sent, and where each stands.' },
   { key: 'documents', label: 'Docs', icon: 'file', path: '/documents', permission: 'document:view', ready: true, tab: true, summary: 'Drawings, specifications and files, with revisions.' },

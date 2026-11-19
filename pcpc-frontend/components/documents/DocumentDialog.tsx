@@ -236,7 +236,7 @@ function FileRow({ projectId, attachment }: { projectId: string; attachment: Api
     <div className="flex items-center gap-3 rounded-md bg-surface p-2">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{attachment.originalFilename}</p>
-        <p className="text-2xs text-muted-foreground">{describeSize(attachment.sizeBytes)}</p>
+        <p className="text-xs text-muted-foreground">{describeSize(attachment.sizeBytes)}</p>
       </div>
       <button type="button" onClick={() => void download()} disabled={busy} className="pcpc-btn pcpc-btn-secondary min-h-11 shrink-0 text-xs disabled:opacity-60">
         Download

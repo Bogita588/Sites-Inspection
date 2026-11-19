@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor, Tx } from '../../database/transaction.js';
-import { roles } from '../../database/schema/access-control.js';
+import { roles, userSystemRoles } from '../../database/schema/access-control.js';
 import { notificationDeliveries, notificationPreferences, notifications } from '../../database/schema/notifications.js';
 import { projectMembers, projects } from '../../database/schema/projects.js';
 import { users } from '../../database/schema/users.js';
@@ -24,6 +24,17 @@ export async function activeMembersWithRole(projectId: string, roleKey: string, 
         projectOrganisationId ? eq(projectMembers.projectOrganisationId, projectOrganisationId) : undefined,
       ),
     );
+  return rows.map((row) => row.userId);
+}
+
+/** Everyone who holds a platform-wide role (for example the Project Lead), apart from disabled accounts. */
+export async function activeSystemRoleHolders(roleKey: string, executor: DbExecutor): Promise<string[]> {
+  const rows = await executor
+    .select({ userId: userSystemRoles.userId })
+    .from(userSystemRoles)
+    .innerJoin(roles, eq(roles.id, userSystemRoles.roleId))
+    .innerJoin(users, eq(users.id, userSystemRoles.userId))
+    .where(and(eq(roles.key, roleKey), sql`${users.status} <> 'disabled'`, isNull(users.deletedAt)));
   return rows.map((row) => row.userId);
 }
 
@@ -159,11 +170,15 @@ export async function setPreference(userId: string, category: string, emailEnabl
     .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.category], set: { emailEnabled, updatedAt: new Date() } });
 }
 
-/** Visible to the person: their own, and only for projects they are still on. */
+/**
+ * Visible to the person: their own, and only for projects they are still on. The Project Lead is on no project (the role is
+ * platform-wide), so project updates (a new phase) reach them whatever project they are about.
+ */
 const visibleTo = (userId: string) =>
   and(
     eq(notifications.userId, userId),
-    sql`EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = ${notifications.projectId} AND pm.user_id = ${notifications.userId} AND pm.status = 'active' AND pm.deleted_at IS NULL)`,
+    sql`(EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = ${notifications.projectId} AND pm.user_id = ${notifications.userId} AND pm.status = 'active' AND pm.deleted_at IS NULL)
+      OR (${notifications.category} = 'project' AND EXISTS (SELECT 1 FROM user_system_roles usr JOIN roles r ON r.id = usr.role_id WHERE usr.user_id = ${notifications.userId} AND r.key = 'main_consultant')))`,
   );
 
 export async function listFor(userId: string, limit: number, unreadOnly: boolean, executor: DbExecutor = db): Promise<NotificationRow[]> {

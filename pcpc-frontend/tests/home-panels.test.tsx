@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const user = () => userEvent.setup({ delay: null });
 
 const project = (id: string, name: string, over: Partial<Project> = {}): Project =>
-  ({ id, reference: `PRJ-000${id}`, name, locationText: `${name} site, Karen`, lifecyclePhase: 'implementation', status: 'active', plannedStartDate: '2026-01-10', plannedEndDate: '2027-06-30', ...over }) as Project;
+  ({ id, reference: `PRJ-000${id}`, name, locationText: `${name} site, Karen`, lifecyclePhase: 'in_progress', status: 'active', plannedStartDate: '2026-01-10', plannedEndDate: '2027-06-30', ...over }) as Project;
 const PROJECTS = [project('1', 'Karen Villas'), project('2', 'Westlands Tower', { locationText: null })];
 const COUNTS: ApiOverviewProject[] = [
   { projectId: '1', role: 'project_manager', organisationRole: 'consultant', openInspections: 2, awaitingYou: 3 },
@@ -38,7 +38,7 @@ describe('the projects panel on the first page', () => {
     expect(area.style.maxHeight).not.toBe('');
   });
 
-  it('shows the compact card first, and more on each card after "Show details": location, status, role and dates', async () => {
+  it('shows the compact card first, and more on each card after "Show details": location, role and dates', async () => {
     panel();
     expect(screen.queryByText('Karen Villas site, Karen')).toBeNull();
     expect(screen.queryByText('Project manager')).toBeNull();
@@ -50,7 +50,7 @@ describe('the projects panel on the first page', () => {
     expect(screen.getByText('No location given')).toBeInTheDocument();
     expect(screen.getByText('Project manager')).toBeInTheDocument();
     expect(screen.getByText('Consultant')).toBeInTheDocument();
-    expect(screen.getAllByText('Active')).toHaveLength(2);
+    expect(screen.queryByText('Active')).not.toBeInTheDocument();
     expect(screen.getAllByText(/10 jan 2026|2026/i).length).toBeGreaterThan(0);
     await user().click(screen.getByRole('button', { name: /show less/i }));
     expect(screen.queryByText('Karen Villas site, Karen')).toBeNull();
@@ -201,7 +201,7 @@ describe('what is waiting on the person', () => {
     ];
     render(<AttentionPanel projects={PROJECTS} counts={counts} />);
     const links = screen.getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/projects/1/progress/instructions', '/projects/2/progress/instructions']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/projects/1/sim/instructions', '/projects/2/sim/instructions']);
     expect(links[0]).toHaveTextContent('4 instructions');
     expect(links[1]).toHaveTextContent('1 instruction');
     expect(links[0]).toHaveTextContent('Karen Villas');

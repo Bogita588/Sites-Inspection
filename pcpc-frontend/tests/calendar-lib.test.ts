@@ -74,12 +74,11 @@ describe('what falls on a day', () => {
 
 describe('where an item opens', () => {
   const base = { projectId: 'p1', entityId: 'x1' };
-  it('opens an inspection on its page', () => expect(itemHref({ ...base, kind: 'inspection' }, false)).toBe('/projects/p1/sim/x1'));
+  it('opens an inspection on its page', () => expect(itemHref({ ...base, kind: 'inspection' })) .toBe('/projects/p1/sim/x1'));
   it('opens a deadline where this person works instructions', () => {
-    expect(itemHref({ ...base, kind: 'instruction_due' }, true)).toBe('/projects/p1/progress/instructions?open=x1');
-    expect(itemHref({ ...base, kind: 'instruction_due' }, false)).toBe('/projects/p1/instructions?open=x1');
+    expect(itemHref({ ...base, kind: 'instruction_due' })) .toBe('/projects/p1/sim/instructions?open=x1');
   });
-  it('opens a start or an end on the project', () => expect(itemHref({ ...base, kind: 'project_end' }, false)).toBe('/projects/p1'));
+  it('opens a start or an end on the project', () => expect(itemHref({ ...base, kind: 'project_end' })) .toBe('/projects/p1'));
 });
 
 it('fills a new inspection with nine in the morning of the chosen day', () => {

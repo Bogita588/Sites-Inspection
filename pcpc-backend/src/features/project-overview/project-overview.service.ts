@@ -46,6 +46,33 @@ function byUrgency(a: WaitingItem, b: WaitingItem): number {
   return 0;
 }
 
+/** The phases before the work starts on site. */
+const BEFORE_SITE_WORK = ['design_stage', 'dr_submitted', 'tendering', 'pending_ter', 're_tendering', 'pending_ter_approval'];
+
+export interface PhaseNudge {
+  suggestedPhase: 'in_progress' | 'completed';
+  reason: string;
+}
+
+/**
+ * A quiet suggestion for the project manager that the phase may be out of date. The system never changes the phase itself: it only
+ * says why it thinks it should change, and the manager decides. Two causes, the verified progress first:
+ *  - the latest signed-off report verifies 100% and the project is not Completed (or Closed): suggest Completed;
+ *  - site work has been recorded while the project is still before In Progress: suggest In Progress.
+ */
+async function phaseNudge(projectId: string): Promise<PhaseNudge | null> {
+  const phase = await repo.projectPhase(projectId);
+  if (!phase || phase === 'completed' || phase === 'closed') return null;
+  const verified = await repo.latestVerifiedPercent(projectId);
+  if (verified !== null && verified >= 100) {
+    return { suggestedPhase: 'completed', reason: 'The latest signed-off report verifies the work as 100% complete.' };
+  }
+  if (BEFORE_SITE_WORK.includes(phase) && (await repo.siteWorkStarted(projectId))) {
+    return { suggestedPhase: 'in_progress', reason: 'Site work has been recorded, but the project is not yet In Progress.' };
+  }
+  return null;
+}
+
 /**
  * One project's Overview: what waits on the viewer, how the work stands and what has just happened. Everything is worked out here,
  * limited to what this person may see; a part they may not see is returned as null, so the screen simply leaves it out. The page only
@@ -159,6 +186,7 @@ export async function overview(actor: AuthContext, projectId: string) {
 
   return {
     view,
+    phaseNudge: view === 'project_manager' ? await phaseNudge(projectId) : null,
     banner,
     waiting,
     overdue: showInstructionFigures || canAsk || writesReports || view === 'lead' ? { instructions: overdueInstructionCount, requests: overdueRequests.length } : null,

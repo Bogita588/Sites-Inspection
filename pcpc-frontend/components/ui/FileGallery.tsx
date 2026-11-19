@@ -69,7 +69,7 @@ export function FileGallery({ projectId, files, size = 'md', context, onRemove }
               <button
                 type="button"
                 aria-label={`Open ${file.mimeType.startsWith('video/') ? 'video' : file.mimeType.startsWith('image/') ? 'photo' : 'file'} ${file.originalFilename}`}
-                className={`${box} flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1 text-2xs font-bold`}
+                className={`${box} flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1 text-xs font-bold`}
                 onClick={() => void (file.mimeType.startsWith('image/') ? downloadAttachment(projectId, file.id, file.originalFilename) : openFile(projectId, file.id))}
               >
                 <Icon name={file.mimeType.startsWith('video/') ? 'clock' : 'file'} className="size-5 text-muted-foreground" />

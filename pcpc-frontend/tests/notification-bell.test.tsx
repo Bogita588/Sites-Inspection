@@ -76,7 +76,7 @@ describe('the notification bell', () => {
     await user.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('button', { name: /INS-0001 submitted/ }));
     expect(markRead).toHaveBeenCalledWith('1');
-    expect(push).toHaveBeenCalledWith('/projects/p1/progress/instructions?open=i-1');
+    expect(push).toHaveBeenCalledWith('/projects/p1/sim/instructions?open=i-1');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -115,10 +115,9 @@ describe('the notification bell', () => {
 });
 
 describe('where a message opens', () => {
-  it('opens the working screen for things to act on, and the writing screen for the rest', () => {
-    expect(notificationHref(note('1', { event: 'instruction.issued' }), true)).toBe('/projects/p1/progress/instructions?open=i-1');
-    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }), true)).toBe('/projects/p1/instructions?open=i-1');
-    expect(notificationHref(note('1', { event: 'instruction.issued' }), false)).toBe('/projects/p1/instructions?open=i-1');
+  it('opens the instruction in the Site Instruction Book, whatever the message is about', () => {
+    expect(notificationHref(note('1', { event: 'instruction.issued' }))).toBe('/projects/p1/sim/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }))).toBe('/projects/p1/sim/instructions?open=i-1');
   });
 
   it('words the age of a message plainly', () => {
@@ -146,7 +145,7 @@ describe('which project a notice is about', () => {
     render(<NotificationBell />);
     await user.click(screen.getByRole('button', { name: /notifications/i }));
     expect(screen.getByText(/INS-0001 submitted/)).toBeInTheDocument();
-    expect(notificationHref(note('1'), true)).toBe('/projects/p1/progress/instructions?open=i-1');
-    expect(notificationHref(note('2', { projectSlug: 'kilimani-primary-school' }), true)).toBe('/projects/kilimani-primary-school/progress/instructions?open=i-2');
+    expect(notificationHref(note('1'))).toBe('/projects/p1/sim/instructions?open=i-1');
+    expect(notificationHref(note('2', { projectSlug: 'kilimani-primary-school' }))).toBe('/projects/kilimani-primary-school/sim/instructions?open=i-2');
   });
 });

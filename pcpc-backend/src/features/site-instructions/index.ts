@@ -1,3 +1,6 @@
 export { createSiteInstructionsRouter } from './site-instructions.routes.js';
 // For the SIM feature: write instructions on a visit's page (optionally issuing them), list and count them.
-export { countInstructionsByVisit, createInstruction, listInstructions } from './site-instructions.service.js';
+export { countInstructionsByVisit, createInstruction, instructionTimelines, listInstructions, STATUS_LABEL as INSTRUCTION_STATUS_LABEL, TYPE_LABEL as INSTRUCTION_TYPE_LABEL } from './site-instructions.service.js';
+export type { TimelineEvent } from './site-instructions.service.js';
+// For printing: the letterhead line and the text cleaner the printed forms share.
+export { PLENG_CONTACT_LINES, printable } from './site-instructions.pdf.js';

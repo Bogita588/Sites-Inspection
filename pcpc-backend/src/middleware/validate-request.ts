@@ -18,7 +18,7 @@ export function validateRequest(schemas: RequestSchemas): RequestHandler {
     } catch (error) {
       if (error instanceof z.ZodError) {
         const details = error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message }));
-        next(new ValidationError('Request validation failed', details));
+        next(new ValidationError('Some details are missing or wrong. Check the form and try again.', details));
         return;
       }
       next(error);

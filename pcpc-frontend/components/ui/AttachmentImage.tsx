@@ -53,7 +53,7 @@ export function AttachmentImage({ projectId, attachmentId, alt, className, links
 
   if (isError || failed) {
     return (
-      <button type="button" onClick={retry} className={`flex flex-col items-center justify-center gap-0.5 bg-surface px-1 text-center text-2xs font-bold text-muted-foreground ${className ?? ''}`}>
+      <button type="button" onClick={retry} className={`flex flex-col items-center justify-center gap-0.5 bg-surface px-1 text-center text-xs font-bold text-muted-foreground ${className ?? ''}`}>
         <span>Photo unavailable</span>
         <span className="font-semibold underline">Tap to retry</span>
       </button>

@@ -115,10 +115,10 @@ describe('adapter and navigation', () => {
     expect(result).toMatchObject({ siteVisitReference: 'SV-0004', decidedBy: { fullName: 'Pat' }, recordedBy: { fullName: 'Cleo' }, status: 'accepted' });
   });
 
-  it('lists Suggestions under Site inspection for people who may view them', () => {
+  it('keeps Suggestions inside the Site Instruction Book, with no menu entry of their own', () => {
     const section = PROJECT_SECTIONS.find((entry) => entry.key === 'site-inspection')!;
-    expect(section.children?.find((child) => child.key === 'suggestions')).toMatchObject({ path: '/suggestions', permission: 'suggestion:view' });
-    expect(section.matches).toContain('/suggestions');
+    expect(section.children).toBeUndefined();
+    expect(section.matches).toContain('/sim');
   });
 });
 

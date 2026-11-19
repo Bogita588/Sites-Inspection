@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
 });
 
-const project = { id: 'p1', reference: 'PRJ-2026-001', name: 'Westlands Office Block', description: null, locationText: 'Westlands', lifecyclePhase: 'implementation', status: 'active', plannedStartDate: '2026-03-01', plannedEndDate: '2027-09-30', createdAt: '2026-01-01T00:00:00Z', version: 4 } as Project;
+const project = { id: 'p1', reference: 'PRJ-2026-001', name: 'Westlands Office Block', description: null, locationText: 'Westlands', lifecyclePhase: 'in_progress', status: 'active', plannedStartDate: '2026-03-01', plannedEndDate: '2027-09-30', createdAt: '2026-01-01T00:00:00Z', version: 4 } as Project;
 const wrap = (ui: React.ReactNode) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider>{ui}</ToastProvider></QueryClientProvider>;
 const sentBody = () => JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
 
@@ -22,7 +22,7 @@ describe('EditProjectDialog', () => {
   it('shows what the project is now, and says the reference cannot change', () => {
     render(wrap(<EditProjectDialog project={project} onClose={() => {}} />));
     expect(screen.getByLabelText(/^Project name/)).toHaveValue('Westlands Office Block');
-    expect(screen.getByText(/reference PRJ-2026-001 cannot be changed/i)).toBeInTheDocument();
+    expect(screen.getByText(/Project ID PRJ-2026-001 cannot be changed/i)).toBeInTheDocument();
   });
 
   it('sends only what changed, with the version that was edited and the reason', async () => {

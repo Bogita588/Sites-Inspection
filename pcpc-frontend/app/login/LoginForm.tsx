@@ -68,7 +68,7 @@ export default function LoginForm() {
             <BrandMark className="size-10" />
             <div>
               <p className="text-xl leading-none font-extrabold tracking-tight">PLENG LIMITED</p>
-              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-navy-300 uppercase">Site Project Control</p>
+              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-navy-300 uppercase">Pleng Project Control</p>
             </div>
           </div>
           <div className="max-w-lg">
@@ -87,8 +87,8 @@ export default function LoginForm() {
               ))}
             </ol>
           </div>
-          <dl className="grid max-w-md grid-cols-3 border border-white/15 font-mono text-2xs">
-            {[['System', 'PCPC'], ['Revision', '1.0'], ['Access', 'Authorised']].map(([term, value], i) => (
+          <dl className="grid max-w-md grid-cols-3 border border-white/15 font-mono text-xs">
+            {[['System', 'Project Control'], ['Revision', '1.0'], ['Access', 'Authorised']].map(([term, value], i) => (
               <div key={term} className={`px-3 py-2 ${i > 0 ? 'border-l border-white/15' : ''}`}>
                 <dt className="tracking-[0.08em] text-navy-300 uppercase">{term}</dt>
                 <dd className="mt-0.5 text-sm text-white">{value}</dd>
@@ -104,7 +104,7 @@ export default function LoginForm() {
             <BrandMark className="size-11" />
             <div>
               <p className="text-lg leading-none font-extrabold tracking-tight">PLENG LIMITED</p>
-              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-muted-foreground uppercase">Site Project Control</p>
+              <p className="mt-1.5 text-2xs leading-none font-bold tracking-[0.08em] text-muted-foreground uppercase">Pleng Project Control</p>
             </div>
           </div>
 

@@ -44,7 +44,10 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
 };
 
 /** How each category is named where a person switches it on or off. */
-export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions' } as const;
+export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates' } as const;
+
+export const PROJECT_EVENTS = ['project.phase_changed'] as const;
+export type ProjectEvent = (typeof PROJECT_EVENTS)[number];
 
 export const SUGGESTION_EVENTS = ['suggestion.raised', 'suggestion.accepted', 'suggestion.noted', 'suggestion.declined'] as const;
 export type SuggestionEvent = (typeof SUGGESTION_EVENTS)[number];

@@ -38,14 +38,14 @@ export function ProjectsPanel({ projects, loading, failed, onRetry, counts, role
   });
 
   return (
-    <section aria-label="Projects" className="pcpc-card flex flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 md:p-4">
-        <h2 className="mr-1 text-lg font-bold">
-          Projects{projects ? <span className="ml-2 text-sm font-semibold text-muted-foreground">{projects.length}</span> : null}
+    <section aria-label="Projects" className="pcpc-card flex flex-col overflow-hidden border-t-4 border-t-primary">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary p-3 md:p-4">
+        <h2 className="mr-1 text-xl font-bold">
+          Projects{projects ? <span className="ml-2 rounded-full bg-card px-2.5 py-0.5 text-sm font-semibold text-muted-foreground">{projects.length}</span> : null}
         </h2>
         <label className="relative min-w-44 flex-1 sm:max-w-64">
           <span className="sr-only">Search projects</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects" className="pcpc-input h-10 text-sm" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects" className="pcpc-input h-11 text-sm" />
         </label>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={expanded} onClick={() => setExpanded((value) => !value)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-sm">
@@ -65,6 +65,12 @@ export function ProjectsPanel({ projects, loading, failed, onRetry, counts, role
           )}
         </div>
       </div>
+
+      {projects && projects.length > 0 && (
+        <p role="status" aria-live="polite" className="border-b border-border px-3 py-2 text-sm text-muted-foreground md:px-4">
+          {query.trim() ? `Showing ${shown.length} of ${projects.length} projects` : `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`}
+        </p>
+      )}
 
       <div
         role="region"

@@ -8,6 +8,8 @@ import type { ApiSimIndexEntry, SiteVisitStatus } from '@/types/api';
 vi.mock('@/components/ui/AttachmentImage', () => ({
   AttachmentImage: ({ attachmentId, alt }: { attachmentId: string; alt: string }) => <div role="img" aria-label={alt} data-attachment={attachmentId} />,
 }));
+const downloadBook = vi.fn();
+vi.mock('@/lib/download', () => ({ downloadSimBookPdf: (...args: unknown[]) => downloadBook(...args), downloadSimPagePdf: vi.fn() }));
 vi.setConfig({ testTimeout: 30_000 });
 
 const page = (id: string, status: SiteVisitStatus, over: Partial<ApiSimIndexEntry> = {}): ApiSimIndexEntry =>
@@ -101,5 +103,81 @@ describe('the list of a project\'s inspections', () => {
     setup([page('1', 'open', { counts: { observations: 1, instructions: 0, pages: 1 } }), page('2', 'open', { counts: { observations: 1, instructions: 0, pages: 4 } })]);
     expect(within(screen.getByText('Purpose of inspection 1').closest('li')!).getByText('1 observations · 0 instructions · 1 paper page')).toBeInTheDocument();
     expect(within(screen.getByText('Purpose of inspection 2').closest('li')!).getByText('1 observations · 0 instructions · 4 paper pages')).toBeInTheDocument();
+  });
+});
+
+describe('printing the whole book', () => {
+  it('offers the book as a PDF to everyone, the client included, once there is an inspection', () => {
+    setup([page('1', 'open')], { mayOpen: false });
+    expect(screen.getByRole('button', { name: /download book \(pdf\)/i })).toBeInTheDocument();
+  });
+
+  it('offers nothing to print while the book is empty', () => {
+    setup([]);
+    expect(screen.queryByRole('button', { name: /download book/i })).toBeNull();
+  });
+
+  it('prints every inspection, with the paper manual pages, when no days are chosen', async () => {
+    downloadBook.mockReset().mockResolvedValue(undefined);
+    const { user } = setup([page('1', 'open')]);
+    await user.click(screen.getByRole('button', { name: /download book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Download PDF' }));
+    expect(downloadBook).toHaveBeenCalledWith('p', { scans: true }, 'Site-Instruction-Book');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('prints only the chosen days, and leaves the paper manual pages out when unticked', async () => {
+    downloadBook.mockReset().mockResolvedValue(undefined);
+    const { user } = setup([page('1', 'open')]);
+    await user.click(screen.getByRole('button', { name: /download book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^from/i), '2026-11-01');
+    await user.type(within(dialog).getByLabelText(/^to/i), '2026-11-30');
+    await user.click(within(dialog).getByRole('checkbox', { name: /paper manual pages/i }));
+    await user.click(within(dialog).getByRole('button', { name: 'Download PDF' }));
+    expect(downloadBook).toHaveBeenCalledWith('p', { from: '2026-11-01', to: '2026-11-30', scans: false }, 'Site-Instruction-Book');
+  });
+
+  it('will not send a first day that is after the last day', async () => {
+    downloadBook.mockReset();
+    const { user } = setup([page('1', 'open')]);
+    await user.click(screen.getByRole('button', { name: /download book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^from/i), '2026-11-30');
+    await user.type(within(dialog).getByLabelText(/^to/i), '2026-11-01');
+    await user.click(within(dialog).getByRole('button', { name: 'Download PDF' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/cannot be after/i);
+    expect(downloadBook).not.toHaveBeenCalled();
+  });
+
+  it('says what went wrong, and stays open to try again', async () => {
+    downloadBook.mockReset().mockRejectedValueOnce(new Error('There are no inspections to print for these dates.'));
+    const { user } = setup([page('1', 'open')]);
+    await user.click(screen.getByRole('button', { name: /download book/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Download PDF' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Download PDF' })).toBeEnabled();
+  });
+
+  it('reminds the person how many instructions wait for them, with a way straight to them', () => {
+    setup([page('1', 'open')], { waiting: 3 });
+    const reminder = screen.getByRole('region', { name: 'Waiting for you' });
+    expect(within(reminder).getByText('3 instructions are waiting for you')).toBeInTheDocument();
+    expect(within(reminder).getByRole('link', { name: 'Show them' })).toHaveAttribute('href', '/projects/p/sim/instructions?waiting=1');
+  });
+
+  it('says nothing when nothing waits', () => {
+    setup([page('1', 'open')], { waiting: 0 });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
+  });
+
+  it('marks the inspections that have something waiting on the person, with how many, and puts them first', () => {
+    const waiting = { ...page('1', 'closed'), awaitingYou: 2 } as ApiSimIndexEntry;
+    expect(sortPages([page('2', 'open'), waiting])[0]?.id).toBe(waiting.id);
+    setup([page('2', 'open'), waiting]);
+    expect(screen.getByText('2 waiting for you')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open and act' })).toBeInTheDocument();
   });
 });

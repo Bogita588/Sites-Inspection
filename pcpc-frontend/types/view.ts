@@ -160,6 +160,8 @@ export interface InstructionResponse {
 }
 
 export interface SiteInstruction {
+  /** Waits on the viewer. */
+  awaitingYou?: boolean;
   id: string;
   projectId: string;
   reference: string; // e.g. INS-0004

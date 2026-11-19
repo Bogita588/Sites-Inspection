@@ -76,3 +76,35 @@ export async function processAttachmentImage(row: repo.AttachmentRow): Promise<r
     return row;
   }
 }
+
+export interface PdfImage {
+  data: Buffer;
+  width: number;
+  height: number;
+}
+
+/** The widest a photo is made for a printed page. A printed A4 page needs no more, and the file stays a sensible size. */
+const PDF_IMAGE_EDGE = 1400;
+
+/**
+ * A photo ready to be placed in a PDF: upright, at most 1400 pixels on a side, as a JPEG on a white ground (the PDF library cannot place
+ * WebP, and a photo with transparency would print black). It reads the medium size when there is one. Returns null for a file that is not a
+ * photo the processor can read, so one bad photo never stops a whole PDF.
+ */
+export async function imageForPdf(row: repo.AttachmentRow): Promise<PdfImage | null> {
+  if (row.status !== 'uploaded' || !canProcess(row.mimeType)) return null;
+  try {
+    const key = row.processedAt ? variantKey(row.storageKey, 'medium') : row.storageKey;
+    const original = await getStorage().getObject(key);
+    const { data, info } = await sharp(original, { failOn: 'error' })
+      .rotate()
+      .resize({ width: PDF_IMAGE_EDGE, height: PDF_IMAGE_EDGE, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 80 })
+      .toBuffer({ resolveWithObject: true });
+    return { data, width: info.width, height: info.height };
+  } catch (error) {
+    logger.warn({ err: error, attachmentId: row.id }, 'A photo could not be prepared for a PDF; it is left out');
+    return null;
+  }
+}

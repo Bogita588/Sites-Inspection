@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { DownloadBookDialog } from '@/components/sim/DownloadBookDialog';
 import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -19,9 +20,9 @@ const MATCHES: Record<Filter, (page: ApiSimIndexEntry) => boolean> = {
   closed: (page) => !isOpenVisit(page.status),
 };
 
-// Open pages first (that is where the work is), then closed ones; newest first within each.
+// Pages with something waiting on the person first, then open pages (that is where the work is), then closed ones; newest first within each.
 export const sortPages = (pages: ApiSimIndexEntry[]): ApiSimIndexEntry[] =>
-  [...pages].sort((a, b) => Number(isOpenVisit(b.status)) - Number(isOpenVisit(a.status)) || b.createdAt.localeCompare(a.createdAt));
+  [...pages].sort((a, b) => (b.awaitingYou ?? 0) - (a.awaitingYou ?? 0) || Number(isOpenVisit(b.status)) - Number(isOpenVisit(a.status)) || b.createdAt.localeCompare(a.createdAt));
 
 interface Props {
   projectId: string;
@@ -31,12 +32,15 @@ interface Props {
   onOpen: () => void;
   /** Called when the project manager chooses to close an inspection. */
   onClosePage: (page: ApiSimIndexEntry) => void;
+  /** How many instructions on the project are waiting on this person. */
+  waiting?: number;
 }
 
 /** A project's Site Instruction Book: one Site Instruction Manual sheet for every inspection. */
-export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }: Props) {
+export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage, waiting = 0 }: Props) {
   const path = useProjectPath(projectId);
   const [filter, setFilter] = useState<Filter>('all');
+  const [printing, setPrinting] = useState(false);
   const shown = sortPages(pages).filter(MATCHES[filter]);
   const count = (key: Filter) => pages.filter(MATCHES[key]).length;
   const newButton = mayOpen && (
@@ -53,8 +57,23 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
           <h1 className="text-lg font-bold">Site Instruction Book</h1>
           <p className="text-xs text-muted-foreground">One page for every inspection. Everyone on the project can read it; each entry is shown only to its audience.</p>
         </div>
-        {newButton}
+        <div className="flex flex-wrap items-center gap-2">
+          {pages.length > 0 && (
+            <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => setPrinting(true)}>
+              <Icon name="file" className="size-4" />
+              Download book (PDF)
+            </button>
+          )}
+          {newButton}
+        </div>
       </div>
+      {waiting > 0 && (
+        <section aria-label="Waiting for you" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
+          <p className="text-sm font-bold">{waiting === 1 ? '1 instruction is waiting for you' : `${waiting} instructions are waiting for you`}</p>
+          <Link href={path('/sim/instructions?waiting=1')} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Show them</Link>
+        </section>
+      )}
+      {printing && <DownloadBookDialog projectId={projectId} onClose={() => setPrinting(false)} />}
 
       {pages.length === 0 ? (
         <EmptyState title="No inspections yet">{mayOpen ? 'Open the first inspection. Its Site Instruction Manual sheet is ready to write on at once.' : 'When an inspection is opened, its page appears here.'}</EmptyState>
@@ -78,7 +97,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                     {page.coverAttachmentId ? (
                       <AttachmentImage projectId={projectId} attachmentId={page.coverAttachmentId} links={page.coverLinks} alt={`First page of the paper manual for ${page.reference}`} className="size-full object-cover" />
                     ) : (
-                      <span className="flex size-full flex-col items-center justify-center gap-1 px-1 text-center text-2xs font-semibold text-muted-foreground">
+                      <span className="flex size-full flex-col items-center justify-center gap-1 px-1 text-center text-xs font-semibold text-muted-foreground">
                         <Icon name="camera" className="size-5" />
                         No paper pages yet
                       </span>
@@ -89,9 +108,10 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                       <span className="pcpc-eyebrow">{page.reference}</span>
                       <Badge tone={SIM_STATE_TONE[page.status]}>{SIM_STATE_LABEL[page.status]}</Badge>
                       <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
+                      {(page.awaitingYou ?? 0) > 0 && <Badge tone="warning">{`${page.awaitingYou} waiting for you`}</Badge>}
                     </div>
                     <h2 className="mt-1 text-sm font-bold">{page.purpose}</h2>
-                    <p className="mt-0.5 text-2xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {[page.locationText, page.completedAt ? `Closed ${formatDate(page.completedAt)}` : page.scheduledAt ? formatDate(page.scheduledAt) : null].filter(Boolean).join(' \u00b7 ')}
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground" aria-label="What is recorded">
@@ -99,7 +119,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage }:
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Link href={path(`/sim/${page.id}`)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
-                        {page.canWrite ? 'Open and write' : 'Open page'}
+                        {(page.awaitingYou ?? 0) > 0 ? 'Open and act' : page.canWrite ? 'Open and write' : 'Open page'}
                       </Link>
                       {page.canClose && (
                         <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => onClosePage(page)}>Close inspection</button>

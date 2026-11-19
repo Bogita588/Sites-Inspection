@@ -132,11 +132,11 @@ export async function decide(actor: AuthContext, projectId: string, documentId: 
   const { document } = await getVisibleOrThrow(actor, projectId, documentId);
   const revision = await repo.findRevision(documentId, revisionId);
   if (!revision) throw new NotFoundError('Revision not found');
-  if (revision.status !== 'for_review') throw new ConflictError(`A revision that is ${revision.status} cannot be decided again`);
+  if (revision.status !== 'for_review') throw new ConflictError('This revision has already been decided.');
 
   const to: RevisionStatus = input.decision === 'approve' ? 'approved' : 'rejected';
   const permission = requiredPermission(REVISION_WORKFLOW, 'for_review', to);
-  if (!permission) throw new ConflictError(`A revision cannot move to ${to}`);
+  if (!permission) throw new ConflictError('This revision is not in a state where that can be done.');
   if (!(await can(actor.userId, permission, { projectId, visibility: document.visibility as Visibility }))) throw new ForbiddenError();
   if (to === 'approved' && (await repo.countUploadedFiles(projectId, revisionId)) === 0) {
     throw new ConflictError('Upload the file for this revision before approving it');

@@ -12,6 +12,7 @@ import { listAuditEntries, recordAudit } from '../audit-logs/index.js';
 import { countAttachmentsUploadedBy } from '../attachments/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
+import { waitingInstructions } from '../home/index.js';
 import { notifyInstruction, type InstructionNotice } from '../notifications/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './site-instructions.repository.js';
@@ -254,10 +255,12 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
 export async function listInstructions(actor: AuthContext, projectId: string, query: ListQuery) {
   const scope = await viewerScope(actor, projectId);
   const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
-  return rows.map(present);
+  // Which of these wait on the viewer: the same answer the sidebar's number is made from.
+  const waiting = new Set((await waitingInstructions(actor, projectId)).map((entry) => entry.id));
+  return rows.map((row) => ({ ...present(row), awaitingYou: waiting.has(row.id) }));
 }
 
-const TYPE_LABEL: Record<string, string> = {
+export const TYPE_LABEL: Record<string, string> = {
   defect_rectification: 'Defect rectification',
   design_clarification: 'Design clarification / RFI response',
   design_change: 'Design change',
@@ -268,10 +271,104 @@ const TYPE_LABEL: Record<string, string> = {
   site_logistics: 'Site logistics and access',
   statutory_compliance: 'Statutory and authority compliance',
 };
-const STATUS_LABEL: Record<string, string> = {
+export const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft', issued: 'Issued', acknowledged: 'Acknowledged', in_progress: 'In progress', submitted_for_verification: 'Submitted for verification',
   site_verified: 'Verified on site', completed: 'Completed', paused: 'Paused', withdrawn: 'Withdrawn', reopened: 'Reopened', on_hold: 'On hold',
 };
+
+/** One line of an instruction's printed history: who did what and when, with the reason, and for an amendment what changed. */
+export interface TimelineEvent {
+  at: Date;
+  who: string;
+  label: string;
+  note: string | null;
+  changes: { field: string; before: string; after: string }[];
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  'instruction.created': 'Drafted',
+  'instruction.draft_updated': 'Draft edited',
+  'instruction.issued': 'Issued to the contractor',
+  'instruction.acknowledged': 'Acknowledged by the contractor',
+  'instruction.amended': 'Amended',
+  'instruction.submitted': 'Work submitted for verification',
+  'instruction.site_verified': 'Verified on site',
+  'instruction.sent_back': 'Sent back to the contractor for correction',
+  'instruction.completed': 'Verified and closed',
+  'instruction.follow_up_issued': 'Follow-up instruction issued',
+};
+const RESPONSE_LABEL: Record<string, string> = { response: 'Contractor response', clarification_request: 'Clarification asked', clarification_reply: 'Clarification answered' };
+const FIELD_LABEL: Record<string, string> = { title: 'Title', body: 'Description', dueDate: 'Required completion date', assignedProjectOrganisationId: 'Assigned to', instructionType: 'Type' };
+
+const humanise = (action: string): string => {
+  const text = action.replace(/^instruction\./, '').replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/**
+ * The printed history of several instructions at once, oldest event first, each limited to what the viewer may see. It is the same history
+ * as getHistory, with the people's names, the responses and questions in between, and the before and after of every amendment.
+ * An instruction the viewer cannot see is left out, not an error, so a whole page can be printed.
+ */
+export async function instructionTimelines(actor: AuthContext, projectId: string, ids: string[]): Promise<Record<string, TimelineEvent[]>> {
+  const scope = await viewerScope(actor, projectId);
+  const perInstruction = await Promise.all(
+    ids.map(async (id) => {
+      const row = await repo.findInstruction(projectId, id);
+      const allowed = row && scope.visibilities.includes(row.visibility as Visibility) && (row.status !== 'draft' || scope.includeDrafts || row.createdBy === scope.authorId);
+      if (!allowed) return null;
+      const [audit, responses] = await Promise.all([
+        listAuditEntries({ projectId, entity: { type: 'instruction', id } }, { limit: 200, offset: 0 }),
+        repo.listResponses(id),
+      ]);
+      return { id, audit: audit.items, responses };
+    }),
+  );
+  const visible = perInstruction.filter((item): item is NonNullable<typeof item> => item !== null);
+  const userIds = new Set<string>();
+  for (const item of visible) {
+    item.audit.forEach((entry) => entry.actorUserId && userIds.add(entry.actorUserId));
+    item.responses.forEach((response) => userIds.add(response.authorUserId));
+  }
+  const names = await repo.historyNames(projectId, [...userIds]);
+  const who = (userId: string | null): string => (userId ? (names.users.get(userId) ?? 'A team member') : 'The system');
+  const show = (field: string, value: unknown): string => {
+    if (value === null || value === undefined || value === '') return 'Not set';
+    const text = String(value);
+    if (field === 'assignedProjectOrganisationId') return names.organisations.get(text) ?? 'Another organisation';
+    if (field === 'instructionType') return TYPE_LABEL[text] ?? text;
+    if (field === 'dueDate' && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      const [year, month, day] = text.split('-').map(Number);
+      return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    return text;
+  };
+
+  const result: Record<string, TimelineEvent[]> = {};
+  for (const item of visible) {
+    const events: TimelineEvent[] = [];
+    for (const entry of [...item.audit].reverse()) {
+      if (!scope.includeDrafts && DRAFTING_ACTIONS.has(entry.action)) continue;
+      // Responses are listed from their own table, with the words that were written.
+      if (entry.action === 'instruction.response_added') continue;
+      const before = (entry.previousValue ?? {}) as Record<string, unknown>;
+      const after = (entry.newValue ?? {}) as Record<string, unknown>;
+      const changes =
+        entry.action === 'instruction.amended'
+          ? Object.keys(after)
+              .filter((field) => field in FIELD_LABEL)
+              .map((field) => ({ field: FIELD_LABEL[field]!, before: show(field, before[field]), after: show(field, after[field]) }))
+          : [];
+      events.push({ at: entry.occurredAt, who: who(entry.actorUserId), label: EVENT_LABEL[entry.action] ?? humanise(entry.action), note: entry.reason, changes });
+    }
+    for (const response of item.responses) {
+      events.push({ at: response.createdAt, who: who(response.authorUserId), label: RESPONSE_LABEL[response.kind] ?? 'Response', note: response.body, changes: [] });
+    }
+    events.sort((first, second) => first.at.getTime() - second.at.getTime());
+    result[item.id] = events;
+  }
+  return result;
+}
 
 /** The instruction as a printed form, for anyone who may see it. The access rule is the same as reading it on screen. */
 export async function instructionSheet(actor: AuthContext, projectId: string, id: string, options: { compress?: boolean } = {}) {
@@ -325,7 +422,7 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
   const current = await getVisibleOrThrow(actor, projectId, id);
   const from = current.status as InstructionStatus;
   const permission = requiredPermission(INSTRUCTION_WORKFLOW, from, input.to);
-  if (!permission) throw new ConflictError(`An instruction cannot move from ${from} to ${input.to}`);
+  if (!permission) throw new ConflictError('This instruction is not in a state where that can be done.');
   const visibility = current.visibility as Visibility;
   let allowed = await can(actor.userId, permission, { projectId, visibility });
   // Either verifier (the clerk of works, or the project manager) may send work back to the contractor.
@@ -399,7 +496,7 @@ const NO_RESPONSES: readonly InstructionStatus[] = ['draft', 'withdrawn', 'compl
 export async function addResponse(actor: AuthContext, projectId: string, id: string, input: ResponseInput, meta: RequestMeta) {
   const current = await getVisibleOrThrow(actor, projectId, id);
   if (NO_RESPONSES.includes(current.status as InstructionStatus)) {
-    throw new ConflictError(`Responses cannot be added while an instruction is ${current.status}`);
+    throw new ConflictError('Responses cannot be added to this instruction in its current state.');
   }
   if (!(await can(actor.userId, RESPONSE_PERMISSION[input.kind], { projectId, visibility: current.visibility as Visibility }))) {
     throw new ForbiddenError();

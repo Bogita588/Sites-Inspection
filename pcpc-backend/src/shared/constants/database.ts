@@ -4,12 +4,26 @@ export const USER_STATUSES = ['invited', 'active', 'disabled'] as const;
 
 export const ROLE_SCOPES = ['system', 'project'] as const;
 
+/** Where a project stands. Not a sequence: some projects skip stages, and any stage can be set at any time. A project can be Completed without being Closed. */
 export const PROJECT_LIFECYCLE_PHASES = [
-  'scoping',
-  'design',
+  'design_stage',
+  'dr_submitted',
   'tendering',
-  'implementation',
-  'completion',
+  'pending_ter',
+  're_tendering',
+  'pending_ter_approval',
+  'in_progress',
+  'completed',
+  'closed',
+  'on_hold',
+] as const;
+
+/** The 47 counties of Kenya, as written on the project form. */
+export const KENYA_COUNTIES = [
+  'Baringo', 'Bomet', 'Bungoma', 'Busia', 'Elgeyo-Marakwet', 'Embu', 'Garissa', 'Homa Bay', 'Isiolo', 'Kajiado', 'Kakamega', 'Kericho',
+  'Kiambu', 'Kilifi', 'Kirinyaga', 'Kisii', 'Kisumu', 'Kitui', 'Kwale', 'Laikipia', 'Lamu', 'Machakos', 'Makueni', 'Mandera', 'Marsabit',
+  'Meru', 'Migori', 'Mombasa', "Murang'a", 'Nairobi', 'Nakuru', 'Nandi', 'Narok', 'Nyamira', 'Nyandarua', 'Nyeri', 'Samburu', 'Siaya',
+  'Taita-Taveta', 'Tana River', 'Tharaka-Nithi', 'Trans Nzoia', 'Turkana', 'Uasin Gishu', 'Vihiga', 'Wajir', 'West Pokot',
 ] as const;
 
 export const PROJECT_STATUSES = ['active', 'on_hold', 'completed', 'archived'] as const;
@@ -135,7 +149,7 @@ export const REVISION_STATUSES = ['for_review', 'approved', 'superseded', 'rejec
 
 export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
 
-export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion'] as const;
+export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project'] as const;
 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;

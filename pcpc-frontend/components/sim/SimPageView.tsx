@@ -13,6 +13,7 @@ import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types
 import { SuggestionEntry } from '@/components/suggestions/SuggestionEntry';
 import type { Observation, SiteInstruction, SiteVisit, Suggestion } from '@/types/view';
 import { useProjectPath } from '@/lib/project-route';
+import { SimPagePdfButton } from '@/components/sim/SimPagePdfButton';
 
 const REPORT_KINDS: { key: SiteReportKind; label: string }[] = [
   { key: 'site_report', label: 'Site report' },
@@ -42,6 +43,10 @@ interface Props {
   sections: { observations: boolean; instructions: boolean; suggestions?: boolean };
   /** The client's suggestions that belong to this inspection. */
   suggestions?: Suggestion[];
+  /** Opens an instruction to read its thread and act on it (acknowledge, reply, verify). Offered to everyone who may see instructions. */
+  onOpenInstruction?: (instruction: SiteInstruction) => void;
+  /** What waits on this person for an instruction, in words, or null. */
+  waitingFor?: (instruction: SiteInstruction) => string | null;
   /** May this person write a suggestion (the client, or PLENG for them)? Allowed whether or not the inspection is open. */
   canSuggest?: boolean;
   onAddSuggestion?: () => void;
@@ -106,6 +111,8 @@ export function SimPageView({
   suggestions = [],
   canSuggest = false,
   onAddSuggestion,
+  onOpenInstruction,
+  waitingFor,
   onDecideSuggestion,
   canAddSuggestionPhotos,
   canFilePages,
@@ -152,7 +159,10 @@ export function SimPageView({
             <h1 className="text-xl font-bold leading-tight md:text-2xl">{visit.purpose}</h1>
             {(visit.locationText || visit.constructionStage) && <p className="text-xs text-muted-foreground">{[visit.locationText, visit.constructionStage].filter(Boolean).join(' \u00b7 ')}</p>}
           </div>
-          {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
+          <div className="flex flex-wrap items-start gap-2">
+            <SimPagePdfButton projectId={projectId} visitId={visit.id} reference={visit.reference} />
+            {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
+          </div>
         </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
@@ -183,6 +193,25 @@ export function SimPageView({
         )}
       </header>
 
+      {(() => {
+        const mine = onOpenInstruction && waitingFor ? instructions.map((instruction) => ({ instruction, what: waitingFor(instruction) })).filter((entry): entry is { instruction: SiteInstruction; what: string } => entry.what !== null) : [];
+        if (mine.length === 0) return null;
+        return (
+          <section aria-label="Waiting for you" className="rounded-lg border border-warning/40 bg-warning-soft p-3">
+            <h2 className="text-sm font-bold">{mine.length === 1 ? '1 instruction on this page is waiting for you' : `${mine.length} instructions on this page are waiting for you`}</h2>
+            <ul className="mt-2 space-y-1.5">
+              {mine.map(({ instruction, what }) => (
+                <li key={instruction.id} className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="pcpc-eyebrow">{instruction.reference}</span>
+                  <span className="min-w-0 flex-1 font-semibold">{`${instruction.title}: ${what}`}</span>
+                  <button type="button" aria-label={`${what}: ${instruction.reference}`} onClick={() => onOpenInstruction?.(instruction)} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Open and act</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
+
       {!canWrite && lockedReason && <p role="status" className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">{lockedReason}</p>}
 
       {/* 2. The figures */}
@@ -198,7 +227,7 @@ export function SimPageView({
               ))}
             </ul>
           ) : (
-            <p className="mt-0.5 text-2xs text-muted-foreground">{visit.status === 'open' ? 'Recorded when the inspection is closed' : 'Nobody was recorded'}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{visit.status === 'open' ? 'Recorded when the inspection is closed' : 'Nobody was recorded'}</p>
           )}
         </Tile>
       </div>
@@ -245,7 +274,7 @@ export function SimPageView({
             <ul className="space-y-2">
               {instructions.map((instruction) => (
                 // A draft, or an issued instruction the contractor has not yet acknowledged, can be edited; after that a follow-up is issued.
-                <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
+                <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(onOpenInstruction ? { onOpen: () => onOpenInstruction(instruction) } : {})} {...(waitingFor ? { waiting: waitingFor(instruction) } : {})} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
               ))}
             </ul>
           )}

@@ -40,7 +40,7 @@ export function FilePicker({ label, file, onChange, required, hint }: Props) {
           <Icon name="file" className="size-6 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-bold">{file.name}</p>
-            <p className="text-2xs text-muted-foreground">{describeSize(file.size)}</p>
+            <p className="text-xs text-muted-foreground">{describeSize(file.size)}</p>
           </div>
           <button type="button" onClick={() => onChange(null)} aria-label="Remove file" className="flex size-11 items-center justify-center rounded-md hover:bg-accent">
             <Icon name="close" />
@@ -53,7 +53,7 @@ export function FilePicker({ label, file, onChange, required, hint }: Props) {
         </button>
       )}
       {problem && <p role="alert" className="mt-1.5 text-xs font-semibold text-danger">{problem}</p>}
-      {hint && !problem && <p className="mt-1.5 text-2xs text-muted-foreground">{hint}</p>}
+      {hint && !problem && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

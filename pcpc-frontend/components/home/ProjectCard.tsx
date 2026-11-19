@@ -2,7 +2,8 @@ import Link from 'next/link';
 
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
-import { PHASE_LABEL, STATUS_LABEL, STATUS_TONE, formatDate } from '@/lib/format';
+import { PHASE_LABEL, formatDate } from '@/lib/format';
+import { PHASE_DOT, PHASE_STRIPE } from '@/lib/phase-colours';
 import { projectHref } from '@/lib/project-route';
 import type { ApiOverviewProject, Project } from '@/types/api';
 
@@ -17,17 +18,19 @@ export function ProjectCard({ project, expanded, role, counts }: { project: Proj
     <li>
       <Link
         href={projectHref(project)}
-        className="pcpc-card block h-full p-4 transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2"
+        className={`pcpc-card block h-full border-l-4 p-4 transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 ${PHASE_STRIPE[project.lifecyclePhase]}`}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="truncate text-base font-bold">{project.name}</h3>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <h3 className="line-clamp-2 text-base font-bold">{project.name}</h3>
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
               <span className="pcpc-code">{project.reference}</span>
-              <span>{PHASE_LABEL[project.lifecyclePhase]}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold">
+                <span aria-hidden="true" className={`size-2 rounded-full ${PHASE_DOT[project.lifecyclePhase]}`} />
+                {PHASE_LABEL[project.lifecyclePhase]}
+              </span>
             </p>
           </div>
-          {expanded && <Badge tone={STATUS_TONE[project.status]}>{STATUS_LABEL[project.status]}</Badge>}
         </div>
 
         {(open > 0 || waiting > 0) && (

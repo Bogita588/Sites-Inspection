@@ -20,28 +20,36 @@ const as = (role: string, permissions: string[], systemRoles: string[] = [], sys
   user: { userId: 'u1', organisationId: 'o1', email: 'a@x.test', fullName: 'A Person' },
   access: { systemRoles, systemPermissions, memberships: [{ projectId: 'p1', role, organisationRole: 'consultant', permissions } as Membership] },
 });
-const PM = ['project:view', 'project:edit', 'project:manage_members', 'user:view', 'organisation:create', 'project:create'];
+const PM = ['project:view', 'project:manage_members', 'user:view', 'organisation:create'];
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('the Team page', () => {
-  it('gives the project manager everything: edit the details, add an organisation, add a person', () => {
+  it('gives the project manager the team: add an organisation, add a person, but not the project details', () => {
     session = as('project_manager', PM);
     render(<TeamPage />);
-    expect(screen.getByRole('button', { name: /edit project details/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit project details/i })).toBeNull();
     expect(screen.getByRole('button', { name: /add organisation/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add person/i })).toBeInTheDocument();
-    expect(screen.queryByText(/only the project manager changes/i)).toBeNull();
+    expect(screen.queryByText(/the project manager changes who is on the project/i)).toBeNull();
+  });
+
+  it('gives the Project Lead the project details, but not the team', () => {
+    session = as('x', [], ['main_consultant'], ['project:view', 'project:edit', 'user:view']);
+    session.access.memberships = [];
+    render(<TeamPage />);
+    expect(screen.getByRole('button', { name: /edit project details/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add person/i })).toBeNull();
   });
 
   it('shows a consultant the team, but no way to change it, and says who can', () => {
-    session = as('consultant', ['project:view', 'project:create']);
+    session = as('consultant', ['project:view']);
     render(<TeamPage />);
     expect(screen.getAllByText('Wanjiru Kamau').length).toBeGreaterThan(0); // the table and the phone cards both list them
     expect(screen.queryByRole('button', { name: /edit project details/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /add organisation/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /add person/i })).toBeNull();
-    expect(screen.getByText(/only the project manager changes who is on the project and its details/i)).toBeInTheDocument();
+    expect(screen.getByText(/the project manager changes who is on the project; the project lead and ict change its details/i)).toBeInTheDocument();
   });
 
   it('shows the contractor and the client the same: read only', () => {
@@ -49,7 +57,7 @@ describe('the Team page', () => {
       session = as(role, ['project:view']);
       const { unmount } = render(<TeamPage />);
       expect(screen.queryByRole('button', { name: /add person|add organisation|edit project details/i }), role).toBeNull();
-      expect(screen.getByText(/only the project manager changes/i)).toBeInTheDocument();
+      expect(screen.getByText(/the project manager changes who is on the project/i)).toBeInTheDocument();
       unmount();
     }
   });

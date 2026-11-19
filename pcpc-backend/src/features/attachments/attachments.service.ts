@@ -11,7 +11,7 @@ import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { assertSimOpen, assertSimWriter } from '../site-visits/index.js';
 import { BYTES_PER_MB, VIEW_LINK_WINDOW_SECONDS, isVideo } from './attachments.constants.js';
-import { processAttachmentImage, variantKey } from './attachments.images.js';
+import { imageForPdf, processAttachmentImage, variantKey, type PdfImage } from './attachments.images.js';
 import * as repo from './attachments.repository.js';
 import type { FilesQuery, ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
 
@@ -93,7 +93,7 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
   if (input.clientId) {
     const existing = await repo.findByClientId(actor.userId, input.clientId);
     if (existing) {
-      if (existing.projectId !== projectId) throw new ConflictError('clientId was already used for another project');
+      if (existing.projectId !== projectId) throw new ConflictError('This file was already added to a different project. Reload the page and try again.');
       const upload =
         existing.status === 'pending'
           ? uploadInstructions(
@@ -409,4 +409,18 @@ export async function listFolderFiles(actor: AuthContext, projectId: string, que
   );
   const items = await Promise.all(rows.map(async (row) => ({ ...(await withLinks(row.attachment)), record: row.record })));
   return { items, total };
+}
+
+/**
+ * Photos for a printed page, by attachment id, for ones the caller has already been shown (so the viewer may see them). A photo that cannot be
+ * prepared is simply missing from the result. They are made one after another: a long book must not use up the server's memory.
+ */
+export async function photosForPdf(projectId: string, ids: string[]): Promise<Map<string, PdfImage>> {
+  const photos = new Map<string, PdfImage>();
+  for (const id of ids) {
+    const row = await repo.findAttachment(projectId, id);
+    const image = row ? await imageForPdf(row) : null;
+    if (image) photos.set(id, image);
+  }
+  return photos;
 }

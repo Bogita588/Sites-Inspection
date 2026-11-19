@@ -52,7 +52,7 @@ export function FilesPicker({ label, files, onChange, required, hint, max = MAX_
               <Icon name="file" className="size-6 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold">{file.name}</p>
-                <p className="text-2xs text-muted-foreground">{describeSize(file.size)}</p>
+                <p className="text-xs text-muted-foreground">{describeSize(file.size)}</p>
               </div>
               <button type="button" onClick={() => onChange(files.filter((_, index) => index !== position))} aria-label={`Remove ${file.name}`} className="flex size-11 items-center justify-center rounded-md hover:bg-accent">
                 <Icon name="close" />
@@ -66,7 +66,7 @@ export function FilesPicker({ label, files, onChange, required, hint, max = MAX_
         {files.length > 0 ? 'Add more files' : 'Choose files'}
       </button>
       {problem && <p role="alert" className="mt-1.5 text-xs font-semibold text-danger">{problem}</p>}
-      {hint && !problem && <p className="mt-1.5 text-2xs text-muted-foreground">{hint}</p>}
+      {hint && !problem && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

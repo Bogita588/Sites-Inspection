@@ -42,7 +42,7 @@ export function CalendarFilters({ filters, projects, onChange }: { filters: Filt
               <ul className="space-y-1">
                 {projects.map((p) => (
                   <li key={p.id}>
-                    <label className="flex min-h-9 items-center gap-2 text-sm">
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
                       <input type="checkbox" checked={chosen.has(p.id)} onChange={() => toggleProject(p.id)} />
                       {p.name}
                     </label>
@@ -56,7 +56,7 @@ export function CalendarFilters({ filters, projects, onChange }: { filters: Filt
             <ul className="space-y-1">
               {KIND_OPTIONS.map((o) => (
                 <li key={o.kind}>
-                  <label className="flex min-h-9 items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input type="checkbox" checked={filters.kinds[o.kind]} onChange={(e) => onChange({ ...filters, kinds: { ...filters.kinds, [o.kind]: e.target.checked } })} />
                     {o.label}
                   </label>

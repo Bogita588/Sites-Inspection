@@ -66,7 +66,7 @@ describe('the calendar', () => {
     expect(link).toHaveAttribute('href', '/projects/p1/sim/v1');
     expect(within(panel()).getByText('09:00')).toBeInTheDocument();
     await userEvent.click(day(/^Friday 20 November/));
-    expect(within(panel()).getByRole('link', { name: /replace the rebar/i })).toHaveAttribute('href', '/projects/p1/instructions?open=i1');
+    expect(within(panel()).getByRole('link', { name: /replace the rebar/i })).toHaveAttribute('href', '/projects/p1/sim/instructions?open=i1');
   });
 
   it('flags a deadline that has passed', async () => {

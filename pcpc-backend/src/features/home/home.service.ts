@@ -22,6 +22,30 @@ export async function awaitingStatuses(role: string, projectId: string): Promise
   }
 }
 
+/** One instruction waiting on a person, and the inspection it was written on (null when it was not written on one). */
+export interface WaitingInstruction {
+  id: string;
+  siteVisitId: string | null;
+}
+
+type Membership = Awaited<ReturnType<typeof getAccessSummary>>['memberships'][number];
+
+async function waitingOn(actorId: string, membership: Membership | undefined, projectId: string): Promise<WaitingInstruction[]> {
+  if (!membership || !membership.permissions.includes('instruction:view')) return [];
+  const visibilities = await getVisibleVisibilities(actorId, 'instruction:view', projectId);
+  const statuses = await awaitingStatuses(membership.role, projectId);
+  const rows = await repo.listInstructionRows(projectId, statuses, visibilities);
+  // A question from the contractor on an instruction you wrote waits for your answer.
+  if (membership.permissions.includes('instruction:create')) rows.push(...(await repo.listOpenClarificationRows(projectId, actorId, visibilities, statuses)));
+  return rows;
+}
+
+/** The instructions of a project that are waiting on this person: the one definition behind every number and mark in the Site Instruction Book. */
+export async function waitingInstructions(actor: AuthContext, projectId: string): Promise<WaitingInstruction[]> {
+  const access = await getAccessSummary(actor.userId);
+  return waitingOn(actor.userId, access.memberships.find((m) => m.projectId === projectId), projectId);
+}
+
 /**
  * The first page: the inspections that are open across the person's projects (for the schedule), and, for each project, how many are
  * open and how many instructions are waiting on this person. Only what the person may see is counted.
@@ -39,14 +63,7 @@ export async function overview(actor: AuthContext) {
   const projects = await Promise.all(
     projectIds.map(async (projectId) => {
       const membership = memberships.find((m) => m.projectId === projectId);
-      let awaitingYou = 0;
-      if (membership && membership.permissions.includes('instruction:view')) {
-        const visibilities = await getVisibleVisibilities(actor.userId, 'instruction:view', projectId);
-        const statuses = await awaitingStatuses(membership.role, projectId);
-        awaitingYou = await repo.countInstructions(projectId, statuses, visibilities);
-        // A question from the contractor on an instruction you wrote waits for your answer.
-        if (membership.permissions.includes('instruction:create')) awaitingYou += await repo.countOpenClarifications(projectId, actor.userId, visibilities, statuses);
-      }
+      const awaitingYou = (await waitingOn(actor.userId, membership, projectId)).length;
       return {
         projectId,
         role: membership?.role ?? null,

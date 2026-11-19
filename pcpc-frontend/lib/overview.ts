@@ -11,10 +11,8 @@ export interface Kpi {
   tone?: 'warning' | 'danger';
 }
 
-/** Those who work through instructions under Progress; the rest read them under Site inspection. */
-const worksUnderProgress = (view: OverviewViewKind): boolean => view === 'project_manager' || view === 'clerk_of_works' || view === 'contractor';
-
-export const instructionPath = (view: OverviewViewKind, id?: string): string => `${worksUnderProgress(view) ? '/progress/instructions' : '/instructions'}${id ? `?open=${id}` : ''}`;
+/** Where an instruction opens: in the Site Instruction Book, where everyone reads and acts on it. */
+export const instructionPath = (_view: OverviewViewKind, id?: string): string => `/sim/instructions${id ? `?open=${id}` : ''}`;
 
 /** Where a waiting item is dealt with, under the project. */
 export function waitingPath(view: OverviewViewKind, item: ApiWaitingItem): string {
@@ -22,7 +20,7 @@ export function waitingPath(view: OverviewViewKind, item: ApiWaitingItem): strin
   if (item.kind === 'report') return `/reports/${item.id}`;
   if (item.kind === 'request') return '/reports';
   if (item.kind === 'extension') return '/progress';
-  return `/suggestions?open=${item.id}`;
+  return `/sim/suggestions?open=${item.id}`;
 }
 
 /** Where an activity line leads, under the project. */
@@ -66,11 +64,11 @@ export function kpisFor(data: ApiProjectOverview): Kpi[] {
   const view = data.view;
   const overdueTotal = data.overdue ? data.overdue.instructions + data.overdue.requests : null;
 
-  if (data.waiting) kpis.push({ key: 'waiting', label: 'Awaiting you', value: String(data.waiting.total), note: data.waiting.total === 0 ? 'Nothing needs you' : 'Need your action', path: worksUnderProgress(view) ? '/progress/instructions' : '/instructions', ...(data.waiting.total > 0 ? { tone: 'warning' as const } : {}) });
+  if (data.waiting) kpis.push({ key: 'waiting', label: 'Awaiting you', value: String(data.waiting.total), note: data.waiting.total === 0 ? 'Nothing needs you' : 'Need your action', path: '/sim/instructions', ...(data.waiting.total > 0 ? { tone: 'warning' as const } : {}) });
   else if (view === 'lead' && data.reports) kpis.push({ key: 'signoff', label: 'Reports to sign off', value: String(data.reports.awaitingSignOff), note: 'Waiting for the project manager', path: '/reports' });
   else if (view === 'client' && data.inspections) kpis.push({ key: 'visits', label: 'Open inspections', value: String(data.inspections.open), note: data.inspections.lastClosedAt ? `Last closed ${formatDate(data.inspections.lastClosedAt)}` : 'None closed yet', path: '/sim' });
 
-  if (overdueTotal !== null) kpis.push({ key: 'overdue', label: 'Overdue', value: String(overdueTotal), note: overdueTotal === 0 ? 'Nothing is late' : [data.overdue!.instructions > 0 && count(data.overdue!.instructions, 'instruction', 'instructions'), data.overdue!.requests > 0 && count(data.overdue!.requests, 'report', 'reports')].filter(Boolean).join(' · '), path: worksUnderProgress(view) ? '/progress/instructions' : '/instructions', ...(overdueTotal > 0 ? { tone: 'danger' as const } : {}) });
+  if (overdueTotal !== null) kpis.push({ key: 'overdue', label: 'Overdue', value: String(overdueTotal), note: overdueTotal === 0 ? 'Nothing is late' : [data.overdue!.instructions > 0 && count(data.overdue!.instructions, 'instruction', 'instructions'), data.overdue!.requests > 0 && count(data.overdue!.requests, 'report', 'reports')].filter(Boolean).join(' · '), path: '/sim/instructions', ...(overdueTotal > 0 ? { tone: 'danger' as const } : {}) });
 
   if (data.inspections && view !== 'client') kpis.push({ key: 'visits', label: 'Open inspections', value: String(data.inspections.open), note: data.inspections.lastClosedAt ? `Last closed ${formatDate(data.inspections.lastClosedAt)}` : 'None closed yet', path: '/sim' });
 

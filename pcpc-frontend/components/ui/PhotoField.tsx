@@ -26,7 +26,7 @@ function PhotoRow({ file, onRemove }: { file: File; onRemove: () => void }) {
       <img src={preview} alt="Selected photo preview" className="size-14 shrink-0 rounded object-cover" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-bold">{file.name}</p>
-        <p className="text-2xs text-muted-foreground">{describeSize(file.size)}</p>
+        <p className="text-xs text-muted-foreground">{describeSize(file.size)}</p>
         <input
           type="text"
           value={text}
@@ -34,7 +34,7 @@ function PhotoRow({ file, onRemove }: { file: File; onRemove: () => void }) {
           aria-label={`Tagline for ${file.name}`}
           placeholder="Tagline (optional), e.g. Honeycombing at column C4"
           onChange={(event) => { setText(event.target.value); setCaption(file, event.target.value); }}
-          className="pcpc-input mt-1 h-9 text-xs"
+          className="pcpc-input mt-1 h-11 text-xs"
         />
       </div>
       <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="flex size-11 items-center justify-center rounded-md hover:bg-accent">
@@ -100,7 +100,7 @@ export function PhotoField({ label, files, onChange, required, hint, max = MAX_F
         </button>
       </div>
       {problem && <p role="alert" className="mt-1.5 text-xs font-semibold text-danger">{problem}</p>}
-      {hint && !problem && <p className="mt-1.5 text-2xs text-muted-foreground">{hint}</p>}
+      {hint && !problem && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

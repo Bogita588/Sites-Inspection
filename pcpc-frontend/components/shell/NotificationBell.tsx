@@ -11,26 +11,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
-import { canDo } from '@/lib/portal';
 import { useInbox, useMarkAllNotificationsRead, useMarkNotificationRead } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { ApiNotification } from '@/types/api';
 
-/** Events that ask the person to DO something: they open where instructions are worked on. The rest open where they are written. */
-const ACT_ON = new Set([
-  'instruction.issued',
-  'instruction.follow_up_issued',
-  'instruction.amended',
-  'instruction.clarification_replied',
-  'instruction.submitted',
-  'instruction.site_verified',
-  'instruction.sent_back',
-]);
-
-/** The page a message opens. */
-export function notificationHref(item: ApiNotification, canWorkInstructions: boolean): string {
-  const section = ACT_ON.has(item.event) && canWorkInstructions ? '/progress/instructions' : '/instructions';
-  return `/projects/${item.projectSlug ?? item.projectId}${section}?open=${item.entityId}`;
+/** The page a message opens: the instruction, in the Site Instruction Book, where everyone reads and acts on it. */
+export function notificationHref(item: ApiNotification): string {
+  // A project update (a new phase) opens the project itself.
+  if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
+  return `/projects/${item.projectSlug ?? item.projectId}/sim/instructions?open=${item.entityId}`;
 }
 
 export function timeAgo(value: string, now: number = Date.now()): string {
@@ -75,7 +64,7 @@ export function NotificationBell() {
   const choose = (item: ApiNotification) => {
     if (!item.readAt) markRead.mutate(item.id);
     setOpen(false);
-    router.push(notificationHref(item, canDo(session, 'progress:view', item.projectId)));
+    router.push(notificationHref(item));
   };
 
   return (
@@ -86,11 +75,11 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         onClick={() => setOpen((value) => !value)}
-        className="relative flex size-11 items-center justify-center rounded-full hover:bg-accent md:size-10"
+        className="relative flex size-11 items-center justify-center rounded-full hover:bg-accent"
       >
         <Icon name="bell" />
         {unread > 0 && (
-          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-attention px-1 text-center text-2xs leading-4 font-bold text-attention-foreground">
+          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-attention px-1 text-center text-xs leading-4 font-bold text-attention-foreground">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

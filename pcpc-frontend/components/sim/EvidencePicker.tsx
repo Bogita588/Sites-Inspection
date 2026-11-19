@@ -54,16 +54,16 @@ export function EvidencePicker({ label = 'Photos, video or PDF', files, onChange
           Add files
         </button>
       </div>
-      {hint && <p className="mt-1 text-2xs text-muted-foreground">{hint}</p>}
-      {problem && <p role="alert" className="mt-1 text-2xs text-danger">{problem}</p>}
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {problem && <p role="alert" className="mt-1 text-xs text-danger">{problem}</p>}
       {files.length > 0 && (
         <ul className="mt-2 space-y-1" aria-label="Files to attach">
           {files.map((file, index) => (
             <li key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5">
               <Icon name={isVideo(file) ? 'clock' : file.type === 'application/pdf' ? 'file' : 'camera'} className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-xs">{file.name}</span>
-              <span className="shrink-0 text-2xs text-muted-foreground">{describeSize(file.size)}</span>
-              <button type="button" className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-card" aria-label={`Remove ${file.name}`}
+              <span className="shrink-0 text-xs text-muted-foreground">{describeSize(file.size)}</span>
+              <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" aria-label={`Remove ${file.name}`}
                 onClick={() => onChange(files.filter((_, position) => position !== index))}>
                 <Icon name="close" className="size-4" />
               </button>

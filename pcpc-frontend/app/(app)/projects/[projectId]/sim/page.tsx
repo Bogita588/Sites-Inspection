@@ -6,10 +6,11 @@ import { useState } from 'react';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
+import { SibTabs } from '@/components/sim/SibTabs';
 import { SimIndexView } from '@/components/sim/SimIndexView';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { canDo } from '@/lib/portal';
-import { useMembers, useSimPages, useVisitActions } from '@/lib/queries';
+import { useAwaitingYou, useMembers, useSimPages, useVisitActions } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ApiSimIndexEntry } from '@/types/api';
@@ -20,6 +21,7 @@ export default function SimIndexPage() {
   const path = useProjectPath(projectId);
   const router = useRouter();
   const { session } = useSession();
+  const awaiting = useAwaitingYou(projectId);
   const pages = useSimPages(projectId);
   const members = useMembers(projectId);
   const visits = useVisitActions(projectId);
@@ -32,7 +34,8 @@ export default function SimIndexPage() {
 
   return (
     <>
-      <SimIndexView projectId={projectId} pages={pages.data} mayOpen={canDo(session, 'sim_page:open', projectId)} onOpen={() => setOpening(true)} onClosePage={setClosing} />
+      <SibTabs projectId={projectId} waiting={awaiting} current="inspections" />
+      <SimIndexView projectId={projectId} waiting={awaiting} pages={pages.data} mayOpen={canDo(session, 'sim_page:open', projectId)} onOpen={() => setOpening(true)} onClosePage={setClosing} />
 
       {opening && (
         <OpenInspectionDialog

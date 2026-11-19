@@ -12,9 +12,19 @@ export function saveBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** The printed Site Instruction, for the people who may see the instruction. */
-export async function downloadInstructionPdf(projectId: string, instructionId: string, fallbackName: string): Promise<void> {
-  const { blob, filename } = await apiBlob(`/projects/${projectId}/instructions/${instructionId}/pdf`);
+/** One inspection's page of the Site Instruction Manual as a PDF, for the people who may read the page. */
+export async function downloadSimPagePdf(projectId: string, visitId: string, fallbackName: string): Promise<void> {
+  const { blob, filename } = await apiBlob(`/projects/${projectId}/sim/${visitId}/pdf`);
+  saveBlob(blob, filename ?? `${fallbackName}.pdf`);
+}
+
+/** The whole Site Instruction Book as one PDF: every inspection, or only those between two days (YYYY-MM-DD). */
+export async function downloadSimBookPdf(projectId: string, choice: { from?: string; to?: string; scans: boolean }, fallbackName: string): Promise<void> {
+  const query = new URLSearchParams();
+  if (choice.from) query.set('from', choice.from);
+  if (choice.to) query.set('to', choice.to);
+  if (!choice.scans) query.set('scans', 'false');
+  const { blob, filename } = await apiBlob(`/projects/${projectId}/sim/book/pdf${query.size > 0 ? `?${query.toString()}` : ''}`);
   saveBlob(blob, filename ?? `${fallbackName}.pdf`);
 }
 

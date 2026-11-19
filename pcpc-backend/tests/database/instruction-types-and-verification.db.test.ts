@@ -204,16 +204,18 @@ describe('a project with no clerk of works', () => {
 
   beforeAll(async () => {
     const orgs = (await f.get('ict', `/projects/${f.projectId}`)).body.data.organisations as { organisationId: string; projectRole: string; id: string }[];
-    const created = await f.post('ict', '/projects', { reference: 'PRJ-T-002', name: 'No clerk of works', lifecyclePhase: 'implementation' });
+    const created = await f.post('ict', '/projects', { reference: 'PRJ-T-002', name: 'No clerk of works', lifecyclePhase: 'in_progress' });
     expect(created.status).toBe(201);
     other = created.body.data.id as string;
+    // Creating the project already put the client and PLENG (the manager's organisation) on it; only the contractor is added here.
     const link: Record<string, string> = {};
-    for (const org of orgs.filter((o) => o.projectRole !== 'client')) {
-      const linked = await f.post('ict', `/projects/${other}/organisations`, { organisationId: org.organisationId, projectRole: org.projectRole });
-      expect(linked.status).toBe(201);
-      link[org.projectRole] = linked.body.data.id as string;
-    }
-    for (const [key, roleKey, org] of [['pm', 'project_manager', 'consultant'], ['consultant', 'consultant', 'consultant'], ['contractor', 'contractor_representative', 'contractor']] as const) {
+    const onOther = (await f.get('ict', `/projects/${other}`)).body.data.organisations as { id: string; projectRole: string }[];
+    link['consultant'] = onOther.find((o) => o.projectRole === 'consultant')!.id;
+    const contractorOrganisation = orgs.find((o) => o.projectRole === 'contractor')!;
+    const linked = await f.post('ict', `/projects/${other}/organisations`, { organisationId: contractorOrganisation.organisationId, projectRole: 'contractor' });
+    expect(linked.status).toBe(201);
+    link['contractor'] = linked.body.data.id as string;
+    for (const [key, roleKey, org] of [['consultant', 'consultant', 'consultant'], ['contractor', 'contractor_representative', 'contractor']] as const) {
       expect((await f.post('ict', `/projects/${other}/members`, { userId: f.ids[key], roleKey, projectOrganisationId: link[org] })).status, `add ${key}`).toBe(201);
     }
   });

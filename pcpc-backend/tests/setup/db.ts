@@ -44,6 +44,7 @@ export async function resetDatabase(): Promise<void> {
         project_members,
         project_organisations,
         project_slug_history,
+        project_phase_history,
         user_system_roles,
         system_settings,
         projects,
@@ -57,7 +58,7 @@ export async function resetDatabase(): Promise<void> {
 
 // Minimal inserts for 2A-2 tests. Full factories come in Stage 2A-3.
 
-export async function insertProject(reference = `PRJ-${newId()}`): Promise<string> {
+export async function insertProject(reference = `PRJ-${newId()}`.toUpperCase()): Promise<string> {
   const [row] = await db
     .insert(projects)
     .values({ reference, name: `Project ${reference}`, slug: reference.toLowerCase() })

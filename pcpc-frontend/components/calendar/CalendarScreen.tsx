@@ -11,7 +11,7 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { Icon } from '@/components/ui/Icon';
 import { applyFilters, byDay, gridRange, itemHref, loadFilters, saveFilters, wantsHistory, DEFAULT_FILTERS, type CalendarFilters as Filters, monthGrid, monthLabel, monthOf, sameMonth, shiftMonth, timeline, toItems, type CalendarItem, type ItemKind, type MonthRef } from '@/lib/calendar';
-import { canDo, membershipsFor } from '@/lib/portal';
+import { canDo } from '@/lib/portal';
 import { useCalendar, useOpenInspection, useProjects } from '@/lib/queries';
 import { dayKey } from '@/lib/schedule';
 import { useSession } from '@/lib/session';
@@ -24,7 +24,6 @@ const longDay = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString(
 const shortDay = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const LEGEND: ItemKind[] = ['inspection', 'instruction_due', 'project_start', 'project_end', 'inspection_done', 'instruction_done'];
 // The people who work through instructions (and verify them) do so under Progress; the consultants write them under Site inspection.
-const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_works', 'project_manager']);
 
 /**
  * Everyone's calendar: when each project starts and is due to end, the inspections scheduled, and the deadlines of instructions,
@@ -66,8 +65,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
   const projectId = filters.projectIds?.length === 1 ? filters.projectIds[0]! : '';
 
   const inspectable = (projects.data ?? []).filter((project) => canDo(session, 'sim_page:open', project.id));
-  const worksUnderProgress = (id: string) => WORKS_UNDER_PROGRESS.has(membershipsFor(session, id)[0]?.role ?? '');
-  const hrefOf = (item: CalendarItem) => itemHref(item, worksUnderProgress(item.projectId));
+  const hrefOf = (item: CalendarItem) => itemHref(item);
 
   const goTo = (next: MonthRef) => {
     setMonth(next);
@@ -121,7 +119,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
           </div>
         </div>
 
-        <ul aria-label="Key" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted-foreground">
+        <ul aria-label="Key" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {LEGEND.filter((kind) => filters.kinds[kind]).map((kind) => (
             <li key={kind} className="flex items-center gap-1.5">
               <span className={`size-2 rounded-full ${dotTone({ kind, overdue: false })}`} aria-hidden />
@@ -152,7 +150,7 @@ export function CalendarScreen({ now }: { now?: Date }) {
               <li key={key}>
                 <h3 className="mb-1.5 flex items-center gap-2 text-sm font-bold">
                   {longDay(key)}
-                  {key === today && <span className="rounded-full bg-primary px-2 py-0.5 text-2xs font-bold text-primary-foreground">Today</span>}
+                  {key === today && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">Today</span>}
                 </h3>
                 <ul className="space-y-1.5">
                   {list.map((item) => <li key={item.id}><CalendarItemRow item={item} href={hrefOf(item)} showProject={shownProjects.length !== 1} /></li>)}
@@ -192,7 +190,7 @@ function DayPanel({ day, today, items, hrefOf, showProject, onNewInspection }: {
     <aside aria-label="Chosen day" className="self-start rounded-xl border border-border bg-sunken/50 p-3 lg:sticky lg:top-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-bold">{longDay(day)}</h3>
-        {day === today && <span className="rounded-full bg-primary px-2 py-0.5 text-2xs font-bold text-primary-foreground">Today</span>}
+        {day === today && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">Today</span>}
       </div>
       <p className="text-xs text-muted-foreground">{items.length === 0 ? 'Nothing on this day.' : `${items.length} ${items.length === 1 ? 'item' : 'items'}`}</p>
 

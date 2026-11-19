@@ -17,9 +17,10 @@ export interface AccessProfile {
   memberships: readonly MembershipAccess[];
 }
 
-// Permissions that are not about one project, but that a project ROLE may still grant: a project manager creates new
-// projects and looks people up to add them. They are granted when ANY active membership carries the permission.
-const GRANTED_BY_ANY_MEMBERSHIP: ReadonlySet<string> = new Set(['project:create', 'user:view', 'organisation:create']);
+// Permissions that are not about one project, but that a project ROLE may still grant: a project manager looks people up to add them
+// and may register an organisation. They are granted when ANY active membership carries the permission. Creating a project is
+// deliberately NOT here: it comes only from a platform role (ICT administrator, Project Lead).
+const GRANTED_BY_ANY_MEMBERSHIP: ReadonlySet<string> = new Set(['user:view', 'organisation:create']);
 
 export interface ResourceContext {
   projectId?: string | undefined;

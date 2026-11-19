@@ -58,7 +58,7 @@ export function ProjectSwitcher({ project, currentId }: { project: Pick<ProjectD
             <li key={entry.id} role="option" aria-selected={false}>
               <Link href={projectHref(entry)} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 hover:bg-accent">
                 <span className="block truncate text-sm font-semibold">{entry.name}</span>
-                <span className="block truncate text-2xs text-muted-foreground">{entry.reference}</span>
+                <span className="block truncate text-xs text-muted-foreground">{entry.reference}</span>
               </Link>
             </li>
           ))}

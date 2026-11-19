@@ -37,7 +37,7 @@ export default function OrganisationsPage() {
     { header: 'Projects', cell: (o) => o.projectCount ?? 0, numeric: true },
     { header: 'Contact', cell: (o) => [o.contactEmail, o.contactPhone].filter(Boolean).join(' \u00b7 ') },
     { header: 'Status', cell: (o) => (o.isActive ? <Badge tone="success">In use</Badge> : <Badge>Switched off</Badge>) },
-    ...(mayManage ? [{ header: '', cell: (o: ApiOrganisation) => <button type="button" onClick={() => setEditing(o)} className="pcpc-btn pcpc-btn-secondary min-h-9 text-xs">Edit</button> }] : []),
+    ...(mayManage ? [{ header: '', cell: (o: ApiOrganisation) => <button type="button" onClick={() => setEditing(o)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">Edit</button> }] : []),
   ];
 
   return (

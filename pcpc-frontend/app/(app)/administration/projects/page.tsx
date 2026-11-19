@@ -8,14 +8,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { NoAccess } from '@/components/ui/NoAccess';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
-import { PHASE_LABEL, STATUS_LABEL } from '@/lib/format';
+import { PHASE_LABEL } from '@/lib/format';
 import { canDo, isAdmin } from '@/lib/portal';
 import { useAdminProjects } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { ApiAdminProject, ProjectPhase, ProjectStatus } from '@/types/api';
+import type { ApiAdminProject, ProjectPhase } from '@/types/api';
 
 const phase = (key: string) => PHASE_LABEL[key as ProjectPhase] ?? key;
-const status = (key: string) => STATUS_LABEL[key as ProjectStatus] ?? key;
 
 /** Every project at a glance, for the administrator: who manages it, how big the team is, and what is open or late. */
 export default function AdminProjectsPage() {
@@ -27,14 +26,13 @@ export default function AdminProjectsPage() {
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (data ?? []).filter((p) => (!state || p.status === state) && (!q || `${p.reference} ${p.name} ${p.managerName ?? ''}`.toLowerCase().includes(q)));
+    return (data ?? []).filter((p) => (!state || p.lifecyclePhase === state) && (!q || `${p.reference} ${p.name} ${p.managerName ?? ''}`.toLowerCase().includes(q)));
   }, [data, search, state]);
 
   if (!allowed) return <NoAccess what="administration" />;
 
   const columns: Column<ApiAdminProject>[] = [
     { header: 'Project', cell: (p) => <span><span className="font-semibold">{p.name}</span> <span className="text-muted-foreground">{p.reference}</span></span> },
-    { header: 'Status', cell: (p) => <Badge tone={p.status === 'active' ? 'success' : 'neutral'}>{status(p.status)}</Badge> },
     { header: 'Phase', cell: (p) => phase(p.lifecyclePhase) },
     { header: 'Manager', cell: (p) => (p.managerName ?? <Badge tone="danger">No manager</Badge>) },
     { header: 'Team', cell: (p) => p.teamSize, numeric: true },
@@ -50,9 +48,9 @@ export default function AdminProjectsPage() {
 
       <div className="mb-4 flex flex-wrap gap-3">
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, reference or manager" aria-label="Search projects" className="pcpc-input min-h-11 w-full sm:max-w-xs" />
-        <select value={state} onChange={(e) => setState(e.target.value)} aria-label="Status" className="pcpc-input min-h-11 w-full sm:w-44">
-          <option value="">Every status</option>
-          {[...new Set((data ?? []).map((p) => p.status))].map((s) => <option key={s} value={s}>{status(s)}</option>)}
+        <select value={state} onChange={(e) => setState(e.target.value)} aria-label="Phase" className="pcpc-input min-h-11 w-full sm:w-52">
+          <option value="">Every phase</option>
+          {[...new Set((data ?? []).map((p) => p.lifecyclePhase))].map((s) => <option key={s} value={s}>{phase(s)}</option>)}
         </select>
       </div>
 
@@ -63,7 +61,7 @@ export default function AdminProjectsPage() {
           Check your connection and try again.
         </EmptyState>
       ) : rows.length === 0 ? (
-        <EmptyState title="No projects match">Change the search or the status.</EmptyState>
+        <EmptyState title="No projects match">Change the search or the phase.</EmptyState>
       ) : (
         <ResponsiveList
           label="Projects"
@@ -73,10 +71,7 @@ export default function AdminProjectsPage() {
           columns={columns}
           renderCard={(p) => (
             <div className="space-y-1">
-              <div className="flex items-start justify-between gap-3">
-                <p className="font-bold">{p.name}</p>
-                <Badge tone={p.status === 'active' ? 'success' : 'neutral'}>{status(p.status)}</Badge>
-              </div>
+              <p className="font-bold">{p.name}</p>
               <p className="text-sm text-muted-foreground">{p.reference} {'·'} {phase(p.lifecyclePhase)}</p>
               <p className="text-sm">{p.managerName ?? <span className="font-semibold text-danger">No project manager</span>} {'·'} {p.teamSize} in team</p>
               <p className="text-sm text-muted-foreground">{p.openInstructions} open{p.lateInstructions > 0 && <span className="font-bold text-danger">, {p.lateInstructions} late</span>}</p>

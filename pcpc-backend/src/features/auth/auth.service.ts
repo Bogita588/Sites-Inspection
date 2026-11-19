@@ -25,7 +25,7 @@ export interface Session {
 }
 
 const invalidCredentials = () => new UnauthorizedError('Invalid email or password');
-const invalidSession = () => new UnauthorizedError('Session is invalid or has expired');
+const invalidSession = () => new UnauthorizedError('Your session has ended. Sign in again.');
 
 function refreshExpiry(now: Date): Date {
   return new Date(now.getTime() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);

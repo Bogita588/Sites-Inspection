@@ -3,7 +3,7 @@
 
 export const PERMISSION_CATALOG = {
   // 'change_manager' puts someone else in charge of a project. Only the administrator holds it.
-  project: ['view', 'create', 'edit', 'manage_members', 'change_manager', 'close'],
+  project: ['view', 'create', 'edit', 'manage_members', 'change_manager', 'close', 'update_phase'],
   // Inspections are not requested or approved: this site does not handle visit logistics. 'view' is the base right to read them.
   site_visit: ['view'],
   // 'open' starts an inspection's SIM page (anyone but the client); 'close' ends it and records who was present (the PM).

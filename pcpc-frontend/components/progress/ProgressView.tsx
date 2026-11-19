@@ -1,6 +1,6 @@
 'use client';
 
-import { ProgressSummaryCard } from '@/components/progress/ProgressSummaryCard';
+import { ProgressGauge } from '@/components/progress/ProgressGauge';
 import { EntryFiles } from '@/components/sim/SimEntries';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -43,7 +43,7 @@ export function ProgressView({ projectId, summary, extensions, nameOf, currentUs
         </div>
       </div>
 
-      {summary && <ProgressSummaryCard summary={summary} />}
+      {summary && <ProgressGauge summary={summary} />}
 
       {!showTime ? null : (extensions ?? []).length === 0 ? (
         <EmptyState title="No requests for time">{mayRequest ? 'If the work was held up, ask for an extension of time.' : 'Requests from the contractor appear here.'}</EmptyState>
@@ -61,7 +61,7 @@ export function ProgressView({ projectId, summary, extensions, nameOf, currentUs
               </h2>
               <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">{extension.reason}</p>
               {extension.decisionReason && <p className="mt-1 text-xs"><strong>Decision: </strong>{extension.decisionReason}</p>}
-              <p className="mt-1 text-2xs text-muted-foreground">{`Requested by ${nameOf(extension.requestedBy)}, ${formatDate(extension.createdAt)}`}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{`Requested by ${nameOf(extension.requestedBy)}, ${formatDate(extension.createdAt)}`}</p>
               <ExtensionFiles projectId={projectId} extensionId={extension.id} />
               {extension.status === 'requested' && (mayDecide || (mayRequest && extension.requestedBy === currentUserId)) && (
                 <div className="mt-3 flex flex-wrap gap-2">

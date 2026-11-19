@@ -60,6 +60,11 @@ function setup(over: Partial<React.ComponentProps<typeof SimPageView>> = {}) {
 }
 
 describe('the top of the sheet: what it is', () => {
+  it('offers the page as a PDF to everyone who can open it, the client and the contractor included', () => {
+    setup({ canWrite: false, canClose: false });
+    expect(screen.getByRole('button', { name: 'Download SV-0004 as PDF' })).toBeInTheDocument();
+  });
+
   it('shows the company (contractor), the project, the date, the number and who reported', () => {
     setup();
     const header = screen.getByRole('banner', { name: /site instruction manual sheet/i });
@@ -281,5 +286,36 @@ describe('the paper manual is the last part', () => {
     setup({ canWrite: false, canFilePages: true, lockedReason: 'Your role can read this Site Instruction Manual page but not write on it.' });
     expect(screen.getByRole('button', { name: /take photo/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /add observation/i })).toBeNull();
+  });
+
+  it('offers to open each instruction, and says in words what is waiting on this person', async () => {
+    const onOpenInstruction = vi.fn();
+    const { user } = setup({ onOpenInstruction, waitingFor: () => 'Acknowledge it' });
+    expect(screen.getByText('Waiting for you: Acknowledge it')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open instruction INS-0001' }));
+    expect(onOpenInstruction).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
+  });
+
+  it('opens an instruction even on a page that is closed to writing, so the thread can go on', () => {
+    setup({ canWrite: false, onOpenInstruction: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Open instruction INS-0001' })).toBeInTheDocument();
+  });
+
+  it('says at the top how many instructions on the page wait for this person, and opens each from there', async () => {
+    const onOpenInstruction = vi.fn();
+    const { user } = setup({
+      instructions: [instruction({ id: 'i1', reference: 'INS-0001', title: 'Repair column C4' }), instruction({ id: 'i2', reference: 'INS-0002', title: 'Test the cubes' })],
+      onOpenInstruction,
+      waitingFor: (item) => (item.id === 'i1' ? 'Acknowledge it' : null),
+    });
+    const banner = screen.getByRole('region', { name: 'Waiting for you' });
+    expect(within(banner).getByText('1 instruction on this page is waiting for you')).toBeInTheDocument();
+    await user.click(within(banner).getByRole('button', { name: 'Acknowledge it: INS-0001' }));
+    expect(onOpenInstruction).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
+  });
+
+  it('shows no reminder when nothing waits for this person', () => {
+    setup({ onOpenInstruction: vi.fn(), waitingFor: () => null });
+    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 });

@@ -23,7 +23,7 @@ export function ReportCards({ projectId, reports, nameOf, mayWrite }: { projectI
             <Badge tone={REPORT_STATUS_TONE[report.status]}>{REPORT_STATUS_LABEL[report.status]}</Badge>
           </div>
           <h2 className="mt-1 text-sm font-bold">{`${formatDate(report.periodStart)} to ${formatDate(report.periodEnd)}`}</h2>
-          <p className="mt-0.5 text-2xs text-muted-foreground">{`By ${nameOf(report.createdBy)} (${ORG_ROLE_LABEL[report.authorOrganisationRole]})`}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{`By ${nameOf(report.createdBy)} (${ORG_ROLE_LABEL[report.authorOrganisationRole]})`}</p>
           <p className="mt-2 text-xs">
             {`Reported ${formatPercent(report.reportedPercent)}`}
             {report.status === 'signed_off' && <>{' · '}<strong>{`Verified ${formatPercent(report.verifiedPercent)}`}</strong></>}

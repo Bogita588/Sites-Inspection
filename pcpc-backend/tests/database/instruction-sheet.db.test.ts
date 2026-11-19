@@ -125,7 +125,7 @@ describe('the printed Site Instruction', () => {
 
   it('shows the beneficiary once the project has one, and marks a draft', async () => {
     const project = (await f.get('pm', P())).body.data as { version: number };
-    expect((await f.patch('pm', P(), { expectedVersion: project.version, beneficiary: 'Komothai Comprehensive School', reason: 'Named the school' })).status).toBe(200);
+    expect((await f.patch('ict', P(), { expectedVersion: project.version, beneficiary: 'Komothai Comprehensive School', reason: 'Named the school' })).status).toBe(200);
     const issued = words((await instructionSheet(ctx('consultant'), f.projectId, issuedId, { compress: false })).buffer);
     expect(issued).toContain('BENEFICIARY');
     expect(issued).toContain('Komothai Comprehensive School');

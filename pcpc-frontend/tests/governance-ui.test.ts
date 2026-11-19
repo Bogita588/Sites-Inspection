@@ -34,9 +34,13 @@ describe('what a project manager may do platform-wide', () => {
   const pm = session([], [], [membership('project_manager', ['project:create', 'user:view', 'project:manage_members'])]);
   const consultant = session([], [], [membership('consultant', ['project:view', 'instruction:issue'])]);
 
-  it('may create projects and look people up, because their project role grants it', () => {
-    expect(canCreateProject(pm)).toBe(true);
+  it('may look people up because their project role grants it, but never create a project through a project role', () => {
+    expect(canCreateProject(pm)).toBe(false);
     expect(canLookUpPeople(pm)).toBe(true);
+  });
+
+  it('lets the Project Lead create projects, as a platform permission', () => {
+    expect(canCreateProject(session(['main_consultant'], ['project:create', 'project:edit']))).toBe(true);
   });
 
   it('is not given to a role that lacks those permissions', () => {

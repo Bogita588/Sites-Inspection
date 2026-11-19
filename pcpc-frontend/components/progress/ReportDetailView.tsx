@@ -31,7 +31,7 @@ function Figure({ label, value, note, tone }: { label: string; value: number | n
       <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} {...(value === null ? {} : { 'aria-valuenow': value })} className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
         <div className={`h-full rounded-full ${tone}`} style={{ width: barWidth(value) }} />
       </div>
-      {note && <p className="mt-1 text-2xs text-muted-foreground">{note}</p>}
+      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -104,7 +104,7 @@ export function ReportDetailView({ projectId, report, nameOf, currentUserId, fil
       {(report.recommendations.length > 0 || has('recommend')) && (
         <section aria-label="Recommendations" className="space-y-2">
           <h2 className="text-sm font-bold">{`Recommendations (${report.recommendations.length})`}</h2>
-          <p className="text-2xs text-muted-foreground">Advice from consultants, seen by PLENG only. The project manager decides.</p>
+          <p className="text-xs text-muted-foreground">Advice from consultants, seen by PLENG only. The project manager decides.</p>
           {report.recommendations.length === 0 ? (
             <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No recommendations yet.</p>
           ) : (
@@ -114,7 +114,7 @@ export function ReportDetailView({ projectId, report, nameOf, currentUserId, fil
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={STANCE_TONE[entry.stance]}>{STANCE_LABEL[entry.stance]}</Badge>
                     <span className="text-xs font-bold">{nameOf(entry.userId)}</span>
-                    <span className="text-2xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                    <span className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                   </div>
                   {entry.comment && <p className="mt-1 whitespace-pre-line text-sm">{entry.comment}</p>}
                 </li>
@@ -137,7 +137,7 @@ export function ReportDetailView({ projectId, report, nameOf, currentUserId, fil
           {has('sign_off') && <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11" onClick={onSignOff}>Sign off</button>}
         </div>
       )}
-      {has('submit') && cannotSend && <p className="text-2xs text-muted-foreground">{cannotSend}</p>}
+      {has('submit') && cannotSend && <p className="text-xs text-muted-foreground">{cannotSend}</p>}
     </div>
   );
 }

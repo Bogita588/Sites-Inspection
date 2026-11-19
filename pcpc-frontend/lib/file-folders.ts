@@ -15,10 +15,10 @@ export const FOLDER_LABEL: Record<FileFolderKey, string> = {
 export function recordPath(projectId: string, file: ApiFolderFile): string | null {
   const { type, id, visitId } = file.record;
   const base = `/projects/${projectId}`;
-  if (type === 'observation') return `${base}/observations`;
-  if (type === 'instruction') return `${base}/instructions`;
+  if (type === 'observation') return `${base}/sim/observations`;
+  if (type === 'instruction') return `${base}/sim/instructions`;
   if (type === 'progress_report') return `${base}/reports/${id}`;
-  if (type === 'suggestion') return `${base}/suggestions`;
+  if (type === 'suggestion') return `${base}/sim/suggestions`;
   if (type === 'site_visit') return `${base}/sim/${id}`;
   return visitId ? `${base}/sim/${visitId}` : null;
 }

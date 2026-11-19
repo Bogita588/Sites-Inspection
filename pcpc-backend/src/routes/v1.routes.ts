@@ -17,6 +17,7 @@ import { createObservationsRouter } from '../features/observations/index.js';
 import { createSuggestionsRouter } from '../features/suggestions/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
 import { createProjectOverviewRouter } from '../features/project-overview/index.js';
+import { blockWritesOnClosedProject, createProjectPhasesRouter } from '../features/project-phases/index.js';
 import { createProjectsRouter } from '../features/projects/index.js';
 import { createSettingsRouter } from '../features/settings/index.js';
 import { createProgressRouter } from '../features/progress/index.js';
@@ -28,12 +29,15 @@ import { createUsersRouter } from '../features/users/index.js';
 export function createV1Router(healthRepository?: HealthRepository): Router {
   const router = Router();
   router.use(csrfGuard);
+  // A closed project can only be read, except by the ICT administrator and the Project Lead.
+  router.use('/projects/:projectId', blockWritesOnClosedProject);
   router.use('/health', createHealthRouter(healthRepository));
   router.use('/auth', createAuthRouter());
   router.use(createDisciplinesRouter());
   router.use(createOrganisationsRouter());
   router.use(createUsersRouter());
   router.use(createProjectsRouter());
+  router.use(createProjectPhasesRouter());
   router.use(createHomeRouter());
   router.use(createProjectOverviewRouter());
   router.use(createOversightRouter());

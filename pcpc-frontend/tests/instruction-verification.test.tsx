@@ -339,3 +339,112 @@ describe('instructions are written in Site inspection and acted on in Progress',
     expect(screen.getAllByText('INS-0009').length).toBeGreaterThan(0);
   });
 });
+
+// On an inspection's page the instruction is opened without a list, and each person acts by their own permission.
+describe('an instruction opened on its inspection page', () => {
+  const onPage = (permissions: string[], selected: SiteInstruction, onAddResponse = vi.fn().mockResolvedValue(undefined)) => {
+    const onTransition = vi.fn().mockResolvedValue(undefined);
+    render(
+      <InstructionsView
+        mode="inspection"
+        detailOnly
+        project={project}
+        instructions={[selected]}
+        siteVisits={[]}
+        observations={[]}
+        disciplines={[]}
+        activePersona={buildPersona(session(permissions), 'p')}
+        selectedInstruction={selected}
+        onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
+        onTransitionInstruction={onTransition}
+        onAddResponse={onAddResponse}
+      />,
+    );
+    return { onTransition, onAddResponse, user: userEvent.setup({ delay: null }) };
+  };
+
+  it('shows the instruction only, with no list of instructions beside it', () => {
+    onPage(CONTRACTOR, instruction('issued'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/search instructions/i)).toBeNull();
+  });
+
+  it('lets the contractor acknowledge it there', async () => {
+    const { onTransition, user } = onPage(CONTRACTOR, instruction('issued'));
+    await user.click(screen.getByRole('button', { name: /acknowledge instruction receipt/i }));
+    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', expect.anything());
+  });
+
+  it('lets the contractor send a progress update or ask a question, and no one else\'s kind of reply', async () => {
+    const { onAddResponse, user } = onPage(CONTRACTOR, instruction('in_progress'));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Progress update', 'Clarification request']);
+    fill(screen.getByPlaceholderText(/progress update, photo notes/i), 'Formwork is up');
+    await user.click(screen.getByRole('button', { name: /post response/i }));
+    expect(onAddResponse).toHaveBeenCalledWith('i1', 'response', 'Formwork is up');
+  });
+
+  it('lets the clerk of works and the consultants answer a question, and the clerk of works verify on site', async () => {
+    const { onAddResponse, user } = onPage(COW, instruction('submitted_for_verification'));
+    expect(screen.getByText('Clarification', { selector: 'span' })).toBeInTheDocument();
+    fill(screen.getByPlaceholderText(/progress update, photo notes/i), 'Use the 20 mm bars as drawn');
+    await user.click(screen.getByRole('button', { name: /post response/i }));
+    expect(onAddResponse).toHaveBeenCalledWith('i1', 'clarification_reply', 'Use the 20 mm bars as drawn');
+    expect(screen.getByRole('button', { name: 'Verify on site' })).toBeInTheDocument();
+  });
+
+  it('lets the project manager verify and close the work that was verified on site', () => {
+    onPage(PM, instruction('site_verified'));
+    expect(screen.getByRole('button', { name: /verify and close/i })).toBeInTheDocument();
+  });
+
+  it('gives someone who only reads it no way to act or reply', () => {
+    onPage(['instruction:view'], instruction('in_progress'));
+    expect(screen.queryByPlaceholderText(/progress update, photo notes/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /acknowledge|verify|submit/i })).toBeNull();
+  });
+
+  it('can show only the instructions waiting for this person, with how many', async () => {
+    const onTransition = vi.fn();
+    render(
+      <InstructionsView
+        mode="inspection"
+        startOnWaiting
+        project={project}
+        instructions={[instruction('issued', { awaitingYou: true }), instruction('completed', { id: 'i2', reference: 'INS-0002' })]}
+        siteVisits={[]}
+        observations={[]}
+        disciplines={[]}
+        activePersona={buildPersona(session(CONTRACTOR), 'p')}
+        selectedInstruction={null}
+        onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
+        onTransitionInstruction={onTransition}
+        onAddResponse={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Waiting for you (1)' })).toBeInTheDocument();
+    expect(screen.getAllByText('INS-0001').length).toBeGreaterThan(0);
+    expect(screen.queryByText('INS-0002')).toBeNull();
+  });
+
+  it('marks, in the list, each instruction that waits on this person, in words', () => {
+    render(
+      <InstructionsView
+        mode="inspection"
+        project={project}
+        instructions={[instruction('issued', { awaitingYou: true }), instruction('issued', { id: 'i2', reference: 'INS-0002' })]}
+        siteVisits={[]}
+        observations={[]}
+        disciplines={[]}
+        activePersona={buildPersona(session(CONTRACTOR), 'p')}
+        selectedInstruction={null}
+        onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
+        onTransitionInstruction={vi.fn()}
+        onAddResponse={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText('Waiting for you').length).toBeGreaterThan(0);
+  });
+});

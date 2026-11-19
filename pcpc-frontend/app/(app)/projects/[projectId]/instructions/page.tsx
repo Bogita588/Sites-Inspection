@@ -1,8 +1,8 @@
 'use client';
 
-import { InstructionsScreen } from '@/components/inspection/InstructionsScreen';
+import { MovedTo } from '@/components/shell/MovedTo';
 
-/** Site inspection > Instructions: where instructions are written and edited. */
-export default function InstructionsPage() {
-  return <InstructionsScreen mode="authoring" />;
+/** Moved into the Site Instruction Book. */
+export default function Moved() {
+  return <MovedTo to="/sim/instructions" />;
 }

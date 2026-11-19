@@ -15,7 +15,7 @@ export interface RoleSeed {
 
 export const ROLE_DEFINITIONS = [
   { key: 'ict_admin', name: 'ICT Administrator', description: 'Platform administration and user support. No engineering authority.', scope: 'system' },
-  { key: 'main_consultant', name: 'Project Lead', description: 'Sees every project and closes projects. Views the Site Instruction Book; does not write in it, issue or verify.', scope: 'system' },
+  { key: 'main_consultant', name: 'Project Lead', description: 'Sees every project, creates projects and edits their details, and closes projects. Views the Site Instruction Book; does not write in it, issue or verify (unless also added to a project as a consultant).', scope: 'system' },
   { key: 'project_manager', name: 'Project Manager', description: 'Project coordination and client communication. A consultant too: writes observations and instructions in the Site Instruction Book, and verifies and closes the work.', scope: 'project' },
   { key: 'consultant', name: 'Consultant', description: 'Architect, engineer, services engineer or quantity surveyor. Writes observations and instructions in the Site Instruction Book.', scope: 'project' },
   { key: 'clerk_of_works', name: 'Clerk of Works', description: "On site for the client. Writes observations and instructions in the Site Instruction Book with the consultants, and verifies finished work.", scope: 'project' },
@@ -30,8 +30,6 @@ const consultant: readonly PermissionKey[] = [
   'site_visit:view', 'sim_page:open', 'sim_page:upload', 'sim_page:view',
   'observation:create',
   'instruction:view', 'instruction:create', 'instruction:issue',
-  // A consultant may start a project. They are placed on it as its project manager (see createProject).
-  'project:create',
   'observation:edit',
   'suggestion:view', 'suggestion:create',
   'instruction:amend',
@@ -41,19 +39,21 @@ const consultant: readonly PermissionKey[] = [
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   // Administrative only: creates projects and assigns people. Never technical authority.
-  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:change_manager', 'organisation:create', 'settings:view', 'settings:manage'],
+  ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:change_manager', 'project:update_phase', 'organisation:create', 'settings:view', 'settings:manage'],
   // System-wide: every project, every record (visibility does not limit a system permission). Deliberately no issue/verify.
+  // The Project Lead (one of several) creates projects from the company's project list and edits their details. Choosing the project manager
+  // needs a look-up of people (user:view), and a new client may need adding (organisation:create). The project manager then builds the team.
   main_consultant: [
-    'project:view', 'project:close',
+    'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'organisation:create', 'user:view',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
     'instruction:view', 'progress:view', 'extension:view', 'suggestion:view',
     'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [
-    // Creates project workspaces and adds pre-registered people. A project manager is a consultant (architect, engineer, QS...), so they
-    // write in the Site Instruction Book like the other consultants, and also verify and close the work instructed in it. The final
-    // authority on submissions.
-    'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:close', 'organisation:create',
+    // Builds the team of a project the Project Lead created for them and adds pre-registered people. Does not create projects or edit their
+    // details. A project manager is a consultant (architect, engineer, QS...), so they write in the Site Instruction Book like the other
+    // consultants, and also verify and close the work instructed in it. The final authority on submissions.
+    'project:view', 'project:manage_members', 'project:close', 'project:update_phase', 'organisation:create',
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',

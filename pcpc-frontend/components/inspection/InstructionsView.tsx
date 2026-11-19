@@ -16,7 +16,6 @@ import { EditInstructionDialog, type InstructionEdit } from '@/components/inspec
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import { AcknowledgeSeveral } from '@/components/inspection/AcknowledgeSeveral';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
-import { InstructionPdfButton } from '@/components/inspection/InstructionPdfButton';
 import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
@@ -30,12 +29,20 @@ import type { InstructionStatus, ProjectDetail, ResponseKind } from '@/types/api
  *   authoring  Site inspection > Instructions. Where they are WRITTEN: issued, edited, followed up. Everyone else only views them.
  *   progress   Progress > Instructions. Where they are ACTED ON: the contractor acknowledges, works and submits; the clerk of works
  *              verifies on site; the project manager verifies and closes. The people who wrote them only view them.
+ *   inspection An inspection's page of the Site Instruction Book: writing AND acting together, each by the person's own permission, so
+ *              the contractor, the clerk of works, the consultants and the project manager all work on an instruction where it was written.
  */
-export type InstructionsMode = 'authoring' | 'progress';
+const REPLY_KIND_LABEL: Record<ResponseKind, string> = { response: 'Progress update', clarification_request: 'Clarification request', clarification_reply: 'Clarification' };
+
+export type InstructionsMode = 'authoring' | 'progress' | 'inspection';
 
 interface InstructionsViewProps {
   /** Where the screen is shown. Defaults to authoring. */
   mode?: InstructionsMode;
+  /** Shows only the open instruction (and its dialogs), without the list: the inspection page has its own list. */
+  detailOnly?: boolean;
+  /** Starts on the instructions waiting for this person (a link from the Site Instruction Book's reminder). */
+  startOnWaiting?: boolean;
   project: ProjectDetail;
   instructions: SiteInstruction[];
   siteVisits: SiteVisit[];
@@ -67,6 +74,8 @@ interface InstructionsViewProps {
 
 export function InstructionsView({
   mode = 'authoring',
+  detailOnly = false,
+  startOnWaiting = false,
   project,
   instructions,
   siteVisits,
@@ -113,7 +122,7 @@ export function InstructionsView({
     setInternalSelectedIns(ins);
   };
 
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(startOnWaiting ? 'waiting_you' : 'all');
   const [searchQuery, setSearchQuery] = useState('');
   // The instruction being written, and where it started from: an observation, an inspection, or an earlier instruction it follows up.
   const [creating, setCreating] = useState<{ observationId?: string; suggestionId?: string; suggestionReference?: string; visitId?: string; followsId?: string; initial?: { title?: string; body?: string; disciplineId?: string } } | null>(null);
@@ -166,27 +175,41 @@ export function InstructionsView({
 
   // Permissions based on active role
   const authoring = mode === 'authoring';
+  // Writing happens in the book (authoring, inspection); acting happens in Progress and on an inspection's page. Each is still limited by permission.
+  const writes = mode !== 'progress';
+  const acts = mode !== 'authoring';
   // What a person may do depends on where they are: writing happens in Site inspection, acting happens in Progress.
-  const canCreate = authoring && canDo(activePersona.session, 'instruction:create', project.id);
-  const canIssue = authoring && canDo(activePersona.session, 'instruction:issue', project.id);
-  const canAcknowledge = !authoring && canDo(activePersona.session, 'instruction:acknowledge', project.id);
+  const canCreate = writes && canDo(activePersona.session, 'instruction:create', project.id);
+  const canIssue = writes && canDo(activePersona.session, 'instruction:issue', project.id);
+  const canAcknowledge = acts && canDo(activePersona.session, 'instruction:acknowledge', project.id);
   const mayRespond = canDo(activePersona.session, 'instruction:respond', project.id);
-  const canRespond = !authoring && mayRespond;
+  const canRespond = acts && mayRespond;
   // Questions and answers go both ways: the contractor asks in Progress, and the people who write instructions answer where they write.
-  const canReply = mayRespond && (!authoring || activePersona.portal === 'internal');
+  // The contractor sends progress updates and asks questions; the people who write instructions answer them. Each kind needs its own permission.
+  const replyKinds: ResponseKind[] = [
+    ...(acts && mayRespond ? (['response', 'clarification_request'] as const) : []),
+    ...(canDo(activePersona.session, 'instruction:create', project.id) ? (['clarification_reply'] as const) : []),
+  ];
+  const canReply = replyKinds.length > 0;
+  const kindToPost: ResponseKind = replyKinds.includes(replyKind) ? replyKind : (replyKinds[0] ?? 'response');
   // Verification has two steps: the clerk of works verifies on site, then the project manager verifies and closes. Both are shown wherever the
   // instruction is opened (the project manager works from Site inspection too), to whoever holds the permission at that step.
   const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
   const hasVerify = canDo(activePersona.session, 'instruction:verify', project.id);
   const canVerify = hasVerify;
-  const canAmend = authoring && canDo(activePersona.session, 'instruction:amend', project.id);
-  const userPortal = activePersona.portal;
+  const canAmend = writes && canDo(activePersona.session, 'instruction:amend', project.id);
+
+  // What waits on this person: the server's answer, the same one the sidebar's number is made from.
+  const waitsOnMe = (ins: SiteInstruction) => ins.awaitingYou === true;
+  const waitingCount = instructions.filter(waitsOnMe).length;
 
   // Filter instructions
   const visibleInstructions = instructions.filter((ins) => {
     // A draft is still being written. Nothing is acted on until it is issued, so it never appears where instructions are worked through.
-    if (!authoring && ins.status === 'draft') return false;
-    if (statusFilter === 'action_needed') {
+    if (mode === 'progress' && ins.status === 'draft') return false;
+    if (statusFilter === 'waiting_you') {
+      if (!waitsOnMe(ins)) return false;
+    } else if (statusFilter === 'action_needed') {
       if (!['issued', 'acknowledged', 'in_progress', 'reopened'].includes(ins.status)) return false;
     } else if (statusFilter === 'verification') {
       if (!['submitted_for_verification', 'site_verified'].includes(ins.status)) return false;
@@ -231,7 +254,7 @@ export function InstructionsView({
   const handlePostResponse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedIns || !replyBody.trim()) return;
-    const ok = await attempt(() => onAddResponse(selectedIns.id, replyKind, replyBody.trim()));
+    const ok = await attempt(() => onAddResponse(selectedIns.id, kindToPost, replyBody.trim()));
     if (ok) setReplyBody('');
   };
 
@@ -245,7 +268,8 @@ export function InstructionsView({
         return (
           <div>
             <span className="pcpc-code font-bold">{i.reference}</span>
-            {place && <span className="block text-2xs text-muted-foreground">{`${place.n} of ${place.of} on ${place.observationReference}`}</span>}
+            {i.awaitingYou && <div className="mt-1"><Badge tone="warning">Waiting for you</Badge></div>}
+            {place && <span className="block text-xs text-muted-foreground">{`${place.n} of ${place.of} on ${place.observationReference}`}</span>}
           </div>
         );
       },
@@ -264,25 +288,25 @@ export function InstructionsView({
                 </span>
               )}
             </div>
-            <p className="line-clamp-1 text-2xs text-muted-foreground mt-0.5">{i.body}</p>
-            <div className="flex items-center gap-2 mt-1 text-2xs text-muted-foreground">
+            <p className="line-clamp-1 text-xs text-muted-foreground mt-0.5">{i.body}</p>
+            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
               {i.disciplineName && <span>{i.disciplineName}</span>}
               {i.siteVisitReference && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="pcpc-code text-2xs bg-secondary">{i.siteVisitReference}</span>
+                  <span className="pcpc-code text-xs bg-secondary">{i.siteVisitReference}</span>
                 </>
               )}
               {i.observationReference && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="pcpc-code text-2xs bg-secondary">{i.observationReference}</span>
+                  <span className="pcpc-code text-xs bg-secondary">{i.observationReference}</span>
                 </>
               )}
               {i.suggestionReference && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="pcpc-code text-2xs bg-secondary">{`From ${i.suggestionReference}`}</span>
+                  <span className="pcpc-code text-xs bg-secondary">{`From ${i.suggestionReference}`}</span>
                 </>
               )}
             </div>
@@ -315,7 +339,7 @@ export function InstructionsView({
       cell: (i) => (
         <div className="text-xs">
           <p className="font-medium text-foreground">{i.issuedBy?.fullName || i.createdBy.fullName}</p>
-          <p className="text-2xs text-muted-foreground">{i.issuedAt ? formatDate(i.issuedAt) : 'Draft'}</p>
+          <p className="text-xs text-muted-foreground">{i.issuedAt ? formatDate(i.issuedAt) : 'Draft'}</p>
         </div>
       ),
     },
@@ -323,14 +347,18 @@ export function InstructionsView({
 
   return (
     <div className="space-y-6">
+      {!detailOnly && (
+      <>
       {/* Title & Issue Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            {authoring ? 'Site Instructions (INS)' : 'Instructions to act on'}
+            {mode === 'progress' ? 'Instructions to act on' : 'Site Instructions (INS)'}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-            {authoring
+            {mode === 'inspection'
+              ? 'Every instruction on the project. Open one to read its thread and act on it: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued.'
+              : authoring
               ? 'Formal directives written by the consultants and the project manager. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued. Everyone else views them here.'
               : 'Work through the instructions: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes.'}
           </p>
@@ -354,24 +382,24 @@ export function InstructionsView({
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Total Registered</div>
           <div className="pcpc-kpi-value text-foreground">{totalCount}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Contractual directives</div>
+          <div className="text-xs text-muted-foreground mt-1">Contractual directives</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Action Required</div>
           <div className="pcpc-kpi-value text-warning">{actionNeededCount}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Issued or in-progress</div>
+          <div className="text-xs text-muted-foreground mt-1">Issued or in-progress</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Under Verification</div>
           <div className="pcpc-kpi-value text-info">{underVerificationCount}</div>
-          <div className="text-2xs text-muted-foreground mt-1">Proof submitted by contractor</div>
+          <div className="text-xs text-muted-foreground mt-1">Proof submitted by contractor</div>
         </div>
         <div className="pcpc-card pcpc-kpi bg-card">
           <div className="pcpc-eyebrow">Overdue Non-Compliance</div>
           <div className={`pcpc-kpi-value ${overdueCount > 0 ? 'text-danger' : 'text-success'}`}>
             {overdueCount}
           </div>
-          <div className="text-2xs text-muted-foreground mt-1">
+          <div className="text-xs text-muted-foreground mt-1">
             {overdueCount > 0 ? 'Exceeded due date' : 'All within deadline'}
           </div>
         </div>
@@ -383,6 +411,7 @@ export function InstructionsView({
         <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
             { id: 'all', label: 'All Instructions' },
+            ...(waitingCount > 0 || statusFilter === 'waiting_you' ? [{ id: 'waiting_you', label: `Waiting for you (${waitingCount})` }] : []),
             { id: 'action_needed', label: `Action Needed (${actionNeededCount})` },
             { id: 'verification', label: `Verification (${underVerificationCount})` },
             { id: 'completed', label: `Completed (${completedCount})` },
@@ -411,7 +440,7 @@ export function InstructionsView({
               placeholder="Search instructions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pcpc-input text-xs pl-8 h-9"
+              className="pcpc-input text-xs pl-8 h-11"
             />
             <div className="absolute left-2.5 top-2.5 text-muted-foreground pointer-events-none">
               <Icon name="filter" className="size-4" />
@@ -464,6 +493,7 @@ export function InstructionsView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="pcpc-code font-bold">{i.reference}</span>
                   <div className="flex items-center gap-1.5">
+                    {i.awaitingYou && <Badge tone="warning">Waiting for you</Badge>}
                     <Badge tone={INSTRUCTION_STATUS_TONE[i.status]}>
                       {INSTRUCTION_STATUS_LABEL[i.status]}
                     </Badge>
@@ -473,7 +503,7 @@ export function InstructionsView({
                 <div className="flex items-center gap-2">
                   <p className="font-bold text-foreground text-sm line-clamp-1">{i.title}</p>
                   {overdue && (
-                    <span className="text-2xs font-bold text-danger bg-danger-soft px-1.5 py-0.2 rounded shrink-0">
+                    <span className="text-xs font-bold text-danger bg-danger-soft px-1.5 py-0.2 rounded shrink-0">
                       OVERDUE
                     </span>
                   )}
@@ -481,7 +511,7 @@ export function InstructionsView({
 
                 <p className="text-xs text-muted-foreground line-clamp-2">{i.body}</p>
 
-                <div className="flex items-center justify-between text-2xs text-muted-foreground pt-1.5 border-t border-border/60">
+                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1.5 border-t border-border/60">
                   <span className="num">
                     Due: {i.dueDate ? formatDate(i.dueDate) : 'No due date'}
                   </span>
@@ -493,6 +523,9 @@ export function InstructionsView({
             );
           }}
         />
+      )}
+
+      </>
       )}
 
       {/* ------------------------------------------------------------------ */}
@@ -516,12 +549,11 @@ export function InstructionsView({
                 {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
               </div>
               <div className="flex items-center gap-2">
-                <InstructionPdfButton projectId={project.id} instructionId={selectedIns.id} reference={selectedIns.reference} />
                 <button
                   type="button"
                   onClick={() => setSelectedIns(null)}
                   aria-label="Close"
-                  className="flex size-8 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+                  className="flex size-11 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
                 >
                   <Icon name="close" className="size-5" />
                 </button>
@@ -578,7 +610,7 @@ export function InstructionsView({
                   <span className="font-semibold text-foreground">
                     {selectedIns.issuedBy?.fullName || selectedIns.createdBy.fullName}
                   </span>
-                  <span className="text-2xs text-muted-foreground block">
+                  <span className="text-xs text-muted-foreground block">
                     {selectedIns.issuedAt ? formatDateTime(selectedIns.issuedAt) : 'Draft'}
                   </span>
                 </div>
@@ -715,12 +747,12 @@ export function InstructionsView({
                     >
                       Issue a follow-up instruction
                     </button>
-                    <p className="text-2xs text-muted-foreground">The contractor has acknowledged this, so it can no longer be edited. A follow-up leaves it as it is.</p>
+                    <p className="text-xs text-muted-foreground">The contractor has acknowledged this, so it can no longer be edited. A follow-up leaves it as it is.</p>
                   </div>
                 )}
 
                 {(selectedIns.status === 'submitted_for_verification' && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
-                  <p className="text-2xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {selectedIns.status === 'site_verified' ? 'Verified on site. Waiting for the project manager to verify and close it.' : 'Submitted. Waiting for it to be verified.'}
                   </p>
                 ) : null}
@@ -732,7 +764,7 @@ export function InstructionsView({
                       <Icon name="alert" className="size-4" />
                       Verify on site
                     </div>
-                    <p className="text-2xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Check the finished work on site. Attach your own photograph of it under Evidence first, then say what you checked. The
                       project manager then verifies and closes it.
                     </p>
@@ -772,13 +804,13 @@ export function InstructionsView({
                       <Icon name="alert" className="size-4" />
                       {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works'}
                     </div>
-                    <p className="text-2xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {selectedIns.status === 'site_verified'
                         ? 'The clerk of works has verified this on site. Verify it yourself to close it, or send it back.'
                         : 'The clerk of works has not verified this on site yet. If the project has one, you can still close it, but you must say why. With no clerk of works, close it directly.'}
                     </p>
                     {selectedIns.status === 'site_verified' && siteCheck && (
-                      <p className="rounded border border-border bg-card px-2 py-1.5 text-2xs">
+                      <p className="rounded border border-border bg-card px-2 py-1.5 text-xs">
                         <span className="font-bold">{`${siteCheck.actorName ?? 'Clerk of works'} checked on site: `}</span>
                         {siteCheck.comment ?? 'verified.'}
                       </p>
@@ -868,9 +900,9 @@ export function InstructionsView({
                           <span className="font-bold text-foreground">
                             {entry.newStatus ? INSTRUCTION_STATUS_LABEL[entry.newStatus as InstructionStatus] ?? entry.newStatus : entry.action}
                           </span>
-                          <span className="num text-2xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                          <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                         </div>
-                        <div className="text-2xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
+                        <div className="text-xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
                         {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
                       </li>
                     ))}
@@ -902,7 +934,7 @@ export function InstructionsView({
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5 font-bold text-foreground">
                             <span>{resp.author.fullName}</span>
-                            <span className="text-2xs font-normal text-muted-foreground">
+                            <span className="text-xs font-normal text-muted-foreground">
                               ({roleLabel(resp.author.role)})
                             </span>
                           </div>
@@ -927,17 +959,20 @@ export function InstructionsView({
                       <span className="text-2xs font-bold uppercase text-muted-foreground">
                         Post Thread Update / Query
                       </span>
-                      <select
-                        value={replyKind}
-                        onChange={(e) => setReplyKind(e.target.value as ResponseKind)}
-                        className="pcpc-input text-2xs w-auto py-0.5 px-2 h-7"
-                      >
-                        <option value="response">Progress Update</option>
-                        <option value="clarification_request">Clarification Request</option>
-                        {userPortal === 'internal' && (
-                          <option value="clarification_reply">Consultant Clarification</option>
-                        )}
-                      </select>
+                      {replyKinds.length > 1 ? (
+                        <select
+                          aria-label="Kind of update"
+                          value={kindToPost}
+                          onChange={(e) => setReplyKind(e.target.value as ResponseKind)}
+                          className="pcpc-input text-xs w-auto py-0.5 px-2 h-7"
+                        >
+                          {replyKinds.map((kind) => (
+                            <option key={kind} value={kind}>{REPLY_KIND_LABEL[kind]}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-xs font-semibold">{REPLY_KIND_LABEL[kindToPost]}</span>
+                      )}
                     </div>
                     <textarea
                       rows={2}
@@ -958,10 +993,7 @@ export function InstructionsView({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-between">
-              <span className="text-2xs text-muted-foreground font-mono">
-                Version {selectedIns.version}
-              </span>
+            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedIns(null)}

@@ -21,7 +21,7 @@ export const list: RequestHandler = async (request, response) => {
 };
 
 export const get: RequestHandler = async (request, response) => {
-  sendSuccess(response, await service.getProject(projectId(request)));
+  sendSuccess(response, await service.getProject(getAuth(request), projectId(request)));
 };
 
 export const addOrganisation: RequestHandler = async (request, response) => {

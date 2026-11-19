@@ -110,11 +110,12 @@ describe('the administrator changes the project manager', () => {
     expect(entry).toMatchObject({ actorUserId: f.ids['ict'], reason: 'The project manager is on leave', entityId: f.projectId });
   });
 
-  it('hands over what a project manager does: the new one edits the project and closes inspections, the previous one no longer does', async () => {
+  it('does not hand over editing the project details: neither project manager edits them, the ICT administrator does', async () => {
     const project = (await f.get('consultant', P())).body.data;
     const edit = (who: string) => f.patch(who, P(), { expectedVersion: project.version, reason: 'Checking who may edit', description: `Edited by ${who}` });
     expect((await edit('pm')).status).toBe(403);
-    expect((await edit('consultant')).status).toBe(200);
+    expect((await edit('consultant')).status).toBe(403);
+    expect((await edit('ict')).status).toBe(200);
   });
 
   it('can hand it back again, so a project manager returning from leave takes over again', async () => {

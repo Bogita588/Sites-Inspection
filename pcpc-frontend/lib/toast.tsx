@@ -20,7 +20,7 @@ interface ToastApi {
 }
 
 const ToastContext = createContext<ToastApi | undefined>(undefined);
-const SHOW_MS: Record<Kind, number> = { success: 3500, info: 4000, error: 7000 };
+const SHOW_MS: Record<Kind, number> = { success: 3500, info: 6000, error: 7000 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);

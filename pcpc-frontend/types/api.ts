@@ -38,7 +38,18 @@ export interface Session {
   access: AccessSummary;
 }
 
-export type ProjectPhase = 'scoping' | 'design' | 'tendering' | 'implementation' | 'completion';
+/** Where a project stands. Not a sequence: some projects skip stages. */
+export type ProjectPhase =
+  | 'design_stage'
+  | 'dr_submitted'
+  | 'tendering'
+  | 'pending_ter'
+  | 're_tendering'
+  | 'pending_ter_approval'
+  | 'in_progress'
+  | 'completed'
+  | 'closed'
+  | 'on_hold';
 export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
 
 export interface Project {
@@ -55,8 +66,24 @@ export interface Project {
   status: ProjectStatus;
   plannedStartDate: string | null;
   plannedEndDate: string | null;
+  /** The county, the client's own phase or batch ("10", "Western cluster"), and the planning budget in KES. The budget is sent only to PLENG. */
+  county?: string | null;
+  clientPhase?: string | null;
+  budget?: string | null;
   createdAt: string;
   version: number;
+}
+
+/** One line of a project's phase history. Only PLENG sees it. */
+export interface PhaseHistoryEntry {
+  id: string;
+  fromPhase: ProjectPhase | null;
+  toPhase: ProjectPhase;
+  /** The day the phase really began. */
+  effectiveDate: string;
+  note: string | null;
+  changedByName: string | null;
+  recordedAt: string;
 }
 
 export interface ProjectOrganisation {
@@ -205,6 +232,8 @@ export interface ApiObservation {
 }
 
 export interface ApiInstruction {
+  /** Does this instruction wait on the viewer? The same answer the sidebar's number is made from. */
+  awaitingYou?: boolean;
   id: string;
   projectId: string;
   reference: string;
@@ -435,6 +464,8 @@ export interface ApiDocument {
 /** One row of a project's SIM: an inspection, with how much was recorded on its page (counted for the viewer's audience). */
 export interface ApiSimIndexEntry extends ApiSiteVisit {
   counts: { observations: number; instructions: number; suggestions?: number; pages: number };
+  /** How many instructions written on this inspection wait on the viewer. */
+  awaitingYou?: number;
   /** The first photo of the paper manual, shown as the inspection's cover. Null until a page is filed. */
   coverAttachmentId: string | null;
   /** Links to the cover's smaller sizes, when it has them. */
@@ -614,8 +645,8 @@ export interface ApiProgressSummary {
   originalStartDate: string | null;
   originalEndDate: string | null;
   plannedPercent: number | null;
-  reported: { reportId: string; reference: string; percent: number | null; periodEnd: string; submittedAt: string | null } | null;
-  verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null } | null;
+  reported: { reportId: string; reference: string; percent: number | null; periodEnd: string; submittedAt: string | null; byName: string | null; byOrganisationRole: OrganisationRole } | null;
+  verified: { reportId: string; reference: string; percent: number | null; periodEnd: string; signedOffAt: string | null; signedOffByName: string | null } | null;
   extension: { grantedDays: number; extendedEndDate: string | null; /** Null for people who may not see requests. */ pending: number | null };
 }
 
@@ -882,6 +913,8 @@ export interface ApiActivityEntry {
 /** Every part is null when the person may not see it: the screen then leaves it out. All figures are worked out on the server. */
 export interface ApiProjectOverview {
   view: OverviewViewKind;
+  /** For the project manager only: a quiet suggestion that the phase may be out of date. Nothing changes until they decide. */
+  phaseNudge: { suggestedPhase: ProjectPhase; reason: string } | null;
   banner: { id: string; reference: string; purpose: string; scheduledAt: string | null; more: number } | null;
   waiting: { total: number; items: ApiWaitingItem[] } | null;
   overdue: { instructions: number; requests: number } | null;
