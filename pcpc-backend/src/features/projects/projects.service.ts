@@ -1,5 +1,5 @@
 import { withTransaction } from '../../database/transaction.js';
-import { RETIRED_PROJECT_ROLE_KEYS } from '../../shared/constants/database.js';
+import { RETIRED_PROJECT_ROLE_KEYS, type ProjectOrganisationRole } from '../../shared/constants/database.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
@@ -193,6 +193,13 @@ export async function addMember(actor: AuthContext, projectId: string, input: Ad
   } else if (user.organisationId !== projectOrganisation.organisationId) {
     throw new ValidationError('The user does not belong to that project organisation');
   }
+  // A beneficiary representative belongs to a beneficiary organisation, and only they do: a beneficiary is not the client.
+  if (input.roleKey === 'beneficiary_representative' && projectOrganisation.projectRole !== 'beneficiary') {
+    throw new ValidationError('A beneficiary representative belongs to a beneficiary organisation on the project');
+  }
+  if (projectOrganisation.projectRole === 'beneficiary' && input.roleKey !== 'beneficiary_representative') {
+    throw new ValidationError('Only a beneficiary representative can belong to a beneficiary organisation');
+  }
   const role = await repo.findProjectRoleByKey(input.roleKey);
   if (!role) throw new ValidationError(`Unknown project role "${input.roleKey}"`);
   const discipline = input.disciplineKey ? await repo.findDisciplineByKey(input.disciplineKey) : null;
@@ -225,7 +232,7 @@ export async function addMember(actor: AuthContext, projectId: string, input: Ad
 }
 
 /** The role an organisation takes on a project, from what kind of organisation it is. "Other" has to be chosen. */
-const PROJECT_ROLE_BY_ORGANISATION_TYPE: Record<string, 'consultant' | 'client' | 'contractor' | undefined> = {
+const PROJECT_ROLE_BY_ORGANISATION_TYPE: Record<string, ProjectOrganisationRole | undefined> = {
   pleng: 'consultant',
   client: 'client',
   contractor: 'contractor',
@@ -259,11 +266,18 @@ export async function addTeam(actor: AuthContext, projectId: string, input: AddT
   }
 
   // The role each organisation takes on this project.
-  const organisationRoleFor = (user: { organisationId: string; organisationName: string; organisationType: string }): 'consultant' | 'client' | 'contractor' => {
+  const organisationRoleFor = (user: { organisationId: string; organisationName: string; organisationType: string }, roleKey: string): ProjectOrganisationRole => {
+    // A beneficiary representative's organisation is always a beneficiary on the project, whatever its kind; PLENG and contractors cannot be one.
+    if (roleKey === 'beneficiary_representative') {
+      if (user.organisationType === 'pleng' || user.organisationType === 'contractor') {
+        throw new ValidationError(`${user.organisationName} cannot be a beneficiary: choose the beneficiary's own organisation (kind Other)`);
+      }
+      return 'beneficiary';
+    }
     const chosen = input.organisationRoles?.[user.organisationId];
     const fromKind = PROJECT_ROLE_BY_ORGANISATION_TYPE[user.organisationType];
     const role = fromKind ?? chosen;
-    if (!role) throw new ValidationError(`Choose the role of ${user.organisationName} on this project (client, contractor or consultant)`);
+    if (!role) throw new ValidationError(`Choose the role of ${user.organisationName} on this project (client, contractor, consultant or beneficiary)`);
     return role;
   };
 
@@ -273,7 +287,7 @@ export async function addTeam(actor: AuthContext, projectId: string, input: AddT
     const skipped: { userId: string; fullName: string; reason: string }[] = [];
     const organisationsAdded: { organisationId: string; organisationName: string; projectRole: string }[] = [];
 
-    const projectOrganisationFor = async (organisationId: string, organisationName: string, projectRole: 'consultant' | 'client' | 'contractor') => {
+    const projectOrganisationFor = async (organisationId: string, organisationName: string, projectRole: ProjectOrganisationRole) => {
       const existing = await repo.findProjectOrganisationByRole(projectId, organisationId, projectRole, tx);
       if (existing) return existing;
       const row = await repo.insertProjectOrganisation({ projectId, organisationId, projectRole }, tx);
@@ -306,7 +320,7 @@ export async function addTeam(actor: AuthContext, projectId: string, input: AddT
         if (!client) throw new ValidationError('Add the client organisation first (tick someone from the client, or add the organisation), then the clerk of works');
         placement = await repo.findProjectOrganisation(client.id, tx);
       } else {
-        placement = await projectOrganisationFor(user.organisationId, user.organisationName, organisationRoleFor(user));
+        placement = await projectOrganisationFor(user.organisationId, user.organisationName, organisationRoleFor(user, entry.roleKey));
       }
       if (!placement) throw new ConflictError('The organisation could not be found on the project');
       const member = await repo.insertMember({ projectId, userId: entry.userId, roleId, projectOrganisationId: placement.id, disciplineId }, tx);

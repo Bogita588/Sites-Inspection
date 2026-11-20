@@ -61,7 +61,8 @@ export function TeamPicker({
     });
 
   // An organisation of another kind needs its role on this project chosen, but only when someone from it is ticked.
-  const otherOrganisationsTicked = [...new Set(people.filter((p) => ticked[p.id] && typeOf.get(p.organisationId) === 'other').map((p) => p.organisationId))];
+  // A beneficiary representative's organisation is always a beneficiary, so it is not asked.
+  const otherOrganisationsTicked = [...new Set(people.filter((p) => ticked[p.id] && ticked[p.id] !== 'beneficiary_representative' && typeOf.get(p.organisationId) === 'other').map((p) => p.organisationId))];
 
   async function submit() {
     if (saving || tickedIds.length === 0) return;

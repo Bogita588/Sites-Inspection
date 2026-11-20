@@ -78,7 +78,7 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
             ))}
           </select>
         </Field>
-        <Field label="Role" required hint={roleKey === 'clerk_of_works' ? "The clerk of works works for PLENG and is placed under the client's organisation: the client's eyes on site." : 'What they may do comes from the role.'}>
+        <Field label="Role" required hint={roleKey === 'clerk_of_works' ? "The clerk of works works for PLENG and is placed under the client's organisation: the client's eyes on site." : roleKey === 'beneficiary_representative' ? "Choose the beneficiary's organisation. Add it to the project first, as a beneficiary, if it is not listed." : 'What they may do comes from the role.'}>
           <select
             value={roleKey}
             onChange={(e) => {
@@ -86,6 +86,10 @@ export function AddMemberDialog({ project, members, onClose }: { project: Projec
               if (e.target.value === 'clerk_of_works') {
                 const client = project.organisations.find((o) => o.projectRole === 'client');
                 if (client) setProjectOrganisationId(client.id);
+              }
+              if (e.target.value === 'beneficiary_representative') {
+                const beneficiary = project.organisations.find((o) => o.projectRole === 'beneficiary');
+                if (beneficiary) setProjectOrganisationId(beneficiary.id);
               }
             }}
             className="pcpc-input"

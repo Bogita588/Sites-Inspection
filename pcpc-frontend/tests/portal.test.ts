@@ -15,6 +15,8 @@ describe('portalForProject', () => {
     expect(portalForProject(session([member({ organisationRole: 'consultant' })]), 'A')).toBe('internal');
     expect(portalForProject(session([member({ organisationRole: 'contractor' })]), 'A')).toBe('contractor');
     expect(portalForProject(session([member({ organisationRole: 'client' })]), 'A')).toBe('client');
+    // A beneficiary is on the client's side of the record, so it has the client's look.
+    expect(portalForProject(session([member({ organisationRole: 'beneficiary' })]), 'A')).toBe('client');
   });
 
   it('uses the role on the project being viewed, not on another one', () => {

@@ -27,6 +27,7 @@ const ORG_TINT: Record<OrganisationRole, string> = {
   consultant: 'border-indigo-500/30 border-l-indigo-500 bg-indigo-500/10',
   contractor: 'border-amber-500/30 border-l-amber-500 bg-amber-500/10',
   client: 'border-teal-500/30 border-l-teal-500 bg-teal-500/10',
+  beneficiary: 'border-rose-500/30 border-l-rose-500 bg-rose-500/10',
 };
 
 export default function ProjectOverviewPage() {

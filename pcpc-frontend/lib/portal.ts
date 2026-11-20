@@ -37,7 +37,8 @@ export function portalForProject(session: Session | null, projectId: string | un
   const memberships = membershipsFor(session, projectId);
   if (memberships.some((m) => m.organisationRole === 'consultant')) return 'internal';
   if (memberships.some((m) => m.organisationRole === 'contractor')) return 'contractor';
-  if (memberships.some((m) => m.organisationRole === 'client')) return 'client';
+  // A beneficiary is on the client's side of the record, so it has the client's portal.
+  if (memberships.some((m) => m.organisationRole === 'client' || m.organisationRole === 'beneficiary')) return 'client';
   return 'internal';
 }
 

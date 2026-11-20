@@ -21,6 +21,7 @@ export const ROLE_DEFINITIONS = [
   { key: 'clerk_of_works', name: 'Clerk of Works', description: "On site for the client. Writes observations and instructions in the Site Instruction Book with the consultants, and verifies finished work.", scope: 'project' },
   { key: 'contractor_representative', name: 'Contractor Representative', description: 'Contractor team member acting on assigned items.', scope: 'project' },
   { key: 'client_representative', name: 'Client Representative', description: 'Client-side viewer of shared information.', scope: 'project' },
+  { key: 'beneficiary_representative', name: 'Beneficiary Representative', description: 'Represents the beneficiary (the school or hospital the project is for), apart from the client. Reads what is shared with the client side and writes suggestions.', scope: 'project' },
 ] as const satisfies readonly RoleSeed[];
 
 export type RoleKey = (typeof ROLE_DEFINITIONS)[number]['key'];
@@ -35,6 +36,15 @@ const consultant: readonly PermissionKey[] = [
   'instruction:amend',
   'progress:view', 'progress:review', 'extension:view',
   'document:view', 'document:upload', 'document:manage',
+];
+
+// What the client's side may do: read what is shared with them, open an inspection, and write suggestions. The beneficiary representative
+// holds exactly the same rights, apart from the client (a project's beneficiary is not the client).
+const clientSide: readonly PermissionKey[] = [
+  // The client may open an inspection and read what is shared with them. They write nothing in the book.
+  'project:view', 'site_visit:view', 'sim_page:open', 'sim_page:view', 'instruction:view', 'progress:view', 'document:view',
+  // Their own voice: writes suggestions and reads every one.
+  'suggestion:view', 'suggestion:create',
 ];
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
@@ -81,10 +91,6 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'document:view', 'document:upload',
   ],
   // Views what is shared with the client and may receive notifications. Cannot write.
-  client_representative: [
-    // The client may open an inspection and read what is shared with them. They write nothing in the book.
-    'project:view', 'site_visit:view', 'sim_page:open', 'sim_page:view', 'instruction:view', 'progress:view', 'document:view',
-    // The client's own voice: writes suggestions and reads every one.
-    'suggestion:view', 'suggestion:create',
-  ],
+  client_representative: clientSide,
+  beneficiary_representative: clientSide,
 };

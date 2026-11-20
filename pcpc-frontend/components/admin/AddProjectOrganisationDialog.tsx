@@ -10,7 +10,7 @@ import { useAddProjectOrganisation, useCreateOrganisation, useOrganisations } fr
 import { useSave } from '@/lib/use-save';
 import type { ApiOrganisation, OrganisationRole, OrganisationType } from '@/types/api';
 
-const ROLES: OrganisationRole[] = ['consultant', 'contractor', 'client'];
+const ROLES: OrganisationRole[] = ['consultant', 'contractor', 'client', 'beneficiary'];
 /** A sensible starting role for an organisation, which the project manager can change. */
 const DEFAULT_ROLE: Record<OrganisationType, OrganisationRole> = { pleng: 'consultant', client: 'client', contractor: 'contractor', other: 'consultant' };
 const TYPE_ORDER: OrganisationType[] = ['client', 'contractor', 'pleng', 'other'];

@@ -32,6 +32,8 @@ const VISIBLE_TO: Record<ProjectOrganisationRole, readonly Visibility[]> = {
   consultant: ['internal', 'contractor', 'client', 'all_parties'],
   contractor: ['contractor', 'all_parties'],
   client: ['client', 'all_parties'],
+  // A beneficiary is on the client's side of the record: it reads what is shared with the client.
+  beneficiary: ['client', 'all_parties'],
 };
 
 /**

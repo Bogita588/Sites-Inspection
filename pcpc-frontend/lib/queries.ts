@@ -638,7 +638,7 @@ export function useUpdateProject(projectId: string) {
 export function useAddProjectOrganisation(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { organisationId: string; projectRole: 'client' | 'contractor' | 'consultant' }) =>
+    mutationFn: (body: { organisationId: string; projectRole: OrganisationRole }) =>
       api<{ id: string }>(`/projects/${projectId}/organisations`, { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
   });

@@ -1,0 +1,6 @@
+ALTER TABLE "users" DROP CONSTRAINT "users_usual_role_key_check";--> statement-breakpoint
+ALTER TABLE "project_organisations" DROP CONSTRAINT "project_organisations_role_check";--> statement-breakpoint
+ALTER TABLE "progress_reports" DROP CONSTRAINT "progress_reports_author_role_check";--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_usual_role_key_check" CHECK ("users"."usual_role_key" IS NULL OR "users"."usual_role_key" IN ('project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'beneficiary_representative'));--> statement-breakpoint
+ALTER TABLE "project_organisations" ADD CONSTRAINT "project_organisations_role_check" CHECK ("project_organisations"."project_role" IN ('client', 'contractor', 'consultant', 'beneficiary'));--> statement-breakpoint
+ALTER TABLE "progress_reports" ADD CONSTRAINT "progress_reports_author_role_check" CHECK ("progress_reports"."author_organisation_role" IN ('client', 'contractor', 'consultant', 'beneficiary'));
