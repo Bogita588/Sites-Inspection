@@ -624,7 +624,7 @@ export function usePhaseHistory(projectId: string | undefined, enabled: boolean)
   });
 }
 
-/** Changes a project's details. Only the ICT administrator and the Project Lead may; the server refuses a stale version. */
+/** Changes a project's details. The ICT administrator, the Project Lead and the project manager of that project may; the server refuses a stale version. */
 export function useUpdateProject(projectId: string) {
   const client = useQueryClient();
   return useMutation({

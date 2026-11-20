@@ -35,6 +35,10 @@ describe('a closed project', () => {
     const refused = await fx.post('pm', `/projects/${id}/organisations`, { organisationId: clientOrgId, projectRole: 'client' });
     expect(refused.status).toBe(403);
     expect(JSON.stringify(refused.body)).toMatch(/closed/i);
+    // Not even the project manager's right to edit the details reaches a closed project: only the platform-wide right does.
+    const edit = await fx.patch('pm', `/projects/${id}`, { expectedVersion: await versionOf(id), county: 'Kisumu' });
+    expect(edit.status).toBe(403);
+    expect(JSON.stringify(edit.body)).toMatch(/closed/i);
     // Reading still works for the team.
     for (const who of ['pm', 'mce', 'ict']) expect((await fx.get(who, `/projects/${id}`)).status, who).toBe(200);
   });

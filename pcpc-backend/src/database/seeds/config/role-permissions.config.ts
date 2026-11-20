@@ -50,10 +50,11 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [
-    // Builds the team of a project the Project Lead created for them and adds pre-registered people. Does not create projects or edit their
-    // details. A project manager is a consultant (architect, engineer, QS...), so they write in the Site Instruction Book like the other
+    // Builds the team of a project the Project Lead created for them, adds pre-registered people, and edits that project's details (all of
+    // them, the budget included). project:edit is held on the project only: it does not let them create projects, and a closed project stays
+    // read-only for them (only a platform-wide project:edit reopens it). A project manager is a consultant (architect, engineer, QS...), so they write in the Site Instruction Book like the other
     // consultants, and also verify and close the work instructed in it. The final authority on submissions.
-    'project:view', 'project:manage_members', 'project:close', 'project:update_phase', 'organisation:create',
+    'project:view', 'project:edit', 'project:manage_members', 'project:close', 'project:update_phase', 'organisation:create',
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',

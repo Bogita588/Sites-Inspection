@@ -105,10 +105,11 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets only the ICT administrator and the Project Lead create projects and edit their details, and the PM and Project Lead close them', () => {
+  it('lets only the ICT administrator and the Project Lead create projects, the project manager edit the details of their own, and the PM and Project Lead close them', () => {
     expect(ROLE_PERMISSIONS.project_manager).toContain('project:close');
     for (const role of ['ict_admin', 'main_consultant'] as const) expect(ROLE_PERMISSIONS[role], role).toEqual(expect.arrayContaining(['project:create', 'project:edit']));
-    for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
+    expect(ROLE_PERMISSIONS.project_manager).toContain('project:edit');
+    for (const role of ['consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
       expect(ROLE_PERMISSIONS[role], role).not.toContain('project:edit');
     }
     for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const) {
@@ -119,9 +120,9 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets the ICT administrator and the Project Lead edit project details, and the project manager (and the administrator) edit its parties', () => {
+  it('lets the ICT administrator, the Project Lead and the project manager edit project details, and the project manager (and the administrator) edit its parties', () => {
     const editors = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:edit')).map(([role]) => role).sort();
-    expect(editors).toEqual(['ict_admin', 'main_consultant']);
+    expect(editors).toEqual(['ict_admin', 'main_consultant', 'project_manager']);
     const managers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:manage_members')).map(([role]) => role).sort();
     expect(managers).toEqual(['ict_admin', 'project_manager']);
   });
