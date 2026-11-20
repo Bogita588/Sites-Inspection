@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { SavedNote } from '@/components/ui/SavedNote';
+import { SketchField } from '@/components/ui/SketchField';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import type { InstructionType, ProjectOrganisation } from '@/types/api';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
@@ -21,6 +22,8 @@ export interface InstructionFormData {
   suggestionId?: string;
   assignedProjectOrganisationId?: string;
   issueImmediately: boolean;
+  /** Sketches drawn for it (PNG files). They go up with the instruction, before it is issued. */
+  sketches?: File[];
 }
 
 interface Props {
@@ -70,6 +73,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
   const [visitId, setVisitId] = useState(fixedVisitId ?? initialVisitId ?? '');
   const [observationId, setObservationId] = useState(initialObservationId ?? '');
   const [issueNow, setIssueNow] = useState(true);
+  const [sketches, setSketches] = useState<File[]>([]);
   const [saved, setSaved] = useState(0);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -100,11 +104,13 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
         ...(suggestionId ? { suggestionId } : {}),
         ...(organisationId ? { assignedProjectOrganisationId: organisationId } : {}),
         issueImmediately: issueNow,
+        ...(sketches.length > 0 ? { sketches } : {}),
       });
       if (again) {
         // The type, deadline, contractor and the observation stay: several instructions often answer the same finding.
         setBody('');
         setTitle('');
+        setSketches([]);
         setSaved((count) => count + 1);
         document.getElementById('new-instruction-body')?.focus();
       } else onClose();
@@ -157,6 +163,8 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
             />
             <p className="mt-1 text-xs italic text-muted-foreground">After the contractor acknowledges it, this text can no longer be edited.</p>
           </div>
+
+          <SketchField files={sketches} onChange={setSketches} hint="Draw it with a finger or a pen, or sketch over a photo of the work. The contractor sees it with the instruction." />
 
           <div>
             <label htmlFor="new-instruction-title" className="pcpc-eyebrow mb-1 block">Title (optional)</label>

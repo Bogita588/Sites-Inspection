@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { PhotoField } from '@/components/ui/PhotoField';
 import { SavedNote } from '@/components/ui/SavedNote';
+import { SketchField } from '@/components/ui/SketchField';
 import type { Discipline, Observation, SiteVisit } from '@/types/view';
 
 export interface ObservationFormData {
@@ -47,6 +48,8 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
   const [locationText, setLocationText] = useState(observation?.locationText ?? '');
   const [visitId, setVisitId] = useState(fixedVisitId ?? observation?.siteVisitId ?? '');
   const [photos, setPhotos] = useState<File[]>([]);
+  // Sketches are images like the photos and go up with them, so the record sees one list of files.
+  const [sketches, setSketches] = useState<File[]>([]);
   const [reason, setReason] = useState('');
   const [saved, setSaved] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -70,13 +73,14 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
         disciplineId,
         ...(locationText.trim() ? { locationText: locationText.trim() } : {}),
         ...(!editing && visitId ? { siteVisitId: visitId } : {}),
-        ...(!editing && photos.length > 0 ? { photos } : {}),
+        ...(!editing && photos.length + sketches.length > 0 ? { photos: [...photos, ...sketches] } : {}),
         ...(editing && reason.trim() ? { reason: reason.trim() } : {}),
       });
       if (again) {
         // The discipline, inspection and place stay: the next finding is usually from the same walk.
         setDescription('');
         setPhotos([]);
+        setSketches([]);
         setSaved((count) => count + 1);
         document.getElementById('observation-description')?.focus();
       } else onClose();
@@ -154,6 +158,8 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
           </div>
 
           {!editing && <PhotoField label="Photo evidence (optional)" files={photos} onChange={setPhotos} hint="Take photos with the camera or choose several from the gallery." />}
+
+          {!editing && <SketchField files={sketches} onChange={setSketches} hint="Draw what you saw with a finger or a pen, or sketch over a photo of it." />}
 
           {editing && requireReason && (
             <div>

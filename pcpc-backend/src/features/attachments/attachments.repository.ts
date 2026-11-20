@@ -167,11 +167,12 @@ export async function findParent(
   }
   if (entityType === 'instruction') {
     const [row] = await executor
-      .select({ visibility: instructions.visibility, status: instructions.status })
+      .select({ visibility: instructions.visibility, status: instructions.status, createdBy: instructions.createdBy })
       .from(instructions)
       .where(and(eq(instructions.id, entityId), eq(instructions.projectId, projectId), isNull(instructions.deletedAt)))
       .limit(1);
-    return row ? { visibility: row.visibility, isDraft: row.status === 'draft', ownerUserId: null, status: row.status } : null;
+    // The author reaches their own draft's files, whatever side of the project they sit on (a clerk of works writes from the client's side).
+    return row ? { visibility: row.visibility, isDraft: row.status === 'draft', ownerUserId: row.createdBy, status: row.status } : null;
   }
   if (entityType === 'site_visit') {
     // Files on the visit itself (for example a photo of the paper SIM page) are for every party on the project.
