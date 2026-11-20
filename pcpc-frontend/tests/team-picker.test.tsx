@@ -106,6 +106,19 @@ describe('choosing a project team by ticking people', () => {
     await waitFor(() => expect(postedBody().organisationRoles).toEqual({ 'o-survey': 'contractor' }));
   });
 
+  it('does not ask the role of an organisation whose person is ticked as a beneficiary representative: it is always a beneficiary', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { onDone } = show();
+    const group = await screen.findByRole('region', { name: 'Surveyors Ltd' });
+    await user.click(screen.getByRole('checkbox', { name: 'Sam Surveyor' }));
+    expect(within(group).getByLabelText(/their role on this project/i)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Role of Sam Surveyor'), 'beneficiary_representative');
+    expect(within(group).queryByLabelText(/their role on this project/i)).toBeNull();
+    await user.click(screen.getByRole('button', { name: /add to project \(1\)/i }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(postedBody()).toEqual({ people: [{ userId: 'u-sur', roleKey: 'beneficiary_representative' }] });
+  });
+
   it('keeps the ticks and sends nothing more when the server refuses', async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
       String(url).includes('/team') && init?.method === 'POST'

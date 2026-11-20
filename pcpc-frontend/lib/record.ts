@@ -70,7 +70,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
         instruction.status === 'draft' ? 'Draft saved.' : 'Instruction edited. The contractor sees what changed and why.',
       ),
 
-    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, suggestionId, assignedProjectOrganisationId, issueImmediately }: InstructionFormData) =>
+    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, suggestionId, assignedProjectOrganisationId, issueImmediately, sketches }: InstructionFormData) =>
       save(async () => {
         const created = await createInstruction.mutateAsync({
           body,
@@ -84,6 +84,16 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
           ...(assignedProjectOrganisationId ? { assignedProjectOrganisationId } : {}),
           ...(keyOf(disciplineId) ? { disciplineKey: keyOf(disciplineId)! } : {}),
         });
+        // The sketches go up while it is still a draft, so they are part of it when it is issued. If one does not go up, the instruction is
+        // kept as a draft rather than handed to the contractor without its sketch.
+        if (sketches && sketches.length > 0) {
+          const failed = await runPool(sketches, (file) => upload.mutateAsync({ entityType: 'instruction', entityId: created.id, file }).then(() => undefined));
+          if (failed.length > 0) {
+            const what = sketches.length === 1 ? 'its sketch did not upload' : `${failed.length} of ${sketches.length} sketches did not upload`;
+            const why = errorMessage(failed[0]!.error);
+            return { warning: `${created.reference} was saved as a draft, but ${what}. ${/[.!?]$/.test(why) ? why : `${why}.`} Open it, add the sketch again and issue it.` };
+          }
+        }
         if (issueImmediately) {
           try {
             await transition.mutateAsync({ instructionId: created.id, to: 'issued' });

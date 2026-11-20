@@ -54,7 +54,7 @@ describe('the ICT administrator creates a project and picks its project manager'
   });
 });
 
-describe('the ICT administrator and the Project Lead edit the project details; the project manager edits its parties', () => {
+describe('the ICT administrator, the Project Lead and the project manager edit the project details; the project manager edits its parties', () => {
   const edit = (who: string, body: object) => fx.patch(who, `/projects/${fx.projectId}`, body);
   const current = async () => (await fx.get('pm', `/projects/${fx.projectId}`)).body.data as { version: number; name: string };
 
@@ -92,9 +92,27 @@ describe('the ICT administrator and the Project Lead edit the project details; t
     expect(cleared.body.data.locationText).toBeNull();
   });
 
-  it('is refused for the project manager and everyone else on the project: consultants, the clerk of works, the contractor and the client', async () => {
+  it('lets the project manager change every detail, the budget included, with the same history and a stale version refused', async () => {
     const now = await current();
-    for (const who of ['pm', 'consultant', 'cow', 'contractor', 'client']) {
+    const changed = await edit('pm', { expectedVersion: now.version, name: 'Renamed by the manager', budget: 1234567.5, county: 'Nyeri', beneficiary: 'Mpukoni Health Centre', reason: 'Corrected from the contract' });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data).toMatchObject({ name: 'Renamed by the manager', budget: '1234567.50', county: 'Nyeri', beneficiary: 'Mpukoni Health Centre', version: now.version + 1 });
+    const entries = (await db.select().from(auditLogs).where(eq(auditLogs.entityId, fx.projectId))).filter((entry) => entry.action === 'project.updated');
+    expect(entries.some((entry) => entry.actorUserId === fx.ids['pm'] && entry.reason === 'Corrected from the contract')).toBe(true);
+    expect((await edit('pm', { expectedVersion: now.version, name: 'An older view of it' })).status).toBe(409);
+  });
+
+  it('is refused for a project manager on a project that is not theirs', async () => {
+    const other = await fx.post('ict', '/projects', { reference: 'PRJ-NOT-MINE', name: 'Managed by someone else', lifecyclePhase: 'design_stage', projectManagerUserId: fx.ids['consultant'] });
+    expect(other.status).toBe(201);
+    const id = other.body.data.id as string;
+    const version = (await fx.get('consultant', `/projects/${id}`)).body.data.version as number;
+    expect((await fx.patch('pm', `/projects/${id}`, { expectedVersion: version, name: 'Taken over' })).status).toBe(403);
+  });
+
+  it('is refused for consultants, the clerk of works, the contractor and the client', async () => {
+    const now = await current();
+    for (const who of ['consultant', 'cow', 'contractor', 'client']) {
       expect((await edit(who, { expectedVersion: now.version, name: 'Taken over' })).status, who).toBe(403);
     }
     expect((await current()).name).not.toBe('Taken over');

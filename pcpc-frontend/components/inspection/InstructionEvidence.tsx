@@ -51,8 +51,8 @@ export function InstructionEvidence({ projectId, instructionId, canAttach, curre
   }
   if (!canAttach && list.length === 0) return null;
   return (
-    <section aria-label="Evidence" className="space-y-2">
-      <div className="pcpc-eyebrow">Evidence</div>
+    <section aria-label="Sketches, photos and files" className="space-y-2">
+      <div className="pcpc-eyebrow">Sketches, photos and files</div>
       {list.length === 0 ? <p className="text-xs text-muted-foreground">Nothing attached yet.</p> : <EntryFiles projectId={projectId} files={list} {...(canAttach && currentUserId && mine.length > 0 ? { onRemove: (file: ApiAttachment) => { if (file.uploadedBy === currentUserId) void takeBack(file); } } : {})} />}
       {canAttach && (
         <div className="space-y-2">

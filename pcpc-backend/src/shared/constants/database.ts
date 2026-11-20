@@ -28,7 +28,8 @@ export const KENYA_COUNTIES = [
 
 export const PROJECT_STATUSES = ['active', 'on_hold', 'completed', 'archived'] as const;
 
-export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant'] as const;
+// A beneficiary (the school or hospital a project is for) is separate from the client. Many projects have none.
+export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant', 'beneficiary'] as const;
 
 export const PROJECT_MEMBER_STATUSES = ['active', 'ended'] as const;
 
@@ -78,7 +79,7 @@ export const LEGACY_CLOSED_VISIT_STATUSES = ['completed', 'rejected', 'cancelled
 export const OFFERED_SITE_VISIT_TYPES = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'] as const;
 
 /** The roles a person can be given on a project. A person's "usual role" is one of these: it only pre-fills the tick when a project is set up. */
-export const ASSIGNABLE_PROJECT_ROLE_KEYS = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative'] as const;
+export const ASSIGNABLE_PROJECT_ROLE_KEYS = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'beneficiary_representative'] as const;
 
 /** Roles that exist in old rows but may no longer be given to anyone. */
 export const RETIRED_PROJECT_ROLE_KEYS = ['main_consultant_engineer'] as const;

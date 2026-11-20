@@ -32,7 +32,7 @@ export function ProgressGauge({ summary }: { summary: ApiProgressSummary }) {
   const plannedNote = planned === null ? 'The project has no start and finish dates yet.' : 'From the original dates, as of today.';
 
   return (
-    <section aria-label="Progress" className="relative mt-4 overflow-hidden rounded-2xl bg-[var(--sidebar)] p-4 text-white shadow-lg md:p-6">
+    <section aria-label="Progress" className="relative mt-4 overflow-hidden rounded-2xl bg-[var(--panel-dark)] p-4 text-white shadow-lg md:p-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgb(52_211_153/0.16),transparent_50%)]" />
       <div className="relative">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">

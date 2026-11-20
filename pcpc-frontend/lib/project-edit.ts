@@ -2,7 +2,7 @@
  * lib/project-edit.ts
  *
  * The rules for creating and editing a project's details, free of screens so they can be tested alone. Only the ICT administrator and the
- * Project Lead create or edit a project (the server enforces it); everything here is about sending exactly what changed, and nothing else.
+ * Project Lead create a project, and they and the project's manager edit it (the server enforces it); everything here is about sending exactly what changed, and nothing else.
  */
 
 import type { Project } from '@/types/api';

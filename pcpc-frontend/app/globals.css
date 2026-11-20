@@ -83,7 +83,7 @@
    -------------------------------------------------------------------------- */
 @layer base {
   /* Internal: dense, desk-based, navy sidebar */
-  :root { --sidebar-indicator: #8f9acb; }   /* readable on the navy sidebar */
+  :root { --sidebar-indicator: #8f9acb; --panel-dark: #0e1438; }   /* indicator: readable on the navy sidebar. panel-dark: the navy of the project banners, whatever the sidebar is */
 
   [data-portal="internal"] {
     --control-h: 2.5rem;
@@ -98,6 +98,7 @@
     --row-h: 3rem;
     --portal-accent: #d97706;
     --attention: #d97706;
+    --attention-foreground: #1c1500;   /* dark ink: white on this amber is only 3.2:1 */
     --sidebar-indicator: #fbbf24;
   }
   .dark [data-portal="contractor"] { --portal-accent: #62bcc9; --attention: #e2b25f; --attention-foreground: #1c1500; --sidebar-indicator: #e2b25f; }

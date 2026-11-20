@@ -14,7 +14,7 @@ export interface SessionUser {
   primaryDisciplineId?: string | null;
 }
 
-export type OrganisationRole = 'consultant' | 'contractor' | 'client';
+export type OrganisationRole = 'consultant' | 'contractor' | 'client' | 'beneficiary';
 
 export interface Membership {
   projectId: string;

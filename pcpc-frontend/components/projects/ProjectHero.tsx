@@ -47,7 +47,7 @@ export function ProjectHero(props: ProjectHeroProps) {
   const timeline = timelineState(props.start, props.end, props.today);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   return (
-    <section aria-label="Project summary" className="relative overflow-hidden rounded-2xl bg-[var(--sidebar)] text-white shadow-lg">
+    <section aria-label="Project summary" className="relative overflow-hidden rounded-2xl bg-[var(--panel-dark)] text-white shadow-lg">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgb(98_188_201/0.22),transparent_55%)]" />
       <div className="relative p-3 md:p-7">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

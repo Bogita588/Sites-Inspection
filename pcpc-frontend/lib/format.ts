@@ -88,6 +88,7 @@ export const ROLE_LABEL: Record<string, string> = {
   clerk_of_works: 'Clerk of Works',
   contractor_representative: 'Contractor Rep',
   client_representative: 'Client Rep',
+  beneficiary_representative: 'Beneficiary Rep',
   ict_admin: 'Administrator',
   main_consultant: 'Project Lead',
 };
@@ -96,6 +97,7 @@ export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
   consultant: 'Consultant',
   contractor: 'Contractor',
   client: 'Client',
+  beneficiary: 'Beneficiary',
 };
 
 export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
@@ -255,6 +257,7 @@ export const ASSIGNABLE_ROLES: { key: string; label: string }[] = [
   { key: 'clerk_of_works', label: 'Clerk of Works' },
   { key: 'contractor_representative', label: 'Contractor Representative' },
   { key: 'client_representative', label: 'Client Representative' },
+  { key: 'beneficiary_representative', label: 'Beneficiary Representative' },
 ];
 
 export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = {
@@ -298,6 +301,7 @@ const SOURCE_LABEL: Record<string, string> = {
   clerk_of_works: 'Clerk of works',
   contractor_representative: 'Contractor',
   client_representative: 'Client',
+  beneficiary_representative: 'Beneficiary',
   main_consultant: 'Project lead',
   main_consultant_engineer: 'Main consultant',
 };

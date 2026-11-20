@@ -11,7 +11,7 @@ import { useSave } from '@/lib/use-save';
 import type { Project } from '@/types/api';
 
 
-/** Only the ICT administrator and the Project Lead get here. The Project ID is fixed once a project exists, so it is shown but cannot be changed. */
+/** The ICT administrator, the Project Lead and the project manager of the project get here. The Project ID is fixed once a project exists, so it is shown but cannot be changed. */
 export function EditProjectDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const save = useSave();
   const update = useUpdateProject(project.id);

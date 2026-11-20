@@ -32,7 +32,7 @@ export default function TeamPage() {
   const mayChangeManager = canDo(session, 'project:change_manager', projectId);
   const [changingManager, setChangingManager] = useState(false);
 
-  // The project manager changes who is on the project. Its details are changed by the Project Lead and the ICT administrator.
+  // The project manager changes who is on the project and edits its details, as the Project Lead and the ICT administrator do.
   const mayManage = canDo(session, 'project:manage_members', projectId);
   const mayEdit = canDo(session, 'project:edit', projectId);
   // Choosing people and organisations needs the list of registered people, which a project manager can load.

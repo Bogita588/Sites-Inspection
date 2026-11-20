@@ -13,6 +13,7 @@ const VIEW_OF_ROLE: Record<string, OverviewView> = {
   clerk_of_works: 'clerk_of_works',
   contractor_representative: 'contractor',
   client_representative: 'client',
+  beneficiary_representative: 'client',
 };
 
 const GROUPS = {

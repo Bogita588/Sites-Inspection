@@ -47,6 +47,23 @@ describe('AddMemberDialog', () => {
     await user.selectOptions(screen.getByLabelText(/^Person/), 'u-new');
     expect(screen.getByLabelText(/^Organisation on this project/)).toHaveValue('po1');
   });
+
+  it('puts a beneficiary representative under the beneficiary organisation, and shows it apart from the client', async () => {
+    const project = {
+      id: 'p',
+      organisations: [
+        { id: 'po-client', organisationId: 'o-c', organisationName: 'M-PESA Foundation', projectRole: 'client' },
+        { id: 'po-school', organisationId: 'o-s', organisationName: 'Mpukoni Health Centre', projectRole: 'beneficiary' },
+      ],
+    } as unknown as ProjectDetail;
+    fetchMock.mockResolvedValue(json({ success: true, data: [], meta: {} }));
+    const user = userEvent.setup();
+    render(wrap(<AddMemberDialog project={project} members={[] as ProjectMember[]} onClose={() => {}} />));
+    expect(screen.getByRole('option', { name: 'Mpukoni Health Centre (Beneficiary)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'M-PESA Foundation (Client)' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/^Role/), 'beneficiary_representative');
+    expect(screen.getByLabelText(/^Organisation on this project/)).toHaveValue('po-school');
+  });
 });
 
 describe('hasSystemPermission', () => {
