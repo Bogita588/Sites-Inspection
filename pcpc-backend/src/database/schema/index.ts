@@ -11,3 +11,4 @@ export * from './documents.js';
 export * from './settings.js';
 export * from './progress.js';
 export * from './notifications.js';
+export * from './access-links.js';

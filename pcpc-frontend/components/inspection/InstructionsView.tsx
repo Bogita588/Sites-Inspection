@@ -15,6 +15,7 @@ import {
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import { AcknowledgeSeveral } from '@/components/inspection/AcknowledgeSeveral';
+import { InstructionEmailLinks } from '@/components/inspection/InstructionEmailLinks';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
 import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
@@ -890,6 +891,10 @@ export function InstructionsView({
                 />
               )}
 
+              {selectedIns.status !== 'draft' && canDo(activePersona.session, 'project:edit', project.id) && (
+                <InstructionEmailLinks projectId={project.id} instructionId={selectedIns.id} />
+              )}
+
               {selectedIns.history && selectedIns.history.length > 0 && (
                 <div>
                   <div className="pcpc-eyebrow mb-2">History</div>
@@ -902,7 +907,7 @@ export function InstructionsView({
                           </span>
                           <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                         </div>
-                        <div className="text-xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
+                        <div className="text-xs text-muted-foreground">{`By ${entry.actorName || 'Unknown user'}${entry.via === 'email_link' ? ' (via email link)' : ''}`}</div>
                         {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
                       </li>
                     ))}

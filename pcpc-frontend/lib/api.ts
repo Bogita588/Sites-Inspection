@@ -100,6 +100,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Safe-retry key for writes that may be repeated on a bad connection. */
   idempotencyKey?: string;
+  /** Extra headers (the pass that lets a person act through an email link). */
+  headers?: Record<string, string>;
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -119,6 +121,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   if (WRITE_METHODS.has(method)) headers[CSRF_HEADER] = '1';
   if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
   if (options.body !== undefined) headers['content-type'] = 'application/json';
+  Object.assign(headers, options.headers);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

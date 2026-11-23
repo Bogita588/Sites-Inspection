@@ -3,13 +3,14 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { closeDatabase } from './database/index.js';
+import { provideEmailLink } from './features/access-links/index.js';
 import { startDeliveryWorker } from './features/notifications/index.js';
 
 const app = createApp({ trustProxy: env.NODE_ENV === 'production' ? 1 : false });
 const server = createServer(app);
 
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'PCPC API listening'));
-const stopDelivery = startDeliveryWorker();
+const stopDelivery = startDeliveryWorker(undefined, { linkProvider: provideEmailLink });
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {

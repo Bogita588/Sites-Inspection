@@ -206,6 +206,7 @@ export function toAuditEntry(api: ApiHistoryEntry, index: number, lookups: Looku
     previousStatus: api.from ?? undefined,
     newStatus: api.to ?? undefined,
     comment: opt(api.comment),
+    ...(api.via ? { via: api.via } : {}),
     createdAt: api.at,
   };
 }

@@ -95,6 +95,8 @@ export async function claimDue(now: Date, batch: number, leaseMs: number, tx: Tx
 
 export interface DeliveryRow {
   id: string;
+  /** The person the email is for. */
+  userId: string;
   attempts: number;
   userStatus: string;
   email: string;
@@ -116,6 +118,7 @@ export async function loadForSend(ids: string[], executor: DbExecutor = db): Pro
   return executor
     .select({
       id: notificationDeliveries.id,
+      userId: users.id,
       attempts: notificationDeliveries.attempts,
       userStatus: users.status,
       email: users.email,

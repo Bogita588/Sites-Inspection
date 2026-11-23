@@ -219,6 +219,8 @@ export interface AuditEntry {
   previousStatus?: string;
   newStatus?: string;
   comment?: string;
+  /** How it was done, when not by signing in: 'email_link'. */
+  via?: string;
   createdAt: string;
 }
 

@@ -77,6 +77,30 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
   return recipients.length;
 }
 
+/** Tells one named person about an instruction, whatever their role (the new link a project manager sends to a contact). Call inside the change's transaction. */
+export async function notifyInstructionContact(
+  tx: Tx,
+  notice: { event: 'instruction.link_renewed'; actorUserId: string; projectId: string; recipientUserId: string; instruction: { id: string; reference: string; title: string } },
+): Promise<void> {
+  const created = await repo.insertMany(
+    [
+      {
+        userId: notice.recipientUserId,
+        projectId: notice.projectId,
+        category: 'instruction',
+        event: notice.event,
+        entityType: 'instruction',
+        entityId: notice.instruction.id,
+        title: INSTRUCTION_RULES[notice.event].title(notice.instruction.reference),
+        body: notice.instruction.title,
+        actorUserId: notice.actorUserId,
+      },
+    ],
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+}
+
 export interface SuggestionNotice {
   event: SuggestionEvent;
   actorUserId: string;

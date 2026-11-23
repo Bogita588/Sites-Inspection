@@ -155,6 +155,10 @@ export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project'] 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;
 
+/** What an email link may be used for. Only reading for now; acknowledging and replying come later. */
+export const ACCESS_LINK_PURPOSES = ['view'] as const;
+export const ACCESS_LINK_RECORD_TYPES = ['instruction'] as const;
+
 export const USER_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];

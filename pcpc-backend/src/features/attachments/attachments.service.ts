@@ -48,6 +48,8 @@ async function withLinks(row: repo.AttachmentRow) {
 
 export interface RequestMeta {
   requestId: string;
+  /** Set when the person acted through a link in an email instead of signing in; it is written on the audit entry. */
+  channel?: 'email_link';
 }
 
 /** A parent the viewer may not see looks the same as one that does not exist. */
@@ -154,6 +156,7 @@ export async function register(actor: AuthContext, projectId: string, input: Reg
       projectId,
       newValue: { entityType: input.entityType, entityId: input.entityId, filename: input.filename, sizeBytes: input.sizeBytes },
       requestId: meta.requestId,
+      metadata: meta.channel ? { channel: meta.channel } : null,
     });
     return inserted;
   });
@@ -207,6 +210,7 @@ export async function confirm(actor: AuthContext, projectId: string, id: string,
       projectId,
       newValue: { filename: row.originalFilename, sizeBytes: row.sizeBytes },
       requestId: meta.requestId,
+      metadata: meta.channel ? { channel: meta.channel } : null,
     });
     return marked;
   });
@@ -289,6 +293,25 @@ export async function listForVisibleRecords(projectId: string, entityType: 'obse
   const linked = await Promise.all(rows.map(withLinks));
   linked.forEach((file, position) => (byRecord[rows[position]!.entityId] ??= []).push(file));
   return byRecord;
+}
+
+/**
+ * The files of one instruction for a page opened from an email link: the caller has already worked out that this person may see the
+ * instruction and its files. Each file carries a short-lived link to open it, so the page needs no sign-in to show them.
+ */
+export async function filesForLink(projectId: string, instructionId: string) {
+  const rows = await repo.listForEntity(projectId, 'instruction', instructionId, 'evidence');
+  const storage = getStorage();
+  return Promise.all(
+    rows.map(async (row) => ({
+      id: row.id,
+      filename: row.originalFilename,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      images: await imageLinks(row),
+      downloadUrl: await storage.createDownloadUrl({ key: row.storageKey, filename: row.originalFilename, expiresInSeconds: env.DOWNLOAD_URL_TTL_SECONDS }),
+    })),
+  );
 }
 
 export const countUploadedBy = (projectId: string, entityType: 'instruction', entityId: string, userId: string): Promise<number> => repo.countUploadedBy(projectId, entityType, entityId, userId);

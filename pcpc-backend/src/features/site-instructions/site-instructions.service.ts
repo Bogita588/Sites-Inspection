@@ -22,6 +22,8 @@ import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
 
 export interface RequestMeta {
   requestId: string;
+  /** Set when the person acted through a link in an email instead of signing in; it is written on the audit entry. */
+  channel?: 'email_link';
 }
 
 const CLOSED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
@@ -453,6 +455,7 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
       newValue: { status: input.to },
       reason: input.comment ?? null,
       requestId: meta.requestId,
+      metadata: meta.channel ? { channel: meta.channel } : null,
     });
     const event = transitionEvent(from, input.to, row);
     if (event) await notifyInstruction(tx, noticeFor(event, actor, row, input.comment));
@@ -482,6 +485,7 @@ export async function getHistory(actor: AuthContext, projectId: string, id: stri
       from: (entry.previousValue as { status?: string } | null)?.status ?? null,
       to: (entry.newValue as { status?: string } | null)?.status ?? null,
       comment: entry.reason,
+      via: (entry.metadata as { channel?: string } | null)?.channel ?? null,
     }));
 }
 
@@ -511,6 +515,7 @@ export async function addResponse(actor: AuthContext, projectId: string, id: str
       projectId,
       newValue: { kind: input.kind },
       requestId: meta.requestId,
+      metadata: meta.channel ? { channel: meta.channel } : null,
     });
     // A plain progress response tells no one; a question and its answer do.
     if (input.kind === 'clarification_request') await notifyInstruction(tx, noticeFor('instruction.clarification_requested', actor, current, input.body));
