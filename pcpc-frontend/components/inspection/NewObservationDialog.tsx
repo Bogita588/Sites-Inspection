@@ -159,7 +159,7 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
 
           {!editing && <PhotoField label="Photo evidence (optional)" files={photos} onChange={setPhotos} hint="Take photos with the camera or choose several from the gallery." />}
 
-          {!editing && <SketchField files={sketches} onChange={setSketches} hint="Draw what you saw with a finger or a pen, or sketch over a photo of it." />}
+          {!editing && <SketchField files={sketches} onChange={setSketches} hint="Draw what you saw with a finger or a pen, or add a photo of it to the board and sketch over it." />}
 
           {editing && requireReason && (
             <div>
