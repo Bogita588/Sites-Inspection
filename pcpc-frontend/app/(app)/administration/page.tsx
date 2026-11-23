@@ -21,7 +21,7 @@ export default function AdministrationPage() {
     { href: '/projects', icon: 'folder' as const, title: 'Projects', text: 'Create projects, then add organisations and people from each project\u2019s Team page.' },
     ...(canDo(session, 'settings:view') ? [
       { href: '/administration/emails', icon: 'clipboard' as const, title: 'Email log', text: 'What was emailed, what failed, and try again.' },
-      { href: '/administration/settings', icon: 'list' as const, title: 'Settings', text: 'The email switch.' },
+      { href: '/administration/settings', icon: 'list' as const, title: 'Settings', text: 'The email switch and alerts.' },
     ] : []),
   ];
 

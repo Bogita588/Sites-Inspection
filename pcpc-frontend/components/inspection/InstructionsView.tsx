@@ -15,6 +15,11 @@ import {
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import { AcknowledgeSeveral } from '@/components/inspection/AcknowledgeSeveral';
+import { RecordForContractorDialog } from '@/components/inspection/RecordForContractorDialog';
+import { recordedText } from '@/lib/instruction-records';
+import { EmailContractorDialog, InstructionEmailPanel } from '@/components/inspection/InstructionEmailPanel';
+import { InstructionEmailLinks } from '@/components/inspection/InstructionEmailLinks';
+import { announceIssued, clearIssued, useJustIssued } from '@/lib/instruction-emails';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
 import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
@@ -245,10 +250,15 @@ export function InstructionsView({
   const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string, followsId?: string) =>
     setCreating({ ...(preselectedObsId ? { observationId: preselectedObsId } : {}), ...(preselectedVisitId ? { visitId: preselectedVisitId } : {}), ...(followsId ? { followsId } : {}) });
 
+  const justIssued = useJustIssued();
+  const [recording, setRecording] = useState(false);
   const handleExecuteTransition = async (toStatus: InstructionStatus, comment?: string) => {
     if (!selectedIns) return;
     const ok = await attempt(() => onTransitionInstruction(selectedIns.id, toStatus, comment || transitionComment));
-    if (ok) setTransitionComment('');
+    if (ok) {
+      setTransitionComment('');
+      if (toStatus === 'issued' && canIssue) announceIssued(selectedIns.id);
+    }
   };
 
   const handlePostResponse = async (e: React.FormEvent) => {
@@ -890,6 +900,24 @@ export function InstructionsView({
                 />
               )}
 
+              {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
+                <section aria-label="Record for the contractor" className="space-y-2">
+                  <div className="pcpc-eyebrow">Record for the contractor</div>
+                  <p className="text-xs text-muted-foreground">The contractor told you by phone, WhatsApp or on site? Write it down here, and the instruction moves on as if they had done it.</p>
+                  <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => setRecording(true)}>
+                    Record for the contractor
+                  </button>
+                </section>
+              )}
+
+              {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
+                <InstructionEmailPanel projectId={project.id} instructionId={selectedIns.id} remindFirst={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('remind') === '1'} />
+              )}
+
+              {selectedIns.status !== 'draft' && canDo(activePersona.session, 'project:edit', project.id) && (
+                <InstructionEmailLinks projectId={project.id} instructionId={selectedIns.id} />
+              )}
+
               {selectedIns.history && selectedIns.history.length > 0 && (
                 <div>
                   <div className="pcpc-eyebrow mb-2">History</div>
@@ -902,7 +930,8 @@ export function InstructionsView({
                           </span>
                           <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                         </div>
-                        <div className="text-xs text-muted-foreground">By {entry.actorName || 'Unknown user'}</div>
+                        <div className="text-xs text-muted-foreground">{`By ${entry.actorName || 'Unknown user'}${entry.via === 'email_link' ? ' (via email link)' : ''}`}</div>
+                        {entry.recorded && <div className="text-xs font-semibold text-foreground">{recordedText(entry.recorded)}</div>}
                         {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
                       </li>
                     ))}
@@ -943,6 +972,7 @@ export function InstructionsView({
                           </span>
                         </div>
                         <p className="text-foreground whitespace-pre-wrap">{resp.body}</p>
+                        {resp.recorded && <p className="text-2xs font-semibold text-muted-foreground">{recordedText(resp.recorded)}</p>}
                       </div>
                     ))
                   ) : (
@@ -1020,6 +1050,10 @@ export function InstructionsView({
           }}
         />
       )}
+
+      {recording && selectedIns && <RecordForContractorDialog projectId={project.id} instructionId={selectedIns.id} reference={selectedIns.reference} onClose={() => setRecording(false)} />}
+
+      {justIssued && canIssue && <EmailContractorDialog projectId={project.id} instructionId={justIssued} onClose={clearIssued} />}
 
       {creating && (
         <NewInstructionDialog

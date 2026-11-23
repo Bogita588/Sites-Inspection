@@ -3,7 +3,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { CATEGORY_LABELS, INSTRUCTION_RULES, SUGGESTION_RULES, type Audience, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, EXTERNAL_CONTACT_ROLES, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, SUGGESTION_RULES, type Audience, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
 import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
@@ -73,8 +73,63 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
   );
   // The same message also goes by email, to those who have not switched that off. The worker sends it after this commits.
   // The administrator's master switch: while email is off, nothing is queued (the bell still shows everything).
-  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  if (await isEmailEnabled()) {
+    // The contractor, client and beneficiary are emailed about a new instruction by the person who issued it, from their own mail app.
+    const external = PREPARED_EMAIL_EVENTS.includes(notice.event) ? await repo.externalContacts(notice.projectId, created.map((row) => row.userId), EXTERNAL_CONTACT_ROLES, tx) : new Set<string>();
+    await repo.queueEmails(created.filter((row) => !external.has(row.userId)), tx);
+  }
   return recipients.length;
+}
+
+/** Tells one named person about an instruction, whatever their role (the new link a project manager sends to a contact). Call inside the change's transaction. */
+export async function notifyInstructionContact(
+  tx: Tx,
+  notice: { event: 'instruction.link_renewed'; actorUserId: string; projectId: string; recipientUserId: string; instruction: { id: string; reference: string; title: string } },
+): Promise<void> {
+  const created = await repo.insertMany(
+    [
+      {
+        userId: notice.recipientUserId,
+        projectId: notice.projectId,
+        category: 'instruction',
+        event: notice.event,
+        entityType: 'instruction',
+        entityId: notice.instruction.id,
+        title: INSTRUCTION_RULES[notice.event].title(notice.instruction.reference),
+        body: notice.instruction.title,
+        actorUserId: notice.actorUserId,
+      },
+    ],
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+}
+
+/**
+ * Reminds the person who prepared an instruction's email, and the project managers, that it was never confirmed as sent. One message per
+ * instruction, naming the people still waiting for it. Call inside the change's transaction.
+ */
+export async function notifyEmailUnconfirmed(
+  tx: Tx,
+  notice: { projectId: string; issuerUserId: string; instruction: { id: string; reference: string; title: string }; contactNames: string[] },
+): Promise<void> {
+  const wanted = new Set<string>([notice.issuerUserId, ...(await repo.activeMembersWithRole(notice.projectId, 'project_manager', null, tx))]);
+  const recipients = await repo.stillOnProject(notice.projectId, [...wanted], tx);
+  const created = await repo.insertMany(
+    recipients.map((userId) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'instruction',
+      event: 'instruction.email_unconfirmed',
+      entityType: 'instruction',
+      entityId: notice.instruction.id,
+      title: INSTRUCTION_RULES['instruction.email_unconfirmed'].title(notice.instruction.reference),
+      body: `Not confirmed as sent to ${notice.contactNames.join(', ')}. Open the instruction and tap "I sent it", or send it from the platform.`,
+      actorUserId: null,
+    })),
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
 }
 
 export interface SuggestionNotice {
@@ -188,4 +243,41 @@ export async function preferences(userId: string) {
 export async function setPreference(userId: string, category: (typeof NOTIFICATION_CATEGORIES)[number], emailEnabled: boolean) {
   await repo.setPreference(userId, category, emailEnabled);
   return { category, label: CATEGORY_LABELS[category], emailEnabled };
+}
+
+export interface AlertNotice {
+  userId: string;
+  projectId: string;
+  /** For example "alert.overdue". */
+  event: string;
+  entityType: 'instruction' | 'project';
+  entityId: string;
+  title: string;
+  body: string;
+  /** Email it now (the person chose "each alert by email"); otherwise it waits for the morning summary. */
+  emailNow: boolean;
+  /** The person has nothing to read in the bell: it is already marked read (the morning summary itself). */
+  alreadyRead?: boolean;
+}
+
+/** An alert, or the morning summary, for one person: a bell message, and an email when wanted. Call inside the sweep's transaction. */
+export async function createAlertNotification(tx: Tx, notice: AlertNotice): Promise<void> {
+  const created = await repo.insertMany(
+    [
+      {
+        userId: notice.userId,
+        projectId: notice.projectId,
+        category: 'instruction',
+        event: notice.event,
+        entityType: notice.entityType,
+        entityId: notice.entityId,
+        title: notice.title,
+        body: notice.body,
+        actorUserId: null,
+        ...(notice.alreadyRead ? { readAt: new Date() } : {}),
+      },
+    ],
+    tx,
+  );
+  if (notice.emailNow && (await isEmailEnabled())) await repo.queueEmails(created, tx);
 }

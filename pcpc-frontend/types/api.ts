@@ -54,6 +54,9 @@ export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
 
 export interface Project {
   id: string;
+  /** The project's own alert switch, and the last day of a pause (alerts return the day after). */
+  alertsEnabled?: boolean;
+  alertsPausedUntil?: string | null;
   reference: string;
   name: string;
   /** The project's name as a web address (kilimani-primary-school). */
@@ -108,6 +111,8 @@ export interface ProjectMember {
   organisationName: string;
   organisationRole: OrganisationRole;
   status: 'active' | 'ended';
+  /** Outside representatives only: their own email and link about instructions, or only copied on a colleague's. */
+  emailDelivery?: 'receives' | 'copy_only';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -270,6 +275,10 @@ export interface ApiInstructionResponse {
   kind: ResponseKind;
   body: string;
   authorUserId: string;
+  /** Set when PLENG wrote it down for the contractor: who, how it was said, and when. */
+  recordedByName?: string | null;
+  recordedMethod?: string | null;
+  happenedAt?: string | null;
   createdAt: string;
 }
 
@@ -282,6 +291,10 @@ export interface ApiHistoryEntry {
   from: string | null;
   to: string | null;
   comment: string | null;
+  /** Set when the person acted through a link in an email instead of signing in. */
+  via?: string | null;
+  /** Set when PLENG wrote it down for the contractor. */
+  recorded?: { byName: string; method: string; happenedAt: string } | null;
 }
 
 /**
@@ -934,4 +947,75 @@ export interface ApiProjectOverview {
   latest: { id: string; reference: string; title: string; status: InstructionStatus; dueDate: string | null }[] | null;
   inspections: { open: number; observations: number; lastClosedAt: string | null } | null;
   activity: ApiActivityEntry[];
+}
+
+/* ------------------------------ email links ------------------------------ */
+
+/** A file on the page an email link opens. It carries its own short-lived address, so no sign-in is needed to open it. */
+export interface ApiLinkFile {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  images: ImageLinks | null;
+  downloadUrl: string;
+}
+
+export interface ApiLinkInstruction {
+  id: string;
+  reference: string;
+  title: string;
+  body: string;
+  status: string;
+  statusLabel: string;
+  typeLabel: string | null;
+  dueDate: string | null;
+  isOverdue: boolean;
+  issuedAt: string | null;
+  issuedByName: string | null;
+  /** Set once the instruction is closed: the last day the link opens it (YYYY-MM-DD). */
+  linkEndsOn: string | null;
+}
+
+export type ApiLinkView =
+  | { state: 'invalid' }
+  | { state: 'revoked' | 'expired'; projectName: string }
+  | {
+      state: 'valid';
+      contactName: string;
+      project: { name: string; reference: string };
+      instruction: ApiLinkInstruction;
+      files: ApiLinkFile[];
+      /** Who acknowledged the instruction and when; null while nobody has. One person's acknowledgement counts for the whole organisation. */
+      acknowledgedBy: { name: string; at: string; recordedByName?: string | null; recordedMethod?: string | null; happenedAt?: string | null } | null;
+      conversation: ApiLinkMessage[];
+      actions: { available: LinkAction[]; blockedReason: string | null };
+    };
+
+export type LinkAction = 'acknowledge' | 'start_work' | 'submit_work' | 'ask_question' | 'respond';
+
+export interface ApiLinkMessage {
+  id: string;
+  kind: string;
+  body: string;
+  authorName: string;
+  at: string;
+  fromYou: boolean;
+  recordedByName?: string | null;
+  recordedMethod?: string | null;
+  happenedAt?: string | null;
+}
+
+/** One person who has been sent a link to an instruction, as the project manager sees them. */
+export interface ApiLinkContact {
+  userId: string;
+  fullName: string;
+  email: string;
+  roleKey: string | null;
+  hasAccount: boolean;
+  linksSent: number;
+  workingLinks: number;
+  lastSentAt: string | null;
+  lastOpenedAt: string | null;
+  openCount: number;
 }

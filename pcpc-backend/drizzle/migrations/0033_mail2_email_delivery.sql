@@ -1,0 +1,2 @@
+ALTER TABLE "project_members" ADD COLUMN "email_delivery" text DEFAULT 'receives' NOT NULL;--> statement-breakpoint
+ALTER TABLE "project_members" ADD CONSTRAINT "project_members_email_delivery_check" CHECK ("project_members"."email_delivery" IN ('receives', 'copy_only'));

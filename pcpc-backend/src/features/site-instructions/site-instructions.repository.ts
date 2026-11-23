@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { disciplines } from '../../database/schema/disciplines.js';
@@ -170,9 +171,11 @@ export async function insertResponse(
 }
 
 export async function listResponses(instructionId: string, executor: DbExecutor = db) {
+  const recorder = alias(users, 'recorder');
   return executor
-    .select()
+    .select({ ...getTableColumns(instructionResponses), recordedByName: recorder.fullName })
     .from(instructionResponses)
+    .leftJoin(recorder, eq(recorder.id, instructionResponses.recordedBy))
     .where(eq(instructionResponses.instructionId, instructionId))
     .orderBy(asc(instructionResponses.createdAt), asc(instructionResponses.id));
 }

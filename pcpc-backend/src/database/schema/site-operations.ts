@@ -13,7 +13,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RECORD_METHODS, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -221,12 +221,18 @@ export const instructionResponses = pgTable(
     kind: text('kind').notNull(),
     body: text('body').notNull(),
     authorUserId: uuid('author_user_id').notNull(),
+    /** Set when PLENG wrote this down for the contractor (a call, a message, a visit): who recorded it, how, and when it was said. */
+    recordedBy: uuid('recorded_by'),
+    recordedMethod: text('recorded_method'),
+    happenedAt: timestamp('happened_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
   },
   (table) => [
     foreignKey({ name: 'instruction_responses_instruction_fk', columns: [table.instructionId], foreignColumns: [instructions.id] }).onDelete('restrict'),
     foreignKey({ name: 'instruction_responses_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
     foreignKey({ name: 'instruction_responses_author_fk', columns: [table.authorUserId], foreignColumns: [users.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_responses_recorded_by_fk', columns: [table.recordedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('instruction_responses_recorded_method_check', sql`${table.recordedMethod} IS NULL OR ${table.recordedMethod} IN (${sqlValueList(RECORD_METHODS)})`),
     check('instruction_responses_kind_check', sql`${table.kind} IN (${sqlValueList(RESPONSE_KINDS)})`),
     index('instruction_responses_instruction_idx').on(table.instructionId, table.createdAt),
   ],

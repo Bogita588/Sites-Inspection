@@ -157,6 +157,8 @@ export interface InstructionResponse {
     organisationRole: OrganisationRole;
   };
   createdAt: string;
+  /** Set when PLENG wrote it down for the contractor. */
+  recorded?: { byName: string; method: string; happenedAt: string };
 }
 
 export interface SiteInstruction {
@@ -219,6 +221,10 @@ export interface AuditEntry {
   previousStatus?: string;
   newStatus?: string;
   comment?: string;
+  /** How it was done, when not by signing in: 'email_link'. */
+  via?: string;
+  /** Set when PLENG wrote it down for the contractor. */
+  recorded?: { byName: string; method: string; happenedAt: string };
   createdAt: string;
 }
 

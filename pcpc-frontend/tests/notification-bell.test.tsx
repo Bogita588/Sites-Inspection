@@ -120,6 +120,13 @@ describe('where a message opens', () => {
     expect(notificationHref(note('1', { event: 'instruction.acknowledged' }))).toBe('/projects/p1/sim/instructions?open=i-1');
   });
 
+  it('opens an alert about a quiet contractor with the reminder ready, but not other alerts', () => {
+    expect(notificationHref(note('1', { event: 'alert.overdue' }))).toBe('/projects/p1/sim/instructions?open=i-1&remind=1');
+    expect(notificationHref(note('1', { event: 'alert.unacknowledged' }))).toBe('/projects/p1/sim/instructions?open=i-1&remind=1');
+    expect(notificationHref(note('1', { event: 'alert.verification_waiting' }))).toBe('/projects/p1/sim/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'alert.summary', entityType: 'project' }))).toBe('/projects/p1');
+  });
+
   it('words the age of a message plainly', () => {
     const now = new Date('2026-11-14T12:00:00Z').getTime();
     expect(timeAgo('2026-11-14T11:59:40Z', now)).toBe('just now');

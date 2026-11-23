@@ -11,7 +11,7 @@ import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getAccessSummary } from '../authorization/index.js';
 import * as repo from './projects.repository.js';
-import type { AddMemberInput, AddTeamInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+import type { AddMemberInput, AddTeamInput, AddOrganisationInput, AlertSwitchInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 /**
  * Where a note came from, as a key: the author's discipline when they have one ("architecture"), otherwise their role on the
@@ -348,6 +348,25 @@ export function listMembers(projectId: string) {
   return repo.listMembers(projectId);
 }
 
+const OUTSIDE_ROLES = ['contractor_representative', 'client_representative', 'beneficiary_representative'];
+
+/**
+ * Sets whether an outside representative receives their own email about instructions (with their own link) or is only copied on a colleague's.
+ * It is for the contractor's, the client's and the beneficiary's representatives; PLENG's own people are always copied.
+ */
+export async function setEmailDelivery(actor: AuthContext, projectId: string, memberId: string, mode: string, meta: RequestMeta) {
+  const member = await repo.findMember(projectId, memberId);
+  if (!member || member.status !== 'active') throw new NotFoundError('Member not found');
+  const roleKey = await repo.roleKeyOf(member.roleId);
+  if (!roleKey || !OUTSIDE_ROLES.includes(roleKey)) throw new ConflictError('Only the contractor, client and beneficiary representatives can be set to copy only.');
+  if (member.emailDelivery === mode) return { id: memberId, emailDelivery: mode };
+  return withTransaction(async (tx) => {
+    await repo.setEmailDelivery(projectId, memberId, mode, tx);
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'project.member_email_delivery_changed', entityType: 'project', entityId: projectId, projectId, previousValue: { userId: member.userId, emailDelivery: member.emailDelivery }, newValue: { userId: member.userId, emailDelivery: mode }, requestId: meta.requestId });
+    return { id: memberId, emailDelivery: mode };
+  });
+}
+
 /** Ends a membership. The person immediately loses access to the project; the record stays as history. */
 export async function endMember(actor: AuthContext, projectId: string, memberId: string, meta: RequestMeta) {
   const member = await repo.findMember(projectId, memberId);
@@ -465,4 +484,29 @@ export async function lookupProject(actor: AuthContext, key: string) {
   const project = isId ? await repo.findProjectById(key.toLowerCase()) : await repo.findProjectBySlug(key.toLowerCase());
   if (!project || !(await can(actor.userId, 'project:view', { projectId: project.id }))) throw new NotFoundError('Project not found');
   return { id: project.id, slug: project.slug };
+}
+
+/** Turns the project's alerts on or off, or pauses them until a day. The platform switch and each person's own choices still apply on top. */
+export async function setAlertSwitch(actor: AuthContext, projectId: string, input: AlertSwitchInput, meta: RequestMeta) {
+  const project = await repo.findProjectById(projectId);
+  if (!project) throw new NotFoundError('Project not found');
+  const today = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
+  if (input.pausedUntil && input.pausedUntil < today) throw new ValidationError('Choose a day that has not passed yet.');
+  const values: { alertsEnabled?: boolean; alertsPausedUntil?: string | null } = {};
+  if (input.enabled !== undefined) values.alertsEnabled = input.enabled;
+  if (input.pausedUntil !== undefined) values.alertsPausedUntil = input.pausedUntil;
+  return withTransaction(async (tx) => {
+    await repo.setAlertSwitch(projectId, values, tx);
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'project.alerts_changed',
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      previousValue: { enabled: project.alertsEnabled, pausedUntil: project.alertsPausedUntil },
+      newValue: { enabled: input.enabled ?? project.alertsEnabled, pausedUntil: input.pausedUntil === undefined ? project.alertsPausedUntil : input.pausedUntil },
+      requestId: meta.requestId,
+    });
+    return { alertsEnabled: input.enabled ?? project.alertsEnabled, alertsPausedUntil: input.pausedUntil === undefined ? project.alertsPausedUntil : input.pausedUntil };
+  });
 }

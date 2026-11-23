@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, numeric, pgSequence, pgTable, text, timestamp, date, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, numeric, pgSequence, pgTable, text, timestamp, date, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 /** No longer used: a project's reference (its Project ID, e.g. MF-02-24) is typed by the person who creates it. Kept so the migration history stays valid. */
 export const projectReferenceSeq = pgSequence('project_reference_seq');
-import { PROJECT_LIFECYCLE_PHASES, PROJECT_STATUSES, PROJECT_ORGANISATION_ROLES, PROJECT_MEMBER_STATUSES } from '../../shared/constants/database.js';
+import { PROJECT_LIFECYCLE_PHASES, PROJECT_STATUSES, PROJECT_ORGANISATION_ROLES, PROJECT_MEMBER_STATUSES, EMAIL_DELIVERY_MODES } from '../../shared/constants/database.js';
 import { organisations } from './organisations.js';
 import { users } from './users.js';
 import { roles } from './access-control.js';
@@ -18,6 +18,8 @@ export const projects = pgTable('projects', {
     // From the company's project list: the county, the client's own phase or batch ("10", "Western cluster"), and the planning budget in KES.
     county: text('county'), clientPhase: text('client_phase'), budget: numeric('budget', { precision: 16, scale: 2 }),
     plannedStartDate: date('planned_start_date', { mode: 'string' }), plannedEndDate: date('planned_end_date', { mode: 'string' }),
+    // Alerts about stuck or late work: switched off for the project, or paused until a day (a site shutdown), inclusive.
+    alertsEnabled: boolean('alerts_enabled').notNull().default(true), alertsPausedUntil: date('alerts_paused_until', { mode: 'string' }),
     createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(), version: versionColumn(),
   },
   (table) => [
@@ -83,7 +85,7 @@ export const projectOrganisations = pgTable('project_organisations', {
 export const projectMembers = pgTable('project_members', {
     id: uuidPk(), projectId: uuid('project_id').notNull(), userId: uuid('user_id').notNull(), roleId: uuid('role_id').notNull(),
     roleScope: text('role_scope').notNull().default('project'), disciplineId: uuid('discipline_id'), projectOrganisationId: uuid('project_organisation_id').notNull(),
-    status: text('status').notNull().default('active'), startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    status: text('status').notNull().default('active'), emailDelivery: text('email_delivery').notNull().default('receives'), startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
     endedAt: timestamp('ended_at', { withTimezone: true, mode: 'date' }), createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(), version: versionColumn(),
   },
   (table) => [
@@ -93,6 +95,7 @@ export const projectMembers = pgTable('project_members', {
     check('project_members_role_scope_check', sql`${table.roleScope} = 'project'`),
     foreignKey({ name: 'project_members_discipline_fk', columns: [table.disciplineId], foreignColumns: [disciplines.id] }).onDelete('restrict'),
     foreignKey({ name: 'project_members_project_organisation_fk', columns: [table.projectOrganisationId], foreignColumns: [projectOrganisations.id] }).onDelete('restrict'),
+    check('project_members_email_delivery_check', sql`${table.emailDelivery} IN (${sqlValueList(EMAIL_DELIVERY_MODES)})`),
     check('project_members_status_check', sql`${table.status} IN (${sqlValueList(PROJECT_MEMBER_STATUSES)})`),
     check('project_members_ended_at_check', sql`(${table.status} = 'active' AND ${table.endedAt} IS NULL) OR (${table.status} = 'ended' AND ${table.endedAt} IS NOT NULL)`),
     uniqueIndex('project_members_project_user_role_unique').on(table.projectId, table.userId, table.roleId),

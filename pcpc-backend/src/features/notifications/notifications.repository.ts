@@ -95,6 +95,8 @@ export async function claimDue(now: Date, batch: number, leaseMs: number, tx: Tx
 
 export interface DeliveryRow {
   id: string;
+  /** The person the email is for. */
+  userId: string;
   attempts: number;
   userStatus: string;
   email: string;
@@ -116,6 +118,7 @@ export async function loadForSend(ids: string[], executor: DbExecutor = db): Pro
   return executor
     .select({
       id: notificationDeliveries.id,
+      userId: users.id,
       attempts: notificationDeliveries.attempts,
       userStatus: users.status,
       email: users.email,
@@ -218,4 +221,15 @@ export async function markAllRead(userId: string, executor: DbExecutor = db): Pr
     .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)))
     .returning({ id: notifications.id });
   return rows.length;
+}
+
+/** Which of these people are contractor, client or beneficiary representatives on the project. */
+export async function externalContacts(projectId: string, userIds: string[], roleKeys: readonly string[], executor: DbExecutor = db): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await executor
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), inArray(projectMembers.userId, userIds), inArray(roles.key, [...roleKeys])));
+  return new Set(rows.map((row) => row.userId));
 }

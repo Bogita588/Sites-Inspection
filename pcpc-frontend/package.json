@@ -9,12 +9,14 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "postinstall": "node scripts/copy-pdfjs-assets.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.4",
     "@tanstack/react-query": "^5.90.0",
     "next": "16.4.6",
+    "pdfjs-dist": "^6.5.438",
     "postcss": "^8.5.32",
     "react": "19.3.0",
     "react-dom": "19.3.0",

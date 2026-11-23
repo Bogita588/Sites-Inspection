@@ -164,7 +164,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
             <p className="mt-1 text-xs italic text-muted-foreground">After the contractor acknowledges it, this text can no longer be edited.</p>
           </div>
 
-          <SketchField files={sketches} onChange={setSketches} hint="Draw it with a finger or a pen, or sketch over a photo of the work. The contractor sees it with the instruction." />
+          <SketchField files={sketches} onChange={setSketches} hint="Draw it with a finger or a pen, or add a photo of the work to the board and sketch over it. The contractor sees it with the instruction." />
 
           <div>
             <label htmlFor="new-instruction-title" className="pcpc-eyebrow mb-1 block">Title (optional)</label>

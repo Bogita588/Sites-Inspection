@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { AlertPreferences } from '@/components/account/AlertPreferences';
 import { EmailPreferences } from '@/components/account/EmailPreferences';
 import { passwordProblem } from '@/components/SetPasswordForm';
 import { Field } from '@/components/ui/Field';
@@ -67,6 +68,7 @@ export default function AccountPage() {
       </section>
 
       <EmailPreferences email={session.user.email} />
+      <AlertPreferences />
 
       <section className="pcpc-card mt-5 max-w-xl p-4 sm:p-5" aria-labelledby="pw">
         <h2 id="pw" className="pcpc-eyebrow mb-3">Change password</h2>

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { csrfGuard } from '../middleware/csrf-guard.js';
+import { createAccessLinksRouter } from '../features/access-links/index.js';
 import { createAdminRouter } from '../features/admin/index.js';
 // Not exported from the feature's index: the router needs auth, which already uses the audit log, and that would be a cycle.
 import { createAuditLogsRouter } from '../features/audit-logs/audit-logs.routes.js';
@@ -9,6 +10,9 @@ import { createCalendarRouter } from '../features/calendar/index.js';
 import { createDisciplinesRouter } from '../features/disciplines/index.js';
 import { createDocumentsRouter } from '../features/documents/index.js';
 import { createHealthRouter } from '../features/health/index.js';
+import { createAlertsRouter } from '../features/alerts/index.js';
+import { createInstructionRecordsRouter } from '../features/instruction-records/index.js';
+import { createInstructionEmailsRouter } from '../features/instruction-emails/index.js';
 import { createHomeRouter } from '../features/home/index.js';
 import { createOversightRouter } from '../features/oversight/index.js';
 import type { HealthRepository } from '../features/health/index.js';
@@ -49,6 +53,10 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createObservationsRouter());
   router.use(createSuggestionsRouter());
   router.use(createSiteInstructionsRouter());
+  router.use(createAccessLinksRouter());
+  router.use(createInstructionEmailsRouter());
+  router.use(createInstructionRecordsRouter());
+  router.use(createAlertsRouter());
   router.use(createAttachmentsRouter());
   router.use(createDocumentsRouter());
   router.use(createSettingsRouter());
