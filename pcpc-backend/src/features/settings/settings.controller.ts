@@ -13,3 +13,19 @@ export const get: RequestHandler = async (_request, response) => {
 export const updateEmail: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.setEmailEnabled(getAuth(request), request.body as UpdateEmailInput, meta(request)));
 };
+
+export const getAlerts: RequestHandler = async (_request, response) => {
+  sendSuccess(response, await service.getAlertSettings());
+};
+
+export const updateAlerts: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.updateAlertSettings(getAuth(request), request.body, meta(request)));
+};
+
+export const resetAlerts: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.resetAlertSettings(getAuth(request), meta(request)));
+};
+
+export const testEmail: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.sendTestEmail(getAuth(request)));
+};

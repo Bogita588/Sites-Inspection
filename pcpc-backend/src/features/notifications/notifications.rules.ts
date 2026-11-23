@@ -25,6 +25,8 @@ export const INSTRUCTION_EVENTS = [
   'instruction.link_requested',
   /** The project manager sent a contact a fresh link (told to that contact; the people it goes to are named by the sender). */
   'instruction.link_renewed',
+  /** The email prepared for the contractor was not confirmed as sent after a day (told to the person who prepared it and the project manager). */
+  'instruction.email_unconfirmed',
 ] as const;
 export type InstructionEvent = (typeof INSTRUCTION_EVENTS)[number];
 
@@ -47,6 +49,7 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
   'instruction.completed': { audience: ['contractor', 'issuer'], title: (r) => `${r} completed` },
   'instruction.link_requested': { audience: ['project_manager'], title: (r) => `${r}: a contact asks for a new link` },
   'instruction.link_renewed': { audience: [], title: (r) => `${r}: your new link` },
+  'instruction.email_unconfirmed': { audience: [], title: (r) => `${r}: the email to the contractor is not confirmed as sent` },
 };
 
 /** How each category is named where a person switches it on or off. */
@@ -65,3 +68,10 @@ export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_mana
   'suggestion.noted': { audience: 'recorder', title: (r) => `${r} noted` },
   'suggestion.declined': { audience: 'recorder', title: (r) => `${r} declined` },
 };
+
+/**
+ * The people who read by email alone are not emailed automatically when an instruction is issued: the person who issues it prepares the
+ * email in their own mail app and confirms it (see instruction-emails). Their in-app notice stays, and every other event still emails.
+ */
+export const PREPARED_EMAIL_EVENTS: readonly InstructionEvent[] = ['instruction.issued', 'instruction.follow_up_issued'];
+export const EXTERNAL_CONTACT_ROLES: readonly string[] = ['contractor_representative', 'client_representative', 'beneficiary_representative'];

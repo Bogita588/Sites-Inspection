@@ -165,6 +165,7 @@ export async function listMembers(projectId: string, executor: DbExecutor = db) 
       organisationName: organisations.name,
       organisationRole: projectOrganisations.projectRole,
       status: projectMembers.status,
+      emailDelivery: projectMembers.emailDelivery,
     })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
@@ -180,6 +181,21 @@ export async function findMember(projectId: string, memberId: string, executor: 
     .from(projectMembers)
     .where(and(eq(projectMembers.id, memberId), eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)))
     .limit(1);
+  return row ?? null;
+}
+
+export async function roleKeyOf(roleId: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await executor.select({ key: roles.key }).from(roles).where(eq(roles.id, roleId)).limit(1);
+  return row?.key ?? null;
+}
+
+/** How an outside representative is reached about instructions: their own email and link, or only copied on a colleague's. */
+export async function setEmailDelivery(projectId: string, memberId: string, mode: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .update(projectMembers)
+    .set({ emailDelivery: mode, updatedAt: new Date(), version: sql`${projectMembers.version} + 1` })
+    .where(and(eq(projectMembers.id, memberId), eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt)))
+    .returning();
   return row ?? null;
 }
 
@@ -271,4 +287,10 @@ export async function activeMemberUserIds(projectId: string, executor: DbExecuto
     .from(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt)));
   return new Set(rows.map((r) => r.userId));
+}
+
+/** The project's own alert switch and pause. */
+export async function setAlertSwitch(projectId: string, values: { alertsEnabled?: boolean; alertsPausedUntil?: string | null }, executor: DbExecutor = db) {
+  const [row] = await executor.update(projects).set({ ...values, updatedAt: new Date(), version: sql`${projects.version} + 1` }).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).returning();
+  return row ?? null;
 }

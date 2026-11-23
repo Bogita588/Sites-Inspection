@@ -159,6 +159,7 @@ export function toInstructionResponse(api: ApiInstructionResponse, lookups: Look
     body: api.body,
     author: { ...nameAndRole(person), organisationRole: person.organisationRole },
     createdAt: api.createdAt,
+    ...(api.recordedByName && api.recordedMethod ? { recorded: { byName: api.recordedByName, method: api.recordedMethod, happenedAt: api.happenedAt ?? api.createdAt } } : {}),
   };
 }
 
@@ -207,6 +208,7 @@ export function toAuditEntry(api: ApiHistoryEntry, index: number, lookups: Looku
     newStatus: api.to ?? undefined,
     comment: opt(api.comment),
     ...(api.via ? { via: api.via } : {}),
+    ...(api.recorded ? { recorded: api.recorded } : {}),
     createdAt: api.at,
   };
 }

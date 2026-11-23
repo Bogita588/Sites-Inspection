@@ -1,7 +1,7 @@
 export { createNotificationsRouter } from './notifications.routes.js';
 // For features whose changes people must hear about: call inside the change's own transaction.
-export { notifyInstruction, notifyInstructionContact, notifyProject, notifySuggestion } from './notifications.service.js';
-export type { InstructionNotice, ProjectNotice, SuggestionNotice } from './notifications.service.js';
+export { createAlertNotification, notifyEmailUnconfirmed, notifyInstruction, notifyInstructionContact, notifyProject, notifySuggestion } from './notifications.service.js';
+export type { AlertNotice, InstructionNotice, ProjectNotice, SuggestionNotice } from './notifications.service.js';
 // Sends the queued emails; started once by the server.
 export { startDeliveryWorker } from './notifications.delivery.js';
 export type { EmailLinkProvider } from './notifications.delivery.js';

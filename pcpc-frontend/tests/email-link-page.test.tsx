@@ -37,6 +37,23 @@ beforeEach(() => {
 });
 
 describe('the page an email link opens', () => {
+  it('says when PLENG wrote something down for the contractor, how it was said, and when', () => {
+    show({
+      ...valid,
+      acknowledgedBy: { name: 'Collins Ogola', at: '2026-11-23T10:20:00Z', recordedByName: 'Eng. Kariuki', recordedMethod: 'phone_call', happenedAt: '2026-11-23T10:15:00Z' },
+      conversation: [{ id: 'm1', kind: 'response', body: 'Half done.', authorName: 'Collins Ogola', at: '2026-11-23T11:00:00Z', fromYou: true, recordedByName: 'Eng. Kariuki', recordedMethod: 'whatsapp', happenedAt: '2026-11-23T10:55:00Z' }],
+    });
+    render(<EmailLinkPage token="t" />);
+    expect(screen.getByText(/Recorded by Eng\. Kariuki after a phone call/)).toBeInTheDocument();
+    expect(screen.getByText(/Recorded by Eng\. Kariuki after a WhatsApp message/)).toBeInTheDocument();
+  });
+
+  it('offers the whole instruction as a PDF, through the same link', () => {
+    show(valid);
+    render(<EmailLinkPage token="abc_DEF-123" />);
+    expect(screen.getByRole('link', { name: 'Download the instruction (PDF)' })).toHaveAttribute('href', '/api/v1/links/abc_DEF-123/pdf');
+  });
+
   it('shows the instruction, who it was opened for, the sketches and files, and says it is read-only', async () => {
     show(valid);
     const { container } = render(<EmailLinkPage token="t" />);

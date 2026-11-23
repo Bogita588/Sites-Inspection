@@ -33,11 +33,11 @@ beforeAll(async () => {
 });
 
 describe('email: queueing', () => {
-  it('queues one email for each person who is told (contractor and PM), none for the actor and none for a draft', async () => {
+  it('queues one email for the project manager, none for the contractor (the issuer sends that one), none for the actor and none for a draft', async () => {
     const ins = await issueOne();
     expect((await deliveriesFor('contractor')).length + (await deliveriesFor('pm')).length).toBe(0);
     expect((await ins.issue()).status).toBe(200);
-    expect((await deliveriesFor('contractor')).map((d) => d.status)).toEqual(['pending']);
+    expect(await deliveriesFor('contractor')).toEqual([]);
     expect((await deliveriesFor('pm')).map((d) => d.status)).toEqual(['pending']);
     expect(await deliveriesFor('consultant')).toEqual([]);
     expect(await deliveriesFor('client')).toEqual([]);
@@ -66,14 +66,14 @@ describe('email: preferences', () => {
   });
 
   it('keep the in-app notice but queue no email when switched off', async () => {
-    await putPref('contractor', 'instruction', { emailEnabled: false });
-    const before = (await deliveriesFor('contractor')).length;
+    await putPref('pm', 'instruction', { emailEnabled: false });
+    const before = (await deliveriesFor('pm')).length;
     const ins = await issueOne('Another one');
     await ins.issue();
-    expect((await deliveriesFor('contractor')).length).toBe(before);
-    const inbox = (await f.get('contractor', '/me/notifications?limit=50')).body.data.items as { entityId: string }[];
+    expect((await deliveriesFor('pm')).length).toBe(before);
+    const inbox = (await f.get('pm', '/me/notifications?limit=50')).body.data.items as { entityId: string }[];
     expect(inbox.some((n) => n.entityId === ins.id)).toBe(true);
-    await putPref('contractor', 'instruction', { emailEnabled: true });
+    await putPref('pm', 'instruction', { emailEnabled: true });
   });
 });
 
@@ -84,13 +84,13 @@ describe('email: delivery', () => {
     await ins.issue();
     const sender = fake([]);
     const counts = await deliverDue(sender, { now: T0, baseUrl: BASE });
-    expect(counts).toEqual({ sent: 2, skipped: 0, retrying: 0, failed: 0 });
-    const toContractor = (sender.calls as { to: string; subject: string; text: string }[]).find((c) => c.to === 'contractor@test.local')!;
+    expect(counts).toEqual({ sent: 1, skipped: 0, retrying: 0, failed: 0 });
+    const toContractor = (sender.calls as { to: string; subject: string; text: string }[]).find((c) => c.to === 'pm@test.local')!;
     expect(toContractor.subject).toContain('Test Project');
     // The link opens the project by its name, and the reference sits beside the name.
     expect(toContractor.text).toContain(`${BASE}/projects/test-project/progress/instructions?open=`);
     expect(toContractor.subject).toContain('PRJ-');
-    const rows = await deliveriesFor('contractor');
+    const rows = await deliveriesFor('pm');
     expect(rows.at(-1)).toMatchObject({ status: 'sent', attempts: 1, providerMessageId: '<id>' });
     // Nothing left to send.
     expect(await deliverDue(sender, { now: T0, baseUrl: BASE })).toEqual({ sent: 0, skipped: 0, retrying: 0, failed: 0 });
@@ -99,8 +99,8 @@ describe('email: delivery', () => {
   it('marks the email skipped, not sent, in log-only mode', async () => {
     await resetDeliveries();
     await (await issueOne('Log only')).issue();
-    const sender = fake(Array(2).fill({ kind: 'skipped', reason: 'Email is not configured' }), 'log');
-    expect(await deliverDue(sender, { now: T0, baseUrl: BASE })).toMatchObject({ sent: 0, skipped: 2 });
+    const sender = fake(Array(1).fill({ kind: 'skipped', reason: 'Email is not configured' }), 'log');
+    expect(await deliverDue(sender, { now: T0, baseUrl: BASE })).toMatchObject({ sent: 0, skipped: 1 });
     expect((await deliveriesFor('pm')).at(-1)).toMatchObject({ status: 'skipped', lastError: 'Email is not configured' });
   });
 
@@ -110,7 +110,7 @@ describe('email: delivery', () => {
     await db.update(users).set({ status: 'disabled' }).where(eq(users.id, f.ids['pm']!));
     const sender = fake([]);
     const counts = await deliverDue(sender, { now: T0, baseUrl: BASE });
-    expect(counts).toMatchObject({ sent: 1, skipped: 1 });
+    expect(counts).toMatchObject({ sent: 0, skipped: 1 });
     expect((await deliveriesFor('pm')).at(-1)).toMatchObject({ status: 'skipped', lastError: 'The person is not an active user' });
     await db.update(users).set({ status: 'active' }).where(eq(users.id, f.ids['pm']!));
   });
@@ -122,25 +122,25 @@ describe('email: delivery', () => {
     const notesBefore = await db.select().from(notifications);
     let now = T0;
     for (let attempt = 1; attempt <= RETRY_DELAYS_MS.length; attempt++) {
-      const counts = await deliverDue(fake([failing(), failing()]), { now, baseUrl: BASE });
-      expect(counts.retrying).toBe(2);
-      const row = (await deliveriesFor('contractor')).at(-1)!;
+      const counts = await deliverDue(fake([failing()]), { now, baseUrl: BASE });
+      expect(counts.retrying).toBe(1);
+      const row = (await deliveriesFor('pm')).at(-1)!;
       expect(row).toMatchObject({ status: 'pending', attempts: attempt, lastError: 'Mailgun answered 503' });
       expect(row.nextAttemptAt.getTime()).toBe(now.getTime() + RETRY_DELAYS_MS[attempt - 1]!);
       // Not due before its time.
       expect(await deliverDue(fake([]), { now: new Date(now.getTime() + RETRY_DELAYS_MS[attempt - 1]! - 1), baseUrl: BASE })).toEqual({ sent: 0, skipped: 0, retrying: 0, failed: 0 });
       now = new Date(now.getTime() + RETRY_DELAYS_MS[attempt - 1]!);
     }
-    expect(await deliverDue(fake([failing(), failing()]), { now, baseUrl: BASE })).toMatchObject({ failed: 2, retrying: 0 });
-    expect((await deliveriesFor('contractor')).at(-1)).toMatchObject({ status: 'failed', attempts: RETRY_DELAYS_MS.length + 1 });
+    expect(await deliverDue(fake([failing()]), { now, baseUrl: BASE })).toMatchObject({ failed: 1, retrying: 0 });
+    expect((await deliveriesFor('pm')).at(-1)).toMatchObject({ status: 'failed', attempts: RETRY_DELAYS_MS.length + 1 });
     expect(await db.select().from(notifications)).toEqual(notesBefore);
   });
 
   it('does not retry a permanent failure', async () => {
     await resetDeliveries();
     await (await issueOne('Bad address')).issue();
-    const counts = await deliverDue(fake([{ kind: 'failed', retry: false, reason: 'Mailgun answered 422' }, { kind: 'sent', messageId: 'm' }]), { now: T0, baseUrl: BASE });
-    expect(counts).toMatchObject({ failed: 1, sent: 1, retrying: 0 });
+    const counts = await deliverDue(fake([{ kind: 'failed', retry: false, reason: 'Mailgun answered 422' }]), { now: T0, baseUrl: BASE });
+    expect(counts).toMatchObject({ failed: 1, sent: 0, retrying: 0 });
   });
 
   it('keeps a row held for a lease while it is being sent, so two workers never both send it', async () => {
@@ -156,7 +156,7 @@ describe('email: delivery', () => {
     expect(await deliverDue(other, { now: later(1000), baseUrl: BASE })).toEqual({ sent: 0, skipped: 0, retrying: 0, failed: 0 });
     expect(other.calls).toHaveLength(0);
     release();
-    expect((await first).sent).toBe(2);
+    expect((await first).sent).toBe(1);
   });
 });
 
@@ -164,7 +164,7 @@ describe('email: the administrator\'s switch', () => {
   it('queues nothing and sends nothing while off, keeps what was waiting, and sends it when turned back on', async () => {
     await resetDeliveries();
     await (await issueOne('Before the switch')).issue();
-    const waiting = (await deliveriesFor('contractor')).at(-1)!;
+    const waiting = (await deliveriesFor('pm')).at(-1)!;
     expect(waiting.status).toBe('pending');
 
     expect((await f.patch('ict', '/settings/email', { enabled: false })).status).toBe(200);
@@ -172,15 +172,15 @@ describe('email: the administrator\'s switch', () => {
     expect(await deliverDue(sender, { now: T0, baseUrl: BASE })).toEqual({ sent: 0, skipped: 0, retrying: 0, failed: 0 });
     expect(sender.calls).toHaveLength(0);
 
-    const count = (await deliveriesFor('contractor')).length;
+    const count = (await deliveriesFor('pm')).length;
     const during = await issueOne('While off');
     await during.issue();
-    expect((await deliveriesFor('contractor')).length).toBe(count);
+    expect((await deliveriesFor('pm')).length).toBe(count);
     const inbox = (await f.get('contractor', '/me/notifications?limit=50')).body.data.items as { entityId: string }[];
     expect(inbox.some((n) => n.entityId === during.id)).toBe(true);
 
     await f.patch('ict', '/settings/email', { enabled: true });
-    expect(await deliverDue(sender, { now: T0, baseUrl: BASE })).toMatchObject({ sent: 2 });
+    expect(await deliverDue(sender, { now: T0, baseUrl: BASE })).toMatchObject({ sent: 1 });
   });
 
   it('is on or off for administrators only', async () => {

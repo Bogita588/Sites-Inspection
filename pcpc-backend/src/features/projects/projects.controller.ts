@@ -46,10 +46,18 @@ export const changeManager: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.changeProjectManager(getAuth(request), projectId(request), request.body as ChangeManagerInput, meta(request)));
 };
 
+export const setEmailDelivery: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.setEmailDelivery(getAuth(request), projectId(request), String(request.params['memberId']), String(request.body.mode), meta(request)));
+};
+
 export const endMember: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.endMember(getAuth(request), projectId(request), String(request.params['memberId']), meta(request)));
 };
 
 export const lookup: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.lookupProject(getAuth(request), String(request.params['key'])));
+};
+
+export const setAlertSwitch: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.setAlertSwitch(getAuth(request), projectId(request), request.body, meta(request)));
 };

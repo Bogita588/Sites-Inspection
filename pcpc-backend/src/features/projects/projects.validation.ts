@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ASSIGNABLE_PROJECT_ROLE_KEYS, KENYA_COUNTIES, PROJECT_LIFECYCLE_PHASES, PROJECT_ORGANISATION_ROLES } from '../../shared/constants/database.js';
+import { ASSIGNABLE_PROJECT_ROLE_KEYS, EMAIL_DELIVERY_MODES, KENYA_COUNTIES, PROJECT_LIFECYCLE_PHASES, PROJECT_ORGANISATION_ROLES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
 
@@ -103,3 +103,12 @@ export const changeManagerBody = z.object({
   reason: z.string().trim().min(5).max(1000),
 });
 export type ChangeManagerInput = z.infer<typeof changeManagerBody>;
+
+export const emailDeliveryBody = z.object({ mode: z.enum(EMAIL_DELIVERY_MODES) }).strict();
+
+/** Alerts for one project: on or off, and a pause that ends by itself on the given day (the last day without alerts). */
+export const alertSwitchBody = z
+  .object({ enabled: z.boolean().optional(), pausedUntil: z.union([z.iso.date(), z.null()]).optional() })
+  .strict()
+  .refine((value) => value.enabled !== undefined || value.pausedUntil !== undefined, { message: 'Nothing to change' });
+export type AlertSwitchInput = z.infer<typeof alertSwitchBody>;

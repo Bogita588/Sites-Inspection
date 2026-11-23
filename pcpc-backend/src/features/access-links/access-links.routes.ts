@@ -15,6 +15,7 @@ export function createAccessLinksRouter(): Router {
   // (a token cannot be guessed, a code locks after five tries, three codes an hour, one renewal request a day).
   const publicLimit = createRateLimiter({ windowMs: 60_000, limit: 120 });
   router.get('/links/:token', publicLimit, controller.privateResponse, validateRequest({ params: tokenParams }), controller.open);
+  router.get('/links/:token/pdf', publicLimit, validateRequest({ params: tokenParams }), controller.pdf);
   router.post('/links/:token/request-new', createRateLimiter({ windowMs: 3_600_000, limit: 100 }), controller.privateResponse, validateRequest({ params: tokenParams }), controller.requestNew);
 
   // Acting through a link: a code to the person's email first, then a pass that lasts an hour. The pass travels in a header, never a cookie.

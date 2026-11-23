@@ -23,6 +23,7 @@ export interface Fixture {
   jar: Record<string, Cookies>;
   post: (who: string, path: string, body?: object) => request.Test;
   patch: (who: string, path: string, body?: object) => request.Test;
+  put: (who: string, path: string, body?: object) => request.Test;
   get: (who: string, path: string) => request.Test;
   del: (who: string, path: string) => request.Test;
 }
@@ -73,6 +74,7 @@ export async function buildFixture(): Promise<Fixture> {
     path === '/projects' ? { reference: `T-${(projectCounter += 1)}`, clientOrganisationId: clientOrg, projectManagerUserId: ids['pm'], ...body } : body;
   const post = (who: string, path: string, body: object = {}) => request(app).post(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(withProjectDefaults(path, body));
   const patch = (who: string, path: string, body: object = {}) => request(app).patch(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
+  const put = (who: string, path: string, body: object = {}) => request(app).put(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!).send(body);
   const get = (who: string, path: string) => request(app).get(`/api/v1${path}`).set('Cookie', jar[who]!);
   const del = (who: string, path: string) => request(app).delete(`/api/v1${path}`).set(CSRF).set('Cookie', jar[who]!);
 
@@ -101,5 +103,5 @@ export async function buildFixture(): Promise<Fixture> {
     const response = await post('ict', `/projects/${projectId}/members`, { userId: ids[key], roleKey, projectOrganisationId });
     expect(response.status, `add ${key}`).toBe(201);
   }
-  return { app, projectId, ids, jar, post, patch, get, del };
+  return { app, projectId, ids, jar, post, patch, put, get, del };
 }

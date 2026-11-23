@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { accessLinkCodes, accessLinks } from '../../database/schema/access-links.js';
@@ -188,22 +189,44 @@ export async function useCode(id: string, at: Date, executor: DbExecutor = db): 
 /* ------------------------------ what the page shows ------------------------------ */
 
 export async function listConversation(instructionId: string, executor: DbExecutor = db) {
+  const recorder = alias(users, 'recorder');
   return executor
-    .select({ id: instructionResponses.id, kind: instructionResponses.kind, body: instructionResponses.body, createdAt: instructionResponses.createdAt, authorUserId: instructionResponses.authorUserId, authorName: users.fullName })
+    .select({
+      id: instructionResponses.id,
+      kind: instructionResponses.kind,
+      body: instructionResponses.body,
+      createdAt: instructionResponses.createdAt,
+      authorUserId: instructionResponses.authorUserId,
+      authorName: users.fullName,
+      recordedByName: recorder.fullName,
+      recordedMethod: instructionResponses.recordedMethod,
+      happenedAt: instructionResponses.happenedAt,
+    })
     .from(instructionResponses)
     .innerJoin(users, eq(users.id, instructionResponses.authorUserId))
+    .leftJoin(recorder, eq(recorder.id, instructionResponses.recordedBy))
     .where(eq(instructionResponses.instructionId, instructionId))
     .orderBy(asc(instructionResponses.createdAt), asc(instructionResponses.id));
 }
 
 /** Who acknowledged the instruction, and when. Null while nobody has. */
-export async function findAcknowledgement(instructionId: string, executor: DbExecutor = db): Promise<{ name: string; at: Date } | null> {
-  const [row] = await executor
-    .select({ name: users.fullName, at: auditLogs.occurredAt })
+export async function findAcknowledgement(instructionId: string, executor: DbExecutor = db): Promise<{ name: string; at: Date; recordedByName: string | null; recordedMethod: string | null; happenedAt: string | null } | null> {
+  const [found] = await executor
+    .select({ name: users.fullName, at: auditLogs.occurredAt, metadata: auditLogs.metadata })
     .from(auditLogs)
     .innerJoin(users, eq(users.id, auditLogs.actorUserId))
     .where(and(eq(auditLogs.entityType, 'instruction'), eq(auditLogs.entityId, instructionId), eq(auditLogs.action, 'instruction.acknowledged')))
     .orderBy(desc(auditLogs.occurredAt))
     .limit(1);
-  return row ?? null;
+  if (!found) return null;
+  const m = found.metadata as { channel?: string; recordedByName?: string; method?: string; happenedAt?: string } | null;
+  const recorded = m?.channel === 'recorded';
+  return { name: found.name, at: found.at, recordedByName: recorded ? (m?.recordedByName ?? null) : null, recordedMethod: recorded ? (m?.method ?? null) : null, happenedAt: recorded ? (m?.happenedAt ?? null) : null };
+}
+
+/** Withdraws these links (the ones a replaced email carried). Returns how many were still working. */
+export async function revokeByIds(ids: string[], revokedBy: string, at: Date, executor: DbExecutor = db): Promise<number> {
+  if (ids.length === 0) return 0;
+  const rows = await executor.update(accessLinks).set({ revokedAt: at, revokedBy }).where(and(inArray(accessLinks.id, ids), isNull(accessLinks.revokedAt))).returning({ id: accessLinks.id });
+  return rows.length;
 }

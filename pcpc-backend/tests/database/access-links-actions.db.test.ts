@@ -9,9 +9,7 @@ import { notifications } from '../../src/database/schema/notifications.js';
 import { instructions } from '../../src/database/schema/site-operations.js';
 import { users } from '../../src/database/schema/users.js';
 import { provideEmailLink } from '../../src/features/access-links/index.js';
-import { deliverDue } from '../../src/features/notifications/notifications.delivery.js';
 import { overrideStorage } from '../../src/infrastructure/storage/index.js';
-import type { EmailSender } from '../../src/infrastructure/email/email.types.js';
 import { createFakeStorage, type FakeStorage } from '../setup/fake-storage.js';
 import { CSRF, buildFixture, type Fixture } from '../setup/fixture.js';
 
@@ -24,9 +22,6 @@ vi.mock('../../src/infrastructure/email/index.js', async (original) => ({
 
 let f: Fixture;
 let storage: FakeStorage;
-const BASE = 'https://app.test';
-let clock = Date.now() + 3_600_000;
-const tick = () => new Date((clock += 600_000));
 const path = () => `/projects/${f.projectId}/instructions`;
 const post = (url: string, body: object = {}, pass?: string) => {
   const r = request(f.app).post(`/api/v1${url}`).set(CSRF);
@@ -42,11 +37,11 @@ const setStatus = (who: string, status: string) => db.update(users).set({ status
 async function issued(title: string) {
   const id = (await f.post('consultant', path(), { instructionType: 'work_sequence', dueDate: '2027-01-15', title, body: 'Do the work.' })).body.data.id as string;
   expect((await f.post('consultant', `${path()}/${id}/transitions`, { to: 'issued' })).status).toBe(200);
-  const calls: { to: string; text: string }[] = [];
-  const sender = { mode: 'mailgun', send: async (e: { to: string; text: string }) => { calls.push(e); return { kind: 'sent', messageId: '<n>' }; } } as unknown as EmailSender;
-  await deliverDue(sender, { now: tick(), baseUrl: BASE, linkProvider: provideEmailLink });
-  // Emails left over from earlier tests go out in the same pass, so the one for this instruction is found by its title.
-  return { id, token: tokenIn(calls.find((c) => c.to === 'contractor@test.local' && c.text.includes(title))!.text)! };
+  // Contractors are not emailed automatically on issue: the issuer prepares the email, and its text carries the personal link.
+  const prepared = await f.post('consultant', `${path()}/${id}/emails`, {});
+  expect(prepared.status).toBe(201);
+  const draft = (prepared.body.data.drafts as { to: string; body: string }[]).find((d) => d.to === 'contractor@test.local')!;
+  return { id, token: tokenIn(draft.body)! };
 }
 /** The whole confirmation: ask for a code, read it from the email, send it back. Returns the pass. */
 async function confirmed(token: string) {

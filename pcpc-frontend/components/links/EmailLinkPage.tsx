@@ -4,6 +4,7 @@ import { LinkActions } from '@/components/links/LinkActions';
 import { BrandMark } from '@/components/ui/Brand';
 import { Spinner } from '@/components/ui/Spinner';
 import { useEmailLink, useRequestNewLink } from '@/lib/email-links';
+import { recordedText } from '@/lib/instruction-records';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { ApiLinkFile, ApiLinkView } from '@/types/api';
 
@@ -75,6 +76,9 @@ function InstructionPage({ view, token }: { view: Valid; token: string }) {
     <Shell>
       <p className="text-xs text-muted-foreground">{`Opened for ${view.contactName}`}</p>
       <div className="space-y-1">
+        <a className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" href={`/api/v1/links/${encodeURIComponent(token)}/pdf`} download>
+          Download the instruction (PDF)
+        </a>
         <div className="pcpc-eyebrow">{`${project.reference} ${project.name}`}</div>
         <h1 className="text-xl font-bold">{`${ins.reference}: ${ins.title}`}</h1>
         <p className="text-sm">
@@ -99,6 +103,9 @@ function InstructionPage({ view, token }: { view: Valid; token: string }) {
       {acknowledgedBy ? (
         <p role="status" className="rounded-md border border-border bg-sunken/40 p-3 text-sm">
           {`Acknowledged by ${acknowledgedBy.name} on ${formatDateTime(acknowledgedBy.at)}.`}
+          {acknowledgedBy.recordedByName && acknowledgedBy.recordedMethod ? (
+            <span className="mt-1 block text-xs text-muted-foreground">{recordedText({ byName: acknowledgedBy.recordedByName, method: acknowledgedBy.recordedMethod, happenedAt: acknowledgedBy.happenedAt ?? acknowledgedBy.at })}</span>
+          ) : null}
         </p>
       ) : null}
 
@@ -130,6 +137,9 @@ function InstructionPage({ view, token }: { view: Valid; token: string }) {
                   {`${message.fromYou ? 'You' : message.authorName} · ${message.kind === 'clarification_request' ? 'Question' : message.kind === 'clarification_reply' ? 'Answer' : 'Note'} · ${formatDateTime(message.at)}`}
                 </div>
                 <p className="whitespace-pre-wrap">{message.body}</p>
+                {message.recordedByName && message.recordedMethod ? (
+                  <p className="text-xs font-semibold text-muted-foreground">{recordedText({ byName: message.recordedByName, method: message.recordedMethod, happenedAt: message.happenedAt ?? message.at })}</p>
+                ) : null}
               </li>
             ))}
           </ul>

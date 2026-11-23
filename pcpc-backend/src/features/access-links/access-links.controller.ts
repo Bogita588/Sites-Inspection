@@ -59,3 +59,12 @@ export const registerFile: RequestHandler = async (request, response) => {
 export const confirmFile: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.confirmFile(tokenOf(request), passOf(request), String(request.params['attachmentId']), meta(request)));
 };
+
+export const pdf: RequestHandler = async (request, response) => {
+  const { buffer, filename } = await service.linkPdf(tokenOf(request));
+  response.setHeader('Content-Type', 'application/pdf');
+  response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Referrer-Policy', 'no-referrer');
+  response.send(buffer);
+};

@@ -54,6 +54,9 @@ export type ProjectStatus = 'active' | 'on_hold' | 'completed' | 'archived';
 
 export interface Project {
   id: string;
+  /** The project's own alert switch, and the last day of a pause (alerts return the day after). */
+  alertsEnabled?: boolean;
+  alertsPausedUntil?: string | null;
   reference: string;
   name: string;
   /** The project's name as a web address (kilimani-primary-school). */
@@ -108,6 +111,8 @@ export interface ProjectMember {
   organisationName: string;
   organisationRole: OrganisationRole;
   status: 'active' | 'ended';
+  /** Outside representatives only: their own email and link about instructions, or only copied on a colleague's. */
+  emailDelivery?: 'receives' | 'copy_only';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -270,6 +275,10 @@ export interface ApiInstructionResponse {
   kind: ResponseKind;
   body: string;
   authorUserId: string;
+  /** Set when PLENG wrote it down for the contractor: who, how it was said, and when. */
+  recordedByName?: string | null;
+  recordedMethod?: string | null;
+  happenedAt?: string | null;
   createdAt: string;
 }
 
@@ -284,6 +293,8 @@ export interface ApiHistoryEntry {
   comment: string | null;
   /** Set when the person acted through a link in an email instead of signing in. */
   via?: string | null;
+  /** Set when PLENG wrote it down for the contractor. */
+  recorded?: { byName: string; method: string; happenedAt: string } | null;
 }
 
 /**
@@ -976,7 +987,7 @@ export type ApiLinkView =
       instruction: ApiLinkInstruction;
       files: ApiLinkFile[];
       /** Who acknowledged the instruction and when; null while nobody has. One person's acknowledgement counts for the whole organisation. */
-      acknowledgedBy: { name: string; at: string } | null;
+      acknowledgedBy: { name: string; at: string; recordedByName?: string | null; recordedMethod?: string | null; happenedAt?: string | null } | null;
       conversation: ApiLinkMessage[];
       actions: { available: LinkAction[]; blockedReason: string | null };
     };
@@ -990,6 +1001,9 @@ export interface ApiLinkMessage {
   authorName: string;
   at: string;
   fromYou: boolean;
+  recordedByName?: string | null;
+  recordedMethod?: string | null;
+  happenedAt?: string | null;
 }
 
 /** One person who has been sent a link to an instruction, as the project manager sees them. */

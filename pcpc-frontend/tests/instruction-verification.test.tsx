@@ -13,6 +13,11 @@ vi.mock('@/lib/toast', () => ({ useToast: () => ({ error: toastError, success: v
 vi.mock('@/components/inspection/InstructionEvidence', () => ({
   InstructionEvidence: ({ canAttach }: { canAttach: boolean }) => <div data-testid="evidence" data-can-attach={String(canAttach)} />,
 }));
+// The email panels fetch their own data and have tests of their own.
+vi.mock('@/components/inspection/InstructionEmailPanel', () => ({
+  InstructionEmailPanel: () => <div data-testid="email-panel" />,
+  EmailContractorDialog: () => null,
+}));
 vi.setConfig({ testTimeout: 30_000 });
 
 const fill = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });

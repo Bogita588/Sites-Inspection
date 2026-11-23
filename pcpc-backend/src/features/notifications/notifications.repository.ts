@@ -222,3 +222,14 @@ export async function markAllRead(userId: string, executor: DbExecutor = db): Pr
     .returning({ id: notifications.id });
   return rows.length;
 }
+
+/** Which of these people are contractor, client or beneficiary representatives on the project. */
+export async function externalContacts(projectId: string, userIds: string[], roleKeys: readonly string[], executor: DbExecutor = db): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await executor
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), inArray(projectMembers.userId, userIds), inArray(roles.key, [...roleKeys])));
+  return new Set(rows.map((row) => row.userId));
+}

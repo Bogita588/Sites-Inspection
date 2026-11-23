@@ -32,6 +32,8 @@ export const PROJECT_STATUSES = ['active', 'on_hold', 'completed', 'archived'] a
 export const PROJECT_ORGANISATION_ROLES = ['client', 'contractor', 'consultant', 'beneficiary'] as const;
 
 export const PROJECT_MEMBER_STATUSES = ['active', 'ended'] as const;
+/** How an outside representative is reached about an instruction: their own email and link, or only copied on a colleague's. */
+export const EMAIL_DELIVERY_MODES = ['receives', 'copy_only'] as const;
 
 export const RECORD_TYPES = ['site_visit', 'instruction', 'observation', 'document', 'progress_report', 'extension_request', 'suggestion'] as const;
 
@@ -148,8 +150,14 @@ export const DOCUMENT_CATEGORIES = [
 
 export const REVISION_STATUSES = ['for_review', 'approved', 'superseded', 'rejected'] as const;
 
+/** How a contractor told PLENG something that PLENG then recorded for them. */
+export const RECORD_METHODS = ['phone_call', 'whatsapp', 'in_person', 'email_reply', 'other'] as const;
 export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
 
+/** The things the platform tells PLENG's people about when something is stuck or late. */
+export const ALERT_RULE_KEYS = ['unacknowledged', 'due_soon', 'overdue', 'verification_waiting', 'question_unanswered'] as const;
+/** How a person is told about alerts: one email each morning, an email for each alert, or only in the bell. */
+export const ALERT_DELIVERY_MODES = ['summary', 'each', 'bell'] as const;
 export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project'] as const;
 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
@@ -167,6 +175,7 @@ export type RoleScope = (typeof ROLE_SCOPES)[number];
 export type ProjectLifecyclePhase = (typeof PROJECT_LIFECYCLE_PHASES)[number];
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type ProjectOrganisationRole = (typeof PROJECT_ORGANISATION_ROLES)[number];
+export type EmailDeliveryMode = (typeof EMAIL_DELIVERY_MODES)[number];
 export type ProjectMemberStatus = (typeof PROJECT_MEMBER_STATUSES)[number];
 export type RecordType = (typeof RECORD_TYPES)[number];
 export type Visibility = (typeof VISIBILITIES)[number];
@@ -184,6 +193,9 @@ export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
+export type RecordMethod = (typeof RECORD_METHODS)[number];
+export type AlertRuleKey = (typeof ALERT_RULE_KEYS)[number];
+export type AlertDeliveryMode = (typeof ALERT_DELIVERY_MODES)[number];
 export type ResponseKind = (typeof RESPONSE_KINDS)[number];
 export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];
 

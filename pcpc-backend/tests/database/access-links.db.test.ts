@@ -35,10 +35,11 @@ const setStatus = (who: string, status: string) => db.update(users).set({ status
 /** Issues an instruction and returns the token the invited contractor was emailed. */
 const issueAndEmail = async (title: string) => {
   const id = await issue(title);
-  const { calls } = await sendAll();
-  // Emails left over from earlier tests go out in the same pass, so the one for this instruction is found by its title.
-  const mail = calls.find((c) => c.to === 'contractor@test.local' && c.text.includes(title))!;
-  return { id, token: tokenIn(mail.text)!, mail };
+  // Contractors are not emailed automatically on issue: the issuer prepares the email, and its text carries the link.
+  const prepared = await f.post('consultant', `${path()}/${id}/emails`, {});
+  expect(prepared.status).toBe(201);
+  const draft = (prepared.body.data.drafts as { to: string; body: string }[]).find((d) => d.to === 'contractor@test.local')!;
+  return { id, token: tokenIn(draft.body)!, mail: { text: draft.body } };
 };
 const links = (who: string, id: string, suffix = '') => `${path()}/${id}/links${suffix}`;
 
@@ -52,30 +53,34 @@ describe('email links: reaching a person who has never signed in', () => {
   it('emails an invited contractor a link, keeps only its hash, and sends no sign-in link or settings link', async () => {
     const { token, mail, id } = await issueAndEmail('Lintel');
     expect(token).not.toBeNull();
-    expect(mail.text).toContain(`${BASE}/l/${token}`);
+    expect(mail.text).toContain(`/l/${token}`);
     expect(mail.text).not.toContain('/account');
     const [row] = await db.select().from(accessLinks).where(eq(accessLinks.recordId, id));
     expect(row!.tokenHash).toBe(createHash('sha256').update(token).digest('hex'));
     expect(JSON.stringify(row)).not.toContain(token);
     expect(row).toMatchObject({ recipientUserId: f.ids['contractor'], purpose: 'view', recordType: 'instruction', projectId: f.projectId });
-    const [delivery] = await db.select().from(notificationDeliveries).where(eq(notificationDeliveries.userId, f.ids['contractor']!)).orderBy(desc(notificationDeliveries.createdAt)).limit(1);
-    expect(delivery!.status).toBe('sent');
+    // Issuing sends the contractor no automatic email: the issuer sends the prepared one.
+    const queued = await db.select().from(notificationDeliveries).where(eq(notificationDeliveries.userId, f.ids['contractor']!));
+    expect(queued).toEqual([]);
   });
 
-  it('still skips an invited member of PLENG staff, and a disabled contractor', async () => {
+  it('still skips an invited member of PLENG staff, and queues nothing for a disabled contractor', async () => {
+    await sendAll();
     await setStatus('pm', 'invited');
     await issue('Staff');
-    const { counts } = await sendAll();
-    expect(counts.skipped).toBe(1);
+    expect((await sendAll()).counts.skipped).toBe(1);
     await setStatus('pm', 'active');
     await setStatus('contractor', 'disabled');
     await issue('Disabled');
-    expect((await sendAll()).counts.skipped).toBe(1);
+    expect((await sendAll()).counts.skipped).toBe(0);
     await setStatus('contractor', 'invited');
   });
 
   it('gives a retried email one working link only', async () => {
     const id = await issue('Retry');
+    // An ordinary email to the contractor, so a delivery exists to retry.
+    expect((await f.post('consultant', `${path()}/${id}/emails`, {})).status).toBe(201);
+    expect((await f.post('ict', links('ict', id, `/${f.ids['contractor']}/renew`))).status).toBe(201);
     const [d] = await db.select().from(notificationDeliveries).where(eq(notificationDeliveries.userId, f.ids['contractor']!)).orderBy(desc(notificationDeliveries.createdAt)).limit(1);
     const input = { deliveryId: d!.id, userId: f.ids['contractor']!, userStatus: 'invited', roleKey: 'contractor_representative', projectId: f.projectId, entityType: 'instruction', entityId: id };
     const first = (await provideEmailLink(input))!;

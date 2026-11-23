@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { ACCESS_LINK_PURPOSES, ACCESS_LINK_RECORD_TYPES } from '../../shared/constants/database.js';
 import { createdAt, sqlValueList, uuidPk } from './_helpers.js';
+import { instructions } from './site-operations.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
 
@@ -65,5 +66,41 @@ export const accessLinkCodes = pgTable(
     foreignKey({ name: 'access_link_codes_link_fk', columns: [table.linkId], foreignColumns: [accessLinks.id] }).onDelete('restrict'),
     check('access_link_codes_attempts_check', sql`${table.attempts} >= 0`),
     index('access_link_codes_link_idx').on(table.linkId, table.createdAt.desc()),
+  ],
+);
+
+// The email about an issued instruction to one contact, prepared by a person for sending from their own mail app (or sent from the platform).
+// The platform cannot see whether a prepared email was sent, so the person confirms it; one that is not confirmed is chased after a day.
+export const instructionEmails = pgTable(
+  'instruction_emails',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+    instructionId: uuid('instruction_id').notNull(),
+    recipientUserId: uuid('recipient_user_id').notNull(),
+    /** The link in the email, made when the email was prepared. */
+    linkId: uuid('link_id').notNull(),
+    /** 'mail_app' once the person opened the draft; 'platform' when the platform sent it. Null until either happens. */
+    method: text('method'),
+    preparedBy: uuid('prepared_by').notNull(),
+    preparedAt: createdAt(),
+    openedAt: timestamp('opened_at', tz),
+    confirmedAt: timestamp('confirmed_at', tz),
+    confirmedBy: uuid('confirmed_by'),
+    /** Set when the unconfirmed email was chased, so it is chased once. */
+    reminderSentAt: timestamp('reminder_sent_at', tz),
+    /** Set when a newer email for the same contact replaced this one. */
+    supersededAt: timestamp('superseded_at', tz),
+  },
+  (table) => [
+    foreignKey({ name: 'instruction_emails_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_emails_instruction_fk', columns: [table.instructionId], foreignColumns: [instructions.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_emails_recipient_fk', columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_emails_link_fk', columns: [table.linkId], foreignColumns: [accessLinks.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_emails_prepared_by_fk', columns: [table.preparedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_emails_confirmed_by_fk', columns: [table.confirmedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('instruction_emails_method_check', sql`${table.method} IS NULL OR ${table.method} IN ('mail_app', 'platform')`),
+    index('instruction_emails_instruction_idx').on(table.instructionId, table.recipientUserId),
+    index('instruction_emails_unconfirmed_idx').on(table.preparedAt).where(sql`${table.confirmedAt} IS NULL AND ${table.supersededAt} IS NULL AND ${table.reminderSentAt} IS NULL`),
   ],
 );

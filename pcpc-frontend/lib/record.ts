@@ -1,5 +1,6 @@
 'use client';
 
+import { announceIssued } from '@/lib/instruction-emails';
 import type { InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import type { ObservationFormData } from '@/components/inspection/NewObservationDialog';
 import { errorMessage } from '@/lib/errors';
@@ -97,6 +98,7 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
         if (issueImmediately) {
           try {
             await transition.mutateAsync({ instructionId: created.id, to: 'issued' });
+            announceIssued(created.id);
           } catch {
             return { warning: `${created.reference} was saved as a draft, but could not be issued. Open it and issue it again.` };
           }

@@ -19,7 +19,9 @@ import type { ApiNotification } from '@/types/api';
 export function notificationHref(item: ApiNotification): string {
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
-  return `/projects/${item.projectSlug ?? item.projectId}/sim/instructions?open=${item.entityId}`;
+  // An alert that the contractor has gone quiet opens the instruction with the reminder ready to prepare.
+  const remind = ['alert.unacknowledged', 'alert.due_soon', 'alert.overdue'].includes(item.event) ? '&remind=1' : '';
+  return `/projects/${item.projectSlug ?? item.projectId}/sim/instructions?open=${item.entityId}${remind}`;
 }
 
 export function timeAgo(value: string, now: number = Date.now()): string {

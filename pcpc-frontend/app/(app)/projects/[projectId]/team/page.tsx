@@ -14,11 +14,14 @@ import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
 import { canCreateOrganisation, canDo, canLookUpPeople, isAdmin } from '@/lib/portal';
-import { useChangeProjectManager, useEndMember, useMembers, useProject } from '@/lib/queries';
+import { useChangeProjectManager, useEndMember, useMembers, useProject, useSetEmailDelivery } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ProjectMember } from '@/types/api';
+import { ProjectAlerts } from '@/components/projects/ProjectAlerts';
 import { useProjectId } from '@/lib/project-route';
+
+const OUTSIDE_ROLES = ['contractor_representative', 'client_representative', 'beneficiary_representative'];
 
 export default function TeamPage() {
   const projectId = useProjectId();
@@ -27,6 +30,7 @@ export default function TeamPage() {
   const project = useProject(projectId);
   const save = useSave();
   const endMember = useEndMember(projectId);
+  const setDelivery = useSetEmailDelivery(projectId);
   const changeManager = useChangeProjectManager(projectId);
   // Only an administrator puts someone else in charge of a project (the manager is on leave, or has left).
   const mayChangeManager = canDo(session, 'project:change_manager', projectId);
@@ -48,9 +52,31 @@ export default function TeamPage() {
     { header: 'Role', cell: (m) => roleLabel(m.role) },
     { header: 'Organisation', cell: (m) => m.organisationName },
     { header: 'Email', cell: (m) => m.email },
+    { header: 'Instruction email', cell: (m) => deliveryControl(m) },
     { header: 'Status', cell: (m) => <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge> },
     ...(mayManage ? [{ header: '', cell: (m: ProjectMember) => endButton(m) }] : []),
   ];
+
+  /** Outside representatives either receive their own email about an instruction, or are only copied on a colleague's. */
+  function deliveryControl(member: ProjectMember) {
+    if (!OUTSIDE_ROLES.includes(member.role) || member.status !== 'active') return <span className="text-muted-foreground">Not applicable</span>;
+    const mode = member.emailDelivery ?? 'receives';
+    if (!mayManage) return <span>{mode === 'copy_only' ? 'Copy only' : 'Receives email'}</span>;
+    return (
+      <select
+        aria-label={`Instruction email for ${member.fullName}`}
+        className="pcpc-input min-h-11 text-xs"
+        value={mode}
+        onChange={(event) => {
+          const next = event.target.value === 'copy_only' ? 'copy_only' : 'receives';
+          void save(async () => void (await setDelivery.mutateAsync({ memberId: member.id, mode: next })), next === 'copy_only' ? `${member.fullName} is now copied only.` : `${member.fullName} now receives their own email.`).catch(() => undefined);
+        }}
+      >
+        <option value="receives">Receives email</option>
+        <option value="copy_only">Copy only</option>
+      </select>
+    );
+  }
 
   function endButton(member: ProjectMember) {
     if (member.status !== 'active' || member.userId === session?.user.userId) return null;
@@ -79,6 +105,8 @@ export default function TeamPage() {
           </div>
         )}
       </div>
+
+      {mayManage && project.data && <ProjectAlerts project={project.data} />}
 
       {project.data && project.data.organisations.length > 0 && (
         <ul className="mb-5 flex flex-wrap gap-2" aria-label="Organisations on this project">
@@ -114,6 +142,7 @@ export default function TeamPage() {
               </div>
               <p className="text-sm">{roleLabel(m.role)} &middot; {ORG_ROLE_LABEL[m.organisationRole]}</p>
               <p className="truncate text-sm text-muted-foreground">{m.organisationName}</p>
+              {OUTSIDE_ROLES.includes(m.role) && m.status === 'active' && <div className="pt-1 text-sm">{deliveryControl(m)}</div>}
               <a href={`mailto:${m.email}`} className="inline-block text-sm text-info underline-offset-2 hover:underline">{m.email}</a>
               {mayManage && <div className="pt-1">{endButton(m)}</div>}
             </div>

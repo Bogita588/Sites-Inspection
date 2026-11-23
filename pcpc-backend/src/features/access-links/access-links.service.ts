@@ -1,5 +1,5 @@
 import { logger } from '../../config/logger.js';
-import { withTransaction } from '../../database/transaction.js';
+import { withTransaction, type Tx } from '../../database/transaction.js';
 import { getEmailSender, type EmailSender } from '../../infrastructure/email/index.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
@@ -14,7 +14,7 @@ import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import { notifyInstruction, notifyInstructionContact } from '../notifications/index.js';
 import type { EmailLinkProvider } from '../notifications/index.js';
-import { addInstructionResponse, INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, transitionInstruction } from '../site-instructions/index.js';
+import { addInstructionResponse, INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, instructionSheet, transitionInstruction } from '../site-instructions/index.js';
 import { actionBlock, actionsFor, CODE_MAX_ATTEMPTS, CODE_MINUTES, CODES_PER_HOUR, EMAIL_ONLY_ROLES, linkState, OPEN_AUDIT_GAP_MS, PASS_MINUTES, RENEWAL_REQUEST_GAP_MS, type LinkAction, type LinkState } from './access-links.rules.js';
 import { hashCode, hashToken, looksLikeToken, newCode, newToken, readPass, sameText, signPass } from './access-links.token.js';
 import * as repo from './access-links.repository.js';
@@ -75,9 +75,9 @@ export type LinkView =
       };
       files: Awaited<ReturnType<typeof attachmentFilesForLink>>;
       /** Who acknowledged the instruction, and when; null while nobody has. One person's acknowledgement counts for the whole organisation. */
-      acknowledgedBy: { name: string; at: Date } | null;
+      acknowledgedBy: { name: string; at: Date; recordedByName: string | null; recordedMethod: string | null; happenedAt: string | null } | null;
       /** The questions and answers on this instruction. */
-      conversation: { id: string; kind: string; body: string; authorName: string; at: Date; fromYou: boolean }[];
+      conversation: { id: string; kind: string; body: string; authorName: string; at: Date; fromYou: boolean; recordedByName: string | null; recordedMethod: string | null; happenedAt: Date | null }[];
       /** What this person can do from the page, and why nothing can be done when the link is too old or the instruction is closed. */
       actions: { available: LinkAction[]; blockedReason: string | null };
     };
@@ -163,7 +163,7 @@ export async function openLink(token: string, meta: RequestMeta, now = new Date(
     },
     files,
     acknowledgedBy,
-    conversation: talk.map((row) => ({ id: row.id, kind: row.kind, body: row.body, authorName: row.authorName, at: row.createdAt, fromYou: row.authorUserId === recipient.userId })),
+    conversation: talk.map((row) => ({ id: row.id, kind: row.kind, body: row.body, authorName: row.authorName, at: row.createdAt, fromYou: row.authorUserId === recipient.userId, recordedByName: row.recordedByName, recordedMethod: row.recordedMethod, happenedAt: row.happenedAt })),
     actions: { available, blockedReason },
   };
 }
@@ -367,4 +367,44 @@ export async function registerFile(token: string, pass: string | undefined, inpu
 export async function confirmFile(token: string, pass: string | undefined, attachmentId: string, meta: RequestMeta, now = new Date()) {
   const { facts, actor } = await actionContext(token, pass, now);
   return confirmAttachment(actor, facts.projectId, attachmentId, { ...meta, channel: 'email_link' });
+}
+
+/* --------------------------- links made by a person --------------------------- */
+
+/**
+ * A link a person puts in an email they prepared for one contact. Made inside the caller's transaction, and the token is handed back once:
+ * it is not stored anywhere, so it can only go into that email.
+ */
+export async function createContactLink(tx: Tx, input: { projectId: string; instructionId: string; recipientUserId: string; createdBy: string; requestId: string }): Promise<{ token: string; linkId: string }> {
+  const token = newToken();
+  const link = await repo.insertLink(
+    { tokenHash: hashToken(token), projectId: input.projectId, recipientUserId: input.recipientUserId, recordType: 'instruction', recordId: input.instructionId, purpose: 'view', createdBy: input.createdBy },
+    tx,
+  );
+  await recordAudit(tx, {
+    actorUserId: input.createdBy,
+    action: 'link.issued',
+    entityType: 'instruction',
+    entityId: input.instructionId,
+    projectId: input.projectId,
+    newValue: { linkId: link.id, recipientUserId: input.recipientUserId, purpose: 'view' },
+    requestId: input.requestId,
+  });
+  return { token, linkId: link.id };
+}
+
+/** Withdraws links that a newer email replaced. */
+export async function withdrawLinks(tx: Tx, linkIds: string[], by: string): Promise<void> {
+  await repo.revokeByIds(linkIds, by, new Date(), tx);
+}
+
+/** The printed instruction for a person reading from an email link: the app's own sheet, for what this person's role may see. */
+export async function linkPdf(token: string, now = new Date()): Promise<{ buffer: Buffer; filename: string }> {
+  const found = await resolve(token, now);
+  if (found?.state !== 'valid') throw new NotFoundError('This link is not valid');
+  const { facts, recipient } = found;
+  const visibilities = await getVisibleVisibilities(recipient.userId, 'instruction:view', facts.projectId);
+  if (facts.status === 'draft' || !visibilities.includes(facts.visibility as Visibility)) throw new NotFoundError('This link is not valid');
+  const actor: AuthContext = { userId: recipient.userId, organisationId: recipient.organisationId, email: recipient.email, fullName: recipient.fullName };
+  return instructionSheet(actor, facts.projectId, facts.id);
 }

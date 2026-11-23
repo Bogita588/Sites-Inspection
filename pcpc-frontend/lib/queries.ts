@@ -309,6 +309,15 @@ export function useTransitionInstruction(projectId: string) {
   });
 }
 
+export function useRecordForContractor(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ instructionId, ...body }: { instructionId: string; contactUserId: string; action: string; method: string; happenedAt: string; note?: string }) =>
+      api<{ done: string; reference: string; for: string }>(`/projects/${projectId}/instructions/${instructionId}/record-for-contractor`, { method: 'POST', body }),
+    onSuccess: (_data, vars) => Promise.all([refresh('instructions'), refresh('instruction', vars.instructionId), refresh('sim')]),
+  });
+}
+
 export function useAddResponse(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
@@ -669,6 +678,23 @@ export function useChangeProjectManager(projectId: string) {
   return useMutation({
     mutationFn: (body: { userId: string; reason: string }) => api<ProjectMember[]>(`/projects/${projectId}/project-manager`, { method: 'POST', body }),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['projects'] }), client.refetchQueries({ queryKey: SESSION_KEY })]),
+  });
+}
+
+export function useSetEmailDelivery(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, mode }: { memberId: string; mode: 'receives' | 'copy_only' }) =>
+      api<{ id: string; emailDelivery: string }>(`/projects/${projectId}/members/${memberId}/email-delivery`, { method: 'PATCH', body: { mode } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+export function useSetProjectAlerts(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { enabled?: boolean; pausedUntil?: string | null }) => api<{ alertsEnabled: boolean; alertsPausedUntil: string | null }>(`/projects/${projectId}/alerts`, { method: 'PATCH', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
   });
 }
 

@@ -1,18 +1,22 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import TeamPage from '@/app/(app)/projects/[projectId]/team/page';
 import type { Membership, Session } from '@/types/api';
 
+vi.mock('@/components/projects/ProjectAlerts', () => ({ ProjectAlerts: () => null }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useRouter: () => ({ push: vi.fn() }) }));
 
 let session: Session;
 vi.mock('@/lib/session', () => ({ useSession: () => ({ session }), SESSION_KEY: ['session'] }));
 vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<unknown>) => void (await work()) }));
+const setDelivery = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/queries', () => ({
-  useMembers: () => ({ data: [{ id: 'm1', userId: 'u2', fullName: 'Wanjiru Kamau', email: 'w@x.test', role: 'consultant', organisationName: 'Plenge', organisationRole: 'consultant', status: 'active' }], isPending: false, isError: false }),
+  useMembers: () => ({ data: [{ id: 'm1', userId: 'u2', fullName: 'Wanjiru Kamau', email: 'w@x.test', role: 'consultant', organisationName: 'Plenge', organisationRole: 'consultant', status: 'active' }, { id: 'm2', userId: 'u3', fullName: 'Collins Ogola', email: 'c@x.test', role: 'contractor_representative', organisationName: 'BuildCo', organisationRole: 'contractor', status: 'active', emailDelivery: 'receives' }], isPending: false, isError: false }),
   useProject: () => ({ data: { id: 'p1', reference: 'PRJ-1', name: 'Tower', organisations: [{ id: 'po1', organisationId: 'o1', organisationName: 'Plenge', projectRole: 'consultant' }] } }),
   useEndMember: () => ({ mutateAsync: vi.fn() }),
+  useSetEmailDelivery: () => ({ mutateAsync: setDelivery }),
   useChangeProjectManager: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -79,5 +83,22 @@ describe('the Team page', () => {
     session = as('project_manager', PM);
     render(<TeamPage />);
     expect(screen.queryByRole('button', { name: /change project manager/i })).toBeNull();
+  });
+
+  it('lets the project manager set an outside representative to receive their own email or only be copied', async () => {
+    session = as('project_manager', PM);
+    render(<TeamPage />);
+    const choice = screen.getAllByLabelText('Instruction email for Collins Ogola')[0]!;
+    expect(choice).toHaveValue('receives');
+    expect(screen.queryByLabelText('Instruction email for Wanjiru Kamau')).toBeNull();
+    await userEvent.selectOptions(choice, 'copy_only');
+    await waitFor(() => expect(setDelivery).toHaveBeenCalledWith({ memberId: 'm2', mode: 'copy_only' }));
+  });
+
+  it('only tells a consultant how each outside representative is reached', () => {
+    session = as('consultant', ['project:view']);
+    render(<TeamPage />);
+    expect(screen.queryByLabelText('Instruction email for Collins Ogola')).toBeNull();
+    expect(screen.getAllByText('Receives email').length).toBeGreaterThan(0);
   });
 });

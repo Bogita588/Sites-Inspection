@@ -22,8 +22,18 @@ import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
 
 export interface RequestMeta {
   requestId: string;
-  /** Set when the person acted through a link in an email instead of signing in; it is written on the audit entry. */
-  channel?: 'email_link';
+  /** Set when the person acted through a link in an email, or PLENG recorded it for them; it is written on the audit entry. */
+  channel?: 'email_link' | 'recorded';
+  /** With channel 'recorded': who wrote it down, how the contractor said it, and when. */
+  recorded?: { by: string; byName: string; method: string; happenedAt: Date };
+}
+
+/** What the audit entry says about how the action came in. */
+function channelMetadata(meta: RequestMeta): Record<string, unknown> | null {
+  if (meta.channel === 'recorded' && meta.recorded) {
+    return { channel: 'recorded', recordedBy: meta.recorded.by, recordedByName: meta.recorded.byName, method: meta.recorded.method, happenedAt: meta.recorded.happenedAt.toISOString() };
+  }
+  return meta.channel ? { channel: meta.channel } : null;
 }
 
 const CLOSED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
@@ -408,6 +418,14 @@ const IN_VERIFICATION: readonly InstructionStatus[] = ['submitted_for_verificati
  * and the project manager closes it directly only when there is no clerk of works, or says why they are not waiting for them.
  */
 async function applyVerificationRules(actor: AuthContext, projectId: string, id: string, from: InstructionStatus, to: InstructionStatus, comment: string): Promise<void> {
+  if (IN_VERIFICATION.includes(from) && (to === 'site_verified' || to === 'completed')) {
+    // Whoever wrote the finished work down for the contractor cannot also be the one who checks it.
+    const page = await listAuditEntries({ projectId, entity: { type: 'instruction', id } }, { limit: 200, offset: 0 });
+    const submitted = page.items.find((entry) => entry.action === 'instruction.submitted_for_verification');
+    if ((submitted?.metadata as { recordedBy?: string } | null)?.recordedBy === actor.userId) {
+      throw new ForbiddenError('You recorded this finished work for the contractor, so someone else must check it.');
+    }
+  }
   if (IN_VERIFICATION.includes(from) && to === 'in_progress' && comment.length < 5) throw new ValidationError('Say what must be corrected before the work goes back to the contractor');
   if (to === 'site_verified') {
     if (comment.length < 5) throw new ValidationError('Say what you checked on site');
@@ -455,12 +473,18 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
       newValue: { status: input.to },
       reason: input.comment ?? null,
       requestId: meta.requestId,
-      metadata: meta.channel ? { channel: meta.channel } : null,
+      metadata: channelMetadata(meta),
     });
     const event = transitionEvent(from, input.to, row);
     if (event) await notifyInstruction(tx, noticeFor(event, actor, row, input.comment));
     return present(row);
   });
+}
+
+/** Who wrote an action down for the contractor, how it was said, and when. Null for anything done directly. */
+function recordedFrom(metadata: unknown): { byName: string; method: string; happenedAt: string } | null {
+  const m = metadata as { channel?: string; recordedByName?: string; method?: string; happenedAt?: string } | null;
+  return m?.channel === 'recorded' && m.recordedByName && m.method && m.happenedAt ? { byName: m.recordedByName, method: m.method, happenedAt: m.happenedAt } : null;
 }
 
 /** What is only ever PLENG's own drafting: the people it was never shared with do not see it in the history. */
@@ -486,6 +510,7 @@ export async function getHistory(actor: AuthContext, projectId: string, id: stri
       to: (entry.newValue as { status?: string } | null)?.status ?? null,
       comment: entry.reason,
       via: (entry.metadata as { channel?: string } | null)?.channel ?? null,
+      recorded: recordedFrom(entry.metadata),
     }));
 }
 
@@ -506,7 +531,17 @@ export async function addResponse(actor: AuthContext, projectId: string, id: str
     throw new ForbiddenError();
   }
   return withTransaction(async (tx) => {
-    const row = await repo.insertResponse({ instructionId: id, projectId, kind: input.kind, body: input.body, authorUserId: actor.userId }, tx);
+    const row = await repo.insertResponse(
+      {
+        instructionId: id,
+        projectId,
+        kind: input.kind,
+        body: input.body,
+        authorUserId: actor.userId,
+        ...(meta.recorded ? { recordedBy: meta.recorded.by, recordedMethod: meta.recorded.method, happenedAt: meta.recorded.happenedAt } : {}),
+      },
+      tx,
+    );
     await recordAudit(tx, {
       actorUserId: actor.userId,
       action: 'instruction.response_added',
@@ -515,7 +550,7 @@ export async function addResponse(actor: AuthContext, projectId: string, id: str
       projectId,
       newValue: { kind: input.kind },
       requestId: meta.requestId,
-      metadata: meta.channel ? { channel: meta.channel } : null,
+      metadata: channelMetadata(meta),
     });
     // A plain progress response tells no one; a question and its answer do.
     if (input.kind === 'clarification_request') await notifyInstruction(tx, noticeFor('instruction.clarification_requested', actor, current, input.body));
