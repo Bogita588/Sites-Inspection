@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 
 import { AuditEntryDialog } from '@/components/admin/AuditEntryDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterSheet } from '@/components/ui/FilterSheet';
 import { NoAccess } from '@/components/ui/NoAccess';
 import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
@@ -75,6 +76,7 @@ export default function AuditPage() {
         }}
       >
         <input type="search" enterKeyHint="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search words or a name" aria-label="Search" className="pcpc-input" />
+        <FilterSheet activeCount={Object.keys(filters).filter((key) => key !== 'q').length}>
         <select aria-label="Person" value={filters.actorUserId ?? ''} onChange={(e) => set({ actorUserId: e.target.value })} className="pcpc-input">
           <option value="">Anyone</option>
           {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
@@ -91,8 +93,9 @@ export default function AuditPage() {
           <option value="">Any record</option>
           {(facets.data?.entityTypes ?? []).map((k) => <option key={k} value={k}>{humanizeKind(k)}</option>)}
         </select>
-        <label className="flex items-center gap-2 text-sm">From <input type="date" value={filters.from ?? ''} onChange={(e) => set({ from: e.target.value })} className="pcpc-input" /></label>
-        <label className="flex items-center gap-2 text-sm">To <input type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value })} className="pcpc-input" /></label>
+        <label className="flex items-center justify-between gap-2 text-sm md:justify-start">From <input type="date" value={filters.from ?? ''} onChange={(e) => set({ from: e.target.value })} className="pcpc-input" /></label>
+        <label className="flex items-center justify-between gap-2 text-sm md:justify-start">To <input type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value })} className="pcpc-input" /></label>
+        </FilterSheet>
         <div className="flex gap-2">
           <button type="submit" className="pcpc-btn pcpc-btn-primary min-h-11">Search</button>
           {narrowed && (

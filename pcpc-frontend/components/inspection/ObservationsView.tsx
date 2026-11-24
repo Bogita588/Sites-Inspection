@@ -227,7 +227,7 @@ export function ObservationsView({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 md:w-auto">
           <select
             value={visitFilter}
             onChange={(e) => setVisitFilter(e.target.value)}
@@ -238,7 +238,7 @@ export function ObservationsView({
             <option value="standalone">Standalone</option>
           </select>
 
-          <div className="relative min-w-[160px] sm:w-52">
+          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
             <input
               type="text"
               placeholder="Search findings..."

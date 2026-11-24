@@ -444,8 +444,8 @@ export function InstructionsView({
         </div>
 
         {/* Search */}
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-[170px] sm:w-56">
+        <div className="flex w-full items-center gap-2 md:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
             <input
               type="text"
               placeholder="Search instructions..."
