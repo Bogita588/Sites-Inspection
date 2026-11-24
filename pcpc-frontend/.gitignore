@@ -9,3 +9,8 @@ next-env.d.ts
 
 # PDF reader files, copied from node_modules on install
 /public/pdfjs/
+
+# Playwright
+e2e/results/
+playwright-report/
+test-results/
