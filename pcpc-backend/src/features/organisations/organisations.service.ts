@@ -58,6 +58,9 @@ export async function updateOrganisation(actor: AuthContext, id: string, input: 
   const current = await repo.findOrganisation(id);
   if (!current) throw new NotFoundError('Organisation not found');
 
+  // The Project Lead may correct names and contacts, but switching an organisation off or on stays with the administrator.
+  if (input.isActive !== undefined && !(await can(actor.userId, 'user:manage', {}))) throw new ForbiddenError();
+
   const patch: Parameters<typeof repo.updateOrganisation>[1] = {};
   const previous: Record<string, unknown> = {};
   const next: Record<string, unknown> = {};

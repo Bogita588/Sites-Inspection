@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -9,7 +10,7 @@ import { ProjectsPanel } from '@/components/home/ProjectsPanel';
 import { SchedulePanel } from '@/components/home/SchedulePanel';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { roleLabel } from '@/lib/format';
-import { canCreateProject, canDo, membershipsFor, systemRoleLabel } from '@/lib/portal';
+import { canCreateProject, canDo, isAdmin, membershipsFor, systemRoleLabel } from '@/lib/portal';
 import { useMyOverview, useOpenInspection, useProjects } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
@@ -44,6 +45,9 @@ export default function ProjectsPage() {
       <div className="mb-4">
         <h1 className="text-xl md:text-2xl">{firstName ? `Hello, ${firstName}` : 'Your projects'}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{today}</p>
+        {canDo(session, 'organisation:edit') && !isAdmin(session) && (
+          <p className="mt-1 text-sm"><Link href="/administration/organisations" className="text-info hover:underline">Organisations</Link></p>
+        )}
       </div>
 
       <ProjectsPanel

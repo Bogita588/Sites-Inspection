@@ -22,7 +22,8 @@ export const PERMISSION_CATALOG = {
   extension: ['view', 'request', 'decide'],
   document: ['view', 'upload', 'manage'],
   // Creating an organisation: the administrator, and a project manager while setting up a project.
-  organisation: ['create'],
+  // 'edit' corrects its name, contacts and logo (the administrator and the Project Lead); switching it off stays with user:manage.
+  organisation: ['create', 'edit'],
   user: ['view', 'manage'],
   settings: ['view', 'manage'],
   audit: ['view'],
