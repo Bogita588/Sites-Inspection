@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { SavedNote } from '@/components/ui/SavedNote';
 import { SketchField } from '@/components/ui/SketchField';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
@@ -122,19 +122,8 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-6" role="dialog" aria-modal="true" aria-label="Issue Site Instruction">
-      <div className="pcpc-card flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden border border-border bg-card shadow-lg">
-        <div className="flex items-center justify-between border-b border-border bg-sunken/40 p-4">
-          <div className="flex items-center gap-2">
-            <Icon name="clipboard" className="size-5 text-primary" />
-            <h3 className="font-bold text-foreground">Issue Site Instruction</h3>
-          </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-            <Icon name="close" className="size-5" />
-          </button>
-        </div>
-
-        <form onSubmit={submit} noValidate className="space-y-4 overflow-y-auto p-4 sm:p-6">
+    <Modal title={'Issue Site Instruction'} onClose={onClose}>
+        <form onSubmit={submit} noValidate className="space-y-4">
           {suggestionReference && <p className="rounded-md border border-border bg-surface p-2 text-xs">{`Written from the client's suggestion ${suggestionReference}. The suggestion itself is not changed.`}</p>}
           <div>
             <label htmlFor="new-instruction-type" className="pcpc-eyebrow mb-1 block">What is it for? *</label>
@@ -230,7 +219,6 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

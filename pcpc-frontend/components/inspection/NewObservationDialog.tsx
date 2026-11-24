@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { PhotoField } from '@/components/ui/PhotoField';
 import { SavedNote } from '@/components/ui/SavedNote';
 import { SketchField } from '@/components/ui/SketchField';
@@ -94,19 +94,8 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
   const lockedVisit = fixedVisitId ? siteVisits.find((visit) => visit.id === fixedVisitId) : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-6" role="dialog" aria-modal="true" aria-label={editing ? 'Edit Site Observation' : 'Log Site Observation'}>
-      <div className="pcpc-card flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden border border-border bg-card shadow-lg">
-        <div className="flex items-center justify-between border-b border-border bg-sunken/40 p-4">
-          <div className="flex items-center gap-2">
-            <Icon name="camera" className="size-5 text-primary" />
-            <h3 className="font-bold text-foreground">{editing ? 'Edit Site Observation' : 'Log Site Observation'}</h3>
-          </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-            <Icon name="close" className="size-5" />
-          </button>
-        </div>
-
-        <form onSubmit={submit} noValidate className="space-y-4 overflow-y-auto p-4 sm:p-6">
+    <Modal title={editing ? 'Edit Site Observation' : 'Log Site Observation'} onClose={onClose}>
+        <form onSubmit={submit} noValidate className="space-y-4">
           <div>
             <p id="new-observation-discipline" className="pcpc-eyebrow mb-1 block">Discipline (optional, tap again to clear)</p>
             <div role="group" aria-labelledby="new-observation-discipline" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -181,7 +170,6 @@ export function NewObservationDialog({ mode = 'create', disciplines, defaultDisc
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

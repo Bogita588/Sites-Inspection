@@ -71,14 +71,17 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-      else if (event.key === 'ArrowLeft') go(-1);
+      if (event.key === 'Escape') {
+        // The viewer opens over dialogs; Escape closes the viewer only, not the dialog beneath it.
+        event.stopImmediatePropagation();
+        onClose();
+      } else if (event.key === 'ArrowLeft') go(-1);
       else if (event.key === 'ArrowRight') go(1);
       else if (event.key === 'Home' && index !== 0) go(-index);
       else if (event.key === 'End' && index !== items.length - 1) go(items.length - 1 - index);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, items.length, onClose]);
 

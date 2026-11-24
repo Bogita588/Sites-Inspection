@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { Column, ResponsiveList } from '@/components/ui/ResponsiveList';
 import {
   formatDate,
@@ -542,35 +543,20 @@ export function InstructionsView({
       {/* INSTRUCTION DETAIL & LIFECYCLE MODAL                                */}
       {/* ------------------------------------------------------------------ */}
       {selectedIns && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
+        <Modal
+          wide
+          title={`Instruction ${selectedIns.reference}`}
+          onClose={() => setSelectedIns(null)}
+          heading={
+            <>
+              <span className="pcpc-code font-bold">{selectedIns.reference}</span>
+              <Badge tone={INSTRUCTION_STATUS_TONE[selectedIns.status]}>{INSTRUCTION_STATUS_LABEL[selectedIns.status]}</Badge>
+              {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
+              {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
+            </>
+          }
         >
-          <div className="pcpc-card w-full max-w-2xl max-h-[92vh] flex flex-col bg-card shadow-lg overflow-hidden border border-border">
-            {/* Header */}
-            <div className="flex items-start justify-between gap-2 p-4 border-b border-border bg-sunken/40">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="pcpc-code font-bold">{selectedIns.reference}</span>
-                <Badge tone={INSTRUCTION_STATUS_TONE[selectedIns.status]}>
-                  {INSTRUCTION_STATUS_LABEL[selectedIns.status]}
-                </Badge>
-                {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
-                {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedIns(null)}
-                  aria-label="Close"
-                  className="flex size-11 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
-                >
-                  <Icon name="close" className="size-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+            <div className="space-y-5">
               {/* Directive Statement */}
               <div>
                 <div className="pcpc-eyebrow">Contractual Directive</div>
@@ -1023,7 +1009,7 @@ export function InstructionsView({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 border-t border-border bg-sunken/30 flex items-center justify-end">
+            <div className="mt-4 flex items-center justify-end border-t border-border pt-3">
               <button
                 type="button"
                 onClick={() => setSelectedIns(null)}
@@ -1032,8 +1018,7 @@ export function InstructionsView({
                 Close
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* ------------------------------------------------------------------ */}
