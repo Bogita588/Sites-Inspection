@@ -199,6 +199,38 @@ export interface ApiSiteVisit {
   attendees: ApiSiteVisitAttendee[];
 }
 
+export type ReplyType = 'revision' | 'information' | 'cost_change' | 'time_change';
+export type ReplyStatus = 'pending' | 'accepted' | 'declined' | 'needs_info';
+export type ReplyDecision = 'accepted' | 'declined' | 'needs_info';
+
+/** A contractor's reply on an acknowledged instruction, who it is directed to, and what each of them decided. */
+export interface ApiReply {
+  id: string;
+  type: ReplyType;
+  body: string;
+  amount: string | null;
+  newDueDate: string | null;
+  status: ReplyStatus;
+  authorName: string;
+  createdAt: string;
+  reviewers: { userId: string; fullName: string; required: boolean; decision: ReplyDecision | null; note: string | null; decidedAt: string | null }[];
+  /** May this person answer it now? */
+  canDecide: boolean;
+}
+
+export type FollowupStatus = 'done' | 'partly' | 'not_started' | 'blocked';
+
+/** The follow-up form of an inspection: one row per earlier instruction still open, and once the inspection is closed, its report. */
+export interface ApiFollowup {
+  visitStatus: SiteVisitStatus;
+  canFill: boolean;
+  fillerRole: 'clerk_of_works' | 'contractor' | null;
+  rows: {
+    instruction: { id: string; reference: string; title: string; status: InstructionStatus; dueDate: string | null };
+    line: { status: FollowupStatus; note: string; filledByName: string; reportedByContractor: boolean; updatedAt: string } | null;
+  }[];
+}
+
 export type SuggestionStatus = 'submitted' | 'accepted' | 'noted' | 'declined';
 
 /** A client's suggestion. The project manager accepts, notes or declines it; it never becomes anything else by itself. */

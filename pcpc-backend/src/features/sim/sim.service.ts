@@ -9,7 +9,8 @@ import { countObservationsByVisit, createObservation, listObservations } from '.
 import { countSuggestionsByVisit, listSuggestions } from '../suggestions/index.js';
 import { INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, countInstructionsByVisit, createInstruction, instructionTimelines, listInstructions } from '../site-instructions/index.js';
 import { waitingInstructions } from '../home/index.js';
-import { assertSimWriter, getSimAccess, listVisits } from '../site-visits/index.js';
+import { assertSimWriter, getSimAccess } from '../sim-access/index.js';
+import { listVisits } from '../site-visits/index.js';
 import { CONTENTS_PER_PAGE, addFooters, drawBookCover, drawContents, drawInspection, newDocument, renderInspectionPdf, type ContentsEntry, type PrintPage, type PrintPhoto } from './sim.pdf.js';
 import * as repo from './sim.repository.js';
 import type { BookQuery, SaveEntriesInput } from './sim.validation.js';

@@ -19,6 +19,8 @@ import type { HealthRepository } from '../features/health/index.js';
 import { createNotificationsRouter } from '../features/notifications/index.js';
 import { createObservationsRouter } from '../features/observations/index.js';
 import { createRecordRemovalRouter } from '../features/record-removal/index.js';
+import { createInstructionRepliesRouter } from '../features/instruction-replies/index.js';
+import { createVisitFollowupRouter } from '../features/visit-followup/index.js';
 import { createSuggestionsRouter } from '../features/suggestions/index.js';
 import { createOrganisationsRouter } from '../features/organisations/index.js';
 import { createProjectOverviewRouter } from '../features/project-overview/index.js';
@@ -54,6 +56,8 @@ export function createV1Router(healthRepository?: HealthRepository): Router {
   router.use(createObservationsRouter());
   router.use(createSuggestionsRouter());
   router.use(createRecordRemovalRouter());
+  router.use(createVisitFollowupRouter());
+  router.use(createInstructionRepliesRouter());
   router.use(createSiteInstructionsRouter());
   router.use(createAccessLinksRouter());
   router.use(createInstructionEmailsRouter());

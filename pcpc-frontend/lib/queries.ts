@@ -17,6 +17,7 @@ import { prepareImage } from '@/lib/image';
 import { getCaption } from '@/lib/photo-caption';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  FollowupStatus,
   ApiProjectOverview,
   ApiFolderCount,
   ApiFolderFiles,
@@ -65,6 +66,11 @@ import type {
   ApiProgressSummary,
   ApiRecommendation,
   ApiSimIndexEntry,
+  ApiFollowup,
+  ApiReply,
+  ReplyDecision,
+  ReplyStatus,
+  ReplyType,
   ApiSimPage,
   ApiSiteVisit,
   AttachmentEntityType,
@@ -874,6 +880,51 @@ export function useSimPages(projectId: string | undefined, { enabled = true }: G
     queryKey: [...base(projectId), 'sim'],
     queryFn: () => api<ApiSimIndexEntry[]>(`/projects/${projectId}/sim`),
     enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** The replies on an instruction: what the contractor said needs to change, and the answers. */
+export function useReplies(projectId: string | undefined, instructionId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'replies', instructionId],
+    queryFn: () => api<ApiReply[]>(`/projects/${projectId}/instructions/${instructionId}/replies`),
+    enabled: Boolean(projectId && instructionId),
+  });
+}
+
+export function useReplyActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  const done = () => Promise.all([refresh('replies'), refresh('instructions')]);
+  return {
+    add: useMutation({
+      mutationFn: ({ instructionId, ...body }: { instructionId: string; type: ReplyType; body: string; amount?: number; newDueDate?: string }) =>
+        api<{ id: string }>(`/projects/${projectId}/instructions/${instructionId}/replies`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    decide: useMutation({
+      mutationFn: ({ instructionId, replyId, ...body }: { instructionId: string; replyId: string; decision: ReplyDecision; note?: string }) =>
+        api<{ status: ReplyStatus }>(`/projects/${projectId}/instructions/${instructionId}/replies/${replyId}/decision`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+  };
+}
+
+/** The follow-up form of an inspection (its report once closed). */
+export function useFollowup(projectId: string | undefined, visitId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'followup', visitId],
+    queryFn: () => api<ApiFollowup>(`/projects/${projectId}/site-visits/${visitId}/followup`),
+    enabled: Boolean(projectId && visitId),
+  });
+}
+
+/** Records how the work on one earlier instruction stands. The clerk of works saying "done" also verifies it on site. */
+export function useSaveFollowup(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ visitId, instructionId, ...body }: { visitId: string; instructionId: string; status: FollowupStatus; note: string }) =>
+      api<{ verified: boolean }>(`/projects/${projectId}/site-visits/${visitId}/followup/${instructionId}`, { method: 'PUT', body }),
+    onSuccess: () => Promise.all([refresh('followup'), refresh('instructions'), refresh('sim')]),
   });
 }
 

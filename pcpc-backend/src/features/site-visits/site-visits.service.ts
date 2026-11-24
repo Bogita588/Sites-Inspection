@@ -11,6 +11,8 @@ import { recordAudit } from '../audit-logs/index.js';
 import { can } from '../authorization/index.js';
 import { findContractorRep, recorderName } from '../instruction-records/index.js';
 import { nextReference } from '../reference-counters/index.js';
+import { assertSimWriter, getVisit } from '../sim-access/index.js';
+import { unfilledReferences } from '../visit-followup/index.js';
 import { acknowledgeVisitSet, settleVisitInstructions, visitAwaitingAcknowledgement, type VisitAcknowledgement } from '../site-instructions/index.js';
 import * as repo from './site-visits.repository.js';
 import type { AcknowledgeSetInput, CloseInput, ListQuery, OpenPageInput, UpdatePageInput } from './site-visits.validation.js';
@@ -73,11 +75,6 @@ export async function listVisits(projectId: string, query: ListQuery) {
   }));
 }
 
-export async function getVisit(projectId: string, id: string) {
-  const visit = await getOrThrow(projectId, id);
-  return { ...publicRecord(visit), attendees: await repo.listAttendees(id) };
-}
-
 /** Turns what PLENG wrote down about the contractor's acknowledgement into the contractor representative who acts. */
 async function resolveAcknowledgement(recorder: AuthContext, projectId: string, input: NonNullable<CloseInput['acknowledgement']>): Promise<VisitAcknowledgement> {
   const rep = await findContractorRep(projectId, input.contactUserId);
@@ -108,6 +105,9 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
   const outsiders = input.attendedUserIds.filter((userId) => !members.has(userId));
   if (outsiders.length > 0) throw new ValidationError('Everyone recorded as present must be an active member of the project', outsiders);
   const acknowledgement = input.acknowledgement ? await resolveAcknowledgement(actor, projectId, input.acknowledgement) : undefined;
+  // Every earlier instruction that is still open must have been looked at: the follow-up form is this visit's report.
+  const unfilled = await unfilledReferences(projectId, id);
+  if (unfilled.length > 0) throw new ConflictError(`Fill in the follow-up for every earlier instruction before closing the inspection: ${unfilled.join(', ')}`);
 
   return withTransaction(async (tx: Tx) => {
     const now = new Date();
@@ -170,48 +170,6 @@ export async function acknowledgeSet(actor: AuthContext, projectId: string, id: 
 // The SIM page of an inspection. An inspection IS its SIM page: it is written on while it is open, and it locks when the
 // project manager closes it. Who may write is decided here, in one place, for the SIM feature and for the page's own files.
 // ---------------------------------------------------------------------------------------------------------------------
-
-const CLOSED_MESSAGE = 'This inspection is closed, so its Site Instruction Manual page is locked.';
-const READ_ONLY_MESSAGE = 'Your role can read this Site Instruction Manual page but not write on it.';
-
-export interface SimAccess {
-  visit: Awaited<ReturnType<typeof getVisit>>;
-  canWrite: boolean;
-  /** Whether this person may close the page right now (the project manager, while it is open). */
-  canClose: boolean;
-  /** Whether this person may file or correct pages of the paper manual right now (the people who file it, while the page is open). */
-  canFilePages: boolean;
-  /** Why the page cannot be written on right now; null when it can. */
-  lockedReason: string | null;
-  /** 'closed' = the inspection is closed (a state); 'read_only' = it is open but this role cannot write; null = writable. */
-  lockedKind: 'closed' | 'read_only' | null;
-}
-
-export async function getSimAccess(actor: AuthContext, projectId: string, visitId: string): Promise<SimAccess> {
-  const visit = await getVisit(projectId, visitId);
-  if (visit.status !== 'open') return { visit, canWrite: false, canClose: false, canFilePages: false, lockedReason: CLOSED_MESSAGE, lockedKind: 'closed' };
-  const [writer, closer, filer] = await Promise.all([
-    can(actor.userId, 'observation:create', { projectId }),
-    can(actor.userId, 'sim_page:close', { projectId }),
-    can(actor.userId, 'sim_page:upload', { projectId }),
-  ]);
-  if (writer) return { visit, canWrite: true, canClose: closer, canFilePages: filer, lockedReason: null, lockedKind: null };
-  return { visit, canWrite: false, canClose: closer, canFilePages: filer, lockedReason: READ_ONLY_MESSAGE, lockedKind: 'read_only' };
-}
-
-/** Throws unless the actor may write on this inspection's SIM page right now. */
-export async function assertSimWriter(actor: AuthContext, projectId: string, visitId: string): Promise<void> {
-  const access = await getSimAccess(actor, projectId, visitId);
-  if (access.canWrite) return;
-  const message = access.lockedReason ?? 'This Site Instruction Manual page cannot be written on.';
-  throw access.lockedKind === 'closed' ? new ConflictError(message) : new ForbiddenError(message);
-}
-
-/** Throws unless this inspection's page is still open. Closing locks it for everyone: the paper manual can no longer be filed or corrected. */
-export async function assertSimOpen(projectId: string, visitId: string): Promise<void> {
-  const visit = await getVisit(projectId, visitId);
-  if (visit.status !== 'open') throw new ConflictError(CLOSED_MESSAGE);
-}
 
 /** Ticks or unticks what this page is: a site report, site instructions, a site incident. For those who write on the page, while it is open. */
 export async function updatePage(actor: AuthContext, projectId: string, id: string, input: UpdatePageInput, meta: RequestMeta) {

@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
+import { getVisit } from '../sim-access/index.js';
 import * as service from './site-visits.service.js';
 import type { AcknowledgeSetInput, CloseInput, ListQuery, OpenPageInput, UpdatePageInput } from './site-visits.validation.js';
 
@@ -21,7 +22,7 @@ export const list: RequestHandler = async (request, response) => {
 };
 
 export const get: RequestHandler = async (request, response) => {
-  sendSuccess(response, await service.getVisit(projectId(request), visitId(request)));
+  sendSuccess(response, await getVisit(projectId(request), visitId(request)));
 };
 
 export const close: RequestHandler = async (request, response) => {

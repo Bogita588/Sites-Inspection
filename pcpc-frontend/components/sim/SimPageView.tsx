@@ -51,6 +51,8 @@ interface Props {
   writeArea?: React.ReactNode;
   /** Says which instructions were just issued, with the prepared emails. */
   issuedBanner?: React.ReactNode;
+  /** The follow-up on instructions from earlier visits (its report once closed). Shown above the entries. */
+  followUp?: React.ReactNode;
   /** Given to those who issue: issues one draft instruction, or all the drafts on this page. */
   onIssueDraft?: (instruction: SiteInstruction) => void;
   onIssueAllDrafts?: () => void;
@@ -111,6 +113,7 @@ export function SimPageView({
   suggestions = [],
   writeArea,
   issuedBanner,
+  followUp,
   onIssueDraft,
   onIssueAllDrafts,
   onOpenInstruction,
@@ -232,6 +235,7 @@ export function SimPageView({
       </div>
 
       {/* 3. The entries: what is written, in order, and the lines to write more */}
+      {followUp}
       {(sections.observations || sections.instructions || sections.suggestions || writeArea) && (() => {
         const items = mergeEntries(sections.observations ? observations : [], sections.instructions ? instructions : [], sections.suggestions ? suggestions : []);
         const drafts = onIssueAllDrafts ? items.filter((item) => item.kind === 'instruction' && item.instruction.status === 'draft').length : 0;

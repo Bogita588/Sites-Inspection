@@ -10,7 +10,7 @@ import type { AuthContext } from '../../shared/types/express-auth.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
-import { assertSimOpen, assertSimWriter } from '../site-visits/index.js';
+import { assertSimOpen, assertSimWriter } from '../sim-access/index.js';
 import { BYTES_PER_MB, RESTORE_WINDOW_MS, VIEW_LINK_WINDOW_SECONDS, isVideo } from './attachments.constants.js';
 import { imageForPdf, processAttachmentImage, variantKey, type PdfImage } from './attachments.images.js';
 import * as repo from './attachments.repository.js';

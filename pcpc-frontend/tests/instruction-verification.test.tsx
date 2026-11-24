@@ -13,6 +13,8 @@ vi.mock('@/lib/toast', () => ({ useToast: () => ({ error: toastError, success: v
 vi.mock('@/components/inspection/InstructionEvidence', () => ({
   InstructionEvidence: ({ canAttach }: { canAttach: boolean }) => <div data-testid="evidence" data-can-attach={String(canAttach)} />,
 }));
+// The replies fetch their own data and have tests of their own.
+vi.mock('@/components/inspection/InstructionReplies', () => ({ InstructionReplies: () => <div data-testid="replies" /> }));
 // The email panels fetch their own data and have tests of their own.
 vi.mock('@/components/inspection/InstructionEmailPanel', () => ({
   InstructionEmailPanel: () => <div data-testid="email-panel" />,
@@ -73,7 +75,7 @@ describe('step 1: the clerk of works verifies on site', () => {
   it('is offered to the clerk of works on finished work, with what to do first', () => {
     progress(COW, instruction('submitted_for_verification'));
     expect(screen.getByText('Verify on site', { selector: 'div' })).toBeInTheDocument();
-    expect(screen.getByText(/attach your own photograph of it under evidence first/i)).toBeInTheDocument();
+    expect(screen.getByText(/attach your own photograph of it in the evidence section just above/i)).toBeInTheDocument();
     expect(screen.getByTestId('evidence')).toHaveAttribute('data-can-attach', 'true');
   });
 
@@ -472,5 +474,24 @@ describe('after the contractor acknowledges the set', () => {
     progress(PM, instruction('acknowledged'));
     expect(screen.getByText('Waiting for the clerk of works to check it')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /verify and close/i })).toBeInTheDocument();
+  });
+});
+
+describe('what happens next, on the instruction itself', () => {
+  it('tells the clerk of works it is their turn to check the work, and the contractor that there is nothing to press', () => {
+    progress(COW, instruction('acknowledged'));
+    expect(within(screen.getByRole('region', { name: 'What happens next' })).getByText('Your turn: check the work on site')).toBeInTheDocument();
+  });
+
+  it('tells the contractor whose turn it is after acknowledging', () => {
+    progress(CONTRACTOR, instruction('acknowledged'));
+    expect(within(screen.getByRole('region', { name: 'What happens next' })).getByText('The work is being done and will be checked on site')).toBeInTheDocument();
+  });
+
+  it('puts the photographs above the buttons that need them', () => {
+    progress(COW, instruction('acknowledged'));
+    const evidence = screen.getByTestId('evidence');
+    const verify = screen.getByRole('button', { name: /^verify on site$/i });
+    expect(evidence.compareDocumentPosition(verify) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

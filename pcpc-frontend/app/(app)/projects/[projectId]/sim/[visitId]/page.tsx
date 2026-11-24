@@ -10,6 +10,7 @@ import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestio
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { AcknowledgeSetBanner } from '@/components/sim/AcknowledgeSetBanner';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
+import { FollowUpForm } from '@/components/sim/FollowUpForm';
 import { EntryLines, type EntryActions } from '@/components/sim/EntryLines';
 import { IssuedBanner, type IssuedInstruction } from '@/components/sim/IssuedBanner';
 import type { PageChanges } from '@/components/sim/PageDetailsDialog';
@@ -157,6 +158,7 @@ export default function SimPageRoute() {
               ),
             }
           : {})}
+        followUp={sections.instructions ? <FollowUpForm projectId={projectId} visitId={visitId} currentUserId={session?.user.userId} /> : undefined}
         issuedBanner={
           <>
             {page.data.visit.status === 'closed' && (

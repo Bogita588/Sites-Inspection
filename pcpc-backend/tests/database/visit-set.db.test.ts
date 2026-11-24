@@ -30,7 +30,15 @@ async function draft(visitId: string, title: string, who = 'consultant'): Promis
   return made.body.data.id as string;
 }
 const status = async (who: string, id: string) => (await fx.get(who, `${P()}/instructions/${id}`)).body.data.status as string;
-const close = (visitId: string, body: object) => fx.post('pm', `${P()}/site-visits/${visitId}/close`, { attendedUserIds: attended(), ...body });
+/** Closing needs every earlier instruction followed up, so the clerk of works records that first. */
+async function followUpEverything(visitId: string): Promise<void> {
+  const rows = (await fx.get('cow', `${P()}/site-visits/${visitId}/followup`)).body.data.rows as { instruction: { id: string }; line: unknown }[];
+  for (const row of rows.filter((entry) => !entry.line)) expect((await fx.put('cow', `${P()}/site-visits/${visitId}/followup/${row.instruction.id}`, { status: 'not_started', note: 'Not seen' })).status).toBe(200);
+}
+const close = async (visitId: string, body: object) => {
+  await followUpEverything(visitId);
+  return fx.post('pm', `${P()}/site-visits/${visitId}/close`, { attendedUserIds: attended(), ...body });
+};
 
 describe('closing an inspection settles its drafts together', () => {
   it('refuses to close while any draft is neither issued nor discarded, and changes nothing', async () => {

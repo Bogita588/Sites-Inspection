@@ -311,6 +311,9 @@ const EVENT_LABEL: Record<string, string> = {
   'instruction.completed': 'Verified and closed',
   'instruction.withdrawn': 'Withdrawn',
   'instruction.follow_up_issued': 'Follow-up instruction issued',
+  'instruction.followup_recorded': 'Checked at a site visit',
+  'instruction.reply_added': 'Contractor reply',
+  'instruction.reply_decided': 'Reply answered',
 };
 const RESPONSE_LABEL: Record<string, string> = { response: 'Contractor response', clarification_request: 'Clarification asked', clarification_reply: 'Clarification answered' };
 const FIELD_LABEL: Record<string, string> = { title: 'Title', body: 'Description', dueDate: 'Required completion date', assignedProjectOrganisationId: 'Assigned to', instructionType: 'Type' };

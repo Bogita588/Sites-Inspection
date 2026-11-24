@@ -23,6 +23,8 @@ import { EmailContractorDialog, InstructionEmailPanel } from '@/components/inspe
 import { InstructionEmailLinks } from '@/components/inspection/InstructionEmailLinks';
 import { announceIssued, clearIssued, useJustIssued } from '@/lib/instruction-emails';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
+import { InstructionReplies } from '@/components/inspection/InstructionReplies';
+import { historyTitle, nextStep } from '@/lib/instruction-story';
 import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
@@ -561,9 +563,21 @@ export function InstructionsView({
           }
         >
             <div className="space-y-5">
+              {/* WHAT HAPPENS NEXT, for this person */}
+              {(() => {
+                const step = nextStep(selectedIns.status, { issue: canIssue, acknowledge: canAcknowledge, respond: canRespond, verifySite: canVerifySite, verify: canVerify });
+                const style = step.tone === 'you' ? 'border-primary bg-primary-soft' : step.tone === 'done' ? 'border-success/40 bg-success-soft/40' : 'border-border bg-sunken/40';
+                return (
+                  <section aria-label="What happens next" className={`rounded-md border p-3 ${style}`}>
+                    <p className="text-sm font-bold">{step.headline}</p>
+                    {step.detail && <p className="mt-0.5 text-xs text-muted-foreground">{step.detail}</p>}
+                  </section>
+                );
+              })()}
+
               {/* Directive Statement */}
               <div>
-                <div className="pcpc-eyebrow">Contractual Directive</div>
+                <div className="pcpc-eyebrow">What PLENG asks the contractor to do</div>
                 <h3 className="text-base sm:text-lg font-bold text-foreground mt-1">
                   {selectedIns.title}
                 </h3>
@@ -576,7 +590,7 @@ export function InstructionsView({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-secondary/50 rounded-md border border-border text-xs">
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Assigned Contractor
+                    For
                   </span>
                   <span className="font-semibold text-foreground">
                     {selectedIns.assignedOrganisation?.name || 'Not assigned'}
@@ -584,7 +598,7 @@ export function InstructionsView({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Compliance Due Date
+                    Due
                   </span>
                   <div className="flex items-center gap-2">
                     <span
@@ -605,7 +619,7 @@ export function InstructionsView({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Issued By (Consultant)
+                    Issued by
                   </span>
                   <span className="font-semibold text-foreground">
                     {selectedIns.issuedBy?.fullName || selectedIns.createdBy.fullName}
@@ -616,7 +630,7 @@ export function InstructionsView({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Inspection Origin Link
+                    Written at
                   </span>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     {selectedIns.siteVisitReference && (
@@ -633,19 +647,29 @@ export function InstructionsView({
                       <span className="pcpc-code text-primary font-bold">{`From suggestion ${selectedIns.suggestionReference}`}</span>
                     )}
                     {!selectedIns.siteVisitReference && !selectedIns.observationReference && !selectedIns.suggestionReference && (
-                      <span className="text-muted-foreground italic">Direct Consultant Instruction</span>
+                      <span className="text-muted-foreground italic">Written directly, not at an inspection</span>
                     )}
                   </div>
                 </div>
               </div>
+
+              {/* Photographs come BEFORE the buttons: a verifier attaches their own photograph first, then verifies. */}
+              {selectedIns.status !== 'draft' && (
+                <InstructionEvidence
+                  projectId={project.id}
+                  instructionId={selectedIns.id}
+                  currentUserId={activePersona.session.user.userId}
+                  canAttach={(canRespond || canVerifySite || canVerify) && !['withdrawn', 'completed'].includes(selectedIns.status)}
+                />
+              )}
 
               {/* -------------------------------------------------------- */}
               {/* AUDITED WORKFLOW STATE MACHINE ACTIONS                   */}
               {/* -------------------------------------------------------- */}
               <div className="p-4 rounded-md border border-border bg-sunken/40 space-y-3">
                 <div className="pcpc-eyebrow flex flex-wrap items-center justify-between gap-x-3">
-                  <span>Lifecycle State Actions</span>
-                  <span className="text-foreground font-mono">Current: {selectedIns.status.toUpperCase()}</span>
+                  <span>What you can do now</span>
+                  <span className="text-foreground">{`Now: ${INSTRUCTION_STATUS_LABEL[selectedIns.status] ?? selectedIns.status}`}</span>
                 </div>
 
                 {/* DRAFT -> ISSUED (Consultant) */}
@@ -754,7 +778,7 @@ export function InstructionsView({
                       Verify on site
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Check the finished work on site. Attach your own photograph of it under Evidence first, then say what you checked. The
+                      Check the work on site. Attach your own photograph of it in the Evidence section just above, then say what you checked. The
                       project manager then verifies and closes it.
                     </p>
                     <input
@@ -875,13 +899,9 @@ export function InstructionsView({
                 </div>
               )}
 
-              {selectedIns.status !== 'draft' && (
-                <InstructionEvidence
-                  projectId={project.id}
-                  instructionId={selectedIns.id}
-                  currentUserId={activePersona.session.user.userId}
-                  canAttach={(canRespond || canVerifySite || canVerify) && !['withdrawn', 'completed'].includes(selectedIns.status)}
-                />
+
+              {selectedIns.status !== 'draft' && selectedIns.status !== 'issued' && (
+                <InstructionReplies projectId={project.id} instructionId={selectedIns.id} status={selectedIns.status} canReply={canRespond} />
               )}
 
               {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
@@ -911,13 +931,13 @@ export function InstructionsView({
 
               {selectedIns.history && selectedIns.history.length > 0 && (
                 <div>
-                  <div className="pcpc-eyebrow mb-2">History</div>
+                  <div className="pcpc-eyebrow mb-2">What happened</div>
                   <ol className="space-y-2">
                     {selectedIns.history.map((entry) => (
                       <li key={entry.id} className="space-y-1 rounded-md border border-border bg-sunken/40 p-3 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-foreground">
-                            {entry.newStatus ? INSTRUCTION_STATUS_LABEL[entry.newStatus as InstructionStatus] ?? entry.newStatus : entry.action}
+                            {historyTitle(entry)}
                           </span>
                           <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                         </div>

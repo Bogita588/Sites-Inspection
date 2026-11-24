@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
   index,
   integer,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -13,7 +15,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RECORD_METHODS, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, FOLLOWUP_STATUSES, REPLY_DECISIONS, REPLY_STATUSES, REPLY_TYPES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RECORD_METHODS, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -88,6 +90,33 @@ export const siteVisitAttendees = pgTable(
     foreignKey({ name: 'site_visit_attendees_visit_fk', columns: [table.siteVisitId], foreignColumns: [siteVisits.id] }).onDelete('restrict'),
     foreignKey({ name: 'site_visit_attendees_user_fk', columns: [table.userId], foreignColumns: [users.id] }).onDelete('restrict'),
     check('site_visit_attendees_status_check', sql`${table.attendance} IN (${sqlValueList(ATTENDANCE_STATUSES)})`),
+  ],
+);
+
+// The follow-up form of a site visit: one line per instruction from an earlier visit that is still open, saying how the work stands.
+// Filled by the clerk of works (or by the contractor's representative when the project has none, marked as reported by the contractor).
+// When the visit closes these lines are its report.
+export const visitFollowupLines = pgTable(
+  'visit_followup_lines',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+    siteVisitId: uuid('site_visit_id').notNull(),
+    instructionId: uuid('instruction_id').notNull(),
+    status: text('status').notNull(),
+    note: text('note').notNull(),
+    filledBy: uuid('filled_by').notNull(),
+    reportedByContractor: boolean('reported_by_contractor').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({ name: 'visit_followup_lines_visit_fk', columns: [table.siteVisitId], foreignColumns: [siteVisits.id] }).onDelete('restrict'),
+    foreignKey({ name: 'visit_followup_lines_instruction_fk', columns: [table.instructionId], foreignColumns: [instructions.id] }).onDelete('restrict'),
+    foreignKey({ name: 'visit_followup_lines_user_fk', columns: [table.filledBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('visit_followup_lines_status_check', sql`${table.status} IN (${sqlValueList(FOLLOWUP_STATUSES)})`),
+    uniqueIndex('visit_followup_lines_visit_instruction_unique').on(table.siteVisitId, table.instructionId),
+    index('visit_followup_lines_instruction_idx').on(table.instructionId),
   ],
 );
 
@@ -241,5 +270,53 @@ export const instructionResponses = pgTable(
     check('instruction_responses_recorded_method_check', sql`${table.recordedMethod} IS NULL OR ${table.recordedMethod} IN (${sqlValueList(RECORD_METHODS)})`),
     check('instruction_responses_kind_check', sql`${table.kind} IN (${sqlValueList(RESPONSE_KINDS)})`),
     index('instruction_responses_instruction_idx').on(table.instructionId, table.createdAt),
+  ],
+);
+
+// A contractor's reply on an acknowledged instruction: it needs a revision, more information, the cost will change, or more time is needed.
+// It is directed to the people who can judge it (the drafter, the discipline, the quantity surveyor, the project manager). It never changes
+// the instruction by itself; the decisions are recorded beside it.
+export const instructionReplies = pgTable(
+  'instruction_replies',
+  {
+    id: uuidPk(),
+    projectId: uuid('project_id').notNull(),
+    instructionId: uuid('instruction_id').notNull(),
+    type: text('type').notNull(),
+    body: text('body').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }),
+    newDueDate: date('new_due_date'),
+    status: text('status').notNull().default('pending'),
+    authorUserId: uuid('author_user_id').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({ name: 'instruction_replies_instruction_fk', columns: [table.instructionId], foreignColumns: [instructions.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_replies_author_fk', columns: [table.authorUserId], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('instruction_replies_type_check', sql`${table.type} IN (${sqlValueList(REPLY_TYPES)})`),
+    check('instruction_replies_status_check', sql`${table.status} IN (${sqlValueList(REPLY_STATUSES)})`),
+    index('instruction_replies_instruction_idx').on(table.instructionId),
+  ],
+);
+
+// Who a reply is directed to, and what each of them decided. A required reviewer must agree before the reply counts as accepted.
+export const instructionReplyReviews = pgTable(
+  'instruction_reply_reviews',
+  {
+    id: uuidPk(),
+    replyId: uuid('reply_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    required: boolean('required').notNull().default(false),
+    decision: text('decision'),
+    note: text('note'),
+    decidedAt: timestamp('decided_at', tz),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({ name: 'instruction_reply_reviews_reply_fk', columns: [table.replyId], foreignColumns: [instructionReplies.id] }).onDelete('restrict'),
+    foreignKey({ name: 'instruction_reply_reviews_user_fk', columns: [table.userId], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('instruction_reply_reviews_decision_check', sql`${table.decision} IS NULL OR ${table.decision} IN (${sqlValueList(REPLY_DECISIONS)})`),
+    uniqueIndex('instruction_reply_reviews_reply_user_unique').on(table.replyId, table.userId),
   ],
 );
