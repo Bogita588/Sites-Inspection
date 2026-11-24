@@ -17,6 +17,7 @@ export const createUserBody = z.object({
 export const updateUserBody = z
   .object({
     fullName: z.string().trim().min(2).max(200).optional(),
+    email: z.string().trim().pipe(z.email().max(320)).optional(),
     phone: z.string().trim().max(50).nullable().optional(),
     jobTitle: z.string().trim().max(80).nullable().optional(),
     primaryDisciplineKey: z.string().trim().min(2).max(60).nullable().optional(),

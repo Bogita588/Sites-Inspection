@@ -211,6 +211,16 @@ export async function issueUserToken(
   return { token: token.raw, expiresAt };
 }
 
+/**
+ * Cancels every unused invitation and password-reset link of a person. For when their email address is corrected: a link already sent
+ * to the old address must stop working.
+ */
+export async function cancelOpenTokens(userId: string, executor?: DbExecutor): Promise<void> {
+  const now = new Date();
+  await repo.expireOpenTokens(userId, 'invite', now, executor);
+  await repo.expireOpenTokens(userId, 'password_reset', now, executor);
+}
+
 async function consumeToken(rawToken: string, purpose: 'invite' | 'password_reset', now: Date) {
   const row = await repo.findUserToken(hashToken(rawToken));
   if (!row || row.purpose !== purpose || row.usedAt || row.expiresAt <= now) throw invalidToken();
