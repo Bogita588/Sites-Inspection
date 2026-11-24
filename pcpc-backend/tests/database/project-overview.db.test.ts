@@ -182,6 +182,9 @@ describe('inspections', () => {
       expect(data.banner?.more, who).toBe(1);
       expect(data.inspections?.open, who).toBe(2);
     }
+    // Closing needs every earlier open instruction followed up; this project has some from the tests above.
+    const followUp = (await f.get('cow', `${P()}/site-visits/${second.body.data.id}/followup`)).body.data.rows as { instruction: { id: string } }[];
+    for (const row of followUp) expect((await f.put('cow', `${P()}/site-visits/${second.body.data.id}/followup/${row.instruction.id}`, { status: 'not_started', note: 'Not seen' })).status).toBe(200);
     expect((await f.post('pm', `${P()}/site-visits/${second.body.data.id}/close`, { attendedUserIds: [f.ids['pm']] })).status).toBe(200);
     const after = await overview('pm');
     expect(after.inspections).toMatchObject({ open: 1 });

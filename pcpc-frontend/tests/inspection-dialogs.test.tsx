@@ -179,7 +179,7 @@ describe('closing an inspection', () => {
     await user().click(screen.getByRole('checkbox', { name: /amina hassan/i }));
     await user().click(screen.getByRole('button', { name: /close inspection/i }));
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onConfirm).toHaveBeenCalledWith(['u2']);
+    expect(onConfirm).toHaveBeenCalledWith({ attendedUserIds: ['u2'], issueInstructionIds: [], discardInstructionIds: [] });
   });
 
   it('keeps the dialog open, with the choices as they were, when the server refuses', async () => {
@@ -191,5 +191,50 @@ describe('closing an inspection', () => {
     await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('checkbox', { name: /wanjiru kamau/i })).toBeChecked();
+  });
+});
+
+describe('closing an inspection with instructions written on it', () => {
+  const members = [
+    { id: 'm1', userId: 'u1', fullName: 'Amina Hassan', role: 'project_manager', organisationName: 'PLENG', organisationRole: 'consultant', status: 'active' },
+    { id: 'm2', userId: 'u9', fullName: 'Peter Otieno', role: 'contractor_representative', organisationName: 'BuildCo', organisationRole: 'contractor', status: 'active' },
+  ] as ProjectMember[];
+  const drafts = [
+    { id: 'd1', reference: 'INS-0001', title: 'Rebar cover' },
+    { id: 'd2', reference: 'INS-0002', title: 'Formwork props' },
+  ];
+
+  it('lists every draft, issued by default, and says how many will be issued', () => {
+    render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={drafts} onConfirm={vi.fn()} onClose={() => {}} />);
+    expect(screen.getByRole('checkbox', { name: /INS-0001/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /INS-0002/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: /issue 2 and close inspection/i })).toBeInTheDocument();
+  });
+
+  it('keeps a disputed instruction out: it is discarded, not issued', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={drafts} onConfirm={onConfirm} onClose={() => {}} />);
+    await user().click(screen.getByRole('checkbox', { name: /amina hassan/i }));
+    await user().click(screen.getByRole('checkbox', { name: /INS-0002/ }));
+    await user().click(screen.getByRole('button', { name: /issue 1 and close inspection/i }));
+    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm).toHaveBeenCalledWith({ attendedUserIds: ['u1'], issueInstructionIds: ['d1'], discardInstructionIds: ['d2'] });
+  });
+
+  it('records the contractor acknowledging the whole set, as the one contractor representative', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={drafts} onConfirm={onConfirm} onClose={() => {}} />);
+    await user().click(screen.getByRole('checkbox', { name: /amina hassan/i }));
+    await user().click(screen.getByRole('checkbox', { name: /acknowledged all 2/i }));
+    expect(screen.getByLabelText(/contractor representative/i)).toHaveDisplayValue('Peter Otieno');
+    await user().click(screen.getByRole('button', { name: /issue 2 and close inspection/i }));
+    await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    const sent = onConfirm.mock.calls[0]![0] as { acknowledgement: { contactUserId: string; method: string } };
+    expect(sent.acknowledgement).toMatchObject({ contactUserId: 'u9', method: 'in_person' });
+  });
+
+  it('offers no acknowledgement when nothing is being issued', async () => {
+    render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={[]} onConfirm={vi.fn()} onClose={() => {}} />);
+    expect(screen.queryByText(/did the contractor acknowledge/i)).toBeNull();
   });
 });

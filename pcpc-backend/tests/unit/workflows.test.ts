@@ -24,9 +24,11 @@ describe('instruction workflow', () => {
     expect(allowedTransitions(INSTRUCTION_WORKFLOW, 'withdrawn')).toEqual([]);
   });
 
-  it('never lets evidence submission complete an instruction', () => {
-    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'in_progress', 'completed')).toBeNull();
-    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'submitted_for_verification', 'completed')).toBe('instruction:verify');
+  it('lets only a verifier complete an instruction, never the contractor', () => {
+    for (const from of ['acknowledged', 'in_progress', 'submitted_for_verification'] as const) {
+      expect(requiredPermission(INSTRUCTION_WORKFLOW, from, 'completed')).toBe('instruction:verify');
+    }
+    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'issued', 'completed')).toBeNull();
   });
 
   it('keeps issuing a consultant action and responding a contractor action', () => {
@@ -35,8 +37,11 @@ describe('instruction workflow', () => {
     expect(requiredPermission(INSTRUCTION_WORKFLOW, 'acknowledged', 'in_progress')).toBe('instruction:respond');
   });
 
-  it('does not treat acknowledgement as completion', () => {
-    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'acknowledged', 'completed')).toBeNull();
+  it('goes from acknowledgement straight to checking on site, with no contractor step in between', () => {
+    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'acknowledged', 'site_verified')).toBe('instruction:verify_site');
+    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'submitted_for_verification', 'acknowledged')).toBe('instruction:verify_site');
+    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'site_verified', 'acknowledged')).toBe('instruction:verify');
+    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'paused', 'acknowledged')).toBe('instruction:issue');
   });
 });
 

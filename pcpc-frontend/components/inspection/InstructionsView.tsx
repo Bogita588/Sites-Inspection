@@ -23,6 +23,8 @@ import { EmailContractorDialog, InstructionEmailPanel } from '@/components/inspe
 import { InstructionEmailLinks } from '@/components/inspection/InstructionEmailLinks';
 import { announceIssued, clearIssued, useJustIssued } from '@/lib/instruction-emails';
 import { InstructionEvidence } from '@/components/inspection/InstructionEvidence';
+import { InstructionReplies } from '@/components/inspection/InstructionReplies';
+import { historyTitle, nextStep } from '@/lib/instruction-story';
 import { numberingFor } from '@/lib/instruction-groups';
 import { instructionTypeLabel } from '@/lib/instruction-types';
 import { canDo } from '@/lib/portal';
@@ -78,6 +80,9 @@ interface InstructionsViewProps {
   ) => void | Promise<void>;
   onAddResponse: (instructionId: string, kind: ResponseKind, body: string) => void | Promise<void>;
 }
+
+/** Where the work can be checked on site: acknowledged (the normal route), reopened, and the old in-progress and submitted states. */
+const CHECKABLE: readonly string[] = ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'];
 
 export function InstructionsView({
   mode = 'authoring',
@@ -558,9 +563,21 @@ export function InstructionsView({
           }
         >
             <div className="space-y-5">
+              {/* WHAT HAPPENS NEXT, for this person */}
+              {(() => {
+                const step = nextStep(selectedIns.status, { issue: canIssue, acknowledge: canAcknowledge, respond: canRespond, verifySite: canVerifySite, verify: canVerify });
+                const style = step.tone === 'you' ? 'border-primary bg-primary-soft' : step.tone === 'done' ? 'border-success/40 bg-success-soft/40' : 'border-border bg-sunken/40';
+                return (
+                  <section aria-label="What happens next" className={`rounded-md border p-3 ${style}`}>
+                    <p className="text-sm font-bold">{step.headline}</p>
+                    {step.detail && <p className="mt-0.5 text-xs text-muted-foreground">{step.detail}</p>}
+                  </section>
+                );
+              })()}
+
               {/* Directive Statement */}
               <div>
-                <div className="pcpc-eyebrow">Contractual Directive</div>
+                <div className="pcpc-eyebrow">What PLENG asks the contractor to do</div>
                 <h3 className="text-base sm:text-lg font-bold text-foreground mt-1">
                   {selectedIns.title}
                 </h3>
@@ -573,7 +590,7 @@ export function InstructionsView({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-secondary/50 rounded-md border border-border text-xs">
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Assigned Contractor
+                    For
                   </span>
                   <span className="font-semibold text-foreground">
                     {selectedIns.assignedOrganisation?.name || 'Not assigned'}
@@ -581,7 +598,7 @@ export function InstructionsView({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Compliance Due Date
+                    Due
                   </span>
                   <div className="flex items-center gap-2">
                     <span
@@ -602,7 +619,7 @@ export function InstructionsView({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Issued By (Consultant)
+                    Issued by
                   </span>
                   <span className="font-semibold text-foreground">
                     {selectedIns.issuedBy?.fullName || selectedIns.createdBy.fullName}
@@ -613,7 +630,7 @@ export function InstructionsView({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-2xs uppercase font-bold">
-                    Inspection Origin Link
+                    Written at
                   </span>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     {selectedIns.siteVisitReference && (
@@ -630,19 +647,29 @@ export function InstructionsView({
                       <span className="pcpc-code text-primary font-bold">{`From suggestion ${selectedIns.suggestionReference}`}</span>
                     )}
                     {!selectedIns.siteVisitReference && !selectedIns.observationReference && !selectedIns.suggestionReference && (
-                      <span className="text-muted-foreground italic">Direct Consultant Instruction</span>
+                      <span className="text-muted-foreground italic">Written directly, not at an inspection</span>
                     )}
                   </div>
                 </div>
               </div>
+
+              {/* Photographs come BEFORE the buttons: a verifier attaches their own photograph first, then verifies. */}
+              {selectedIns.status !== 'draft' && (
+                <InstructionEvidence
+                  projectId={project.id}
+                  instructionId={selectedIns.id}
+                  currentUserId={activePersona.session.user.userId}
+                  canAttach={(canRespond || canVerifySite || canVerify) && !['withdrawn', 'completed'].includes(selectedIns.status)}
+                />
+              )}
 
               {/* -------------------------------------------------------- */}
               {/* AUDITED WORKFLOW STATE MACHINE ACTIONS                   */}
               {/* -------------------------------------------------------- */}
               <div className="p-4 rounded-md border border-border bg-sunken/40 space-y-3">
                 <div className="pcpc-eyebrow flex flex-wrap items-center justify-between gap-x-3">
-                  <span>Lifecycle State Actions</span>
-                  <span className="text-foreground font-mono">Current: {selectedIns.status.toUpperCase()}</span>
+                  <span>What you can do now</span>
+                  <span className="text-foreground">{`Now: ${INSTRUCTION_STATUS_LABEL[selectedIns.status] ?? selectedIns.status}`}</span>
                 </div>
 
                 {/* DRAFT -> ISSUED (Consultant) */}
@@ -685,22 +712,7 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {/* ACKNOWLEDGED -> IN PROGRESS (Contractor) */}
-                {selectedIns.status === 'acknowledged' && canRespond && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleExecuteTransition('in_progress', 'Site remediation crew commenced work')
-                      }
-                      className="pcpc-btn pcpc-btn-primary text-xs"
-                    >
-                      Mark Remediation In-Progress
-                    </button>
-                  </div>
-                )}
-
-                {/* IN PROGRESS -> SUBMITTED FOR VERIFICATION (Contractor) */}
+                {/* LEGACY: only for work that was already marked in progress under the old process. Nothing new enters this state. */}
                 {selectedIns.status === 'in_progress' && canRespond && (
                   <div className="space-y-2">
                     <input
@@ -748,21 +760,25 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {(selectedIns.status === 'submitted_for_verification' && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
+                {(CHECKABLE.includes(selectedIns.status) && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
                   <p className="text-xs text-muted-foreground">
-                    {selectedIns.status === 'site_verified' ? 'Verified on site. Waiting for the project manager to verify and close it.' : 'Submitted. Waiting for it to be verified.'}
+                    {selectedIns.status === 'site_verified'
+                      ? 'Verified on site. Waiting for the project manager to verify and close it.'
+                      : selectedIns.status === 'submitted_for_verification'
+                        ? 'Submitted. Waiting for it to be verified.'
+                        : 'Acknowledged. The clerk of works checks the work on site at the next visit. You can reply below if the cost, the time or the instruction itself needs to change.'}
                   </p>
                 ) : null}
 
                 {/* STEP 1 OF VERIFICATION: the clerk of works checks the work on site, with evidence */}
-                {selectedIns.status === 'submitted_for_verification' && canVerifySite && (
+                {CHECKABLE.includes(selectedIns.status) && canVerifySite && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
                     <div className="flex items-center gap-2 text-info font-bold text-xs">
                       <Icon name="alert" className="size-4" />
                       Verify on site
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Check the finished work on site. Attach your own photograph of it under Evidence first, then say what you checked. The
+                      Check the work on site. Attach your own photograph of it in the Evidence section just above, then say what you checked. The
                       project manager then verifies and closes it.
                     </p>
                     <input
@@ -777,29 +793,32 @@ export function InstructionsView({
                         <Icon name="check" className="size-4" />
                         Verify on site
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (transitionComment.trim().length < 5) {
-                            toast.error('Say what is wrong and what must be corrected.');
-                            return;
-                          }
-                          handleExecuteTransition('in_progress', transitionComment);
-                        }}
-                        className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
-                      >
-                        Send back to the contractor
-                      </button>
+                      {selectedIns.status === 'submitted_for_verification' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (transitionComment.trim().length < 5) {
+                              toast.error('Say what is wrong and what must be corrected.');
+                              return;
+                            }
+                            handleExecuteTransition('acknowledged', transitionComment);
+                          }}
+                          className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
+                        >
+                          Send back to the contractor
+                        </button>
+                      )}
+
                     </div>
                   </div>
                 )}
 
                 {/* STEP 2: the project manager verifies and closes (or closes directly, saying why, if the clerk of works has not) */}
-                {(selectedIns.status === 'site_verified' || (selectedIns.status === 'submitted_for_verification' && !canVerifySite)) && canVerify && (
+                {(selectedIns.status === 'site_verified' || (CHECKABLE.includes(selectedIns.status) && !canVerifySite)) && canVerify && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
                     <div className="flex items-center gap-2 text-info font-bold text-xs">
                       <Icon name="alert" className="size-4" />
-                      {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works'}
+                      {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works to check it'}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {selectedIns.status === 'site_verified'
@@ -824,19 +843,21 @@ export function InstructionsView({
                         <Icon name="check" className="size-4" />
                         Verify and close
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (transitionComment.trim().length < 5) {
-                            toast.error('Say why it goes back and what remains to be fixed.');
-                            return;
-                          }
-                          handleExecuteTransition('in_progress', transitionComment);
-                        }}
-                        className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
-                      >
-                        Send back to the contractor
-                      </button>
+                      {(selectedIns.status === 'site_verified' || selectedIns.status === 'submitted_for_verification') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (transitionComment.trim().length < 5) {
+                              toast.error('Say why it goes back and what remains to be fixed.');
+                              return;
+                            }
+                            handleExecuteTransition('acknowledged', transitionComment);
+                          }}
+                          className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
+                        >
+                          Send back to the contractor
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -878,13 +899,9 @@ export function InstructionsView({
                 </div>
               )}
 
-              {selectedIns.status !== 'draft' && (
-                <InstructionEvidence
-                  projectId={project.id}
-                  instructionId={selectedIns.id}
-                  currentUserId={activePersona.session.user.userId}
-                  canAttach={(canRespond || canVerifySite || canVerify) && !['withdrawn', 'completed'].includes(selectedIns.status)}
-                />
+
+              {selectedIns.status !== 'draft' && selectedIns.status !== 'issued' && (
+                <InstructionReplies projectId={project.id} instructionId={selectedIns.id} status={selectedIns.status} canReply={canRespond} />
               )}
 
               {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
@@ -914,13 +931,13 @@ export function InstructionsView({
 
               {selectedIns.history && selectedIns.history.length > 0 && (
                 <div>
-                  <div className="pcpc-eyebrow mb-2">History</div>
+                  <div className="pcpc-eyebrow mb-2">What happened</div>
                   <ol className="space-y-2">
                     {selectedIns.history.map((entry) => (
                       <li key={entry.id} className="space-y-1 rounded-md border border-border bg-sunken/40 p-3 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-foreground">
-                            {entry.newStatus ? INSTRUCTION_STATUS_LABEL[entry.newStatus as InstructionStatus] ?? entry.newStatus : entry.action}
+                            {historyTitle(entry)}
                           </span>
                           <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
                         </div>

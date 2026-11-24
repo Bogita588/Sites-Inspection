@@ -107,7 +107,7 @@ export function sentBackByContractor(projectIds: string[], from: Date, to: Date,
       JOIN instructions i ON i.id = a.entity_id
       LEFT JOIN project_organisations po ON po.id = i.assigned_project_organisation_id
       LEFT JOIN organisations o ON o.id = po.organisation_id
-      WHERE a.entity_type = 'instruction' AND a.action = 'instruction.in_progress'
+      WHERE a.entity_type = 'instruction' AND a.action IN ('instruction.in_progress', 'instruction.acknowledged')
         AND a.previous_value ->> 'status' IN ('submitted_for_verification', 'site_verified')
         AND a.project_id IN (${ids(projectIds)}) AND a.occurred_at >= ${at(from)} AND a.occurred_at < ${at(to)}
       GROUP BY COALESCE(o.name, 'Unassigned')`,
@@ -196,7 +196,7 @@ export function monthlyByProject(projectIds: string[], from: Date, to: Date, pre
       SELECT p.id AS "projectId", p.reference, p.name,
              ${issued(from, to)} AS issued,
              ${closed(from, to)} AS closed,
-             (SELECT count(*) FROM audit_logs a WHERE a.project_id = p.id AND a.entity_type = 'instruction' AND a.action = 'instruction.in_progress'
+             (SELECT count(*) FROM audit_logs a WHERE a.project_id = p.id AND a.entity_type = 'instruction' AND a.action IN ('instruction.in_progress', 'instruction.acknowledged')
                 AND a.previous_value ->> 'status' IN ('submitted_for_verification', 'site_verified') AND a.occurred_at >= ${at(from)} AND a.occurred_at < ${at(to)})::int AS "sentBack",
              (SELECT count(*) FROM instructions i WHERE i.project_id = p.id AND i.deleted_at IS NULL AND i.status NOT IN ('draft', 'completed', 'withdrawn'))::int AS "openNow",
              ${issued(previousFrom, from)} AS "previousIssued",

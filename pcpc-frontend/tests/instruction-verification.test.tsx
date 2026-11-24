@@ -13,6 +13,8 @@ vi.mock('@/lib/toast', () => ({ useToast: () => ({ error: toastError, success: v
 vi.mock('@/components/inspection/InstructionEvidence', () => ({
   InstructionEvidence: ({ canAttach }: { canAttach: boolean }) => <div data-testid="evidence" data-can-attach={String(canAttach)} />,
 }));
+// The replies fetch their own data and have tests of their own.
+vi.mock('@/components/inspection/InstructionReplies', () => ({ InstructionReplies: () => <div data-testid="replies" /> }));
 // The email panels fetch their own data and have tests of their own.
 vi.mock('@/components/inspection/InstructionEmailPanel', () => ({
   InstructionEmailPanel: () => <div data-testid="email-panel" />,
@@ -73,7 +75,7 @@ describe('step 1: the clerk of works verifies on site', () => {
   it('is offered to the clerk of works on finished work, with what to do first', () => {
     progress(COW, instruction('submitted_for_verification'));
     expect(screen.getByText('Verify on site', { selector: 'div' })).toBeInTheDocument();
-    expect(screen.getByText(/attach your own photograph of it under evidence first/i)).toBeInTheDocument();
+    expect(screen.getByText(/attach your own photograph of it in the evidence section just above/i)).toBeInTheDocument();
     expect(screen.getByTestId('evidence')).toHaveAttribute('data-can-attach', 'true');
   });
 
@@ -91,7 +93,7 @@ describe('step 1: the clerk of works verifies on site', () => {
     expect(onTransition).not.toHaveBeenCalled();
     fill(screen.getByPlaceholderText(/what you checked on site/i), 'The east face is still rough');
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'in_progress', 'The east face is still rough');
+    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', 'The east face is still rough');
   });
 
   it('is not offered to the clerk of works once it is verified, and it cannot close anything', () => {
@@ -115,12 +117,12 @@ describe('step 2: the project manager verifies and closes', () => {
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/say why it goes back/i));
     fill(screen.getByPlaceholderText(/notes \(optional\), or why it goes back/i), 'The test results are missing');
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'in_progress', 'The test results are missing');
+    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', 'The test results are missing');
   });
 
   it('can also close work the clerk of works has not verified, and is asked why', async () => {
     const { onTransition, user } = progress(PM, instruction('submitted_for_verification'));
-    expect(screen.getByText('Waiting for the clerk of works')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for the clerk of works to check it')).toBeInTheDocument();
     fill(screen.getByPlaceholderText(/why you are closing it without the clerk of works/i), 'Verified in person at the pour');
     await user.click(screen.getByRole('button', { name: /verify and close/i }));
     expect(onTransition).toHaveBeenCalledWith('i1', 'completed', 'Verified in person at the pour');
@@ -451,5 +453,45 @@ describe('an instruction opened on its inspection page', () => {
       />,
     );
     expect(screen.getAllByText('Waiting for you').length).toBeGreaterThan(0);
+  });
+});
+
+describe('after the contractor acknowledges the set', () => {
+  it('lets the clerk of works verify on site straight away, with no send-back on work that was never submitted', () => {
+    progress(COW, instruction('acknowledged'));
+    expect(screen.getByText('Verify on site', { selector: 'div' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^verify on site$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /send back to the contractor/i })).toBeNull();
+  });
+
+  it('gives the contractor nothing to press, only a note that the work is checked on site', () => {
+    progress(CONTRACTOR, instruction('acknowledged'));
+    expect(screen.queryByRole('button', { name: /in-progress|submit rectification/i })).toBeNull();
+    expect(screen.getByText(/the clerk of works checks the work on site at the next visit/i)).toBeInTheDocument();
+  });
+
+  it('lets the project manager close it directly, saying why while the clerk of works has not checked it', () => {
+    progress(PM, instruction('acknowledged'));
+    expect(screen.getByText('Waiting for the clerk of works to check it')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /verify and close/i })).toBeInTheDocument();
+  });
+});
+
+describe('what happens next, on the instruction itself', () => {
+  it('tells the clerk of works it is their turn to check the work, and the contractor that there is nothing to press', () => {
+    progress(COW, instruction('acknowledged'));
+    expect(within(screen.getByRole('region', { name: 'What happens next' })).getByText('Your turn: check the work on site')).toBeInTheDocument();
+  });
+
+  it('tells the contractor whose turn it is after acknowledging', () => {
+    progress(CONTRACTOR, instruction('acknowledged'));
+    expect(within(screen.getByRole('region', { name: 'What happens next' })).getByText('The work is being done and will be checked on site')).toBeInTheDocument();
+  });
+
+  it('puts the photographs above the buttons that need them', () => {
+    progress(COW, instruction('acknowledged'));
+    const evidence = screen.getByTestId('evidence');
+    const verify = screen.getByRole('button', { name: /^verify on site$/i });
+    expect(evidence.compareDocumentPosition(verify) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

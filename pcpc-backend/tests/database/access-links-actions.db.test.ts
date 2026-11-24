@@ -171,7 +171,7 @@ describe('acting through a link: the actions', () => {
     expect(entry.actorUserId).toBe(f.ids['contractor']);
     const after = await view(token);
     expect(after.acknowledgedBy).toMatchObject({ name: expect.any(String) });
-    expect(after.actions.available).toEqual(['start_work', 'ask_question', 'respond']);
+    expect(after.actions.available).toEqual(['ask_question', 'respond']);
     // A second acknowledgement is refused, as in the app.
     expect((await act(token, pass, { action: 'acknowledge' })).status).toBe(409);
     // The history for the app marks it too.
@@ -200,7 +200,8 @@ describe('acting through a link: the actions', () => {
     expect((await act(token, pass, { action: 'submit_work' })).status).toBe(409);
     expect((await act(token, pass, { action: 'acknowledge' })).status).toBe(200);
     expect((await act(token, pass, { action: 'start_work' })).status).toBe(200);
-    expect((await view(token)).actions.available).toEqual(['submit_work', 'ask_question', 'respond']);
+    // The page no longer offers start or submit (the clerk of works checks the work on site); old links to them still work.
+    expect((await view(token)).actions.available).toEqual(['ask_question', 'respond']);
 
     const register = await post(`/links/${token}/files`, { entityType: 'instruction', entityId: id, filename: 'done.jpg', mimeType: 'image/jpeg', sizeBytes: 3000 }, pass);
     expect(register.status).toBe(201);

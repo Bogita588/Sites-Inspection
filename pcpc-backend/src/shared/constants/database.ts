@@ -88,6 +88,10 @@ export const RETIRED_PROJECT_ROLE_KEYS = ['main_consultant_engineer'] as const;
 
 export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
 
+/** What the follow-up form records for an instruction from an earlier visit: how the work stands when the visit looked at it. */
+export const FOLLOWUP_STATUSES = ['done', 'partly', 'not_started', 'blocked'] as const;
+export type FollowupStatus = (typeof FOLLOWUP_STATUSES)[number];
+
 
 // An instruction is written, issued, acknowledged and worked on by the contractor, who then submits it. The clerk of works verifies it
 // on site with evidence (site_verified), and the project manager closes it (completed). With no clerk of works, the PM verifies
@@ -152,6 +156,13 @@ export const REVISION_STATUSES = ['for_review', 'approved', 'superseded', 'rejec
 
 /** How a contractor told PLENG something that PLENG then recorded for them. */
 export const RECORD_METHODS = ['phone_call', 'whatsapp', 'in_person', 'email_reply', 'other'] as const;
+/** What the contractor can tell PLENG about an acknowledged instruction: it needs changing, more information, a different cost, or more time. */
+export const REPLY_TYPES = ['revision', 'information', 'cost_change', 'time_change'] as const;
+export const REPLY_STATUSES = ['pending', 'accepted', 'declined', 'needs_info'] as const;
+export const REPLY_DECISIONS = ['accepted', 'declined', 'needs_info'] as const;
+export type ReplyType = (typeof REPLY_TYPES)[number];
+export type ReplyStatus = (typeof REPLY_STATUSES)[number];
+export type ReplyDecision = (typeof REPLY_DECISIONS)[number];
 export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
 
 /** The things the platform tells PLENG's people about when something is stuck or late. */

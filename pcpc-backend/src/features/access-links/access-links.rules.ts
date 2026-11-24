@@ -58,8 +58,6 @@ const NO_RESPONSES: readonly string[] = ['draft', 'withdrawn', 'completed'];
 export function actionsFor(facts: { status: string; canAcknowledge: boolean; canRespond: boolean }): LinkAction[] {
   const out: LinkAction[] = [];
   if (facts.status === 'issued' && facts.canAcknowledge) out.push('acknowledge');
-  if (['acknowledged', 'reopened'].includes(facts.status) && facts.canRespond) out.push('start_work');
-  if (facts.status === 'in_progress' && facts.canRespond) out.push('submit_work');
   if (!NO_RESPONSES.includes(facts.status) && facts.canRespond) out.push('ask_question', 'respond');
   return out;
 }

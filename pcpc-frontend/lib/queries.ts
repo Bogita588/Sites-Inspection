@@ -17,6 +17,7 @@ import { prepareImage } from '@/lib/image';
 import { getCaption } from '@/lib/photo-caption';
 import { SESSION_KEY } from '@/lib/session';
 import type {
+  FollowupStatus,
   ApiProjectOverview,
   ApiFolderCount,
   ApiFolderFiles,
@@ -65,6 +66,11 @@ import type {
   ApiProgressSummary,
   ApiRecommendation,
   ApiSimIndexEntry,
+  ApiFollowup,
+  ApiReply,
+  ReplyDecision,
+  ReplyStatus,
+  ReplyType,
   ApiSimPage,
   ApiSiteVisit,
   AttachmentEntityType,
@@ -877,6 +883,51 @@ export function useSimPages(projectId: string | undefined, { enabled = true }: G
   });
 }
 
+/** The replies on an instruction: what the contractor said needs to change, and the answers. */
+export function useReplies(projectId: string | undefined, instructionId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'replies', instructionId],
+    queryFn: () => api<ApiReply[]>(`/projects/${projectId}/instructions/${instructionId}/replies`),
+    enabled: Boolean(projectId && instructionId),
+  });
+}
+
+export function useReplyActions(projectId: string) {
+  const refresh = useRefresh(projectId);
+  const done = () => Promise.all([refresh('replies'), refresh('instructions')]);
+  return {
+    add: useMutation({
+      mutationFn: ({ instructionId, ...body }: { instructionId: string; type: ReplyType; body: string; amount?: number; newDueDate?: string }) =>
+        api<{ id: string }>(`/projects/${projectId}/instructions/${instructionId}/replies`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    decide: useMutation({
+      mutationFn: ({ instructionId, replyId, ...body }: { instructionId: string; replyId: string; decision: ReplyDecision; note?: string }) =>
+        api<{ status: ReplyStatus }>(`/projects/${projectId}/instructions/${instructionId}/replies/${replyId}/decision`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+  };
+}
+
+/** The follow-up form of an inspection (its report once closed). */
+export function useFollowup(projectId: string | undefined, visitId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'followup', visitId],
+    queryFn: () => api<ApiFollowup>(`/projects/${projectId}/site-visits/${visitId}/followup`),
+    enabled: Boolean(projectId && visitId),
+  });
+}
+
+/** Records how the work on one earlier instruction stands. The clerk of works saying "done" also verifies it on site. */
+export function useSaveFollowup(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ visitId, instructionId, ...body }: { visitId: string; instructionId: string; status: FollowupStatus; note: string }) =>
+      api<{ verified: boolean }>(`/projects/${projectId}/site-visits/${visitId}/followup/${instructionId}`, { method: 'PUT', body }),
+    onSuccess: () => Promise.all([refresh('followup'), refresh('instructions'), refresh('sim')]),
+  });
+}
+
 /** One visit's page: the visit, whether this person may write on it, and the entries they may see. */
 export function useSimPage(projectId: string | undefined, visitId: string | undefined) {
   return useQuery({
@@ -995,7 +1046,7 @@ export function useVisitActions(projectId: string) {
   const refresh = useRefresh(projectId);
   const client = useQueryClient();
   // The calendar shows when inspections are scheduled, so it follows every change to them.
-  const done = () => Promise.all([refresh('site-visits'), refresh('sim'), client.invalidateQueries({ queryKey: ['calendar'] })]);
+  const done = () => Promise.all([refresh('site-visits'), refresh('sim'), refresh('instructions'), client.invalidateQueries({ queryKey: ['calendar'] })]);
   return {
     open: useMutation({
       mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
@@ -1009,8 +1060,14 @@ export function useVisitActions(projectId: string) {
       onSuccess: done,
     }),
     close: useMutation({
-      mutationFn: ({ visitId, attendedUserIds }: { visitId: string; attendedUserIds: string[] }) =>
-        api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body: { attendedUserIds } }),
+      mutationFn: ({ visitId, ...body }: { visitId: string; attendedUserIds: string[]; issueInstructionIds?: string[]; discardInstructionIds?: string[]; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
+        api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    /** The contractor acknowledges every issued instruction of an inspection at once; PLENG can write it down for them. */
+    acknowledgeSet: useMutation({
+      mutationFn: ({ visitId, acknowledgement }: { visitId: string; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
+        api<{ acknowledged: number }>(`/projects/${projectId}/site-visits/${visitId}/acknowledge`, { method: 'POST', body: acknowledgement ? { acknowledgement } : {} }),
       onSuccess: done,
     }),
   };

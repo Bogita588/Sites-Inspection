@@ -284,7 +284,8 @@ describe('instruction lifecycle', () => {
 
   it('treats acknowledgement and evidence as separate from completion', async () => {
     expect((await move('contractor', 'acknowledged')).status).toBe(200);
-    expect((await move('contractor', 'completed')).status).toBe(409);
+    // The contractor never completes anything; the clerk of works and the project manager verify (a contractor cannot).
+    expect((await move('contractor', 'completed')).status).toBe(403);
     expect((await move('contractor', 'in_progress')).status).toBe(200);
     expect((await move('contractor', 'submitted_for_verification', 'Re-fixed, photos attached')).status).toBe(200);
     expect((await move('contractor', 'completed')).status).toBe(403);
