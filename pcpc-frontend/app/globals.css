@@ -364,10 +364,10 @@
     main input[type='checkbox'], main input[type='radio'] { min-width: 1.25rem; min-height: 1.25rem; }
   }
 
-  /* iOS Safari zooms the page when an input is smaller than 16px */
   @media (max-width: 767px) {
-    .pcpc-input, select, textarea { font-size: 1rem; }
     body { font-size: 0.9375rem; }
+    /* A long button label wraps instead of pushing the button off a narrow screen */
+    .pcpc-btn { white-space: normal; text-align: center; line-height: 1.25; padding-block: 0.5rem; }
   }
 
   /* No sideways scroll on small screens, and respect device notches */
@@ -390,4 +390,17 @@
     transition: background-color 150ms var(--ease-precision);
   }
   a.pcpc-list-card:active { background: var(--accent); }
+}
+
+/* --------------------------------------------------------------------------
+   iOS Safari zooms the page when a field under 16px is tapped. This rule is
+   deliberately outside every @layer: unlayered rules beat the components layer
+   (.pcpc-input sets 14px) and the utilities layer (text-xs, text-sm), so no
+   field can fall below 16px on a touch screen, phone or tablet.
+   -------------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  textarea, select,
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='color']) {
+    font-size: 1rem;
+  }
 }

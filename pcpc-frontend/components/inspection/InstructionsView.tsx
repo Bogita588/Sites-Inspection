@@ -549,8 +549,8 @@ export function InstructionsView({
         >
           <div className="pcpc-card w-full max-w-2xl max-h-[92vh] flex flex-col bg-card shadow-lg overflow-hidden border border-border">
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
-              <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-2 p-4 border-b border-border bg-sunken/40">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="pcpc-code font-bold">{selectedIns.reference}</span>
                 <Badge tone={INSTRUCTION_STATUS_TONE[selectedIns.status]}>
                   {INSTRUCTION_STATUS_LABEL[selectedIns.status]}
@@ -558,7 +558,7 @@ export function InstructionsView({
                 {selectedIns.instructionType && <Badge>{instructionTypeLabel(selectedIns.instructionType)}</Badge>}
                 {selectedIns.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${selectedIns.amendmentCount}`}</Badge> : null}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedIns(null)}
@@ -589,7 +589,7 @@ export function InstructionsView({
                     Assigned Contractor
                   </span>
                   <span className="font-semibold text-foreground">
-                    {selectedIns.assignedOrganisation?.name || 'Apex Construction'}
+                    {selectedIns.assignedOrganisation?.name || 'Not assigned'}
                   </span>
                 </div>
                 <div>
@@ -653,14 +653,14 @@ export function InstructionsView({
               {/* AUDITED WORKFLOW STATE MACHINE ACTIONS                   */}
               {/* -------------------------------------------------------- */}
               <div className="p-4 rounded-md border border-border bg-sunken/40 space-y-3">
-                <div className="pcpc-eyebrow flex items-center justify-between">
+                <div className="pcpc-eyebrow flex flex-wrap items-center justify-between gap-x-3">
                   <span>Lifecycle State Actions</span>
                   <span className="text-foreground font-mono">Current: {selectedIns.status.toUpperCase()}</span>
                 </div>
 
                 {/* DRAFT -> ISSUED (Consultant) */}
                 {selectedIns.status === 'draft' && canIssue && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleExecuteTransition('issued', 'Formally issued to contractor')}
@@ -681,7 +681,7 @@ export function InstructionsView({
 
                 {/* ISSUED -> ACKNOWLEDGED (Contractor) */}
                 {selectedIns.status === 'issued' && canAcknowledge && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -700,7 +700,7 @@ export function InstructionsView({
 
                 {/* ACKNOWLEDGED -> IN PROGRESS (Contractor) */}
                 {selectedIns.status === 'acknowledged' && canRespond && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
