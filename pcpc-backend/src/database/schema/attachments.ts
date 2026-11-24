@@ -45,6 +45,8 @@ export const attachments = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),
+    // Set when a removed file stayed removed past its 30 days and the stored copy was erased. The row stays, for the record.
+    purgedAt: timestamp('purged_at', { withTimezone: true, mode: 'date' }),
     version: versionColumn(),
   },
   (table) => [

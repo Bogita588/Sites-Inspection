@@ -4,3 +4,4 @@ export { confirm as confirmAttachment, register as registerAttachment, countUplo
 export type { PdfImage } from './attachments.images.js';
 export { registerBody as registerAttachmentBody } from './attachments.validation.js';
 export type { RegisterInput as RegisterAttachmentInput } from './attachments.validation.js';
+export { startPurgeSweep, purgeExpired as purgeExpiredAttachments } from './attachments.service.js';

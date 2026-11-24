@@ -5,6 +5,7 @@ import { attachments } from '../../database/schema/attachments.js';
 import { documentRevisions, documents } from '../../database/schema/documents.js';
 import { extensionRequests, progressReports } from '../../database/schema/progress.js';
 import { projects } from '../../database/schema/projects.js';
+import { users } from '../../database/schema/users.js';
 import { instructions, observations, siteVisits, suggestions } from '../../database/schema/site-operations.js';
 import type { AttachmentEntityType } from '../../shared/constants/database.js';
 
@@ -506,4 +507,55 @@ export async function listFolder(
       return { attachment: row.attachment, record: { type, id: row.attachment.entityId, visitId, ...record } };
     }),
   };
+}
+
+/** Files taken down in the last window, newest first, with who attached them. For the manager's "Recently removed" list. */
+export async function listRemoved(projectId: string, since: Date, executor: DbExecutor = db) {
+  return executor
+    .select({
+      id: attachments.id,
+      entityType: attachments.entityType,
+      entityId: attachments.entityId,
+      originalFilename: attachments.originalFilename,
+      mimeType: attachments.mimeType,
+      kind: attachments.kind,
+      deletedAt: attachments.deletedAt,
+      uploadedByName: users.fullName,
+    })
+    .from(attachments)
+    .innerJoin(users, eq(users.id, attachments.uploadedBy))
+    .where(and(eq(attachments.projectId, projectId), isNotNull(attachments.deletedAt), isNull(attachments.purgedAt), gte(attachments.deletedAt, since)))
+    .orderBy(desc(attachments.deletedAt));
+}
+
+export async function findRemoved(projectId: string, id: string, since: Date, executor: DbExecutor = db): Promise<AttachmentRow | null> {
+  const [row] = await executor
+    .select()
+    .from(attachments)
+    .where(and(eq(attachments.id, id), eq(attachments.projectId, projectId), isNotNull(attachments.deletedAt), isNull(attachments.purgedAt), gte(attachments.deletedAt, since)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function restoreRemoved(projectId: string, id: string, executor: DbExecutor = db): Promise<boolean> {
+  const rows = await executor
+    .update(attachments)
+    .set({ deletedAt: null, updatedAt: new Date(), version: sql`${attachments.version} + 1` })
+    .where(and(eq(attachments.projectId, projectId), eq(attachments.id, id), isNotNull(attachments.deletedAt), isNull(attachments.purgedAt)))
+    .returning({ id: attachments.id });
+  return rows.length > 0;
+}
+
+/** Removed files whose window has passed and whose stored copy is still there. */
+export async function listPurgeable(cutoff: Date, limit: number, executor: DbExecutor = db): Promise<AttachmentRow[]> {
+  return executor
+    .select()
+    .from(attachments)
+    .where(and(isNotNull(attachments.deletedAt), isNull(attachments.purgedAt), lt(attachments.deletedAt, cutoff)))
+    .orderBy(asc(attachments.deletedAt))
+    .limit(limit);
+}
+
+export async function markPurged(id: string, executor: DbExecutor = db): Promise<void> {
+  await executor.update(attachments).set({ purgedAt: new Date() }).where(and(eq(attachments.id, id), isNull(attachments.purgedAt)));
 }

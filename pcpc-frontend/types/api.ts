@@ -341,6 +341,18 @@ export interface ApiFolderFile extends ApiAttachment {
 }
 export interface ApiFolderFiles { items: ApiFolderFile[]; total: number }
 
+/** A file a manager took down, which can be brought back until restorableUntil. */
+export interface ApiRemovedFile {
+  id: string;
+  entityType: AttachmentEntityType;
+  entityId: string;
+  originalFilename: string;
+  mimeType: string;
+  deletedAt: string;
+  restorableUntil: string;
+  uploadedByName: string;
+}
+
 export interface UploadTicket {
   url: string;
   method: 'PUT';

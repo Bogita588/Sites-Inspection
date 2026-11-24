@@ -85,7 +85,7 @@ export default function DocumentsPage() {
           <p className="mt-1 text-sm text-muted-foreground">Photos and files fill these folders by themselves as people attach them to records.</p>
         </div>
         {tabs}
-        <FolderFiles projectId={projectId} />
+        <FolderFiles projectId={projectId} canRemove={canDo(session, 'project:edit', projectId)} />
       </>
     );
   }

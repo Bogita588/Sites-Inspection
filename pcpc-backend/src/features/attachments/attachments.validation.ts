@@ -95,3 +95,7 @@ export type FilesQuery = z.infer<typeof filesQuery>;
 
 export type RegisterInput = z.infer<typeof registerBody>;
 export type ListQuery = z.infer<typeof listQuery>;
+
+/** A manager takes down somebody else's file, and says why. */
+export const takeDownBody = z.object({ reason: z.string().trim().min(3).max(500) });
+export type TakeDownInput = z.infer<typeof takeDownBody>;

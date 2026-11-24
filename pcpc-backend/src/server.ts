@@ -5,6 +5,7 @@ import { logger } from './config/logger.js';
 import { closeDatabase } from './database/index.js';
 import { startEmailReminders } from './features/instruction-emails/index.js';
 import { startAlertSweep } from './features/alerts/index.js';
+import { startPurgeSweep } from './features/attachments/index.js';
 import { provideEmailLink } from './features/access-links/index.js';
 import { startDeliveryWorker } from './features/notifications/index.js';
 
@@ -15,6 +16,7 @@ server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'PCPC API listenin
 const stopDelivery = startDeliveryWorker(undefined, { linkProvider: provideEmailLink });
 const stopReminders = startEmailReminders();
 const stopAlerts = startAlertSweep();
+const stopPurge = startPurgeSweep();
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
@@ -24,6 +26,7 @@ async function shutdown(signal: string): Promise<void> {
   stopDelivery();
   stopReminders();
   stopAlerts();
+  stopPurge();
   server.close(async (error) => {
     if (error) logger.error({ err: error }, 'HTTP server close failed');
     try {

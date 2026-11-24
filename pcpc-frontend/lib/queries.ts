@@ -20,6 +20,7 @@ import type {
   ApiProjectOverview,
   ApiFolderCount,
   ApiFolderFiles,
+  ApiRemovedFile,
   FileFolderKey,
   ApiNotificationPreference,
   OrganisationRole,
@@ -202,6 +203,15 @@ export function useFolderFiles(projectId: string | undefined, folder: FileFolder
     queryKey: [...base(projectId), 'folder-files', folder, filter, limit],
     queryFn: () => api<ApiFolderFiles>(`/projects/${projectId}/files`, { query: { folder: folder ?? undefined, limit, ...filter } }),
     enabled: Boolean(projectId && folder),
+  });
+}
+
+/** Files a manager took down in the last 30 days. Only managers may ask; the server refuses anyone else. */
+export function useRemovedFiles(projectId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...base(projectId), 'removed-files'],
+    queryFn: () => api<ApiRemovedFile[]>(`/projects/${projectId}/removed-files`),
+    enabled: Boolean(projectId && enabled),
   });
 }
 
@@ -403,6 +413,23 @@ export function useUploadEvidence(projectId: string) {
       // BEFORE its files finished uploading, so it must be fetched again or the new photos would only appear after a reload.
       refresh('sim');
     },
+  });
+}
+
+/** A manager takes down any file of the project, with a reason; it can be brought back for 30 days. */
+export function useTakeDownFile(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api<{ id: string }>(`/projects/${projectId}/attachments/${id}/remove`, { method: 'POST', body: { reason } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+export function useRestoreFile(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => api<{ id: string }>(`/projects/${projectId}/attachments/${id}/restore`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
   });
 }
 

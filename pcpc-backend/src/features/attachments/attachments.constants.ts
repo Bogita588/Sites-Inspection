@@ -28,3 +28,7 @@ export const THUMB_WIDTH = 320;
 export const MEDIUM_WIDTH = 1000;
 /** Links to a photo are the same for this long, so the browser can cache the photo. */
 export const VIEW_LINK_WINDOW_SECONDS = 3600;
+
+/** A removed file can be brought back for this long. After it, the stored copy is erased. */
+export const RESTORE_WINDOW_DAYS = 30;
+export const RESTORE_WINDOW_MS = RESTORE_WINDOW_DAYS * 86_400_000;
