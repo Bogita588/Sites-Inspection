@@ -995,7 +995,7 @@ export function useVisitActions(projectId: string) {
   const refresh = useRefresh(projectId);
   const client = useQueryClient();
   // The calendar shows when inspections are scheduled, so it follows every change to them.
-  const done = () => Promise.all([refresh('site-visits'), refresh('sim'), client.invalidateQueries({ queryKey: ['calendar'] })]);
+  const done = () => Promise.all([refresh('site-visits'), refresh('sim'), refresh('instructions'), client.invalidateQueries({ queryKey: ['calendar'] })]);
   return {
     open: useMutation({
       mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
@@ -1009,8 +1009,14 @@ export function useVisitActions(projectId: string) {
       onSuccess: done,
     }),
     close: useMutation({
-      mutationFn: ({ visitId, attendedUserIds }: { visitId: string; attendedUserIds: string[] }) =>
-        api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body: { attendedUserIds } }),
+      mutationFn: ({ visitId, ...body }: { visitId: string; attendedUserIds: string[]; issueInstructionIds?: string[]; discardInstructionIds?: string[]; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
+        api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    /** The contractor acknowledges every issued instruction of an inspection at once; PLENG can write it down for them. */
+    acknowledgeSet: useMutation({
+      mutationFn: ({ visitId, acknowledgement }: { visitId: string; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
+        api<{ acknowledged: number }>(`/projects/${projectId}/site-visits/${visitId}/acknowledge`, { method: 'POST', body: acknowledgement ? { acknowledgement } : {} }),
       onSuccess: done,
     }),
   };

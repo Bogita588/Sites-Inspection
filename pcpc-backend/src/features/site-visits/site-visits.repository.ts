@@ -133,3 +133,18 @@ export async function listAttendeesForVisits(siteVisitIds: string[], executor: D
     .from(siteVisitAttendees)
     .where(inArray(siteVisitAttendees.siteVisitId, siteVisitIds));
 }
+
+/** Writes down that the contractor acknowledged the inspection's set: who, how, when, and who wrote it. */
+export async function recordAcknowledgement(
+  projectId: string,
+  id: string,
+  ack: { rep: { userId: string }; recordedBy: string; method: string; happenedAt: Date },
+  executor: DbExecutor = db,
+): Promise<SiteVisitRow | null> {
+  const [row] = await executor
+    .update(siteVisits)
+    .set({ acknowledgedAt: ack.happenedAt, acknowledgedByUserId: ack.rep.userId, acknowledgementRecordedBy: ack.recordedBy, acknowledgementMethod: ack.method, updatedAt: new Date() })
+    .where(and(eq(siteVisits.projectId, projectId), eq(siteVisits.id, id), isNull(siteVisits.deletedAt)))
+    .returning();
+  return row ?? null;
+}

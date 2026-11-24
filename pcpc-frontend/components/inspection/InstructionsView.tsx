@@ -79,6 +79,9 @@ interface InstructionsViewProps {
   onAddResponse: (instructionId: string, kind: ResponseKind, body: string) => void | Promise<void>;
 }
 
+/** Where the work can be checked on site: acknowledged (the normal route), reopened, and the old in-progress and submitted states. */
+const CHECKABLE: readonly string[] = ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'];
+
 export function InstructionsView({
   mode = 'authoring',
   detailOnly = false,
@@ -685,22 +688,7 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {/* ACKNOWLEDGED -> IN PROGRESS (Contractor) */}
-                {selectedIns.status === 'acknowledged' && canRespond && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleExecuteTransition('in_progress', 'Site remediation crew commenced work')
-                      }
-                      className="pcpc-btn pcpc-btn-primary text-xs"
-                    >
-                      Mark Remediation In-Progress
-                    </button>
-                  </div>
-                )}
-
-                {/* IN PROGRESS -> SUBMITTED FOR VERIFICATION (Contractor) */}
+                {/* LEGACY: only for work that was already marked in progress under the old process. Nothing new enters this state. */}
                 {selectedIns.status === 'in_progress' && canRespond && (
                   <div className="space-y-2">
                     <input
@@ -748,14 +736,18 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {(selectedIns.status === 'submitted_for_verification' && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
+                {(CHECKABLE.includes(selectedIns.status) && !canVerifySite && !canVerify) || (selectedIns.status === 'site_verified' && !canVerify) ? (
                   <p className="text-xs text-muted-foreground">
-                    {selectedIns.status === 'site_verified' ? 'Verified on site. Waiting for the project manager to verify and close it.' : 'Submitted. Waiting for it to be verified.'}
+                    {selectedIns.status === 'site_verified'
+                      ? 'Verified on site. Waiting for the project manager to verify and close it.'
+                      : selectedIns.status === 'submitted_for_verification'
+                        ? 'Submitted. Waiting for it to be verified.'
+                        : 'Acknowledged. The clerk of works checks the work on site at the next visit. You can reply below if the cost, the time or the instruction itself needs to change.'}
                   </p>
                 ) : null}
 
                 {/* STEP 1 OF VERIFICATION: the clerk of works checks the work on site, with evidence */}
-                {selectedIns.status === 'submitted_for_verification' && canVerifySite && (
+                {CHECKABLE.includes(selectedIns.status) && canVerifySite && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
                     <div className="flex items-center gap-2 text-info font-bold text-xs">
                       <Icon name="alert" className="size-4" />
@@ -777,29 +769,32 @@ export function InstructionsView({
                         <Icon name="check" className="size-4" />
                         Verify on site
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (transitionComment.trim().length < 5) {
-                            toast.error('Say what is wrong and what must be corrected.');
-                            return;
-                          }
-                          handleExecuteTransition('in_progress', transitionComment);
-                        }}
-                        className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
-                      >
-                        Send back to the contractor
-                      </button>
+                      {selectedIns.status === 'submitted_for_verification' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (transitionComment.trim().length < 5) {
+                              toast.error('Say what is wrong and what must be corrected.');
+                              return;
+                            }
+                            handleExecuteTransition('acknowledged', transitionComment);
+                          }}
+                          className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
+                        >
+                          Send back to the contractor
+                        </button>
+                      )}
+
                     </div>
                   </div>
                 )}
 
                 {/* STEP 2: the project manager verifies and closes (or closes directly, saying why, if the clerk of works has not) */}
-                {(selectedIns.status === 'site_verified' || (selectedIns.status === 'submitted_for_verification' && !canVerifySite)) && canVerify && (
+                {(selectedIns.status === 'site_verified' || (CHECKABLE.includes(selectedIns.status) && !canVerifySite)) && canVerify && (
                   <div className="space-y-2.5 p-3 bg-info-soft/30 rounded border border-info/30">
                     <div className="flex items-center gap-2 text-info font-bold text-xs">
                       <Icon name="alert" className="size-4" />
-                      {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works'}
+                      {selectedIns.status === 'site_verified' ? 'Verified on site: verify and close' : 'Waiting for the clerk of works to check it'}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {selectedIns.status === 'site_verified'
@@ -824,19 +819,21 @@ export function InstructionsView({
                         <Icon name="check" className="size-4" />
                         Verify and close
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (transitionComment.trim().length < 5) {
-                            toast.error('Say why it goes back and what remains to be fixed.');
-                            return;
-                          }
-                          handleExecuteTransition('in_progress', transitionComment);
-                        }}
-                        className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
-                      >
-                        Send back to the contractor
-                      </button>
+                      {(selectedIns.status === 'site_verified' || selectedIns.status === 'submitted_for_verification') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (transitionComment.trim().length < 5) {
+                              toast.error('Say why it goes back and what remains to be fixed.');
+                              return;
+                            }
+                            handleExecuteTransition('acknowledged', transitionComment);
+                          }}
+                          className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
+                        >
+                          Send back to the contractor
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}

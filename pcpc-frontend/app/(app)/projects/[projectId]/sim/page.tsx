@@ -10,7 +10,7 @@ import { SibTabs } from '@/components/sim/SibTabs';
 import { SimIndexView } from '@/components/sim/SimIndexView';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { canDo } from '@/lib/portal';
-import { useAwaitingYou, useMembers, useSimPages, useVisitActions } from '@/lib/queries';
+import { useAwaitingYou, useMembers, useSimPage, useSimPages, useVisitActions } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ApiSimIndexEntry } from '@/types/api';
@@ -28,6 +28,8 @@ export default function SimIndexPage() {
   const save = useSave();
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState<ApiSimIndexEntry | null>(null);
+  // The drafts of the inspection being closed: each must be issued or discarded, so they are listed in the dialog.
+  const closingPage = useSimPage(projectId, closing?.id);
 
   if (pages.isPending) return <LoadingBlock label="Loading the Site Instruction Book" />;
   if (pages.isError) return <LoadFailed what="the Site Instruction Book" onRetry={() => void pages.refetch()} />;
@@ -49,12 +51,13 @@ export default function SimIndexPage() {
         />
       )}
 
-      {closing && (
+      {closing && closingPage.data && (
         <CloseInspectionDialog
           reference={closing.reference}
           members={members.data ?? []}
+          drafts={closingPage.data.entries.instructions.filter((entry) => entry.status === 'draft').map((entry) => ({ id: entry.id, reference: entry.reference, title: entry.title }))}
           onClose={() => setClosing(null)}
-          onConfirm={async (attendedUserIds) => save(async () => void (await visits.close.mutateAsync({ visitId: closing.id, attendedUserIds })), 'Inspection closed.')}
+          onConfirm={async (values) => save(async () => void (await visits.close.mutateAsync({ visitId: closing.id, ...values })), 'Inspection closed.')}
         />
       )}
     </>

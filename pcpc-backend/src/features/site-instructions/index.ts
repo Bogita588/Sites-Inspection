@@ -6,3 +6,6 @@ export { countInstructionsByVisit, createInstruction, instructionTimelines, list
 export type { TimelineEvent } from './site-instructions.service.js';
 // For printing: the letterhead line and the text cleaner the printed forms share.
 export { PLENG_CONTACT_LINES, printable } from './site-instructions.pdf.js';
+// For closing an inspection: issue or discard its drafts together, and acknowledge the set for the contractor.
+export { acknowledgeVisitSet, settleVisitInstructions, visitAwaitingAcknowledgement, visitDrafts } from './site-instructions.service.js';
+export type { VisitAcknowledgement } from './site-instructions.service.js';

@@ -262,3 +262,12 @@ export async function historyNames(projectId: string, userIds: string[], executo
     organisations: new Map(organisationRows.map((row) => [row.id, row.name])),
   };
 }
+
+/** The live instructions of one inspection that are in one of these statuses, oldest first. */
+export async function listVisitInstructions(projectId: string, siteVisitId: string, statuses: InstructionStatus[], executor: DbExecutor = db): Promise<{ id: string; reference: string; title: string }[]> {
+  return executor
+    .select({ id: instructions.id, reference: instructions.reference, title: instructions.title })
+    .from(instructions)
+    .where(and(eq(instructions.projectId, projectId), eq(instructions.siteVisitId, siteVisitId), isNull(instructions.deletedAt), inArray(instructions.status, statuses)))
+    .orderBy(asc(instructions.createdAt), asc(instructions.id));
+}

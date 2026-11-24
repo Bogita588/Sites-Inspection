@@ -91,7 +91,7 @@ describe('step 1: the clerk of works verifies on site', () => {
     expect(onTransition).not.toHaveBeenCalled();
     fill(screen.getByPlaceholderText(/what you checked on site/i), 'The east face is still rough');
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'in_progress', 'The east face is still rough');
+    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', 'The east face is still rough');
   });
 
   it('is not offered to the clerk of works once it is verified, and it cannot close anything', () => {
@@ -115,12 +115,12 @@ describe('step 2: the project manager verifies and closes', () => {
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/say why it goes back/i));
     fill(screen.getByPlaceholderText(/notes \(optional\), or why it goes back/i), 'The test results are missing');
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'in_progress', 'The test results are missing');
+    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', 'The test results are missing');
   });
 
   it('can also close work the clerk of works has not verified, and is asked why', async () => {
     const { onTransition, user } = progress(PM, instruction('submitted_for_verification'));
-    expect(screen.getByText('Waiting for the clerk of works')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for the clerk of works to check it')).toBeInTheDocument();
     fill(screen.getByPlaceholderText(/why you are closing it without the clerk of works/i), 'Verified in person at the pour');
     await user.click(screen.getByRole('button', { name: /verify and close/i }));
     expect(onTransition).toHaveBeenCalledWith('i1', 'completed', 'Verified in person at the pour');
@@ -451,5 +451,26 @@ describe('an instruction opened on its inspection page', () => {
       />,
     );
     expect(screen.getAllByText('Waiting for you').length).toBeGreaterThan(0);
+  });
+});
+
+describe('after the contractor acknowledges the set', () => {
+  it('lets the clerk of works verify on site straight away, with no send-back on work that was never submitted', () => {
+    progress(COW, instruction('acknowledged'));
+    expect(screen.getByText('Verify on site', { selector: 'div' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^verify on site$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /send back to the contractor/i })).toBeNull();
+  });
+
+  it('gives the contractor nothing to press, only a note that the work is checked on site', () => {
+    progress(CONTRACTOR, instruction('acknowledged'));
+    expect(screen.queryByRole('button', { name: /in-progress|submit rectification/i })).toBeNull();
+    expect(screen.getByText(/the clerk of works checks the work on site at the next visit/i)).toBeInTheDocument();
+  });
+
+  it('lets the project manager close it directly, saying why while the clerk of works has not checked it', () => {
+    progress(PM, instruction('acknowledged'));
+    expect(screen.getByText('Waiting for the clerk of works to check it')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /verify and close/i })).toBeInTheDocument();
   });
 });

@@ -66,12 +66,13 @@ const issuedEvent = (row: repo.InstructionRow) => (row.followsInstructionId ? 'i
 /** Which status moves are announced, and as what. Moves not listed (paused, withdrawn, reopened, resumed) tell no one for now. */
 function transitionEvent(from: InstructionStatus, to: InstructionStatus, row: repo.InstructionRow): InstructionNotice['event'] | null {
   if (to === 'issued') return issuedEvent(row);
+  // Work sent back by a verifier goes to the contractor's list again; it is not a new acknowledgement.
+  if ((to === 'acknowledged' || to === 'in_progress') && IN_VERIFICATION.includes(from)) return 'instruction.sent_back';
   if (to === 'acknowledged') return 'instruction.acknowledged';
   if (to === 'submitted_for_verification') return 'instruction.submitted';
   if (to === 'site_verified') return 'instruction.site_verified';
   if (to === 'completed') return 'instruction.completed';
   if (to === 'withdrawn' && from !== 'draft') return 'instruction.withdrawn';
-  if (to === 'in_progress' && IN_VERIFICATION.includes(from)) return 'instruction.sent_back';
   return null;
 }
 
@@ -91,8 +92,8 @@ async function viewerScope(actor: AuthContext, projectId: string) {
 }
 
 /** A record the viewer may not see looks the same as one that does not exist. */
-async function getVisibleOrThrow(actor: AuthContext, projectId: string, id: string) {
-  const row = await repo.findInstruction(projectId, id);
+async function getVisibleOrThrow(actor: AuthContext, projectId: string, id: string, executor?: Tx) {
+  const row = await repo.findInstruction(projectId, id, executor);
   if (!row) throw new NotFoundError('Instruction not found');
   const scope = await viewerScope(actor, projectId);
   const allowed =
@@ -373,7 +374,9 @@ export async function instructionTimelines(actor: AuthContext, projectId: string
               .filter((field) => field in FIELD_LABEL)
               .map((field) => ({ field: FIELD_LABEL[field]!, before: show(field, before[field]), after: show(field, after[field]) }))
           : [];
-      events.push({ at: entry.occurredAt, who: who(entry.actorUserId), label: EVENT_LABEL[entry.action] ?? humanise(entry.action), note: entry.reason, changes });
+      const sentBack = (entry.action === 'instruction.acknowledged' || entry.action === 'instruction.in_progress') && IN_VERIFICATION.includes(String(before['status']) as InstructionStatus);
+      const label = sentBack ? EVENT_LABEL['instruction.sent_back']! : (EVENT_LABEL[entry.action] ?? humanise(entry.action));
+      events.push({ at: entry.occurredAt, who: who(entry.actorUserId), label, note: entry.reason, changes });
     }
     for (const response of item.responses) {
       events.push({ at: response.createdAt, who: who(response.authorUserId), label: RESPONSE_LABEL[response.kind] ?? 'Response', note: response.body, changes: [] });
@@ -413,6 +416,8 @@ export async function getInstruction(actor: AuthContext, projectId: string, id: 
 }
 
 const IN_VERIFICATION: readonly InstructionStatus[] = ['submitted_for_verification', 'site_verified'];
+/** Moves that send work back to the contractor. 'acknowledged' is the current one; 'in_progress' is the legacy one. */
+const isSendBack = (from: InstructionStatus, to: InstructionStatus): boolean => IN_VERIFICATION.includes(from) && (to === 'acknowledged' || to === 'in_progress');
 
 /**
  * Verification has two steps, and the workflow config says who may take each. The rules that depend on more than a role are here:
@@ -428,27 +433,27 @@ async function applyVerificationRules(actor: AuthContext, projectId: string, id:
       throw new ForbiddenError('You recorded this finished work for the contractor, so someone else must check it.');
     }
   }
-  if (IN_VERIFICATION.includes(from) && to === 'in_progress' && comment.length < 5) throw new ValidationError('Say what must be corrected before the work goes back to the contractor');
+  if (isSendBack(from, to) && comment.length < 5) throw new ValidationError('Say what must be corrected before the work goes back to the contractor');
   if (to === 'site_verified') {
     if (comment.length < 5) throw new ValidationError('Say what you checked on site');
     if ((await countAttachmentsUploadedBy(projectId, 'instruction', id, actor.userId)) < 1) {
       throw new ValidationError('Attach your evidence (a photograph of the work) before verifying on site');
     }
   }
-  if (from === 'submitted_for_verification' && to === 'completed' && (await projectHasClerkOfWorks(projectId)) && comment.length < 5) {
+  if (to === 'completed' && from !== 'site_verified' && (await projectHasClerkOfWorks(projectId)) && comment.length < 5) {
     throw new ValidationError('The clerk of works has not verified this on site. Say why you are closing it without them');
   }
 }
 
-export async function transition(actor: AuthContext, projectId: string, id: string, input: TransitionInput, meta: RequestMeta) {
-  const current = await getVisibleOrThrow(actor, projectId, id);
+export async function transition(actor: AuthContext, projectId: string, id: string, input: TransitionInput, meta: RequestMeta, outer?: Tx) {
+  const current = await getVisibleOrThrow(actor, projectId, id, outer);
   const from = current.status as InstructionStatus;
   const permission = requiredPermission(INSTRUCTION_WORKFLOW, from, input.to);
   if (!permission) throw new ConflictError('This instruction is not in a state where that can be done.');
   const visibility = current.visibility as Visibility;
   let allowed = await can(actor.userId, permission, { projectId, visibility });
   // Either verifier (the clerk of works, or the project manager) may send work back to the contractor.
-  if (!allowed && input.to === 'in_progress' && IN_VERIFICATION.includes(from)) {
+  if (!allowed && isSendBack(from, input.to)) {
     allowed = (await can(actor.userId, 'instruction:verify_site', { projectId, visibility })) || (await can(actor.userId, 'instruction:verify', { projectId, visibility }));
   }
   // The Project Lead and the project manager may withdraw an issued instruction, whoever issued it.
@@ -458,7 +463,7 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
   if (withdrawing && (input.comment?.trim().length ?? 0) < 5) throw new ValidationError('Say why the instruction is being withdrawn');
   await applyVerificationRules(actor, projectId, id, from, input.to, input.comment?.trim() ?? '');
 
-  return withTransaction(async (tx) => {
+  const run = async (tx: Tx) => {
     const issuing = input.to === 'issued';
     const row = await repo.transitionInstruction(
       projectId,
@@ -484,7 +489,72 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
     const event = transitionEvent(from, input.to, row);
     if (event) await notifyInstruction(tx, noticeFor(event, actor, row, input.comment));
     return present(row);
-  });
+  };
+  return outer ? run(outer) : withTransaction(run);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The set of instructions from one inspection. They are written as drafts during the walk-round, then at the closing meeting the
+// team issues them together and the contractor acknowledges them together (the signed Site Instruction Book is the proof).
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface VisitAcknowledgement {
+  /** The contractor representative, acting as themselves. */
+  rep: AuthContext;
+  recordedBy: string;
+  recordedByName: string;
+  method: string;
+  happenedAt: Date;
+}
+
+/** The unresolved drafts of an inspection: what must be issued or discarded before it can close. */
+export async function visitDrafts(projectId: string, visitId: string, executor?: Tx) {
+  return repo.listVisitInstructions(projectId, visitId, ['draft'], executor);
+}
+
+/** Issued instructions of an inspection that the contractor has not acknowledged yet. */
+export async function visitAwaitingAcknowledgement(projectId: string, visitId: string, executor?: Tx) {
+  return repo.listVisitInstructions(projectId, visitId, ['issued'], executor);
+}
+
+/** Acknowledges every issued instruction of an inspection as the contractor representative, written down by whoever recorded it. Returns how many. */
+export async function acknowledgeVisitSet(projectId: string, visitId: string, acknowledgement: VisitAcknowledgement, meta: RequestMeta, tx: Tx): Promise<number> {
+  const { rep, recordedBy, recordedByName, method, happenedAt } = acknowledgement;
+  const waiting = await repo.listVisitInstructions(projectId, visitId, ['issued'], tx);
+  // Done by the contractor themselves it is a plain acknowledgement; written down by PLENG it carries who wrote it, how and when.
+  const via: RequestMeta = rep.userId === recordedBy ? { requestId: meta.requestId } : { requestId: meta.requestId, channel: 'recorded', recorded: { by: recordedBy, byName: recordedByName, method, happenedAt } };
+  for (const row of waiting) await transition(rep, projectId, row.id, { to: 'acknowledged' }, via, tx);
+  return waiting.length;
+}
+
+/**
+ * Settles an inspection's drafts inside the caller's transaction: every draft is issued or discarded (none is left in limbo), then,
+ * when the contractor acknowledged at the meeting, every issued instruction of the inspection is acknowledged as the contractor
+ * (recorded by the person who wrote it down). All of it commits or none of it does.
+ */
+export async function settleVisitInstructions(
+  actor: AuthContext,
+  projectId: string,
+  visitId: string,
+  input: { issueIds: string[]; discardIds: string[]; acknowledgement?: VisitAcknowledgement | undefined },
+  meta: RequestMeta,
+  tx: Tx,
+): Promise<{ issued: number; discarded: number; acknowledged: number }> {
+  const drafts = await repo.listVisitInstructions(projectId, visitId, ['draft'], tx);
+  const known = new Set(drafts.map((draft) => draft.id));
+  const chosen = [...input.issueIds, ...input.discardIds];
+  if (new Set(chosen).size !== chosen.length) throw new ValidationError('An instruction cannot be both issued and discarded');
+  if (chosen.some((id) => !known.has(id))) throw new ValidationError('Only the draft instructions of this inspection can be issued or discarded here');
+  const unresolved = drafts.filter((draft) => !chosen.includes(draft.id));
+  if (unresolved.length > 0) {
+    throw new ConflictError(`Issue or discard every draft before closing the inspection: ${unresolved.map((draft) => draft.reference).join(', ')}`);
+  }
+
+  for (const id of input.issueIds) await transition(actor, projectId, id, { to: 'issued' }, meta, tx);
+  for (const id of input.discardIds) await transition(actor, projectId, id, { to: 'withdrawn', comment: 'Discarded at the closing meeting' }, meta, tx);
+
+  const acknowledged = input.acknowledgement ? await acknowledgeVisitSet(projectId, visitId, input.acknowledgement, meta, tx) : 0;
+  return { issued: input.issueIds.length, discarded: input.discardIds.length, acknowledged };
 }
 
 /** Who wrote an action down for the contractor, how it was said, and when. Null for anything done directly. */

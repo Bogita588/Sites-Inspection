@@ -3,7 +3,7 @@ import { validateRequest } from '../../middleware/validate-request.js';
 import { authenticate } from '../auth/index.js';
 import { projectIdFromParams, requirePermission } from '../authorization/index.js';
 import * as controller from './site-visits.controller.js';
-import { closeBody, listQuery, openPageBody, projectParams, siteVisitParams, updatePageBody } from './site-visits.validation.js';
+import { acknowledgeSetBody, closeBody, listQuery, openPageBody, projectParams, siteVisitParams, updatePageBody } from './site-visits.validation.js';
 
 export function createSiteVisitsRouter(): Router {
   const router = Router();
@@ -18,5 +18,7 @@ export function createSiteVisitsRouter(): Router {
   // Ticks what the page is (site report, site instructions, site incident): for those who write on it, while it is open.
   router.patch(`${base}/:siteVisitId`, authenticate, onVisit, requirePermission('observation:create', projectIdFromParams), validateRequest({ body: updatePageBody }), controller.update);
   router.post(`${base}/:siteVisitId/close`, authenticate, onVisit, requirePermission('sim_page:close', projectIdFromParams), validateRequest({ body: closeBody }), controller.close);
+  // The contractor acknowledges the inspection's whole set at once (or PLENG writes it down for them). The service decides who may.
+  router.post(`${base}/:siteVisitId/acknowledge`, authenticate, onVisit, requirePermission('site_visit:view', projectIdFromParams), validateRequest({ body: acknowledgeSetBody }), controller.acknowledge);
   return router;
 }

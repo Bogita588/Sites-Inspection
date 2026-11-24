@@ -8,6 +8,7 @@ import { InstructionsView } from '@/components/inspection/InstructionsView';
 import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
 import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
+import { AcknowledgeSetBanner } from '@/components/sim/AcknowledgeSetBanner';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import { EntryLines, type EntryActions } from '@/components/sim/EntryLines';
 import { IssuedBanner, type IssuedInstruction } from '@/components/sim/IssuedBanner';
@@ -156,7 +157,23 @@ export default function SimPageRoute() {
               ),
             }
           : {})}
-        issuedBanner={<IssuedBanner projectId={projectId} issued={issued} canEmail={canIssue} onDismiss={() => setIssued([])} />}
+        issuedBanner={
+          <>
+            {page.data.visit.status === 'closed' && (
+              <AcknowledgeSetBanner
+                count={instructions.filter((entry) => entry.status === 'issued').length}
+                canAcknowledge={canDo(session, 'instruction:acknowledge', projectId)}
+                canRecord={canIssue && !canDo(session, 'instruction:acknowledge', projectId)}
+                contractors={data.members.filter((member) => member.status === 'active' && member.role === 'contractor_representative')}
+                onAcknowledge={async () => save(async () => void (await visits.acknowledgeSet.mutateAsync({ visitId })), 'All acknowledged.')}
+                onRecord={async (contactUserId) =>
+                  save(async () => void (await visits.acknowledgeSet.mutateAsync({ visitId, acknowledgement: { contactUserId, method: 'in_person', happenedAt: new Date().toISOString() } })), 'Acknowledgement recorded.')
+                }
+              />
+            )}
+            <IssuedBanner projectId={projectId} issued={issued} canEmail={canIssue} onDismiss={() => setIssued([])} />
+          </>
+        }
         {...(canIssue ? { onIssueDraft: (instruction: SiteInstruction) => void issueDraft(instruction), onIssueAllDrafts: () => void issueAllDrafts() } : {})}
         onOpenInstruction={(instruction) => setDetailId(instruction.id)}
         waitingFor={(instruction) =>
@@ -225,7 +242,8 @@ export default function SimPageRoute() {
           reference={page.data.visit.reference}
           members={data.members}
           onClose={() => setClosing(false)}
-          onConfirm={async (attendedUserIds) => save(async () => void (await visits.close.mutateAsync({ visitId, attendedUserIds })), 'Inspection closed.')}
+          drafts={instructions.filter((entry) => entry.status === 'draft').map((entry) => ({ id: entry.id, reference: entry.reference, title: entry.title }))}
+          onConfirm={async (values) => save(async () => void (await visits.close.mutateAsync({ visitId, ...values })), 'Inspection closed.')}
         />
       )}
     </>

@@ -11,14 +11,16 @@ export interface InstructionRights {
 
 /**
  * What is waiting on THIS person for an instruction, in words ("Acknowledge it"), or null when nothing is. It follows the same steps as the
- * instruction panel: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes.
+ * instruction panel: the contractor acknowledges the set; the clerk of works checks the work on site; the project manager verifies and closes.
  */
 export function waitingForYou(status: InstructionStatus, rights: InstructionRights): string | null {
   if (status === 'draft' && rights.issue) return 'Issue it';
   if (status === 'issued' && rights.acknowledge) return 'Acknowledge it';
-  if ((status === 'acknowledged' || status === 'in_progress' || status === 'reopened') && rights.respond) return status === 'acknowledged' ? 'Start the work' : 'Do the work and submit it';
-  if (status === 'submitted_for_verification' && rights.verifySite) return 'Verify the work on site';
+  // The old step, only for work that was already marked in progress.
+  if (status === 'in_progress' && rights.respond) return 'Do the work and submit it';
+  const checkable = status === 'acknowledged' || status === 'reopened' || status === 'in_progress' || status === 'submitted_for_verification';
+  if (checkable && rights.verifySite) return 'Check the work on site';
   if (status === 'site_verified' && rights.verify) return 'Verify and close it';
-  if (status === 'submitted_for_verification' && rights.verify && !rights.verifySite) return 'Verify and close it';
+  if (checkable && rights.verify && !rights.verifySite) return 'Verify and close it';
   return null;
 }

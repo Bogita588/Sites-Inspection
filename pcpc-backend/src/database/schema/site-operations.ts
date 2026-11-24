@@ -51,6 +51,12 @@ export const siteVisits = pgTable(
     // The optional checklist at the top of the page: site report, site instructions, site incident. Any combination, or none.
     reportKinds: text('report_kinds').array().notNull().default(sql`'{}'::text[]`),
     completedAt: timestamp('completed_at', tz),
+    // The contractor acknowledged the whole set of instructions at the closing meeting (they signed the Site Instruction Book).
+    // The project manager writes it down: who the contractor was, how and when it was said, and who wrote it.
+    acknowledgedAt: timestamp('acknowledged_at', tz),
+    acknowledgedByUserId: uuid('acknowledged_by_user_id'),
+    acknowledgementRecordedBy: uuid('acknowledgement_recorded_by'),
+    acknowledgementMethod: text('acknowledgement_method'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),

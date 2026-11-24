@@ -190,6 +190,9 @@ export interface ApiSiteVisit {
   /** The optional checklist at the top of the page. */
   reportKinds: SiteReportKind[];
   completedAt: string | null;
+  /** When the contractor acknowledged the whole set of instructions from this inspection, and who. Null until they did. */
+  acknowledgedAt?: string | null;
+  acknowledgedByUserId?: string | null;
   createdAt: string;
   updatedAt: string;
   version: number;
