@@ -103,6 +103,8 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
   const [pdf, setPdf] = useState<{ document: PdfDocument; name: string } | null>(null);
   const [canRestore, setCanRestore] = useState(false);
   const [adding, setAdding] = useState(false);
+  // On a phone held sideways there is little height, so the tools start folded away and the drawing gets the room.
+  const [toolsOpen, setToolsOpen] = useState(() => typeof window === 'undefined' || window.innerHeight >= 512);
   const [busy, setBusy] = useState(false);
   const [penOnly, setPenOnly] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -643,16 +645,17 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
 
   const button = 'pcpc-btn pcpc-btn-secondary min-h-11 text-xs disabled:opacity-50';
   return createPortal(
-    <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sketch" className="fixed inset-0 z-[70] flex flex-col bg-background outline-none">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="px-2 text-sm font-bold">Sketch board</h2>
+    <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sketch" className="fixed inset-0 z-[70] flex flex-col bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2 short:flex-nowrap short:gap-1 short:py-1">
+        <div className="flex flex-wrap items-center gap-2 short:flex-nowrap short:gap-1">
+          <h2 className="px-2 text-sm font-bold short:sr-only">Sketch board</h2>
           <button type="button" aria-expanded={adding} className={toggle(adding)} onClick={() => setAdding((open) => !open)}>Add</button>
           <button type="button" className={button} aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)}>−</button>
           <button type="button" className={button} aria-label="Zoom in" onClick={() => zoomBy(1.3)}>+</button>
           <button type="button" className={button} onClick={fitAll}>Fit</button>
+          <button type="button" aria-expanded={toolsOpen} className={toggle(toolsOpen)} onClick={() => setToolsOpen((open) => !open)}>Tools</button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 short:gap-1">
           <button type="button" className={button} onClick={cancel}>Cancel</button>
           <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-xs disabled:opacity-50" disabled={counts.strokes === 0} onClick={done}>Use this sketch</button>
         </div>
@@ -701,7 +704,8 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
         </p>
       )}
 
-      <div className="max-h-[45dvh] space-y-2 overflow-y-auto border-t border-border bg-card p-2">
+      {toolsOpen && (
+      <div className="max-h-[45dvh] space-y-2 overflow-y-auto border-t border-border bg-card p-2 short:max-h-[40dvh]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Tool">
             <button type="button" aria-pressed={choice.tool === 'brush'} className={toggle(choice.tool === 'brush')} onClick={() => chooseTool('brush')}>Draw</button>
@@ -717,6 +721,7 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
         </div>
         <SketchTools choice={choice} recent={recent} selected={selected} cropping={cropping} onCrop={startCrop} onApplyCrop={applyCrop} onCancelCrop={stopCropping} onChange={(patch) => setChoice({ ...choice, ...patch, ...(patch.brush || patch.colour || patch.size ? { tool: 'brush' } : {}) })} onRemove={removeSelected} />
       </div>
+      )}
     </div>,
     document.body,
   );

@@ -6,6 +6,9 @@
 @import "tailwindcss";
 @import "./pcpc-theme.css";
 
+/* A short screen: a phone on its side. Lets a layout give the content the height the bars would take. */
+@custom-variant short (@media (max-height: 32rem));
+
 /* --------------------------------------------------------------------------
    BASE
    -------------------------------------------------------------------------- */
