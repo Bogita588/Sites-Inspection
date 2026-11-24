@@ -50,7 +50,7 @@ beforeEach(() => {
   useOrganisations.mockReset();
   useEmailLog.mockReset();
   search = '';
-  session = as(['ict_admin'], ['user:view', 'user:manage', 'settings:view', 'settings:manage']);
+  session = as(['ict_admin'], ['user:view', 'user:manage', 'organisation:edit', 'settings:view', 'settings:manage']);
   orgs = [org(), org({ id: 'o2', name: 'Old Co', isActive: false, peopleCount: 0, projectCount: 1 })];
 });
 
@@ -69,6 +69,15 @@ describe('organisations', () => {
     expect(useOrganisations).toHaveBeenLastCalledWith(expect.objectContaining({ all: false }));
     await userEvent.click(screen.getByRole('checkbox', { name: /switched off/i }));
     expect(useOrganisations).toHaveBeenLastCalledWith(expect.objectContaining({ all: true }));
+  });
+
+  it('lets the Project Lead edit details, without the switch-off button', async () => {
+    session = as(['main_consultant'], ['user:view', 'organisation:edit']);
+    render(<OrganisationsPage />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    expect(await screen.findByLabelText(/^Name/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /switch off/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add organisation/i })).not.toBeInTheDocument();
   });
 
   it('edits the details', async () => {

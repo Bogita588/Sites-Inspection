@@ -56,26 +56,29 @@ interface NavItem {
   children?: NavChild[];
 }
 
+/** On a tablet the rail is narrow, so each item is an icon with its short name under it; the wide sidebar puts the name beside the icon. */
+const RAIL_ITEM = 'md:flex-col md:justify-center md:gap-0.5 md:px-1 md:py-1.5 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-0';
+const RAIL_LABEL = 'md:text-center md:text-2xs md:leading-tight md:break-words lg:text-sm lg:leading-normal';
+
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const flag = item.badge ? (
     <>
-      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground md:hidden lg:inline">{item.badge}</span>
-      <span aria-hidden="true" className="absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-attention md:block lg:hidden" />
+      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground md:absolute md:top-0.5 md:right-1.5 md:ml-0 lg:static lg:ml-auto">{item.badge}</span>
     </>
   ) : null;
   const content = (
     <>
       <Icon name={item.icon} />
-      <span className="md:sr-only lg:not-sr-only">{item.label}</span>
+      <span className={RAIL_LABEL}>{item.label}</span>
       {flag}
     </>
   );
   return item.ready ? (
-    <Link href={item.href} aria-current={item.active ? 'page' : undefined} title={item.label} onClick={onNavigate} className="pcpc-nav-item relative md:justify-center lg:justify-start">
+    <Link href={item.href} aria-current={item.active ? 'page' : undefined} title={item.label} onClick={onNavigate} className={`pcpc-nav-item relative ${RAIL_ITEM}`}>
       {content}
     </Link>
   ) : (
-    <span aria-disabled="true" title={item.label} className="pcpc-nav-item cursor-not-allowed opacity-50 md:justify-center lg:justify-start">
+    <span aria-disabled="true" title={item.label} className={`pcpc-nav-item cursor-not-allowed opacity-50 ${RAIL_ITEM}`}>
       {content}
     </span>
   );
@@ -281,7 +284,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       {/* Tablet rail and wide sidebar */}
-      <aside className="pcpc-sidebar sticky top-0 hidden h-dvh w-16 shrink-0 flex-col md:flex lg:w-60">
+      <aside className="pcpc-sidebar sticky top-0 hidden h-dvh w-[5.5rem] shrink-0 flex-col md:flex lg:w-60">
         <Link href="/projects" className="flex items-center justify-center gap-3 px-3 py-4 lg:justify-start" aria-label="Pleng Project Control home">
           <BrandMark className="size-9" />
           <span className="hidden lg:block">
@@ -326,13 +329,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div aria-label="Your settings" className="space-y-0.5 border-t border-sidebar-border p-2 lg:p-3">
           <ThemeToggle />
-          <Link href="/account" title="My account" className="pcpc-nav-item md:justify-center lg:justify-start">
+          <Link href="/account" title="My account" className={`pcpc-nav-item ${RAIL_ITEM}`}>
             <Icon name="settings" />
-            <span className="md:sr-only lg:not-sr-only">My account</span>
+            <span className={RAIL_LABEL}>My account</span>
           </Link>
-          <button type="button" title="Sign out" onClick={signOut} className="pcpc-nav-item w-full md:justify-center lg:justify-start">
+          <button type="button" title="Sign out" onClick={signOut} className={`pcpc-nav-item w-full ${RAIL_ITEM}`}>
             <Icon name="logout" />
-            <span className="md:sr-only lg:not-sr-only">Sign out</span>
+            <span className={RAIL_LABEL}>Sign out</span>
           </button>
           {session && (
             <p className="hidden truncate px-3 pt-2 text-2xs font-bold tracking-wide uppercase opacity-60 lg:block">{`${session.user.fullName} \u00b7 ${roleText || 'PLENG'}`}</p>
@@ -356,8 +359,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="min-w-0 flex-1">
               {project ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="pcpc-code hidden shrink-0 sm:inline-block">{project.reference}</span>
-                  <p className="truncate font-bold">{project.name}</p>
+                  <span className="pcpc-code hidden shrink-0 sm:inline-block md:hidden lg:inline-block">{project.reference}</span>
+                  <p className="truncate font-bold md:hidden lg:block">{project.name}</p>
+                  {/* On a tablet the sidebar has no room for the switcher, so the project's name here opens it. */}
+                  {projectId && (
+                    <div className="hidden min-w-0 md:block lg:hidden">
+                      <ProjectSwitcher compact project={project} currentId={projectId} />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="hidden truncate font-bold md:block">{projectId ? 'Project' : 'Your projects'}</p>

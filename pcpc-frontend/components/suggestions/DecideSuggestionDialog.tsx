@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { Modal } from '@/components/ui/Modal';
 import type { SuggestionStatus } from '@/types/api';
 
 type Decision = Exclude<SuggestionStatus, 'submitted'>;
@@ -36,9 +37,8 @@ export function DecideSuggestionDialog({ reference, decision, onConfirm, onClose
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs" role="dialog" aria-modal="true" aria-label={`${words.title} ${reference}`}>
-      <form onSubmit={submit} noValidate className="pcpc-card w-full max-w-md space-y-3 border border-border bg-card p-5 shadow-lg">
-        <h3 className="font-bold">{words.title} <span className="text-muted-foreground">({reference})</span></h3>
+    <Modal title={`${words.title} ${reference}`} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-3">
         <p className="text-xs text-muted-foreground">{words.hint}</p>
         <div>
           <label htmlFor="decision-reason" className="pcpc-eyebrow mb-1 block">{decision === 'declined' ? 'Reason *' : 'Comment (optional)'}</label>
@@ -50,6 +50,6 @@ export function DecideSuggestionDialog({ reference, decision, onConfirm, onClose
           <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary text-xs disabled:opacity-60">{saving ? 'Saving...' : words.button}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

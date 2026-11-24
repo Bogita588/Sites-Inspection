@@ -6,6 +6,8 @@ import { Icon } from '@/components/ui/Icon';
 
 interface Props {
   title: string;
+  /** What the heading shows when it is more than the title (a reference with its status badges). The title still names the dialog. */
+  heading?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   /** A wider panel, for screens with a table or a long list inside. */
@@ -24,7 +26,7 @@ function reachable(node: HTMLElement): HTMLElement[] {
  * tablets up. Escape and the close button leave it; tapping the dim background deliberately does
  * NOT, so a long form is never lost to a stray tap. Focus moves in, stays in, and returns.
  */
-export function Modal({ title, onClose, children, wide = false }: Props) {
+export function Modal({ title, heading, onClose, children, wide = false }: Props) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -76,14 +78,14 @@ export function Modal({ title, onClose, children, wide = false }: Props) {
         className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-border bg-card shadow-lg sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-xl'}`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border bg-sunken/40 px-4 py-2">
-          <h2 id={titleId} className="text-base font-bold">
-            {title}
+          <h2 id={titleId} className="flex min-w-0 flex-wrap items-center gap-2 text-base font-bold">
+            {heading ?? title}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
             <Icon name="close" className="size-5" />
           </button>
         </div>
-        <div className="overflow-y-auto p-4 sm:p-5">{children}</div>
+        <div className="overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">{children}</div>
       </div>
     </div>
   );

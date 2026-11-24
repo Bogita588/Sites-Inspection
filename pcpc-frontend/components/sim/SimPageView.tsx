@@ -4,13 +4,13 @@ import Link from 'next/link';
 
 import { PaperManual } from '@/components/sim/PaperManual';
 import type { PageChanges } from '@/components/sim/PageDetailsDialog';
-import { InstructionEntry, ObservationEntry } from '@/components/sim/SimEntries';
+import { EntryList } from '@/components/sim/EntryList';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate } from '@/lib/format';
 import type { PendingPage } from '@/lib/paper';
+import { mergeEntries } from '@/lib/sim-lines';
 import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
-import { SuggestionEntry } from '@/components/suggestions/SuggestionEntry';
 import type { Observation, SiteInstruction, SiteVisit, Suggestion } from '@/types/view';
 import { useProjectPath } from '@/lib/project-route';
 import { SimPagePdfButton } from '@/components/sim/SimPagePdfButton';
@@ -47,19 +47,19 @@ interface Props {
   onOpenInstruction?: (instruction: SiteInstruction) => void;
   /** What waits on this person for an instruction, in words, or null. */
   waitingFor?: (instruction: SiteInstruction) => string | null;
-  /** May this person write a suggestion (the client, or PLENG for them)? Allowed whether or not the inspection is open. */
-  canSuggest?: boolean;
-  onAddSuggestion?: () => void;
+  /** The writing lines, which the page owns (they hold what is typed and save it). Left out for someone who cannot write here. */
+  writeArea?: React.ReactNode;
+  /** Says which instructions were just issued, with the prepared emails. */
+  issuedBanner?: React.ReactNode;
+  /** Given to those who issue: issues one draft instruction, or all the drafts on this page. */
+  onIssueDraft?: (instruction: SiteInstruction) => void;
+  onIssueAllDrafts?: () => void;
   /** Given only to the project manager. */
   onDecideSuggestion?: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => void;
   /** True for the person who wrote the suggestion, while it waits for a decision. */
   canAddSuggestionPhotos?: (suggestion: Suggestion) => boolean;
   /** May this person file pages of the paper manual right now? */
   canFilePages: boolean;
-  /** Opens the same dialog as the Observations page, with this inspection already chosen. */
-  onAddObservation: () => void;
-  /** Opens the same dialog as the Instructions page, with this inspection already chosen. */
-  onAddInstruction: () => void;
   onEditObservation: (observation: Observation) => void;
   onEditInstruction: (instruction: SiteInstruction) => void;
   /** Ticks or unticks the checklist. Throws (after telling the person) when it fails. */
@@ -109,15 +109,15 @@ export function SimPageView({
   entryFiles = {},
   sections,
   suggestions = [],
-  canSuggest = false,
-  onAddSuggestion,
+  writeArea,
+  issuedBanner,
+  onIssueDraft,
+  onIssueAllDrafts,
   onOpenInstruction,
   waitingFor,
   onDecideSuggestion,
   canAddSuggestionPhotos,
   canFilePages,
-  onAddObservation,
-  onAddInstruction,
   onEditObservation,
   onEditInstruction,
   onSetReportKinds,
@@ -138,7 +138,6 @@ export function SimPageView({
   }
 
   const secondary = 'pcpc-btn pcpc-btn-secondary min-h-11 text-sm';
-  const primary = 'pcpc-btn pcpc-btn-primary min-h-11 text-sm';
 
   return (
     <div className="space-y-5">
@@ -232,78 +231,38 @@ export function SimPageView({
         </Tile>
       </div>
 
-      {/* 3. Observations */}
-      {sections.observations && (
-        <section role="region" aria-label="Observations" className="pcpc-card space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Observations <span className="text-sm font-normal text-muted-foreground">({observations.length})</span></h2>
-            {canWrite && (
-              <button type="button" className={primary} onClick={onAddObservation}>
-                <Icon name="plus" className="size-4" />
-                Add observation
-              </button>
-            )}
-          </div>
-          {observations.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No observations on this page that you can see.</p>
-          ) : (
-            <ul className="space-y-2">
-              {observations.map((observation) => (
-                <ObservationEntry key={observation.id} observation={observation} projectId={projectId} files={entryFiles[observation.id]} sourceText={sourceOf(observation.sourceKey)} {...(canWrite ? { onEdit: () => onEditObservation(observation), canAddPhotos: true } : {})} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {/* 4. Instructions */}
-      {sections.instructions && (
-        <section role="region" aria-label="Instructions" className="pcpc-card space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Instructions <span className="text-sm font-normal text-muted-foreground">({instructions.length})</span></h2>
-            {canWrite && (
-              <button type="button" className={primary} onClick={onAddInstruction}>
-                <Icon name="plus" className="size-4" />
-                Add instruction
-              </button>
-            )}
-          </div>
-          {instructions.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No instructions on this page that you can see.</p>
-          ) : (
-            <ul className="space-y-2">
-              {instructions.map((instruction) => (
-                // A draft, or an issued instruction the contractor has not yet acknowledged, can be edited; after that a follow-up is issued.
-                <InstructionEntry key={instruction.id} instruction={instruction} projectId={projectId} files={entryFiles[instruction.id]} {...(onOpenInstruction ? { onOpen: () => onOpenInstruction(instruction) } : {})} {...(waitingFor ? { waiting: waitingFor(instruction) } : {})} {...(canWrite && (instruction.status === 'issued' || instruction.status === 'draft') ? { onEdit: () => onEditInstruction(instruction) } : {})} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {/* 4b. The client's suggestions: written at any time, whether or not the inspection is open */}
-      {sections.suggestions && (
-        <section role="region" aria-label="Suggestions" className="pcpc-card space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">Suggestions <span className="text-sm font-normal text-muted-foreground">({suggestions.length})</span></h2>
-            {canSuggest && onAddSuggestion && (
-              <button type="button" className={primary} onClick={onAddSuggestion}>
-                <Icon name="plus" className="size-4" />
-                Write a suggestion
-              </button>
-            )}
-          </div>
-          {suggestions.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No suggestions on this page.</p>
-          ) : (
-            <ul className="space-y-2">
-              {suggestions.map((suggestion) => (
-                <SuggestionEntry key={suggestion.id} suggestion={suggestion} projectId={projectId} files={entryFiles[suggestion.id]} {...(canAddSuggestionPhotos?.(suggestion) ? { canAddPhotos: true } : {})} {...(onDecideSuggestion ? { onDecide: (decision: 'accepted' | 'noted' | 'declined') => onDecideSuggestion(suggestion, decision) } : {})} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      {/* 3. The entries: what is written, in order, and the lines to write more */}
+      {(sections.observations || sections.instructions || sections.suggestions || writeArea) && (() => {
+        const items = mergeEntries(sections.observations ? observations : [], sections.instructions ? instructions : [], sections.suggestions ? suggestions : []);
+        const drafts = onIssueAllDrafts ? items.filter((item) => item.kind === 'instruction' && item.instruction.status === 'draft').length : 0;
+        return (
+          <section role="region" aria-label="Entries" className="pcpc-card space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">Entries <span className="text-sm font-normal text-muted-foreground">({items.length})</span></h2>
+              {drafts > 0 && (
+                <button type="button" className={secondary} onClick={onIssueAllDrafts}>{`Issue all drafts (${drafts})`}</button>
+              )}
+            </div>
+            {issuedBanner}
+            {items.length === 0 && !writeArea && <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">Nothing is written on this page yet.</p>}
+            <EntryList
+              items={items}
+              projectId={projectId}
+              entryFiles={entryFiles}
+              sourceOf={sourceOf}
+              canWrite={canWrite}
+              onEditObservation={onEditObservation}
+              onEditInstruction={onEditInstruction}
+              onOpenInstruction={onOpenInstruction}
+              waitingFor={waitingFor}
+              onIssue={onIssueDraft}
+              canAddSuggestionPhotos={canAddSuggestionPhotos}
+              onDecideSuggestion={onDecideSuggestion}
+            />
+            {writeArea}
+          </section>
+        );
+      })()}
 
       {/* 5. The paper manual: several pages */}
       <PaperManual projectId={projectId} files={files} canFile={canFilePages} onFile={onFilePages} onUpdate={onUpdatePage} />

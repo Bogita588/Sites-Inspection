@@ -5,12 +5,12 @@ import { useState } from 'react';
 
 import { EditInstructionDialog } from '@/components/inspection/EditInstructionDialog';
 import { InstructionsView } from '@/components/inspection/InstructionsView';
-import { NewInstructionDialog } from '@/components/inspection/NewInstructionDialog';
 import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
 import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
-import { NewSuggestionDialog } from '@/components/suggestions/NewSuggestionDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
+import { EntryLines, type EntryActions } from '@/components/sim/EntryLines';
+import { IssuedBanner, type IssuedInstruction } from '@/components/sim/IssuedBanner';
 import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { SimPageView } from '@/components/sim/SimPageView';
 import { LoadingBlock } from '@/components/ui/Spinner';
@@ -24,12 +24,13 @@ import { usePersona } from '@/lib/persona';
 import { canDo, defaultDisciplineId } from '@/lib/portal';
 import { useAddResponse, useSimPage, useTransitionInstruction, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
+import { allowedKinds, mergeEntries, type LineRules } from '@/lib/sim-lines';
 import { useSuggestionActions } from '@/lib/suggestions';
 import { useSave } from '@/lib/use-save';
 import type { Observation, SiteInstruction, Suggestion } from '@/types/view';
 import { useProjectId } from '@/lib/project-route';
 
-type Open = { kind: 'observation' } | { kind: 'instruction' } | { kind: 'edit-observation'; observation: Observation } | { kind: 'edit-instruction'; instruction: SiteInstruction } | { kind: 'suggestion' } | { kind: 'decide'; suggestion: Suggestion; decision: 'accepted' | 'noted' | 'declined' } | null;
+type Open = { kind: 'edit-observation'; observation: Observation } | { kind: 'edit-instruction'; instruction: SiteInstruction } | { kind: 'decide'; suggestion: Suggestion; decision: 'accepted' | 'noted' | 'declined' } | null;
 
 /**
  * One inspection's page of the Site Instruction Manual. Observations and instructions are written with the SAME dialogs as on the
@@ -49,6 +50,8 @@ export default function SimPageRoute() {
   const save = useSave();
   const [open, setOpen] = useState<Open>(null);
   const [closing, setClosing] = useState(false);
+  // Instructions issued from this page, for the prepared emails.
+  const [issued, setIssued] = useState<IssuedInstruction[]>([]);
   // The instruction open for reading and acting on, where it was written.
   const [detailId, setDetailId] = useState<string | null>(null);
   const transition = useTransitionInstruction(projectId);
@@ -92,6 +95,33 @@ export default function SimPageRoute() {
     await save(async () => void (await updatePaper.mutateAsync({ id, ...changes })), 'Page details saved.');
   }
 
+  const can = { observation: canDo(session, 'observation:create', projectId), instruction: canDo(session, 'instruction:create', projectId), suggestion: canDo(session, 'suggestion:create', projectId) };
+  const canIssue = canDo(session, 'instruction:issue', projectId);
+  const rules: LineRules = { allowed: allowedKinds(can, page.data.canWrite), defaultDisciplineId: defaultDisciplineId(session, projectId, data.disciplines), onBehalf: can.observation };
+  const sections = { observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId), suggestions: canDo(session, 'suggestion:view', projectId) };
+  const savedCount = mergeEntries(sections.observations ? observations : [], sections.instructions ? instructions : [], sections.suggestions ? suggestions : []).length;
+  const actions: EntryActions = {
+    observation: record.logObservation,
+    suggestion: suggestionActions.write,
+    instruction: (form, options) => record.issueInstruction(form, options),
+  };
+
+  /** Issues one draft. Says which was issued so its email can be prepared; a failure is already shown by the save. */
+  async function issueDraft(instruction: SiteInstruction): Promise<void> {
+    try {
+      await save(async () => {
+        await transition.mutateAsync({ instructionId: instruction.id, to: 'issued' });
+        setIssued((current) => [...current, { id: instruction.id, reference: instruction.reference }]);
+      }, 'Instruction issued.');
+    } catch {
+      // The save has already told the person why.
+    }
+  }
+
+  async function issueAllDrafts(): Promise<void> {
+    for (const instruction of instructions.filter((entry) => entry.status === 'draft')) await issueDraft(instruction);
+  }
+
   return (
     <>
       <SimPageView
@@ -106,10 +136,28 @@ export default function SimPageRoute() {
         sourceOf={(key) => sourceLabel(key, key ? disciplineNames.get(key) : undefined)}
         files={page.data.files}
         entryFiles={page.data.attachments ?? {}}
-        sections={{ observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId), suggestions: canDo(session, 'suggestion:view', projectId) }}
+        sections={sections}
         suggestions={suggestions}
-        canSuggest={canDo(session, 'suggestion:create', projectId)}
-        onAddSuggestion={() => setOpen({ kind: 'suggestion' })}
+        {...(rules.allowed.length > 0
+          ? {
+              writeArea: (
+                <EntryLines
+                  pageKey={`${session?.user.userId ?? 'anonymous'}:${visitId}`}
+                  visitId={visitId}
+                  rules={rules}
+                  disciplines={data.disciplines}
+                  observations={observations}
+                  contractors={data.project.organisations.filter((organisation) => organisation.projectRole === 'contractor')}
+                  savedCount={savedCount}
+                  canIssue={canIssue}
+                  actions={actions}
+                  onIssued={(entry) => setIssued((current) => [...current, entry])}
+                />
+              ),
+            }
+          : {})}
+        issuedBanner={<IssuedBanner projectId={projectId} issued={issued} canEmail={canIssue} onDismiss={() => setIssued([])} />}
+        {...(canIssue ? { onIssueDraft: (instruction: SiteInstruction) => void issueDraft(instruction), onIssueAllDrafts: () => void issueAllDrafts() } : {})}
         onOpenInstruction={(instruction) => setDetailId(instruction.id)}
         waitingFor={(instruction) =>
           instruction.awaitingYou
@@ -125,8 +173,6 @@ export default function SimPageRoute() {
         {...(canDo(session, 'suggestion:decide', projectId) ? { onDecideSuggestion: (suggestion: Suggestion, decision: 'accepted' | 'noted' | 'declined') => setOpen({ kind: 'decide', suggestion, decision }) } : {})}
         canAddSuggestionPhotos={(suggestion) => suggestion.status === 'submitted' && suggestion.recordedBy.userId === session?.user.userId}
         canFilePages={page.data.canFilePages}
-        onAddObservation={() => setOpen({ kind: 'observation' })}
-        onAddInstruction={() => setOpen({ kind: 'instruction' })}
         onEditObservation={(observation) => setOpen({ kind: 'edit-observation', observation })}
         onEditInstruction={(instruction) => setOpen({ kind: 'edit-instruction', instruction })}
         onSetReportKinds={async (reportKinds) => save(async () => void (await visits.setReportKinds.mutateAsync({ visitId, reportKinds })), 'Saved.')}
@@ -154,14 +200,8 @@ export default function SimPageRoute() {
           onAddResponse={(instructionId, kind, body) => save(async () => void (await addResponse.mutateAsync({ instructionId, kind, body })), 'Reply sent.')}
         />
       )}
-      {open?.kind === 'suggestion' && (
-        <NewSuggestionDialog onBehalf={canDo(session, 'observation:create', projectId)} siteVisits={[visit]} fixedVisitId={visitId} onSave={suggestionActions.write} onClose={() => setOpen(null)} />
-      )}
       {open?.kind === 'decide' && (
         <DecideSuggestionDialog reference={open.suggestion.reference} decision={open.decision} onConfirm={(reason) => suggestionActions.decide(open.suggestion.id, open.decision, reason)} onClose={() => setOpen(null)} />
-      )}
-      {open?.kind === 'observation' && (
-        <NewObservationDialog disciplines={data.disciplines} defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)} siteVisits={[visit]} fixedVisitId={visitId} onSave={record.logObservation} onClose={() => setOpen(null)} />
       )}
       {open?.kind === 'edit-observation' && (
         <NewObservationDialog
@@ -170,18 +210,6 @@ export default function SimPageRoute() {
           siteVisits={[visit]}
           observation={open.observation}
           onSave={(values) => record.editObservation(open.observation, values)}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {open?.kind === 'instruction' && (
-        <NewInstructionDialog
-          disciplines={data.disciplines}
-          defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)}
-          organisations={data.project.organisations}
-          siteVisits={[visit]}
-          observations={observations}
-          fixedVisitId={visitId}
-          onSave={record.issueInstruction}
           onClose={() => setOpen(null)}
         />
       )}

@@ -32,6 +32,7 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
   const orgs = useOrganisations();
   const disciplines = useDisciplines();
   const [fullName, setFullName] = useState(person.fullName);
+  const [email, setEmail] = useState(person.email);
   const [phone, setPhone] = useState(person.phone ?? '');
   const [jobTitle, setJobTitle] = useState(person.jobTitle ?? '');
   const [organisationId, setOrganisationId] = useState(person.organisationId);
@@ -50,6 +51,7 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
         async () =>
           void (await update.mutateAsync({
             fullName: fullName.trim(),
+            ...(email.trim().toLowerCase() !== person.email ? { email: email.trim() } : {}),
             phone: phone.trim() || null,
             jobTitle: jobTitle.trim() || null,
             primaryDisciplineKey: disciplineKey || null,
@@ -72,7 +74,18 @@ function Body({ person, isSelf, onClose }: { person: ApiUserDetail; isSelf: bool
         <Field label="Full name" required>
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="pcpc-input" required minLength={2} />
         </Field>
-        <p className="text-xs text-muted-foreground">Email: {person.email} (sign-in address, cannot be changed here)</p>
+        {isSelf ? (
+          <p className="text-xs text-muted-foreground">Email: {person.email} (your own sign-in address. Another administrator can change it.)</p>
+        ) : (
+          <Field
+            label="Email (sign-in address)"
+            hint={person.status === 'active'
+              ? 'Changing it signs them out everywhere and cancels any link already sent. They sign in with the new address and their same password.'
+              : 'Changing it cancels the invitation already sent. Use Resend invite afterwards to send a new one.'}
+          >
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="pcpc-input" required maxLength={320} />
+          </Field>
+        )}
         <Field label="Title" hint="Optional, for example Principal Engineer. It is shown beside their name and gives no access.">
           <input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className="pcpc-input" maxLength={80} />
         </Field>

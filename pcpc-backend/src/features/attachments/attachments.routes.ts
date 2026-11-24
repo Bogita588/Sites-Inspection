@@ -5,7 +5,7 @@ import type { RequestHandler } from 'express';
 import { can, projectIdFromParams, requirePermission } from '../authorization/index.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import * as controller from './attachments.controller.js';
-import { attachmentParams, filesQuery, listQuery, projectParams, registerBody, updatePageBody } from './attachments.validation.js';
+import { attachmentParams, filesQuery, listQuery, projectParams, registerBody, takeDownBody, updatePageBody } from './attachments.validation.js';
 
 /**
  * Who may reach the upload endpoints at all: people with document rights, and the client, who may attach photos to a suggestion only.
@@ -34,6 +34,11 @@ export function createAttachmentsRouter(): Router {
   router.post(`${base}/:attachmentId/confirm`, authenticate, onAttachment, mayAttach, controller.confirm);
   // Takes back a file the caller attached, while it has not been handed on.
   router.delete(`${base}/:attachmentId`, authenticate, onAttachment, mayAttach, controller.remove);
+  // The Project Lead and the project manager take down any file (with a reason) and bring it back within 30 days.
+  const manager = requirePermission('project:edit', projectIdFromParams);
+  router.get('/projects/:projectId/removed-files', authenticate, inProject, manager, controller.listRemoved);
+  router.post(`${base}/:attachmentId/remove`, authenticate, onAttachment, manager, validateRequest({ body: takeDownBody }), controller.takeDown);
+  router.post(`${base}/:attachmentId/restore`, authenticate, onAttachment, manager, controller.restore);
   // The Docs folders: every file of the project, grouped by where it came from. Read only; each file follows the rules of its own record.
   router.get('/projects/:projectId/files/folders', authenticate, inProject, requirePermission('document:view', projectIdFromParams), controller.folders);
   router.get('/projects/:projectId/files', authenticate, inProject, requirePermission('document:view', projectIdFromParams), validateRequest({ query: filesQuery }), controller.folderFiles);

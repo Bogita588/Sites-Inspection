@@ -5,6 +5,7 @@ import { PhotoButton } from '@/components/ui/FileGallery';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { Column, ResponsiveList } from '@/components/ui/ResponsiveList';
 import {
   formatDate,
@@ -226,7 +227,7 @@ export function ObservationsView({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 md:w-auto">
           <select
             value={visitFilter}
             onChange={(e) => setVisitFilter(e.target.value)}
@@ -237,7 +238,7 @@ export function ObservationsView({
             <option value="standalone">Standalone</option>
           </select>
 
-          <div className="relative min-w-[160px] sm:w-52">
+          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
             <input
               type="text"
               placeholder="Search findings..."
@@ -327,31 +328,20 @@ export function ObservationsView({
 
       {/* Detail Modal */}
       {selectedObs && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
+        <Modal
+          wide
+          title={`Observation ${selectedObs.reference}`}
+          onClose={() => setSelectedObs(null)}
+          heading={
+            <>
+              <span className="pcpc-code font-bold">{selectedObs.reference}</span>
+              {sourceOf?.(selectedObs.sourceKey) && <span className="pcpc-badge">{`From: ${sourceOf(selectedObs.sourceKey)}`}</span>}
+              {selectedObs.version > 1 && <Badge tone="warning">Edited</Badge>}
+              <span className="text-2xs font-bold uppercase text-muted-foreground hidden sm:inline">{selectedObs.disciplineName}</span>
+            </>
+          }
         >
-          <div className="pcpc-card w-full max-w-2xl max-h-[90vh] flex flex-col bg-card shadow-lg overflow-hidden border border-border">
-            <div className="flex items-center justify-between p-4 border-b border-border bg-sunken/40">
-              <div className="flex items-center gap-2">
-                <span className="pcpc-code font-bold">{selectedObs.reference}</span>
-                {sourceOf?.(selectedObs.sourceKey) && <span className="pcpc-badge">{`From: ${sourceOf(selectedObs.sourceKey)}`}</span>}
-                {selectedObs.version > 1 && <Badge tone="warning">Edited</Badge>}
-                <span className="text-2xs font-bold uppercase text-muted-foreground hidden sm:inline">
-                  {selectedObs.disciplineName}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedObs(null)}
-                className="flex size-11 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
-              >
-                <Icon name="close" className="size-5" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+            <div className="space-y-5">
               <div>
                 <div className="pcpc-eyebrow">On-Site Finding</div>
                 <p className="text-base text-foreground font-medium leading-relaxed mt-1">
@@ -493,8 +483,7 @@ export function ObservationsView({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {creating && (

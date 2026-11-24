@@ -29,8 +29,6 @@ const SOURCES: Record<string, string> = { architecture: 'Architecture', clerk_of
 
 function setup(over: Partial<React.ComponentProps<typeof SimPageView>> = {}) {
   const handlers = {
-    onAddObservation: vi.fn(),
-    onAddInstruction: vi.fn(),
     onEditObservation: vi.fn(),
     onEditInstruction: vi.fn(),
     onSetReportKinds: vi.fn().mockResolvedValue(undefined),
@@ -182,12 +180,12 @@ describe('the figures', () => {
 });
 
 describe('the observations', () => {
-  const region = () => screen.getByRole('region', { name: 'Observations' });
+  const region = () => screen.getByRole('region', { name: 'Entries' });
 
-  it('has its own Add observation button on the right of its heading, for those who write', async () => {
-    const { onAddObservation, user } = setup();
-    await user.click(within(region()).getByRole('button', { name: /add observation/i }));
-    expect(onAddObservation).toHaveBeenCalledTimes(1);
+  it('has no Add button: the person writes on the page itself, in the area the page gives them', () => {
+    setup({ writeArea: <p>Writing area</p> });
+    expect(within(region()).queryByRole('button', { name: /add observation|add instruction|write a suggestion/i })).toBeNull();
+    expect(within(region()).getByText('Writing area')).toBeInTheDocument();
   });
 
   it('has no Add button for those who only read', () => {
@@ -224,19 +222,33 @@ describe('the observations', () => {
     expect(within(card).getByRole('button', { name: /open file test\.pdf/i })).toBeInTheDocument();
   });
 
-  it('says so when there are none', () => {
-    setup({ observations: [] });
-    expect(within(region()).getByText(/no observations on this page that you can see/i)).toBeInTheDocument();
+  it('says so when nothing is written', () => {
+    setup({ observations: [], instructions: [] });
+    expect(within(region()).getByText(/nothing is written on this page yet/i)).toBeInTheDocument();
+  });
+
+  it('numbers the entries in the order they were written and shows who wrote each, with their role', () => {
+    setup({ observations: [observation({ recordedAt: '2026-11-12T09:00:00Z' })], instructions: [instruction({ createdAt: '2026-11-12T10:00:00Z' })] });
+    const tags = within(region()).getAllByTestId('author-tag');
+    expect(tags).toHaveLength(2);
+    expect(tags[0]).toHaveTextContent(/Written by Consultant Otieno/);
+    expect(within(screen.getByText('OBS-0001').closest('li')!).getByText('1.')).toBeInTheDocument();
+    expect(within(screen.getByText('INS-0001').closest('li')!).getByText('2.')).toBeInTheDocument();
   });
 });
 
 describe('the instructions', () => {
-  const region = () => screen.getByRole('region', { name: 'Instructions' });
+  const region = () => screen.getByRole('region', { name: 'Entries' });
 
-  it('has its own Add instruction button, the same as observations', async () => {
-    const { onAddInstruction, user } = setup();
-    await user.click(within(region()).getByRole('button', { name: /add instruction/i }));
-    expect(onAddInstruction).toHaveBeenCalledTimes(1);
+  it('offers Issue on a draft only, to those who issue, and Issue all drafts at the top', async () => {
+    const onIssueDraft = vi.fn();
+    const onIssueAllDrafts = vi.fn();
+    const { user } = setup({ instructions: [instruction({ id: 'a', reference: 'INS-0001', status: 'draft' }), instruction({ id: 'b', reference: 'INS-0002', status: 'issued' })], onIssueDraft, onIssueAllDrafts });
+    expect(screen.queryByRole('button', { name: 'Issue instruction INS-0002' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Issue instruction INS-0001' }));
+    expect(onIssueDraft).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+    await user.click(screen.getByRole('button', { name: 'Issue all drafts (1)' }));
+    expect(onIssueAllDrafts).toHaveBeenCalledTimes(1);
   });
 
   it('offers Edit on a draft and on an issued instruction, and on none the contractor has acknowledged', async () => {
@@ -263,14 +275,14 @@ describe('the instructions', () => {
 
   it('is left out for a role that may not see instructions', () => {
     setup({ sections: { observations: true, instructions: false } });
-    expect(screen.queryByRole('region', { name: 'Instructions' })).toBeNull();
+    expect(screen.queryByText('INS-0001')).toBeNull();
   });
 });
 
 describe('the paper manual is the last part', () => {
   it('comes after the observations and the instructions', () => {
     setup();
-    const instructions = screen.getByRole('region', { name: 'Instructions' });
+    const instructions = screen.getByRole('region', { name: 'Entries' });
     const manual = screen.getByRole('region', { name: 'Paper manual' });
     expect(instructions.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

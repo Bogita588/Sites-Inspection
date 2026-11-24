@@ -1,3 +1,5 @@
+import { RemoveRecordButton } from '@/components/documents/RemoveRecordControls';
+import { AuthorTag } from '@/components/sim/AuthorTag';
 import { EntryFiles } from '@/components/sim/SimEntries';
 import { AddPhotos } from '@/components/ui/AddPhotos';
 import { Badge } from '@/components/ui/Badge';
@@ -15,6 +17,7 @@ export function SuggestionEntry({
   open = false,
   onWriteInstruction,
   instructionRefs = [],
+  number,
 }: {
   suggestion: Suggestion;
   projectId: string;
@@ -29,18 +32,29 @@ export function SuggestionEntry({
   onWriteInstruction?: () => void;
   /** References of the instructions already written from it. */
   instructionRefs?: string[];
+  /** Its place on the page. With it, the entry shows who wrote it. */
+  number?: number;
 }) {
   const button = 'pcpc-btn pcpc-btn-secondary min-h-11 text-xs';
   const writer = suggestion.onBehalfOfName ? `${suggestion.onBehalfOfName}, written by ${suggestion.recordedBy.fullName}` : suggestion.recordedBy.fullName;
   return (
     <li id={`suggestion-${suggestion.id}`} className={`rounded-lg border bg-card p-3 ${open ? 'border-primary' : 'border-border'}`}>
       <div className="flex flex-wrap items-center gap-1.5">
+        {number !== undefined && <span className="pcpc-eyebrow">{`${number}.`}</span>}
+        {number !== undefined && <Badge tone="success">Suggestion</Badge>}
         <span className="pcpc-eyebrow">{suggestion.reference}</span>
         <Badge tone={SUGGESTION_STATUS_TONE[suggestion.status]}>{SUGGESTION_STATUS_LABEL[suggestion.status]}</Badge>
         {suggestion.siteVisitReference && <Badge>{suggestion.siteVisitReference}</Badge>}
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{suggestion.description}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
+      {number !== undefined ? (
+        <>
+          {suggestion.locationText && <p className="mt-1 text-xs text-muted-foreground">{suggestion.locationText}</p>}
+          <AuthorTag person={suggestion.recordedBy} at={suggestion.recordedAt} forName={suggestion.onBehalfOfName} />
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
+      )}
       <EntryFiles projectId={projectId} files={files} />
       {canAddPhotos && (
         <div className="mt-2">
@@ -59,6 +73,7 @@ export function SuggestionEntry({
           <button type="button" className={button} onClick={onWriteInstruction}>Write instruction from this suggestion</button>
         </div>
       )}
+      <RemoveRecordButton projectId={projectId} kind="suggestion" id={suggestion.id} reference={suggestion.reference} wrapClass="mt-2" />
       {onDecide && suggestion.status === 'submitted' && (
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Decide ${suggestion.reference}`}>
           <button type="button" className={button} onClick={() => onDecide('accepted')}>Accept</button>

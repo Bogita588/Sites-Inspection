@@ -45,7 +45,7 @@ export function ProjectsPanel({ projects, loading, failed, onRetry, counts, role
         </h2>
         <label className="relative min-w-44 flex-1 sm:max-w-64">
           <span className="sr-only">Search projects</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects" className="pcpc-input h-11 text-sm" />
+          <input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects" className="pcpc-input h-11 text-sm" />
         </label>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={expanded} onClick={() => setExpanded((value) => !value)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-sm">
@@ -76,8 +76,8 @@ export function ProjectsPanel({ projects, loading, failed, onRetry, counts, role
         role="region"
         aria-label="Project cards"
         tabIndex={0}
-        className="min-h-[38dvh] overflow-y-auto p-3 md:p-4"
-        style={{ maxHeight: expanded ? '72dvh' : '54dvh' }}
+        // On a phone the cards flow with the page, so there is one scroll, not a small window inside the page. The list scrolls on its own from a laptop up.
+        className={`p-3 md:p-4 lg:min-h-[38dvh] lg:overflow-y-auto ${expanded ? 'lg:max-h-[72dvh]' : 'lg:max-h-[54dvh]'}`}
       >
         {loading ? (
           <LoadingBlock label="Loading projects" />

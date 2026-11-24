@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { logger } from '../../config/logger.js';
 import { withTransaction } from '../../database/transaction.js';
 import { getStorage } from '../../infrastructure/storage/index.js';
 import type { AttachmentEntityType, Visibility } from '../../shared/constants/database.js';
@@ -10,10 +11,10 @@ import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { assertSimOpen, assertSimWriter } from '../site-visits/index.js';
-import { BYTES_PER_MB, VIEW_LINK_WINDOW_SECONDS, isVideo } from './attachments.constants.js';
+import { BYTES_PER_MB, RESTORE_WINDOW_MS, VIEW_LINK_WINDOW_SECONDS, isVideo } from './attachments.constants.js';
 import { imageForPdf, processAttachmentImage, variantKey, type PdfImage } from './attachments.images.js';
 import * as repo from './attachments.repository.js';
-import type { FilesQuery, ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
+import type { FilesQuery, ListQuery, RegisterInput, TakeDownInput, UpdatePageInput } from './attachments.validation.js';
 
 /** Never reveals where the file lives in storage, and drops storage-only fields. */
 function publicAttachment(row: repo.AttachmentRow) {
@@ -263,6 +264,99 @@ export async function remove(actor: AuthContext, projectId: string, id: string, 
     });
   });
   return { id };
+}
+
+/**
+ * The Project Lead and the project manager take down any file of their project, whoever attached it and whether or not it was handed on.
+ * The file is hidden everywhere at once and can be brought back for 30 days; after that its stored copy is erased.
+ */
+export async function takeDown(actor: AuthContext, projectId: string, id: string, input: TakeDownInput, meta: RequestMeta) {
+  const row = await repo.findAttachment(projectId, id);
+  if (!row) throw new NotFoundError('Attachment not found');
+  await withTransaction(async (tx) => {
+    if (!(await repo.softDelete(projectId, id, tx))) throw new NotFoundError('Attachment not found');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'attachment.removed',
+      entityType: 'attachment',
+      entityId: id,
+      projectId,
+      reason: input.reason,
+      previousValue: { entityType: row.entityType, entityId: row.entityId, filename: row.originalFilename, status: row.status, uploadedBy: row.uploadedBy },
+      requestId: meta.requestId,
+    });
+  });
+  return { id };
+}
+
+/** The files taken down in the last 30 days, for the people who may bring them back. */
+export async function listRemoved(projectId: string, now: Date = new Date()) {
+  const since = new Date(now.getTime() - RESTORE_WINDOW_MS);
+  const rows = await repo.listRemoved(projectId, since);
+  return rows.map((r) => ({ ...r, restorableUntil: new Date((r.deletedAt as Date).getTime() + RESTORE_WINDOW_MS) }));
+}
+
+export async function restore(actor: AuthContext, projectId: string, id: string, meta: RequestMeta, now: Date = new Date()) {
+  const since = new Date(now.getTime() - RESTORE_WINDOW_MS);
+  const row = await repo.findRemoved(projectId, id, since);
+  if (!row) throw new NotFoundError('This file is not among the recently removed, or its 30 days have passed');
+  // The record it belonged to must still be there.
+  if (!(await repo.findParent(projectId, row.entityType as AttachmentEntityType, row.entityId))) {
+    throw new ConflictError('The record this file belonged to has been removed, so the file cannot come back on its own.');
+  }
+  await withTransaction(async (tx) => {
+    if (!(await repo.restoreRemoved(projectId, id, tx))) throw new NotFoundError('Attachment not found');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'attachment.restored',
+      entityType: 'attachment',
+      entityId: id,
+      projectId,
+      newValue: { entityType: row.entityType, entityId: row.entityId, filename: row.originalFilename },
+      requestId: meta.requestId,
+    });
+  });
+  return { id };
+}
+
+/** Erases the stored copy (and the smaller sizes of a photo) of files removed more than 30 days ago. Returns how many were erased. */
+export async function purgeExpired(now: Date = new Date(), batch = 100): Promise<number> {
+  const rows = await repo.listPurgeable(new Date(now.getTime() - RESTORE_WINDOW_MS), batch);
+  const storage = getStorage();
+  let erased = 0;
+  for (const row of rows) {
+    await Promise.all([row.storageKey, variantKey(row.storageKey, 'thumb'), variantKey(row.storageKey, 'medium')].map((key) => storage.deleteObject(key)));
+    await withTransaction(async (tx) => {
+      await repo.markPurged(row.id, tx);
+      await recordAudit(tx, {
+        actorUserId: null,
+        action: 'attachment.purged',
+        entityType: 'attachment',
+        entityId: row.id,
+        projectId: row.projectId,
+        previousValue: { filename: row.originalFilename, removedAt: row.deletedAt },
+        requestId: null,
+      });
+    });
+    erased += 1;
+  }
+  return erased;
+}
+
+/** Looks for expired removed files every hour, for as long as the API runs. Returns a function that stops it. */
+export function startPurgeSweep(intervalMs = 3_600_000): () => void {
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    purgeExpired()
+      .catch((error: unknown) => logger.error({ err: error }, 'The purge of removed files failed'))
+      .finally(() => {
+        running = false;
+      });
+  }, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 export async function listForEntity(actor: AuthContext, projectId: string, query: ListQuery) {

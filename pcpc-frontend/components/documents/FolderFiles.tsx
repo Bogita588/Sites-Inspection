@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { RecentlyRemovedRecords } from '@/components/documents/RemoveRecordControls';
+import { RecentlyRemoved, TakeDownButton } from '@/components/documents/RemoveFileControls';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -18,15 +20,17 @@ import { useApiSiteVisits, useFileFolders, useFolderFiles, type FolderFilter } f
 import type { ApiFolderFile, FileFolderKey } from '@/types/api';
 
 /** The Docs tab: folders that fill themselves from what people attach to records, then the files of the one that is open. */
-export function FolderFiles({ projectId }: { projectId: string }) {
+export function FolderFiles({ projectId, canRemove = false }: { projectId: string; canRemove?: boolean }) {
   const folders = useFileFolders(projectId);
   const [open, setOpen] = useState<FileFolderKey | null>(null);
+  const [showRemoved, setShowRemoved] = useState(false);
 
-  if (open) return <FolderView projectId={projectId} folder={open} onBack={() => setOpen(null)} />;
+  if (open) return <FolderView projectId={projectId} folder={open} canRemove={canRemove} onBack={() => setOpen(null)} />;
   if (folders.isPending) return <LoadingBlock label="Loading folders" />;
   if (folders.isError) return <LoadFailed what="folders" onRetry={() => void folders.refetch()} />;
 
   return (
+    <>
     <ul aria-label="Folders" className="grid gap-3 sm:grid-cols-2">
       {folders.data.map((f) => (
         <li key={f.key}>
@@ -37,10 +41,22 @@ export function FolderFiles({ projectId }: { projectId: string }) {
         </li>
       ))}
     </ul>
+    {canRemove && (
+      <div className="mt-6">
+        <button type="button" aria-expanded={showRemoved} onClick={() => setShowRemoved((v) => !v)} className="pcpc-btn min-h-11">Recently removed</button>
+        {showRemoved && (
+          <div className="mt-3 space-y-4">
+            <div><h3 className="pcpc-eyebrow mb-2">Files</h3><RecentlyRemoved projectId={projectId} /></div>
+            <div><h3 className="pcpc-eyebrow mb-2">Observations and suggestions</h3><RecentlyRemovedRecords projectId={projectId} /></div>
+          </div>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 
-function FolderView({ projectId, folder, onBack }: { projectId: string; folder: FileFolderKey; onBack: () => void }) {
+function FolderView({ projectId, folder, canRemove, onBack }: { projectId: string; folder: FileFolderKey; canRemove: boolean; onBack: () => void }) {
   const [visitId, setVisitId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -85,7 +101,7 @@ function FolderView({ projectId, folder, onBack }: { projectId: string; folder: 
         <>
           <ul aria-label="Files" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {items.map((f) => (
-              <FileTile key={f.id} projectId={projectId} file={f} onOpenPhoto={() => setViewing(photos.findIndex((p) => p.id === f.id))} />
+              <FileTile key={f.id} projectId={projectId} file={f} canRemove={canRemove} onOpenPhoto={() => setViewing(photos.findIndex((p) => p.id === f.id))} />
             ))}
           </ul>
           {files.data.total > items.length && (
@@ -98,7 +114,7 @@ function FolderView({ projectId, folder, onBack }: { projectId: string; folder: 
   );
 }
 
-function FileTile({ projectId, file, onOpenPhoto }: { projectId: string; file: ApiFolderFile; onOpenPhoto: () => void }) {
+function FileTile({ projectId, file, canRemove, onOpenPhoto }: { projectId: string; file: ApiFolderFile; canRemove: boolean; onOpenPhoto: () => void }) {
   const photo = canShowInBrowser(file.mimeType);
   const href = recordPath(projectId, file);
   const context = contextOf(file);
@@ -114,6 +130,7 @@ function FileTile({ projectId, file, onOpenPhoto }: { projectId: string; file: A
       </button>
       <p className="text-xs text-muted-foreground">{formatDate(file.createdAt)}</p>
       {href && context ? <Link href={href} className="truncate text-sm font-semibold underline">{context}</Link> : context ? <p className="truncate text-sm font-semibold">{context}</p> : null}
+      {canRemove && <TakeDownButton projectId={projectId} fileId={file.id} filename={file.originalFilename} />}
     </li>
   );
 }

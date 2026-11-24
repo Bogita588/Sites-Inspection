@@ -103,7 +103,7 @@ export function TeamPicker({
     <div className="space-y-3">
       <label className="block">
         <span className="pcpc-eyebrow mb-1 block">Search people</span>
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or organisation" className="pcpc-input" autoComplete="off" />
+        <input type="search" enterKeyHint="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or organisation" className="pcpc-input" autoComplete="off" />
       </label>
 
       <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1" aria-label="People">

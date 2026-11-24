@@ -27,6 +27,7 @@ describe('role permission config', () => {
       // The ICT administrator may also move a project to another phase (and reopen a closed one).
       'project:update_phase',
       'organisation:create',
+      'organisation:edit',
       'settings:view',
       'settings:manage',
     ]);

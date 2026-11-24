@@ -82,7 +82,7 @@ export async function findDisciplineByKey(key: string, executor: DbExecutor = db
 
 export async function updateUser(
   id: string,
-  patch: { fullName?: string; phone?: string | null; jobTitle?: string | null; primaryDisciplineId?: string | null; usualRoleKey?: string | null; organisationId?: string },
+  patch: { fullName?: string; email?: string; phone?: string | null; jobTitle?: string | null; primaryDisciplineId?: string | null; usualRoleKey?: string | null; organisationId?: string },
   executor: DbExecutor = db,
 ): Promise<void> {
   await executor

@@ -70,6 +70,7 @@ function transitionEvent(from: InstructionStatus, to: InstructionStatus, row: re
   if (to === 'submitted_for_verification') return 'instruction.submitted';
   if (to === 'site_verified') return 'instruction.site_verified';
   if (to === 'completed') return 'instruction.completed';
+  if (to === 'withdrawn' && from !== 'draft') return 'instruction.withdrawn';
   if (to === 'in_progress' && IN_VERIFICATION.includes(from)) return 'instruction.sent_back';
   return null;
 }
@@ -307,6 +308,7 @@ const EVENT_LABEL: Record<string, string> = {
   'instruction.site_verified': 'Verified on site',
   'instruction.sent_back': 'Sent back to the contractor for correction',
   'instruction.completed': 'Verified and closed',
+  'instruction.withdrawn': 'Withdrawn',
   'instruction.follow_up_issued': 'Follow-up instruction issued',
 };
 const RESPONSE_LABEL: Record<string, string> = { response: 'Contractor response', clarification_request: 'Clarification asked', clarification_reply: 'Clarification answered' };
@@ -449,7 +451,11 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
   if (!allowed && input.to === 'in_progress' && IN_VERIFICATION.includes(from)) {
     allowed = (await can(actor.userId, 'instruction:verify_site', { projectId, visibility })) || (await can(actor.userId, 'instruction:verify', { projectId, visibility }));
   }
+  // The Project Lead and the project manager may withdraw an issued instruction, whoever issued it.
+  const withdrawing = input.to === 'withdrawn' && from !== 'draft';
+  if (!allowed && withdrawing) allowed = await can(actor.userId, 'instruction:withdraw', { projectId, visibility });
   if (!allowed) throw new ForbiddenError();
+  if (withdrawing && (input.comment?.trim().length ?? 0) < 5) throw new ValidationError('Say why the instruction is being withdrawn');
   await applyVerificationRules(actor, projectId, id, from, input.to, input.comment?.trim() ?? '');
 
   return withTransaction(async (tx) => {

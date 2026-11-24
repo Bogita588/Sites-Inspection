@@ -5,7 +5,7 @@ import { ValidationError } from '../../shared/errors/validation-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { isUniqueViolation } from '../../shared/utils/db-errors.js';
 import { recordAudit } from '../audit-logs/index.js';
-import { issueUserToken, revokeAllSessions, sendAccountEmail } from '../auth/index.js';
+import { cancelOpenTokens, issueUserToken, revokeAllSessions, sendAccountEmail } from '../auth/index.js';
 import * as repo from './users.repository.js';
 import type { CreateUserInput, ListQuery, UpdateUserInput } from './users.validation.js';
 
@@ -77,7 +77,8 @@ export async function getUser(id: string) {
 
 /**
  * Edits who a person is. Their organisation can only change while they are on no active project,
- * because project membership is tied to the organisation they were added under.
+ * because project membership is tied to the organisation they were added under. Their email, which is their sign-in address, can be
+ * corrected for anyone but oneself; any invitation or reset link already sent to the old address stops working.
  */
 export async function updateUser(actor: AuthContext, id: string, input: UpdateUserInput, meta: RequestMeta) {
   const user = await findUserOrThrow(id);
@@ -87,6 +88,12 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
 
   if (input.fullName !== undefined && input.fullName !== user.fullName) {
     patch.fullName = input.fullName; previous['fullName'] = user.fullName; next['fullName'] = input.fullName;
+  }
+  let emailChanged = false;
+  if (input.email !== undefined && input.email.trim().toLowerCase() !== user.email) {
+    if (id === actor.userId) throw new ValidationError('You cannot change your own sign-in email here. Ask another administrator.');
+    patch.email = input.email.trim().toLowerCase(); previous['email'] = user.email; next['email'] = patch.email;
+    emailChanged = true;
   }
   if (input.phone !== undefined && (input.phone || null) !== user.phone) {
     patch.phone = input.phone || null; previous['phone'] = user.phone; next['phone'] = patch.phone;
@@ -115,10 +122,16 @@ export async function updateUser(actor: AuthContext, id: string, input: UpdateUs
   }
   if (Object.keys(patch).length === 0) return getUser(id);
 
-  await withTransaction(async (tx) => {
-    await repo.updateUser(id, patch, tx);
-    await recordAudit(tx, { actorUserId: actor.userId, action: 'user.updated', entityType: 'user', entityId: id, previousValue: previous, newValue: next, requestId: meta.requestId });
-  });
+  try {
+    await withTransaction(async (tx) => {
+      await repo.updateUser(id, patch, tx);
+      if (emailChanged) await cancelOpenTokens(id, tx);
+      await recordAudit(tx, { actorUserId: actor.userId, action: 'user.updated', entityType: 'user', entityId: id, previousValue: previous, newValue: next, requestId: meta.requestId });
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ConflictError('A user with this email already exists');
+    throw error;
+  }
   return getUser(id);
 }
 

@@ -128,23 +128,23 @@ describe('a suggestions section on an inspection page', () => {
     render(
       <SimPageView
         projectId="p" project={{ name: 'Karen Villas', organisations: [] as ProjectOrganisation[] }} visit={visit} canWrite={false} canClose={false} lockedReason="Closed" observations={[]} instructions={[]}
-        sourceOf={() => null} files={[]} sections={{ observations: true, instructions: true, suggestions: true }} canFilePages={false} onAddObservation={vi.fn()} onAddInstruction={vi.fn()} onEditObservation={vi.fn()} onEditInstruction={vi.fn()}
+        sourceOf={() => null} files={[]} sections={{ observations: true, instructions: true, suggestions: true }} canFilePages={false} onEditObservation={vi.fn()} onEditInstruction={vi.fn()}
         onSetReportKinds={vi.fn()} onCloseInspection={vi.fn()} onFilePages={vi.fn().mockResolvedValue([])} onUpdatePage={vi.fn()} {...over}
       />,
     );
 
-  it('lets the client write one even though the inspection is closed', async () => {
-    const onAddSuggestion = vi.fn();
-    render_({ suggestions: [suggestion()], canSuggest: true, onAddSuggestion });
-    const region = screen.getByRole('region', { name: 'Suggestions' });
+  it('lists the suggestion among the entries, numbered and with who wrote it, even though the inspection is closed', () => {
+    render_({ suggestions: [suggestion()], writeArea: <p>Write area</p> });
+    const region = screen.getByRole('region', { name: 'Entries' });
     expect(within(region).getByText('SUG-0001')).toBeInTheDocument();
-    await userEvent.setup({ delay: null }).click(within(region).getByRole('button', { name: /Write a suggestion/ }));
-    expect(onAddSuggestion).toHaveBeenCalled();
+    expect(within(region).getByText('1.')).toBeInTheDocument();
+    expect(within(region).getByTestId('author-tag')).toHaveTextContent(/Written by/);
+    expect(within(region).getByText('Write area')).toBeInTheDocument();
   });
 
-  it('hides the section from those who may not see suggestions, and the button from those who may not write', () => {
-    render_({ sections: { observations: true, instructions: true, suggestions: false } });
-    expect(screen.queryByRole('region', { name: 'Suggestions' })).toBeNull();
+  it('hides suggestions from those who may not see them', () => {
+    render_({ suggestions: [suggestion()], sections: { observations: true, instructions: true, suggestions: false } });
+    expect(screen.queryByText('SUG-0001')).toBeNull();
   });
 });
 

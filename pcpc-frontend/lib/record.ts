@@ -71,7 +71,11 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
         instruction.status === 'draft' ? 'Draft saved.' : 'Instruction edited. The contractor sees what changed and why.',
       ),
 
-    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, suggestionId, assignedProjectOrganisationId, issueImmediately, sketches }: InstructionFormData) =>
+    /**
+     * Writes an instruction, and issues it when asked. One at a time the prepared-email panel opens for it; written in a batch (from a
+     * manual page) the caller turns that off with `announce: false` and is told which were issued through `onIssued`.
+     */
+    issueInstruction: ({ title, body, instructionType, followsInstructionId, dueDate, disciplineId, siteVisitId, observationId, suggestionId, assignedProjectOrganisationId, issueImmediately, sketches }: InstructionFormData, options: { announce?: boolean; onIssued?: (issued: { id: string; reference: string }) => void } = {}) =>
       save(async () => {
         const created = await createInstruction.mutateAsync({
           body,
@@ -98,7 +102,8 @@ export function useRecordActions(projectId: string, disciplines: Discipline[]) {
         if (issueImmediately) {
           try {
             await transition.mutateAsync({ instructionId: created.id, to: 'issued' });
-            announceIssued(created.id);
+            options.onIssued?.({ id: created.id, reference: created.reference });
+            if (options.announce !== false) announceIssued(created.id);
           } catch {
             return { warning: `${created.reference} was saved as a draft, but could not be issued. Open it and issue it again.` };
           }

@@ -3,7 +3,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './attachments.service.js';
-import type { FilesQuery, ListQuery, RegisterInput, UpdatePageInput } from './attachments.validation.js';
+import type { FilesQuery, ListQuery, RegisterInput, TakeDownInput, UpdatePageInput } from './attachments.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -40,6 +40,18 @@ export const download: RequestHandler = async (request, response) => {
 
 export const remove: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.remove(getAuth(request), projectId(request), attachmentId(request), meta(request)));
+};
+
+export const takeDown: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.takeDown(getAuth(request), projectId(request), attachmentId(request), request.body as TakeDownInput, meta(request)));
+};
+
+export const listRemoved: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.listRemoved(projectId(request)));
+};
+
+export const restore: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.restore(getAuth(request), projectId(request), attachmentId(request), meta(request)));
 };
 
 /** Sends the file itself, as a download. */

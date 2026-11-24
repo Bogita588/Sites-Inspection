@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { PhotoField } from '@/components/ui/PhotoField';
 import { SavedNote } from '@/components/ui/SavedNote';
 import type { SuggestionFormData } from '@/lib/suggestions';
@@ -64,19 +64,8 @@ export function NewSuggestionDialog({ onBehalf, siteVisits, fixedVisitId, onSave
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-6" role="dialog" aria-modal="true" aria-label="Write a suggestion">
-      <div className="pcpc-card flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden border border-border bg-card shadow-lg">
-        <div className="flex items-center justify-between border-b border-border bg-sunken/40 p-4">
-          <div className="flex items-center gap-2">
-            <Icon name="clipboard" className="size-5 text-primary" />
-            <h3 className="font-bold text-foreground">Write a suggestion</h3>
-          </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-            <Icon name="close" className="size-5" />
-          </button>
-        </div>
-
-        <form onSubmit={submit} noValidate className="space-y-4 overflow-y-auto p-4 sm:p-6">
+    <Modal title={'Write a suggestion'} onClose={onClose}>
+        <form onSubmit={submit} noValidate className="space-y-4">
           {onBehalf && (
             <div>
               <label htmlFor="suggestion-who" className="pcpc-eyebrow mb-1 block">Whose suggestion is it? *</label>
@@ -115,7 +104,6 @@ export function NewSuggestionDialog({ onBehalf, siteVisits, fixedVisitId, onSave
             <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary text-xs disabled:opacity-60">{saving ? 'Sending...' : 'Send suggestion'}</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

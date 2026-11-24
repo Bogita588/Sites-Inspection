@@ -414,3 +414,38 @@ describe('the sketch field in a form', () => {
     expect(screen.getByRole('button', { name: /Sketch or mark up a photo/ })).toBeDisabled();
   });
 });
+
+describe('the sketch board on a phone held sideways', () => {
+  const heightOf = (height: number) => Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+
+  it('starts with the tools folded away, so the drawing has the room, and opens them from one button', async () => {
+    heightOf(390);
+    const user = userEvent.setup({ delay: null });
+    render(<SketchPad position={1} onDone={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Eraser' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-expanded', 'false');
+    await user.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(screen.getByRole('button', { name: 'Eraser' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(screen.queryByRole('button', { name: 'Eraser' })).toBeNull();
+    heightOf(768);
+  });
+
+  it('starts with the tools open on a tall screen, and they can be folded away there too', async () => {
+    heightOf(768);
+    const user = userEvent.setup({ delay: null });
+    render(<SketchPad position={1} onDone={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Eraser' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(screen.queryByRole('button', { name: 'Eraser' })).toBeNull();
+  });
+
+  it('keeps clear of the notch and the home bar, and puts the bar on one row on a short screen', () => {
+    render(<SketchPad position={1} onDone={vi.fn()} onCancel={vi.fn()} />);
+    const root = screen.getByRole('dialog', { name: 'Sketch' });
+    expect(root.className).toMatch(/pt-\[env\(safe-area-inset-top\)\]/);
+    expect(root.className).toMatch(/pb-\[env\(safe-area-inset-bottom\)\]/);
+    expect(root.className).toMatch(/pl-\[env\(safe-area-inset-left\)\]/);
+    expect(screen.getByRole('heading', { name: 'Sketch board' }).className).toMatch(/short:sr-only/);
+  });
+});

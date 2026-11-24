@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { gmailUrl, mailtoUrl, useEmailActions, useEmailStatus, type EmailContact, type EmailDraft, type EmailParty, type PrepareRequest } from '@/lib/instruction-emails';
 import { formatDateTime } from '@/lib/format';
 import { useSave } from '@/lib/use-save';
@@ -157,18 +157,8 @@ export function InstructionEmailPanel({ projectId, instructionId, autoPrepare = 
 /** Opens right after an instruction is issued, so the email goes out while the instruction is fresh. */
 export function EmailContractorDialog({ projectId, instructionId, onClose }: { projectId: string; instructionId: string; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-6" role="dialog" aria-modal="true" aria-label="Email the parties">
-      <div className="pcpc-card flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden border border-border bg-card shadow-lg">
-        <div className="flex items-center justify-between border-b border-border bg-sunken/40 p-4">
-          <div className="flex items-center gap-2">
-            <Icon name="clipboard" className="size-5 text-primary" />
-            <h3 className="font-bold text-foreground">The instruction is issued</h3>
-          </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-            <Icon name="close" className="size-5" />
-          </button>
-        </div>
-        <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
+    <Modal title="The instruction is issued" onClose={onClose}>
+        <div className="space-y-4">
           <InstructionEmailPanel projectId={projectId} instructionId={instructionId} autoPrepare />
           <div className="flex justify-end">
             <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={onClose}>
@@ -176,7 +166,6 @@ export function EmailContractorDialog({ projectId, instructionId, onClose }: { p
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -87,4 +87,25 @@ describe('PersonDialog', () => {
     render(wrap(<PersonDialog userId="u1" isSelf onClose={() => {}} />));
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeDisabled();
   });
+
+  it('sends a corrected email only when it changed, and does not offer it for your own account', async () => {
+    serve(person());
+    const user = userEvent.setup();
+    const first = render(wrap(<PersonDialog userId="u1" isSelf={false} onClose={() => {}} />));
+    await user.click(await screen.findByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse((calls('PATCH')[0]![1] as RequestInit).body as string)).not.toHaveProperty('email');
+
+    const email = screen.getByLabelText(/^Email/);
+    await user.clear(email);
+    await user.type(email, 'Right@x.test');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(2));
+    expect(JSON.parse((calls('PATCH')[1] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ email: 'Right@x.test' });
+    first.unmount();
+
+    render(wrap(<PersonDialog userId="u1" isSelf onClose={() => {}} />));
+    await screen.findByLabelText(/^Full name/);
+    expect(screen.queryByLabelText(/^Email/)).not.toBeInTheDocument();
+  });
 });

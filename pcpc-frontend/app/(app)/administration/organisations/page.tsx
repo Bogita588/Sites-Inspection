@@ -23,6 +23,7 @@ export default function OrganisationsPage() {
   const { session } = useSession();
   const mayView = canDo(session, 'user:view');
   const mayManage = canDo(session, 'user:manage');
+  const mayEdit = canDo(session, 'organisation:edit');
   const [showInactive, setShowInactive] = useState(false);
   const { data, isPending, isError, refetch } = useOrganisations({ enabled: mayView, all: showInactive });
   const [adding, setAdding] = useState(false);
@@ -37,7 +38,7 @@ export default function OrganisationsPage() {
     { header: 'Projects', cell: (o) => o.projectCount ?? 0, numeric: true },
     { header: 'Contact', cell: (o) => [o.contactEmail, o.contactPhone].filter(Boolean).join(' \u00b7 ') },
     { header: 'Status', cell: (o) => (o.isActive ? <Badge tone="success">In use</Badge> : <Badge>Switched off</Badge>) },
-    ...(mayManage ? [{ header: '', cell: (o: ApiOrganisation) => <button type="button" onClick={() => setEditing(o)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">Edit</button> }] : []),
+    ...(mayEdit ? [{ header: '', cell: (o: ApiOrganisation) => <button type="button" onClick={() => setEditing(o)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">Edit</button> }] : []),
   ];
 
   return (
@@ -86,14 +87,14 @@ export default function OrganisationsPage() {
               </p>
               {o.contactEmail && <p className="truncate text-sm text-muted-foreground">{o.contactEmail}</p>}
               {o.contactPhone && <p className="text-sm text-muted-foreground">{o.contactPhone}</p>}
-              {mayManage && <button type="button" onClick={() => setEditing(o)} className="pcpc-btn pcpc-btn-secondary mt-1 min-h-11 text-xs">Edit</button>}
+              {mayEdit && <button type="button" onClick={() => setEditing(o)} className="pcpc-btn pcpc-btn-secondary mt-1 min-h-11 text-xs">Edit</button>}
             </div>
           )}
         />
       )}
 
       {adding && <AddOrganisationDialog onClose={() => setAdding(false)} />}
-      {editing && <EditOrganisationDialog organisation={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditOrganisationDialog organisation={editing} canSwitch={mayManage} onClose={() => setEditing(null)} />}
     </>
   );
 }
@@ -165,7 +166,7 @@ function AddOrganisationDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** Name and contact details, and switching the organisation off or on. The type is fixed once set. The server refuses to switch off an organisation that still has people. */
-function EditOrganisationDialog({ organisation, onClose }: { organisation: ApiOrganisation; onClose: () => void }) {
+function EditOrganisationDialog({ organisation, canSwitch, onClose }: { organisation: ApiOrganisation; canSwitch: boolean; onClose: () => void }) {
   const save = useSave();
   const update = useUpdateOrganisation();
   const [name, setName] = useState(organisation.name);
@@ -221,7 +222,7 @@ function EditOrganisationDialog({ organisation, onClose }: { organisation: ApiOr
         </Field>
         <LogoField organisation={organisation} />
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-          {organisation.isActive ? (
+          {!canSwitch ? <span /> : organisation.isActive ? (
             <button type="button" disabled={saving} onClick={() => void run({ isActive: false }, 'Organisation switched off.')} className="pcpc-btn pcpc-btn-secondary min-h-11 disabled:opacity-60">
               Switch off
             </button>
@@ -237,7 +238,7 @@ function EditOrganisationDialog({ organisation, onClose }: { organisation: ApiOr
             </button>
           </div>
         </div>
-        {organisation.isActive && <p className="text-xs text-muted-foreground">An organisation can only be switched off when nobody active or invited belongs to it. Switching it off hides it from new projects and invitations; its history stays.</p>}
+        {canSwitch && organisation.isActive && <p className="text-xs text-muted-foreground">An organisation can only be switched off when nobody active or invited belongs to it. Switching it off hides it from new projects and invitations; its history stays.</p>}
       </form>
     </Modal>
   );

@@ -1,3 +1,5 @@
+import { RemoveRecordButton } from '@/components/documents/RemoveRecordControls';
+import { AuthorTag } from '@/components/sim/AuthorTag';
 import { AddPhotos } from '@/components/ui/AddPhotos';
 import { FileGallery } from '@/components/ui/FileGallery';
 import { Badge } from '@/components/ui/Badge';
@@ -33,6 +35,7 @@ export function ObservationEntry({
   sourceText,
   onEdit,
   canAddPhotos,
+  number,
 }: {
   observation: Observation;
   projectId: string;
@@ -42,10 +45,14 @@ export function ObservationEntry({
   onEdit?: () => void;
   /** Given to those who may add files, while the inspection is open. */
   canAddPhotos?: boolean;
+  /** Its place on the page. With it, the entry shows who wrote it. */
+  number?: number;
 }) {
   return (
     <li className={card}>
       <div className="flex flex-wrap items-center gap-1.5">
+        {number !== undefined && <span className="pcpc-eyebrow">{`${number}.`}</span>}
+        <Badge tone="info">Observation</Badge>
         <span className="pcpc-eyebrow">{observation.reference}</span>
         {sourceText && <Badge tone="info">{`From: ${sourceText}`}</Badge>}
         {isEdited(observation) && <Badge tone="warning">Edited</Badge>}
@@ -56,12 +63,20 @@ export function ObservationEntry({
               Edit
             </button>
           )}
+          <RemoveRecordButton projectId={projectId} kind="observation" id={observation.id} reference={observation.reference} />
         </span>
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{observation.description}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {[observation.locationText, observation.disciplineName, `${observation.recordedBy.fullName}, ${formatDateTime(observation.recordedAt)}`].filter(Boolean).join(' \u00b7 ')}
-      </p>
+      {number !== undefined ? (
+        <>
+          {(observation.locationText || observation.disciplineName) && <p className="mt-1 text-xs text-muted-foreground">{[observation.locationText, observation.disciplineName].filter(Boolean).join(' \u00b7 ')}</p>}
+          <AuthorTag person={observation.recordedBy} at={observation.recordedAt} />
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {[observation.locationText, observation.disciplineName, `${observation.recordedBy.fullName}, ${formatDateTime(observation.recordedAt)}`].filter(Boolean).join(' \u00b7 ')}
+        </p>
+      )}
       <EntryFiles projectId={projectId} files={files} />
     </li>
   );
@@ -74,6 +89,8 @@ export function InstructionEntry({
   onEdit,
   onOpen,
   waiting,
+  number,
+  onIssue,
 }: {
   instruction: SiteInstruction;
   projectId: string;
@@ -84,10 +101,16 @@ export function InstructionEntry({
   onOpen?: () => void;
   /** What waits on the viewer for this instruction, in words. */
   waiting?: string | null;
+  /** Its place on the page. With it, the entry shows who wrote it. */
+  number?: number;
+  /** Given to those who issue, for a draft. */
+  onIssue?: () => void;
 }) {
   return (
     <li className={card}>
       <div className="flex flex-wrap items-center gap-1.5">
+        {number !== undefined && <span className="pcpc-eyebrow">{`${number}.`}</span>}
+        <Badge tone="warning">Instruction</Badge>
         <span className="pcpc-eyebrow">{instruction.reference}</span>
         <Badge tone={INSTRUCTION_STATUS_TONE[instruction.status]}>{INSTRUCTION_STATUS_LABEL[instruction.status]}</Badge>
         <Chips instructionType={instruction.instructionType} />
@@ -100,12 +123,24 @@ export function InstructionEntry({
       </div>
       <h4 className="mt-1 text-sm font-bold">{instruction.title}</h4>
       <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{instruction.body}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {[instruction.assignedOrganisation && `For ${instruction.assignedOrganisation.name}`, instruction.dueDate && `Due ${formatDate(instruction.dueDate)}`, `Written by ${instruction.createdBy.fullName}`].filter(Boolean).join(' \u00b7 ')}
-      </p>
+      {number !== undefined ? (
+        <>
+          {(instruction.assignedOrganisation || instruction.dueDate) && (
+            <p className="mt-1 text-xs text-muted-foreground">{[instruction.assignedOrganisation && `For ${instruction.assignedOrganisation.name}`, instruction.dueDate && `Due ${formatDate(instruction.dueDate)}`].filter(Boolean).join(' \u00b7 ')}</p>
+          )}
+          <AuthorTag person={instruction.createdBy} at={instruction.createdAt} issuedBy={instruction.issuedBy} issuedAt={instruction.issuedAt} />
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {[instruction.assignedOrganisation && `For ${instruction.assignedOrganisation.name}`, instruction.dueDate && `Due ${formatDate(instruction.dueDate)}`, `Written by ${instruction.createdBy.fullName}`].filter(Boolean).join(' \u00b7 ')}
+        </p>
+      )}
       <EntryFiles projectId={projectId} files={files} />
-      {(onOpen || waiting) && (
+      {(onOpen || waiting || onIssue) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
+          {onIssue && instruction.status === 'draft' && (
+            <button type="button" aria-label={`Issue instruction ${instruction.reference}`} onClick={onIssue} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Issue</button>
+          )}
           {waiting && <Badge tone="warning">{`Waiting for you: ${waiting}`}</Badge>}
           {onOpen && (
             <button type="button" aria-label={`Open instruction ${instruction.reference}`} onClick={onOpen} className={`pcpc-btn min-h-11 text-xs ${waiting ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>

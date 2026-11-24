@@ -21,5 +21,5 @@ export default defineConfig([
       'jsx-a11y/tabindex-no-positive': 'error',
     },
   },
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'coverage/**', 'public/pdfjs/**']),
+  globalIgnores(['e2e/results/**', 'playwright-report/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'coverage/**', 'public/pdfjs/**']),
 ]);

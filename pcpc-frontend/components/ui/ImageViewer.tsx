@@ -71,14 +71,17 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-      else if (event.key === 'ArrowLeft') go(-1);
+      if (event.key === 'Escape') {
+        // The viewer opens over dialogs; Escape closes the viewer only, not the dialog beneath it.
+        event.stopImmediatePropagation();
+        onClose();
+      } else if (event.key === 'ArrowLeft') go(-1);
       else if (event.key === 'ArrowRight') go(1);
       else if (event.key === 'Home' && index !== 0) go(-index);
       else if (event.key === 'End' && index !== items.length - 1) go(items.length - 1 - index);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, items.length, onClose]);
 
@@ -119,7 +122,7 @@ export function ImageViewer({ projectId, items, index, onIndexChange, onClose }:
   return (
     // The dark area around the panel closes the viewer when pressed: a shortcut. Keyboard users have Escape and the Close button.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] bg-black/80 text-white backdrop-blur-sm sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div role="dialog" aria-modal="true" aria-label="Photo viewer" className="fixed inset-0 z-[60] bg-black/80 text-white sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="mx-auto flex h-full max-w-6xl flex-col overflow-hidden bg-[#0c1230] shadow-2xl sm:rounded-2xl sm:border sm:border-white/10">
         <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 sm:px-4">
           <div className="min-w-0 flex-1">

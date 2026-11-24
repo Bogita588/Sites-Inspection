@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 export interface Column<T> {
@@ -45,12 +46,12 @@ export function ResponsiveList<T>({
                 {renderCard(row)}
               </button>
             ) : href ? (
-              <a
+              <Link
                 href={href(row)}
                 className="pcpc-list-card block text-left cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {renderCard(row)}
-              </a>
+              </Link>
             ) : (
               <div className="pcpc-list-card">{renderCard(row)}</div>
             )}
@@ -84,12 +85,12 @@ export function ResponsiveList<T>({
                         {column.cell(row)}
                       </span>
                     ) : index === 0 && href ? (
-                      <a
+                      <Link
                         href={href(row)}
                         className="font-semibold text-primary underline-offset-2 hover:underline"
                       >
                         {column.cell(row)}
-                      </a>
+                      </Link>
                     ) : (
                       column.cell(row)
                     )}

@@ -42,6 +42,15 @@ describe('editing an organisation', () => {
     expect(entries.map((e) => e.action)).toContain('organisation.updated');
   });
 
+  it('lets the Project Lead correct names and contacts, but not switch an organisation off', async () => {
+    expect((await f.patch('pm', `/organisations/${orgId}`, { name: 'Nope' })).status).toBe(403);
+    const edited = await f.patch('mce', `/organisations/${orgId}`, { contactPhone: '+254722000000' });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.contactPhone).toBe('+254722000000');
+    expect((await f.patch('mce', `/organisations/${orgId}`, { isActive: false })).status).toBe(403);
+    expect((await f.get('ict', '/organisations?all=true')).body.data.find((o: { id: string }) => o.id === orgId).isActive).toBe(true);
+  });
+
   it('keeps names unique', async () => {
     const other = await f.post('ict', '/organisations', { name: 'Another Company', type: 'client' });
     expect(other.status).toBe(201);
