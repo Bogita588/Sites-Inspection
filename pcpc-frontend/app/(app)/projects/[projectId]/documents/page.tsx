@@ -106,7 +106,7 @@ export default function DocumentsPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search reference or title" aria-label="Search documents" className="pcpc-input min-w-0 flex-1 basis-56" />
+        <input type="search" enterKeyHint="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search reference or title" aria-label="Search documents" className="pcpc-input min-w-0 flex-1 basis-56" />
         <select value={category} onChange={(e) => setCategory(e.target.value as 'all' | DocumentCategory)} aria-label="Filter by category" className="pcpc-input w-auto">
           <option value="all">All categories</option>
           {categories.map((c) => (

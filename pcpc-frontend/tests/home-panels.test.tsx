@@ -31,11 +31,12 @@ describe('the projects panel on the first page', () => {
     expect(screen.getByText('PRJ-0001')).toBeInTheDocument();
   });
 
-  it('scrolls: the card area is its own scrolling region, so many projects do not push the schedule off the screen', () => {
+  it('scrolls on its own from a laptop up, and flows with the page on a phone so there is only one scroll', () => {
     panel();
     const area = screen.getByRole('region', { name: /project cards/i });
-    expect(area.className).toMatch(/overflow-y-auto/);
-    expect(area.style.maxHeight).not.toBe('');
+    expect(area.className).toMatch(/lg:overflow-y-auto/);
+    expect(area.className).toMatch(/lg:max-h-\[54dvh\]/);
+    expect(area.className).not.toMatch(/(^| )overflow-y-auto/);
   });
 
   it('shows the compact card first, and more on each card after "Show details": location, role and dates', async () => {

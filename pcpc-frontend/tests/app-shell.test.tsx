@@ -148,7 +148,7 @@ describe('a project\'s sidebar', () => {
 
   it('shows the project\'s name at the top, with a way to switch to another project', async () => {
     open();
-    const switcher = screen.getByRole('button', { name: /switch project/i });
+    const switcher = within(screen.getByLabelText('This project')).getByRole('button', { name: /switch project/i });
     expect(switcher).toHaveTextContent('Karen Villas');
     expect(switcher).toHaveTextContent('PRJ-0001');
     await userEvent.setup({ delay: null }).click(switcher);
@@ -160,10 +160,26 @@ describe('a project\'s sidebar', () => {
     expect(within(list).queryByText('Karen Villas')).toBeNull();
   });
 
+  it('also puts the switcher in the header, which is where a tablet reaches it because its rail has no room', async () => {
+    open();
+    const inHeader = screen.getAllByRole('button', { name: /switch project/i }).filter((button) => !screen.getByLabelText('This project').contains(button));
+    expect(inHeader).toHaveLength(1);
+    expect(inHeader[0]!.closest('div.hidden')?.className).toMatch(/md:block lg:hidden/);
+    await userEvent.setup({ delay: null }).click(inHeader[0]!);
+    expect(within(screen.getByRole('listbox', { name: /your projects/i })).getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('shows each rail item\'s name under its icon on a tablet, not only to a screen reader', () => {
+    open();
+    const label = within(sidebar()).getByText('Projects');
+    expect(label.className).not.toMatch(/sr-only/);
+    expect(label.className).toMatch(/md:text-2xs/);
+  });
+
   it('closes the switcher with Escape', async () => {
     open();
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByRole('button', { name: /switch project/i }));
+    await user.click(within(screen.getByLabelText('This project')).getByRole('button', { name: /switch project/i }));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('listbox')).toBeNull();
   });
@@ -172,6 +188,8 @@ describe('a project\'s sidebar', () => {
     overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 3, awaitingYou: 5 }], inspections: [] };
     const first = open();
     expect(within(sidebar()).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('5');
+    // On a tablet the number sits on the icon, where before there was only a dot.
+    expect(within(sidebar()).getByLabelText('5 need attention').className).toMatch(/md:absolute/);
     expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).not.toHaveTextContent(/\d/);
     first.unmount();
     // Open inspections alone are not something waiting on the person, so they do not make a number.

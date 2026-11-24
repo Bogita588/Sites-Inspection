@@ -74,7 +74,7 @@ export default function AuditPage() {
           set({ q: typed.trim() });
         }}
       >
-        <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search words or a name" aria-label="Search" className="pcpc-input" />
+        <input type="search" enterKeyHint="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search words or a name" aria-label="Search" className="pcpc-input" />
         <select aria-label="Person" value={filters.actorUserId ?? ''} onChange={(e) => set({ actorUserId: e.target.value })} className="pcpc-input">
           <option value="">Anyone</option>
           {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}

@@ -152,7 +152,7 @@ export default function UsersPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pcpc-input min-w-0 flex-1 basis-56" />
+        <input type="search" enterKeyHint="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search people" aria-label="Search people" className="pcpc-input min-w-0 flex-1 basis-56" />
         <select value={filter} onChange={(e) => setFilter(e.target.value as 'all' | UserStatus)} aria-label="Filter by status" className="pcpc-input w-auto">
           {FILTERS.map((f) => (
             <option key={f.value} value={f.value}>{f.label}</option>

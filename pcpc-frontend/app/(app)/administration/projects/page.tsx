@@ -47,7 +47,7 @@ export default function AdminProjectsPage() {
       <p className="mt-1 mb-4 text-sm text-muted-foreground">Open a project to manage its team. &ldquo;Open&rdquo; and &ldquo;Late&rdquo; count issued instructions not yet completed.</p>
 
       <div className="mb-4 flex flex-wrap gap-3">
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, reference or manager" aria-label="Search projects" className="pcpc-input min-h-11 w-full sm:max-w-xs" />
+        <input type="search" enterKeyHint="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, reference or manager" aria-label="Search projects" className="pcpc-input min-h-11 w-full sm:max-w-xs" />
         <select value={state} onChange={(e) => setState(e.target.value)} aria-label="Phase" className="pcpc-input min-h-11 w-full sm:w-52">
           <option value="">Every phase</option>
           {[...new Set((data ?? []).map((p) => p.lifecyclePhase))].map((s) => <option key={s} value={s}>{phase(s)}</option>)}
