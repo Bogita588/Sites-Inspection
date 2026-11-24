@@ -1,3 +1,4 @@
+import { RemoveRecordButton } from '@/components/documents/RemoveRecordControls';
 import { AuthorTag } from '@/components/sim/AuthorTag';
 import { EntryFiles } from '@/components/sim/SimEntries';
 import { AddPhotos } from '@/components/ui/AddPhotos';
@@ -72,6 +73,7 @@ export function SuggestionEntry({
           <button type="button" className={button} onClick={onWriteInstruction}>Write instruction from this suggestion</button>
         </div>
       )}
+      <RemoveRecordButton projectId={projectId} kind="suggestion" id={suggestion.id} reference={suggestion.reference} wrapClass="mt-2" />
       {onDecide && suggestion.status === 'submitted' && (
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Decide ${suggestion.reference}`}>
           <button type="button" className={button} onClick={() => onDecide('accepted')}>Accept</button>

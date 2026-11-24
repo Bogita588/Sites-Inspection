@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { RecentlyRemovedRecords } from '@/components/documents/RemoveRecordControls';
 import { RecentlyRemoved, TakeDownButton } from '@/components/documents/RemoveFileControls';
 import { LoadFailed } from '@/components/inspection/PageStates';
 import { AttachmentImage } from '@/components/ui/AttachmentImage';
@@ -43,7 +44,12 @@ export function FolderFiles({ projectId, canRemove = false }: { projectId: strin
     {canRemove && (
       <div className="mt-6">
         <button type="button" aria-expanded={showRemoved} onClick={() => setShowRemoved((v) => !v)} className="pcpc-btn min-h-11">Recently removed</button>
-        {showRemoved && <div className="mt-3"><RecentlyRemoved projectId={projectId} /></div>}
+        {showRemoved && (
+          <div className="mt-3 space-y-4">
+            <div><h3 className="pcpc-eyebrow mb-2">Files</h3><RecentlyRemoved projectId={projectId} /></div>
+            <div><h3 className="pcpc-eyebrow mb-2">Observations and suggestions</h3><RecentlyRemovedRecords projectId={projectId} /></div>
+          </div>
+        )}
       </div>
     )}
     </>

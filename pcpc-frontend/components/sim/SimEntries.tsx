@@ -1,3 +1,4 @@
+import { RemoveRecordButton } from '@/components/documents/RemoveRecordControls';
 import { AuthorTag } from '@/components/sim/AuthorTag';
 import { AddPhotos } from '@/components/ui/AddPhotos';
 import { FileGallery } from '@/components/ui/FileGallery';
@@ -62,6 +63,7 @@ export function ObservationEntry({
               Edit
             </button>
           )}
+          <RemoveRecordButton projectId={projectId} kind="observation" id={observation.id} reference={observation.reference} />
         </span>
       </div>
       <p className="mt-1 whitespace-pre-line text-sm">{observation.description}</p>

@@ -14,6 +14,8 @@ vi.mock('@/lib/queries', () => ({
   useRemovedFiles: () => ({ data: removed, isPending: false, isError: false, refetch: vi.fn() }),
   useTakeDownFile: () => ({ mutateAsync: takeDown }),
   useRestoreFile: () => ({ mutateAsync: restore }),
+  useRemovedRecords: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useRestoreRecord: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<unknown>) => void (await work()) }));
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));

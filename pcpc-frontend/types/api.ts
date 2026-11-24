@@ -341,6 +341,16 @@ export interface ApiFolderFile extends ApiAttachment {
 }
 export interface ApiFolderFiles { items: ApiFolderFile[]; total: number }
 
+/** An observation or suggestion a manager took off the project. It can be brought back at any time. */
+export interface ApiRemovedRecord {
+  kind: 'observation' | 'suggestion';
+  id: string;
+  reference: string;
+  description: string;
+  deletedAt: string;
+  recordedByName: string;
+}
+
 /** A file a manager took down, which can be brought back until restorableUntil. */
 export interface ApiRemovedFile {
   id: string;

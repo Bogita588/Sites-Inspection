@@ -21,6 +21,7 @@ import type {
   ApiFolderCount,
   ApiFolderFiles,
   ApiRemovedFile,
+  ApiRemovedRecord,
   FileFolderKey,
   ApiNotificationPreference,
   OrganisationRole,
@@ -211,6 +212,14 @@ export function useRemovedFiles(projectId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: [...base(projectId), 'removed-files'],
     queryFn: () => api<ApiRemovedFile[]>(`/projects/${projectId}/removed-files`),
+    enabled: Boolean(projectId && enabled),
+  });
+}
+
+export function useRemovedRecords(projectId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...base(projectId), 'removed-records'],
+    queryFn: () => api<ApiRemovedRecord[]>(`/projects/${projectId}/removed-records`),
     enabled: Boolean(projectId && enabled),
   });
 }
@@ -422,6 +431,30 @@ export function useTakeDownFile(projectId: string) {
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => api<{ id: string }>(`/projects/${projectId}/attachments/${id}/remove`, { method: 'POST', body: { reason } }),
     onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
+/** A manager takes an observation or a suggestion off the project, with a reason. It can be brought back at any time. */
+export function useRemoveRecord(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, id, reason }: { kind: 'observation' | 'suggestion'; id: string; reason: string }) =>
+      api<{ id: string }>(`/projects/${projectId}/records/${kind}/${id}/remove`, { method: 'POST', body: { reason } }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: OVERVIEW_KEY });
+      return client.invalidateQueries({ queryKey: base(projectId) });
+    },
+  });
+}
+
+export function useRestoreRecord(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, id }: { kind: 'observation' | 'suggestion'; id: string }) => api<{ id: string }>(`/projects/${projectId}/records/${kind}/${id}/restore`, { method: 'POST' }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: OVERVIEW_KEY });
+      return client.invalidateQueries({ queryKey: base(projectId) });
+    },
   });
 }
 
