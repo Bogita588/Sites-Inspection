@@ -21,6 +21,8 @@ export const INSTRUCTION_EVENTS = [
   'instruction.site_verified',
   'instruction.sent_back',
   'instruction.completed',
+  /** An issued instruction was withdrawn, with a reason. The contractor still sees it, marked withdrawn. */
+  'instruction.withdrawn',
   /** A contact whose email link no longer works asks for a new one (told to the project manager). */
   'instruction.link_requested',
   /** The project manager sent a contact a fresh link (told to that contact; the people it goes to are named by the sender). */
@@ -47,6 +49,7 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
   'instruction.site_verified': { audience: ['project_manager', 'issuer'], title: (r) => `${r} verified on site` },
   'instruction.sent_back': { audience: ['contractor', 'issuer'], title: (r) => `${r} sent back for correction` },
   'instruction.completed': { audience: ['contractor', 'issuer'], title: (r) => `${r} completed` },
+  'instruction.withdrawn': { audience: ['contractor', 'issuer'], title: (r) => `${r} was withdrawn` },
   'instruction.link_requested': { audience: ['project_manager'], title: (r) => `${r}: a contact asks for a new link` },
   'instruction.link_renewed': { audience: [], title: (r) => `${r}: your new link` },
   'instruction.email_unconfirmed': { audience: [], title: (r) => `${r}: the email to the contractor is not confirmed as sent` },

@@ -11,7 +11,7 @@ export const PERMISSION_CATALOG = {
   // 'amend' changes an instruction that has already been issued; every amendment is audited with its reason.
   // Verification has two steps: 'verify_site' (the clerk of works checks the work on site, with evidence) then 'verify' (the project
   // manager closes it). Nobody else verifies; consultants advise outside the platform.
-  instruction: ['view', 'create', 'issue', 'amend', 'acknowledge', 'respond', 'verify_site', 'verify'],
+  instruction: ['view', 'create', 'issue', 'amend', 'withdraw', 'acknowledge', 'respond', 'verify_site', 'verify'],
   // 'create' = log a factual note (everyone but the client); 'edit' = staff may correct any note.
   observation: ['create', 'edit'],
   // A client's suggestion. 'create' = write one (the client, and PLENG on the client's behalf); 'decide' = accept, note or decline (the project manager).

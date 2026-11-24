@@ -55,6 +55,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   // needs a look-up of people (user:view), and a new client may need adding (organisation:create). The project manager then builds the team.
   main_consultant: [
     'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'organisation:create', 'organisation:edit', 'user:view',
+    // Withdraws an issued instruction, with a reason. It is never deleted, and the contractor still sees it.
+    'instruction:withdraw',
     'site_visit:view', 'sim_page:open', 'sim_page:view',
     'instruction:view', 'progress:view', 'extension:view', 'suggestion:view',
     'document:view', 'document:manage', 'audit:view', 'oversight:view',
@@ -68,7 +70,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',
-    'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:verify',
+    'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend', 'instruction:withdraw', 'instruction:verify',
     'progress:view', 'progress:review', 'progress:verify', 'progress:request', 'extension:view', 'extension:decide',
     'document:view', 'document:upload', 'document:manage',
     'user:view', 'audit:view', 'oversight:view',

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { WithdrawInstruction } from '@/components/inspection/WithdrawInstruction';
 import { Modal } from '@/components/ui/Modal';
 import { Column, ResponsiveList } from '@/components/ui/ResponsiveList';
 import {
@@ -898,6 +899,13 @@ export function InstructionsView({
 
               {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
                 <InstructionEmailPanel projectId={project.id} instructionId={selectedIns.id} remindFirst={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('remind') === '1'} />
+              )}
+
+              {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) &&
+                (canDo(activePersona.session, 'instruction:withdraw', project.id) || (canIssue && !['submitted_for_verification', 'site_verified'].includes(selectedIns.status))) && (
+                <section aria-label="Withdraw this instruction" className="space-y-2">
+                  <WithdrawInstruction reference={selectedIns.reference} onWithdraw={(reason) => attempt(() => onTransitionInstruction(selectedIns.id, 'withdrawn', reason))} />
+                </section>
               )}
 
               {selectedIns.status !== 'draft' && canDo(activePersona.session, 'project:edit', project.id) && (

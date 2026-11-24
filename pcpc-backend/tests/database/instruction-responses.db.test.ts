@@ -58,7 +58,7 @@ describe('instruction responses', () => {
   });
 
   it('stops accepting responses once the instruction is withdrawn', async () => {
-    await f.post('consultant', `${base()}/transitions`, { to: 'withdrawn' });
+    await f.post('consultant', `${base()}/transitions`, { to: 'withdrawn', comment: 'Issued by mistake' });
     expect((await respond('contractor', 'response', 'Too late')).status).toBe(409);
   });
 });

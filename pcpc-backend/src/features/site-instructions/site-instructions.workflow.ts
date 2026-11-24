@@ -17,8 +17,8 @@ export const INSTRUCTION_WORKFLOW: WorkflowConfig<InstructionStatus, PermissionK
     acknowledged: { in_progress: 'instruction:respond', paused: 'instruction:issue', withdrawn: 'instruction:issue' },
     in_progress: { submitted_for_verification: 'instruction:respond', paused: 'instruction:issue', withdrawn: 'instruction:issue' },
     // Evidence is not verification: only a verifier can move it on, or send it back. The service adds the finer rules.
-    submitted_for_verification: { site_verified: 'instruction:verify_site', completed: 'instruction:verify', in_progress: 'instruction:verify_site' },
-    site_verified: { completed: 'instruction:verify', in_progress: 'instruction:verify' },
+    submitted_for_verification: { site_verified: 'instruction:verify_site', completed: 'instruction:verify', in_progress: 'instruction:verify_site', withdrawn: 'instruction:withdraw' },
+    site_verified: { completed: 'instruction:verify', in_progress: 'instruction:verify', withdrawn: 'instruction:withdraw' },
     // Reopening keeps the earlier completion in the audit history.
     completed: { reopened: 'instruction:verify' },
     reopened: { in_progress: 'instruction:respond', withdrawn: 'instruction:issue' },
