@@ -39,4 +39,8 @@ describe('no zoom on iPhone and iPad', () => {
   it('lets button labels wrap on phones', () => {
     expect(css).toMatch(/\.pcpc-btn \{ white-space: normal;/);
   });
+
+  it('keeps every grid to the screen width on a phone, so long one-line text truncates instead of being cut off', () => {
+    expect(css).toMatch(/\.grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  });
 });

@@ -58,7 +58,7 @@ export default function ProjectsPage() {
       />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <SchedulePanel inspections={overview.data?.inspections ?? []} />
         </div>
         <AttentionPanel projects={projects.data ?? []} counts={overview.data?.projects ?? []} />

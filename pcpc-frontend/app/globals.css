@@ -370,6 +370,11 @@
     .pcpc-btn { white-space: normal; text-align: center; line-height: 1.25; padding-block: 0.5rem; }
   }
 
+  /* A grid with no column template (a phone, before sm: or lg: apply) has one column that grows to fit its widest
+     one-line text, which pushed cards past the screen edge where overflow-x: clip hid the cut-off part. One column
+     that may shrink to the screen's width lets that text truncate. Any grid-cols-* utility still overrides this. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+
   /* No sideways scroll on small screens, and respect device notches */
   html, body { overflow-x: clip; }
   .pcpc-safe-x { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
