@@ -1,1 +1,7 @@
 jar.txt
+
+# Local test storage and generated files
+.local-s3/
+/s3-cors.xml
+repomix-output.xml
+**/repomix-output.xml
