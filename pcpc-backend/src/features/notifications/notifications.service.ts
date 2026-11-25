@@ -3,7 +3,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { CATEGORY_LABELS, CLIENT_SIDE_ROLES, EXTERNAL_CONTACT_ROLES, INSPECTION_TEAM_ROLES, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, SUGGESTION_RULES, type Audience, type InspectionEvent, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, CLIENT_SIDE_ROLES, EXTERNAL_CONTACT_ROLES, INSPECTION_TEAM_ROLES, INSTRUCTION_EMAIL, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, SUGGESTION_RULES, type Audience, type InspectionEvent, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
 import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
@@ -18,6 +18,8 @@ export interface InstructionNotice {
     assignedProjectOrganisationId: string | null;
     createdBy: string;
     issuedBy: string | null;
+    /** The inspection it was written on, if any: an instruction issued on an inspection is carried by that inspection's closing email. */
+    siteVisitId?: string | null;
   };
   /** Shown under the headline: the reason, question or answer, whichever the event carries. */
   note?: string | null | undefined;
@@ -39,6 +41,15 @@ async function resolveAudience(audience: Audience, notice: InstructionNotice, tx
     case 'issuer':
       return [instruction.issuedBy ?? instruction.createdBy];
   }
+}
+
+/** The people of an event's audience who are emailed as well: everyone, or only the audiences the email rules name. */
+async function emailedUsers(notice: InstructionNotice, tx: Tx): Promise<'all' | Set<string>> {
+  const rule = INSTRUCTION_EMAIL[notice.event];
+  if (rule === undefined) return 'all';
+  const people = new Set<string>();
+  if (rule !== 'none') for (const audience of rule) for (const userId of await resolveAudience(audience, notice, tx)) people.add(userId);
+  return people;
 }
 
 /**
@@ -76,7 +87,10 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
   if (await isEmailEnabled()) {
     // The contractor, client and beneficiary are emailed about a new instruction by the person who issued it, from their own mail app.
     const external = PREPARED_EMAIL_EVENTS.includes(notice.event) ? await repo.externalContacts(notice.projectId, created.map((row) => row.userId), EXTERNAL_CONTACT_ROLES, tx) : new Set<string>();
-    await repo.queueEmails(created.filter((row) => !external.has(row.userId)), tx);
+    // Email goes only to the audiences the rules name for this event; the rest have the bell. On an inspection, issuing is bell only.
+    const emailed = await emailedUsers(notice, tx);
+    const onInspection = notice.event === 'instruction.issued' && Boolean(notice.instruction.siteVisitId);
+    await repo.queueEmails(created.filter((row) => !external.has(row.userId) && !onInspection && (emailed === 'all' || emailed.has(row.userId))), tx);
   }
   return recipients.length;
 }
@@ -195,6 +209,35 @@ export async function notifyProject(tx: Tx, notice: ProjectNotice): Promise<numb
       entityId: notice.projectId,
       title: notice.title,
       body: text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text,
+      actorUserId: notice.actorUserId,
+    })),
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  return created.length;
+}
+
+/**
+ * A contractor's reply waits for its reviewers (event 'instruction.reply_directed'), or a reviewer's answer goes back to the contractor who
+ * made it (event 'instruction.reply_answered'). The people are named by the reply itself, not by a role rule. Both are bell and email: a
+ * reply needs an answer, and an answer is what the contractor is waiting for. Call inside the change's transaction.
+ */
+export async function notifyReply(
+  tx: Tx,
+  notice: { event: 'instruction.reply_directed' | 'instruction.reply_answered'; actorUserId: string; projectId: string; recipientUserIds: string[]; instruction: { id: string; reference: string; title: string }; note: string },
+): Promise<number> {
+  const recipients = await repo.stillOnProject(notice.projectId, [...new Set(notice.recipientUserIds)].filter((userId) => userId !== notice.actorUserId), tx);
+  const text = notice.note.trim();
+  const created = await repo.insertMany(
+    recipients.map((userId) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'instruction',
+      event: notice.event,
+      entityType: 'instruction',
+      entityId: notice.instruction.id,
+      title: INSTRUCTION_RULES[notice.event].title(notice.instruction.reference),
+      body: text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text || notice.instruction.title,
       actorUserId: notice.actorUserId,
     })),
     tx,

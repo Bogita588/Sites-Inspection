@@ -56,6 +56,7 @@ function noticeFor(
       assignedProjectOrganisationId: row.assignedProjectOrganisationId,
       createdBy: row.createdBy,
       issuedBy: row.issuedBy,
+      siteVisitId: row.siteVisitId ?? null,
     },
     note,
   };

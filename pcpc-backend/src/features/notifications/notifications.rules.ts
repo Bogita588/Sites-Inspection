@@ -29,6 +29,10 @@ export const INSTRUCTION_EVENTS = [
   'instruction.link_renewed',
   /** The email prepared for the contractor was not confirmed as sent after a day (told to the person who prepared it and the project manager). */
   'instruction.email_unconfirmed',
+  /** The contractor made a reply (cost, time, information, revision). Told to the people it is directed to; they are named by the reply. */
+  'instruction.reply_directed',
+  /** A reviewer answered a reply. Told to the contractor who made it. */
+  'instruction.reply_answered',
 ] as const;
 export type InstructionEvent = (typeof INSTRUCTION_EVENTS)[number];
 
@@ -53,6 +57,24 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
   'instruction.link_requested': { audience: ['project_manager'], title: (r) => `${r}: a contact asks for a new link` },
   'instruction.link_renewed': { audience: [], title: (r) => `${r}: your new link` },
   'instruction.email_unconfirmed': { audience: [], title: (r) => `${r}: the email to the contractor is not confirmed as sent` },
+  'instruction.reply_directed': { audience: [], title: (r) => `${r}: a reply waits for your answer` },
+  'instruction.reply_answered': { audience: [], title: (r) => `${r}: your reply was answered` },
+};
+
+/**
+ * Which of an event's audience is also EMAILED. An event not listed emails all its audience. Everyone named in a rule still gets the bell
+ * notice; email is kept for what is a record or cannot wait (see claude/notifications-design.md). Edits, acknowledgements and completions
+ * are bell only; an instruction issued on an inspection is bell only too, because the closing email carries it.
+ */
+export const INSTRUCTION_EMAIL: Partial<Record<InstructionEvent, 'none' | readonly Audience[]>> = {
+  'instruction.issued': ['project_manager'],
+  'instruction.amended': 'none',
+  'instruction.acknowledged': 'none',
+  'instruction.completed': 'none',
+  'instruction.submitted': ['verifier'],
+  'instruction.site_verified': ['project_manager'],
+  'instruction.sent_back': ['contractor'],
+  'instruction.withdrawn': ['contractor'],
 };
 
 /** How each category is named where a person switches it on or off. */

@@ -6,6 +6,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can } from '../authorization/index.js';
+import { notifyReply } from '../notifications/index.js';
 import { getInstruction } from '../site-instructions/index.js';
 import * as repo from './instruction-replies.repository.js';
 import { replyStatus, routeReply } from './instruction-replies.rules.js';
@@ -71,6 +72,15 @@ export async function addReply(actor: AuthContext, projectId: string, instructio
       reason: `${TYPE_WORDS[input.type]}${input.amount !== undefined ? ` (${input.amount.toFixed(2)})` : ''}${input.newDueDate ? ` (until ${input.newDueDate})` : ''}: ${input.body}`,
       requestId: meta.requestId,
     });
+    // The people it is directed to are told, so it does not wait unseen.
+    await notifyReply(tx, {
+      event: 'instruction.reply_directed',
+      actorUserId: actor.userId,
+      projectId,
+      recipientUserIds: reviewers.map((reviewer) => reviewer.userId),
+      instruction: { id: instructionId, reference: instruction.reference, title: instruction.title },
+      note: `${TYPE_WORDS[input.type]}${input.amount !== undefined ? ` (${input.amount.toFixed(2)})` : ''}${input.newDueDate ? ` (until ${input.newDueDate})` : ''}: ${input.body}`,
+    });
     return { id: reply.id, status: reply.status, directedTo: reviewers.length };
   });
 }
@@ -103,6 +113,15 @@ export async function decide(actor: AuthContext, projectId: string, instructionI
       newValue: { replyId, decision: input.decision, status },
       reason: `${DECISION_WORDS[input.decision]}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`,
       requestId: meta.requestId,
+    });
+    // The contractor who made the reply is waiting for the answer.
+    await notifyReply(tx, {
+      event: 'instruction.reply_answered',
+      actorUserId: actor.userId,
+      projectId,
+      recipientUserIds: [reply.authorUserId],
+      instruction: { id: instructionId, reference: instruction.reference, title: instruction.title },
+      note: `${DECISION_WORDS[input.decision]}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`,
     });
     return { status };
   });
