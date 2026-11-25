@@ -93,6 +93,17 @@ export const addTeamBody = z.object({
 export type AddTeamInput = z.infer<typeof addTeamBody>;
 
 export type CreateProjectInput = z.infer<typeof createProjectBody>;
+/** A person registered on site: only the people who come to site for the contractor, the client or the beneficiary. */
+export const SITE_PERSON_ROLES = ['contractor_representative', 'client_representative', 'beneficiary_representative'] as const;
+export const addSitePersonBody = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: z.email().max(320),
+  phone: z.string().trim().min(7).max(50).optional(),
+  jobTitle: z.string().trim().max(80).optional(),
+  roleKey: z.enum(SITE_PERSON_ROLES),
+  projectOrganisationId: z.uuid(),
+});
+export type AddSitePersonInput = z.infer<typeof addSitePersonBody>;
 export type UpdateProjectInput = z.infer<typeof updateProjectBody>;
 export type AddOrganisationInput = z.infer<typeof addOrganisationBody>;
 export type AddMemberInput = z.infer<typeof addMemberBody>;

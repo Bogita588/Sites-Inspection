@@ -3,7 +3,7 @@ import { validateRequest } from '../../middleware/validate-request.js';
 import { authenticate } from '../auth/index.js';
 import { projectIdFromParams, requirePermission } from '../authorization/index.js';
 import * as controller from './projects.controller.js';
-import { addMemberBody, addTeamBody, addOrganisationBody, changeManagerBody, createProjectBody, lookupParams, memberParams, alertSwitchBody, emailDeliveryBody, projectParams, updateProjectBody } from './projects.validation.js';
+import { addSitePersonBody, addMemberBody, addTeamBody, addOrganisationBody, changeManagerBody, createProjectBody, lookupParams, memberParams, alertSwitchBody, emailDeliveryBody, projectParams, updateProjectBody } from './projects.validation.js';
 
 export function createProjectsRouter(): Router {
   const router = Router();
@@ -30,6 +30,15 @@ export function createProjectsRouter(): Router {
     requirePermission('project:manage_members', projectIdFromParams),
     validateRequest({ body: addTeamBody }),
     controller.addTeam,
+  );
+  // Registers a contractor, client or beneficiary representative on site: the PM, the Project Lead and the clerk of works (contractor only).
+  router.post(
+    '/projects/:projectId/site-people',
+    authenticate,
+    params,
+    requirePermission('project:add_site_person', projectIdFromParams),
+    validateRequest({ body: addSitePersonBody }),
+    controller.addSitePerson,
   );
   router.post(
     '/projects/:projectId/members',

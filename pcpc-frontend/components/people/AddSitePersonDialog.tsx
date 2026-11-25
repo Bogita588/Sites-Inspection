@@ -1,0 +1,124 @@
+'use client';
+
+import { useState } from 'react';
+
+import { QrCode } from '@/components/people/QrCode';
+import { Field } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
+import { useAddSitePerson } from '@/lib/queries';
+import { useSave } from '@/lib/use-save';
+import type { ProjectDetail } from '@/types/api';
+
+const ROLE_ORGANISATION: Record<string, string> = { contractor_representative: 'contractor', client_representative: 'client', beneficiary_representative: 'beneficiary' };
+
+/** The invitation page for a token, on this site. */
+export const inviteLink = (token: string) => `${window.location.origin}/accept-invite?token=${encodeURIComponent(token)}`;
+
+/**
+ * Registers a person on site: a contractor, client or beneficiary representative. The clerk of works may register a contractor's
+ * representative only; the project manager and the Project Lead may register all three. When it is done the invitation is shown as a
+ * QR code and a Share button, so the person sets their own password on their own phone while standing there.
+ */
+export function AddSitePersonDialog({ project, allKinds, onClose }: { project: Pick<ProjectDetail, 'id' | 'organisations'>; allKinds: boolean; onClose: () => void }) {
+  const save = useSave();
+  const add = useAddSitePerson(project.id);
+  const roles = allKinds ? ['contractor_representative', 'client_representative', 'beneficiary_representative'] : ['contractor_representative'];
+  const [roleKey, setRoleKey] = useState(roles[0]!);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [organisationId, setOrganisationId] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<{ fullName: string; token: string; emailed: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const organisations = project.organisations.filter((o) => o.projectRole === ROLE_ORGANISATION[roleKey]);
+  const chosen = organisations.find((o) => o.id === organisationId) ?? (organisations.length === 1 ? organisations[0] : undefined);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    if (fullName.trim().length < 2) return setProblem('Write their full name.');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setProblem('Write an email address: it is what they sign in with.');
+    if (!chosen) return setProblem('Choose their organisation.');
+    setProblem(null);
+    setSaving(true);
+    try {
+      let result: Awaited<ReturnType<typeof add.mutateAsync>> | undefined;
+      await save(async () => {
+        result = await add.mutateAsync({ fullName: fullName.trim(), email: email.trim(), roleKey, projectOrganisationId: chosen.id, ...(phone.trim() ? { phone: phone.trim() } : {}), ...(jobTitle.trim() ? { jobTitle: jobTitle.trim() } : {}) });
+      }, 'Person added to the project.');
+      if (result) setDone({ fullName: result.fullName, token: result.invite.token, emailed: result.invite.emailed });
+    } catch {
+      // The reason was shown. The form stays as it was.
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function share(link: string) {
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: 'PCPC invitation', text: 'Your invitation to PCPC. Open this link to set your password.', url: link });
+        return;
+      }
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      // The person closed the share sheet: nothing to do.
+    }
+  }
+
+  if (done) {
+    const link = inviteLink(done.token);
+    return (
+      <Modal title="Person added" onClose={onClose}>
+        <div className="space-y-4">
+          <p className="text-sm"><span className="font-bold">{done.fullName}</span> is on the project. Let them scan this code, or share the link, to set their own password on their phone.</p>
+          <div className="flex justify-center"><QrCode value={link} label={`Invitation for ${done.fullName}`} /></div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 flex-1" onClick={() => void share(link)}>Share link</button>
+            <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 flex-1" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); }}>{copied ? 'Copied' : 'Copy link'}</button>
+          </div>
+          <p className="text-xs text-muted-foreground">{done.emailed ? 'The same invitation was emailed to them.' : 'No email was sent. Use the code or the link.'} The link works once for the first password and then expires.</p>
+          <div className="flex justify-end border-t border-border pt-3"><button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Done</button></div>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal title="Add person on site" onClose={onClose}>
+      <form noValidate onSubmit={submit} className="space-y-4">
+        <p className="text-xs text-muted-foreground">For a contractor, client or beneficiary representative who needs to write on this project. They get an account for this project only.</p>
+        <Field label="Role" required>
+          <select value={roleKey} onChange={(event) => { setRoleKey(event.target.value); setOrganisationId(''); }} className="pcpc-input">
+            {roles.map((key) => <option key={key} value={key}>{roleLabel(key)}</option>)}
+          </select>
+        </Field>
+        <Field label="Organisation" required hint={organisations.length === 0 ? `This project has no ${ORG_ROLE_LABEL[ROLE_ORGANISATION[roleKey] as keyof typeof ORG_ROLE_LABEL] ?? 'matching'} organisation yet. The administrator adds it first.` : undefined}>
+          <select value={chosen?.id ?? ''} onChange={(event) => setOrganisationId(event.target.value)} className="pcpc-input" disabled={organisations.length === 0}>
+            {organisations.length !== 1 && <option value="">Choose an organisation</option>}
+            {organisations.map((o) => <option key={o.id} value={o.id}>{o.organisationName}</option>)}
+          </select>
+        </Field>
+        <Field label="Full name" required><input value={fullName} onChange={(event) => setFullName(event.target.value)} className="pcpc-input" autoComplete="off" /></Field>
+        <Field label="Email" required hint="They sign in with it.">
+          <input type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pcpc-input" autoComplete="off" />
+        </Field>
+        <Field label="Phone" hint="So the team can reach them.">
+          <input type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className="pcpc-input" autoComplete="off" />
+        </Field>
+        <Field label="Job title"><input value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} className="pcpc-input" autoComplete="off" /></Field>
+        {problem && <p role="alert" className="text-sm font-semibold text-danger">{problem}</p>}
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+          <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Cancel</button>
+          <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary min-h-11 disabled:opacity-60">{saving ? 'Adding...' : 'Add person'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -67,6 +67,8 @@ interface Props {
   /** Ticks or unticks the checklist. Throws (after telling the person) when it fails. */
   onSetReportKinds: (kinds: SiteReportKind[]) => Promise<void>;
   onCloseInspection: () => void;
+  /** Registers a contractor, client or beneficiary representative on site (offered to those who may, while the page is open). */
+  onAddPerson?: () => void;
   onFilePages: (items: PendingPage[]) => Promise<number[]>;
   onUpdatePage: (id: string, changes: PageChanges) => Promise<void>;
 }
@@ -125,6 +127,7 @@ export function SimPageView({
   onEditInstruction,
   onSetReportKinds,
   onCloseInspection,
+  onAddPerson,
   onFilePages,
   onUpdatePage,
 }: Props) {
@@ -163,6 +166,7 @@ export function SimPageView({
           </div>
           <div className="flex flex-wrap items-start gap-2">
             <SimPagePdfButton projectId={projectId} visitId={visit.id} reference={visit.reference} />
+            {onAddPerson && <button type="button" className={secondary} onClick={onAddPerson}>Add person on site</button>}
             {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
           </div>
         </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { TeamPicker } from '@/components/admin/TeamPicker';
+import { AddSitePersonDialog } from '@/components/people/AddSitePersonDialog';
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
 import { ChangeManagerDialog } from '@/components/admin/ChangeManagerDialog';
 import { EditProjectDialog } from '@/components/admin/EditProjectDialog';
@@ -44,6 +45,8 @@ export default function TeamPage() {
   const [editing, setEditing] = useState(false);
   const [addingPerson, setAddingPerson] = useState(false);
   const [addingPeople, setAddingPeople] = useState(false);
+  const [addingOnSite, setAddingOnSite] = useState(false);
+  const mayAddOnSite = canDo(session, 'project:add_site_person', projectId);
   const [addingOrg, setAddingOrg] = useState(false);
   const [toEnd, setToEnd] = useState<ProjectMember | null>(null);
 
@@ -100,6 +103,7 @@ export default function TeamPage() {
             {mayChangeManager && <button type="button" onClick={() => setChangingManager(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Change project manager</button>}
             {mayEdit && project.data && <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Edit project details</button>}
             {mayAdd && <button type="button" onClick={() => setAddingOrg(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add organisation</button>}
+            {mayAddOnSite && <button type="button" onClick={() => setAddingOnSite(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add person on site</button>}
             {mayAdd && <button type="button" onClick={() => setAddingPerson(true)} className="pcpc-btn pcpc-btn-secondary min-h-11">Add person</button>}
             {mayAdd && <button type="button" onClick={() => setAddingPeople(true)} className="pcpc-btn pcpc-btn-primary min-h-11">Add people</button>}
           </div>
@@ -160,6 +164,7 @@ export default function TeamPage() {
           />
         </Modal>
       )}
+      {addingOnSite && project.data && <AddSitePersonDialog project={project.data} allKinds={mayEdit} onClose={() => setAddingOnSite(false)} />}
       {addingPerson && project.data && <AddMemberDialog project={project.data} members={data ?? []} onClose={() => setAddingPerson(false)} />}
       {addingOrg && project.data && (
         <AddProjectOrganisationDialog projectId={projectId} attachedOrganisationIds={project.data.organisations.map((o) => o.organisationId)} mayCreate={canCreateOrganisation(session)} isAdministrator={isAdmin(session)} onClose={() => setAddingOrg(false)} />

@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './projects.service.js';
-import type { AddMemberInput, AddTeamInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+import type { AddSitePersonInput, AddMemberInput, AddTeamInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -32,6 +32,10 @@ export const addOrganisation: RequestHandler = async (request, response) => {
 export const addMember: RequestHandler = async (request, response) => {
   const row = await service.addMember(getAuth(request), projectId(request), request.body as AddMemberInput, meta(request));
   sendSuccess(response, row, 201);
+};
+
+export const addSitePerson: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.addSitePerson(getAuth(request), projectId(request), request.body as AddSitePersonInput, meta(request)), 201);
 };
 
 export const addTeam: RequestHandler = async (request, response) => {

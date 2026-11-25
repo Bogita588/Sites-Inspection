@@ -55,7 +55,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   // The Project Lead (one of several) creates projects from the company's project list and edits their details. Choosing the project manager
   // needs a look-up of people (user:view), and a new client may need adding (organisation:create). The project manager then builds the team.
   main_consultant: [
-    'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'organisation:create', 'organisation:edit', 'user:view',
+    'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'project:add_site_person', 'organisation:create', 'organisation:edit', 'user:view',
     // Withdraws an issued instruction, with a reason. It is never deleted, and the contractor still sees it.
     'instruction:withdraw',
     // Writes in the Site Instruction Book of EVERY project, without being added to each one (a platform role applies everywhere): the same
@@ -72,7 +72,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     // them, the budget included). project:edit is held on the project only: it does not let them create projects, and a closed project stays
     // read-only for them (only a platform-wide project:edit reopens it). A project manager is a consultant (architect, engineer, QS...), so they write in the Site Instruction Book like the other
     // consultants, and also verify and close the work instructed in it. The final authority on submissions.
-    'project:view', 'project:edit', 'project:manage_members', 'project:close', 'project:update_phase', 'organisation:create',
+    'project:view', 'project:edit', 'project:manage_members', 'project:add_site_person', 'project:close', 'project:update_phase', 'organisation:create',
     // The PM opens inspections like anyone else, and is the one who closes them (recording who was present).
     'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
     'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create', 'suggestion:decide',
@@ -83,7 +83,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   ],
   consultant,
   clerk_of_works: [
-    'project:view',
+    // Registers a contractor's representative on site (the service allows them nothing else).
+    'project:view', 'project:add_site_person',
     'site_visit:view', 'sim_page:open', 'observation:create', 'observation:edit', 'suggestion:view', 'suggestion:create',
     'sim_page:upload', 'sim_page:view',
     // Writes instructions with the consultants, and verifies finished work on site.

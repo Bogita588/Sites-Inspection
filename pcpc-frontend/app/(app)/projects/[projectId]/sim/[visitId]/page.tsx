@@ -22,6 +22,7 @@ import { useInspectionData, useInstructionDetail } from '@/lib/inspection-data';
 import { waitingForYou } from '@/lib/instruction-waiting';
 import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { usePersona } from '@/lib/persona';
+import { AddSitePersonDialog } from '@/components/people/AddSitePersonDialog';
 import { canDo, defaultDisciplineId } from '@/lib/portal';
 import { useSimLive } from '@/lib/sim-live';
 import { useAddResponse, useSimPage, useTransitionInstruction, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
@@ -54,6 +55,7 @@ export default function SimPageRoute() {
   const save = useSave();
   const [open, setOpen] = useState<Open>(null);
   const [closing, setClosing] = useState(false);
+  const [addingPerson, setAddingPerson] = useState(false);
   // Instructions issued from this page, for the prepared emails.
   const [issued, setIssued] = useState<IssuedInstruction[]>([]);
   // The instruction open for reading and acting on, where it was written.
@@ -186,6 +188,7 @@ export default function SimPageRoute() {
         onEditInstruction={(instruction) => setOpen({ kind: 'edit-instruction', instruction })}
         onSetReportKinds={async (reportKinds) => save(async () => void (await visits.setReportKinds.mutateAsync({ visitId, reportKinds })), 'Saved.')}
         onCloseInspection={() => setClosing(true)}
+        {...(canDo(session, 'project:add_site_person', projectId) && page.data.visit.status === 'open' ? { onAddPerson: () => setAddingPerson(true) } : {})}
         onFilePages={filePages}
         onUpdatePage={updatePage}
       />
@@ -229,6 +232,7 @@ export default function SimPageRoute() {
           onConfirm={(edit) => record.editInstruction(open.instruction, edit)}
         />
       )}
+      {addingPerson && <AddSitePersonDialog project={data.project} allKinds={canDo(session, 'project:edit', projectId)} onClose={() => setAddingPerson(false)} />}
       {closing && (
         <CloseInspectionDialog
           reference={page.data.visit.reference}

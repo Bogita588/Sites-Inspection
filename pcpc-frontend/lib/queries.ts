@@ -1211,3 +1211,13 @@ export function useRetryEmail() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['admin'] }),
   });
 }
+
+/** Registers a contractor, client or beneficiary representative on site. Returns the invitation to hand over (once). */
+export function useAddSitePerson(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { fullName: string; email: string; phone?: string; jobTitle?: string; roleKey: string; projectOrganisationId: string }) =>
+      api<{ userId: string; memberId: string; fullName: string; roleKey: string; invite: { token: string; expiresAt: string; emailed: boolean } }>(`/projects/${projectId}/site-people`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
