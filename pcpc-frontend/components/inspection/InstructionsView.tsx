@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { WithdrawInstruction } from '@/components/inspection/WithdrawInstruction';
-import { Modal } from '@/components/ui/Modal';
+import { EntryShell } from '@/components/inspection/EntryShell';
 import { Column, ResponsiveList } from '@/components/ui/ResponsiveList';
 import {
   formatDate,
@@ -362,7 +362,7 @@ export function InstructionsView({
 
   return (
     <div className="space-y-6">
-      {!detailOnly && (
+      {!detailOnly && !selectedIns && (
       <>
       {/* Title & Issue Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -546,8 +546,8 @@ export function InstructionsView({
       {/* INSTRUCTION DETAIL & LIFECYCLE MODAL                                */}
       {/* ------------------------------------------------------------------ */}
       {selectedIns && (
-        <Modal
-          wide
+        <EntryShell
+          asPage={!detailOnly}
           title={`Instruction ${selectedIns.reference}`}
           onClose={() => setSelectedIns(null)}
           heading={
@@ -590,7 +590,7 @@ export function InstructionsView({
                     For
                   </span>
                   <span className="font-semibold text-foreground">
-                    {selectedIns.assignedOrganisation?.name || 'Not assigned'}
+                    {selectedIns.assignedOrganisation?.name || 'No contractor assigned'}
                   </span>
                 </div>
                 <div>
@@ -671,7 +671,7 @@ export function InstructionsView({
 
                 {/* DRAFT -> ISSUED (Consultant) */}
                 {selectedIns.status === 'draft' && canIssue && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 [&>.pcpc-btn]:w-full sm:[&>.pcpc-btn]:w-auto">
                     <button
                       type="button"
                       onClick={() => handleExecuteTransition('issued', 'Formally issued to contractor')}
@@ -766,7 +766,7 @@ export function InstructionsView({
                       placeholder="What you checked on site..."
                       className="pcpc-input text-xs"
                     />
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1 [&>.pcpc-btn]:w-full sm:[&>.pcpc-btn]:w-auto">
                       <button type="button" onClick={() => handleExecuteTransition('site_verified', transitionComment)} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">
                         <Icon name="check" className="size-4" />
                         Verify on site
@@ -816,7 +816,7 @@ export function InstructionsView({
                       placeholder={selectedIns.status === 'site_verified' ? 'Notes (optional), or why it goes back...' : 'Why you are closing it without the clerk of works...'}
                       className="pcpc-input text-xs"
                     />
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1 [&>.pcpc-btn]:w-full sm:[&>.pcpc-btn]:w-auto">
                       <button type="button" onClick={() => handleExecuteTransition('completed', transitionComment)} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">
                         <Icon name="check" className="size-4" />
                         Verify and close
@@ -846,7 +846,7 @@ export function InstructionsView({
                     <span className="text-success font-semibold flex items-center gap-1.5">
                       <Icon name="check" className="size-4" /> Verified & Closed
                     </span>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 [&>.pcpc-btn]:w-full sm:[&>.pcpc-btn]:w-auto">
                       <input
                         type="text"
                         value={reopenReason}
@@ -1018,10 +1018,10 @@ export function InstructionsView({
                 onClick={() => setSelectedIns(null)}
                 className="pcpc-btn pcpc-btn-secondary text-xs"
               >
-                Close
+                {detailOnly ? 'Close' : 'Back'}
               </button>
             </div>
-        </Modal>
+        </EntryShell>
       )}
 
       {/* ------------------------------------------------------------------ */}

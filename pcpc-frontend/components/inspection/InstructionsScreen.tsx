@@ -41,12 +41,12 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
 
   // A notification arrives as ?open=<instruction id>: that instruction is the one shown until the person picks another or closes it.
   const openId = search.get('open');
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const selectedId = pickedId ?? (openId && data.instructions.some((entry) => entry.id === openId) ? openId : null);
+  const selectedId = openId && data.instructions.some((entry) => entry.id === openId) ? openId : null;
   const selected = useInstructionDetail(projectId, data.instructions.find((i) => i.id === selectedId), data.lookups);
+  // Picking an instruction puts it in the address, so the browser's Back button returns to where the person came from.
   const closeSelected = () => {
-    setPickedId(null);
-    if (openId) router.replace(path(home));
+    if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+    else router.replace(path(home));
   };
 
   // "Issue an instruction from this observation" arrives as ?observation=<id>. Use it once.
@@ -82,7 +82,7 @@ function InstructionsBody({ mode }: { mode: InstructionsMode }) {
       defaultDisciplineId={defaultDisciplineId(session, projectId, data.disciplines)}
       activePersona={persona}
       selectedInstruction={selected ?? null}
-      onSelectInstruction={(instruction) => setPickedId(instruction.id)}
+      onSelectInstruction={(instruction) => router.push(path(`${home}?open=${instruction.id}`))}
       onClearSelectedInstruction={closeSelected}
       onSelectVisit={() => router.push(path(`/sim`))}
       onSelectObservation={() => router.push(path(`/sim/observations`))}

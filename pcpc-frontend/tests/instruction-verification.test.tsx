@@ -323,15 +323,17 @@ describe('instructions are written in Site inspection and acted on in Progress',
 
   it('lets those who write instructions write in Site inspection, where an issued instruction can be edited', () => {
     setup(CONSULTANT, instruction('issued'));
+    // An opened instruction is the whole page: the list gives way to it, with a Back button.
     expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /issue (site instruction|first instruction)/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /^back$/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /issue (site instruction|first instruction)/i })).toBeNull();
   });
 
   it('says in its heading which of the two it is', () => {
-    setup(PM, instruction('issued'));
+    setup(PM, null, [instruction('issued')]);
     expect(screen.getByRole('heading', { name: /site instructions/i })).toBeInTheDocument();
     document.body.innerHTML = '';
-    progress(PM, instruction('issued'));
+    progress(PM, null, [instruction('issued')]);
     expect(screen.getByRole('heading', { name: /instructions to act on/i })).toBeInTheDocument();
   });
 
@@ -493,5 +495,36 @@ describe('what happens next, on the instruction itself', () => {
     const evidence = screen.getByTestId('evidence');
     const verify = screen.getByRole('button', { name: /^verify on site$/i });
     expect(evidence.compareDocumentPosition(verify) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('the opened instruction as a page', () => {
+  it('shows "No contractor assigned" when no contractor is set, never a demo name', () => {
+    setup(PM, instruction('issued', { assignedOrganisation: undefined }));
+    expect(screen.getByText('No contractor assigned')).toBeInTheDocument();
+    expect(screen.queryByText(/Apex/i)).toBeNull();
+  });
+
+  it('returns to the list with Back', async () => {
+    const onClear = vi.fn();
+    render(
+      <InstructionsView
+        mode="authoring"
+        project={project}
+        instructions={[instruction('issued')]}
+        siteVisits={[]}
+        observations={[]}
+        disciplines={[]}
+        activePersona={buildPersona(session(PM), 'p')}
+        selectedInstruction={instruction('issued')}
+        onClearSelectedInstruction={onClear}
+        onCreateInstruction={vi.fn()}
+        onAmendInstruction={vi.fn()}
+        onTransitionInstruction={vi.fn()}
+        onAddResponse={vi.fn()}
+      />,
+    );
+    await userEvent.setup({ delay: null }).click(screen.getAllByRole('button', { name: /^back$/i })[0]!);
+    expect(onClear).toHaveBeenCalled();
   });
 });
