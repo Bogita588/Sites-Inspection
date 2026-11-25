@@ -42,7 +42,6 @@ export const closeBody = z.object({
   attendedUserIds: z.array(z.uuid()).min(1, 'Record who was present').max(100),
   issueInstructionIds: z.array(z.uuid()).max(200).default([]),
   discardInstructionIds: z.array(z.uuid()).max(200).default([]),
-  acknowledgement: acknowledgementBody.optional(),
 });
 
 /** Acknowledging the set later. The contractor does it as themselves (no body); PLENG writes it down for them (body). */

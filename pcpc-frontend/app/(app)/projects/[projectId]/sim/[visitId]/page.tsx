@@ -8,7 +8,6 @@ import { InstructionsView } from '@/components/inspection/InstructionsView';
 import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
 import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
-import { AcknowledgeSetBanner } from '@/components/sim/AcknowledgeSetBanner';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import { FollowUpForm } from '@/components/sim/FollowUpForm';
 import { EntryLines, type EntryActions } from '@/components/sim/EntryLines';
@@ -165,18 +164,6 @@ export default function SimPageRoute() {
         followUp={sections.instructions ? <FollowUpForm projectId={projectId} visitId={visitId} currentUserId={session?.user.userId} /> : undefined}
         issuedBanner={
           <>
-            {page.data.visit.status === 'closed' && (
-              <AcknowledgeSetBanner
-                count={instructions.filter((entry) => entry.status === 'issued').length}
-                canAcknowledge={canDo(session, 'instruction:acknowledge', projectId)}
-                canRecord={canIssue && !canDo(session, 'instruction:acknowledge', projectId)}
-                contractors={data.members.filter((member) => member.status === 'active' && member.role === 'contractor_representative')}
-                onAcknowledge={async () => save(async () => void (await visits.acknowledgeSet.mutateAsync({ visitId })), 'All acknowledged.')}
-                onRecord={async (contactUserId) =>
-                  save(async () => void (await visits.acknowledgeSet.mutateAsync({ visitId, acknowledgement: { contactUserId, method: 'in_person', happenedAt: new Date().toISOString() } })), 'Acknowledgement recorded.')
-                }
-              />
-            )}
             <IssuedBanner projectId={projectId} issued={issued} canEmail={canIssue} onDismiss={() => setIssued([])} />
           </>
         }
@@ -186,7 +173,6 @@ export default function SimPageRoute() {
           instruction.awaitingYou
             ? (waitingForYou(instruction.status, {
                 issue: canDo(session, 'instruction:issue', projectId),
-                acknowledge: canDo(session, 'instruction:acknowledge', projectId),
                 respond: canDo(session, 'instruction:respond', projectId),
                 verifySite: canDo(session, 'instruction:verify_site', projectId),
                 verify: canDo(session, 'instruction:verify', projectId),

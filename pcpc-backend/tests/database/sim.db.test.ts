@@ -30,7 +30,15 @@ async function open(purpose = 'Pre-pour inspection of the Level 3 slab', who = '
   expect(response.status, `${who} opens`).toBe(201);
   return response.body.data.id as string;
 }
-const close = (visitId: string, attended: string[] = ['consultant']) => fx.post('pm', `${P()}/site-visits/${visitId}/close`, { attendedUserIds: attended.map((key) => fx.ids[key]) });
+// Every earlier instruction still open must be reported on before an inspection closes, so the helper reports on them first (as the clerk of works).
+async function report(visitId: string): Promise<void> {
+  const form = (await fx.get('cow', `${P()}/site-visits/${visitId}/followup`)).body.data as { rows: { instruction: { id: string }; line: unknown }[] };
+  for (const row of form.rows.filter((entry) => !entry.line)) await fx.put('cow', `${P()}/site-visits/${visitId}/followup/${row.instruction.id}`, { status: 'partly', note: 'Work is still going on' });
+}
+const close = async (visitId: string, attended: string[] = ['consultant']) => {
+  await report(visitId);
+  return fx.post('pm', `${P()}/site-visits/${visitId}/close`, { attendedUserIds: attended.map((key) => fx.ids[key]) });
+};
 const OBS = (over: object = {}) => ({ description: 'Honeycombing at the base of column C4', ...over });
 const INS = (over: object = {}) => ({ title: 'Repair column C4', body: 'Break out and repair the honeycombed concrete', instructionType: 'defect_rectification', dueDate: '2026-12-01', ...over });
 
@@ -167,8 +175,11 @@ describe('saving a whole entry at once', () => {
 
   it('lets the consultants, the project manager and the clerk of works write and issue instructions, and nobody else write them', async () => {
     const visit = await open();
-    expect((await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: true })] })).body.data.created.instructions[0].status).toBe('issued');
-    expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] })).body.data.created.instructions[0].status).toBe('draft');
+    // Written means issued, unless the writer saves it as a draft.
+    expect((await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS()] })).body.data.created.instructions[0].status).toBe('issued');
+    expect((await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: false })] })).body.data.created.instructions[0].status).toBe('draft');
+    expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] })).body.data.created.instructions[0].status).toBe('issued');
+    expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: false })] })).body.data.created.instructions[0].status).toBe('draft');
     expect((await fx.post('pm', `${sim(visit)}/entries`, { instructions: [INS()] })).status).toBe(201);
     for (const who of ['contractor', 'client']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
   });
@@ -230,14 +241,14 @@ describe('every party reads the page, each entry to its audience', () => {
 
   it('keeps an instruction that has not been issued to PLENG and its author: a draft is not yet an order', async () => {
     const visit = await open();
-    await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] });
+    await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: false })] });
     expect((await fx.get('pm', sim(visit))).body.data.entries.instructions).toHaveLength(1);
     for (const who of ['contractor', 'client', 'cow']) expect((await fx.get(who, sim(visit))).body.data.entries.instructions, who).toHaveLength(0);
   });
 
   it('lets the clerk of works, who writes from the client\'s side, see and issue their own draft, though nobody else on that side does', async () => {
     const visit = await open();
-    const saved = await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ title: 'The clerk of works\' draft' })] });
+    const saved = await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ title: 'The clerk of works\' draft', issueNow: false })] });
     expect(saved.status).toBe(201);
     const id = saved.body.data.created.instructions[0].id as string;
     expect((await fx.get('cow', sim(visit))).body.data.entries.instructions.map((i: { id: string }) => i.id)).toEqual([id]);

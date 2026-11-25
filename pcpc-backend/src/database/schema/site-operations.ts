@@ -220,6 +220,10 @@ export const instructions = pgTable(
     createdBy: uuid('created_by').notNull(),
     issuedBy: uuid('issued_by'),
     issuedAt: timestamp('issued_at', tz),
+    // Receipt: the first time the instruction reached a contractor representative's screen, and whose. (Being present when the
+    // inspection closed is recorded separately, in its attendance.) Never changed once set.
+    contractorFirstSeenAt: timestamp('contractor_first_seen_at', tz),
+    contractorFirstSeenBy: uuid('contractor_first_seen_by'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: deletedAt(),

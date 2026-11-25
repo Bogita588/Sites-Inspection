@@ -295,6 +295,13 @@
       "when": 1795591357248,
       "tag": "0041_oth1_open_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795593472300,
+      "tag": "0042_rcv1_instruction_receipt",
+      "breakpoints": true
     }
   ]
 }

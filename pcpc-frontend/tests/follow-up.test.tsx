@@ -31,7 +31,7 @@ describe('grouping what the inspections produced', () => {
   it('puts open work that waits on someone else under "others", saying who', () => {
     const rows = build();
     expect(rows.find((entry) => entry.reference === 'INS-0002')).toMatchObject({ group: 'others', waiting: 'Waiting for the clerk of works to check the work' });
-    expect(rows.find((entry) => entry.reference === 'INS-0004')).toMatchObject({ group: 'others', waiting: 'Waiting for the contractor to acknowledge' });
+    expect(rows.find((entry) => entry.reference === 'INS-0004')).toMatchObject({ group: 'others', waiting: 'Waiting for the clerk of works to check the work' });
   });
 
   it('puts finished work under "done"', () => {

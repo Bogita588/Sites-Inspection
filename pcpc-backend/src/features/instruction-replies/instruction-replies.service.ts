@@ -15,8 +15,8 @@ export interface RequestMeta {
   requestId: string;
 }
 
-/** A reply can be made once the contractor has acknowledged the instruction, and until it is completed or withdrawn. */
-const NO_REPLIES = ['draft', 'issued', 'completed', 'withdrawn'];
+/** A reply can be made as soon as the instruction is issued, and until it is completed or withdrawn. */
+const NO_REPLIES = ['draft', 'completed', 'withdrawn'];
 const TYPE_WORDS: Record<string, string> = { revision: 'Revision needed', information: 'More information', cost_change: 'Cost will change', time_change: 'More time needed' };
 const DECISION_WORDS: Record<string, string> = { accepted: 'Accepted', declined: 'Declined', needs_info: 'Needs more information' };
 
@@ -48,7 +48,7 @@ export async function addReply(actor: AuthContext, projectId: string, instructio
   const instruction = await getInstruction(actor, projectId, instructionId);
   if (!(await can(actor.userId, 'instruction:respond', { projectId }))) throw new ForbiddenError();
   if (NO_REPLIES.includes(instruction.status)) {
-    throw new ConflictError(instruction.status === 'issued' ? 'Acknowledge the instruction before replying to it.' : 'This instruction is closed, so it can no longer be replied to.');
+    throw new ConflictError(instruction.status === 'draft' ? 'This instruction has not been issued yet.' : 'This instruction is closed, so it can no longer be replied to.');
   }
   const facts = await repo.instructionFacts(projectId, instructionId);
   if (!facts) throw new NotFoundError('Instruction not found');

@@ -13,7 +13,7 @@ import { findContractorRep, recorderName } from '../instruction-records/index.js
 import { nextReference } from '../reference-counters/index.js';
 import { assertSimWriter, getVisit } from '../sim-access/index.js';
 import { unfilledReferences } from '../visit-followup/index.js';
-import { acknowledgeVisitSet, settleVisitInstructions, visitAwaitingAcknowledgement, type VisitAcknowledgement } from '../site-instructions/index.js';
+import { acknowledgeVisitSet, markVisitReceived, settleVisitInstructions, visitAwaitingAcknowledgement, type VisitAcknowledgement } from '../site-instructions/index.js';
 import * as repo from './site-visits.repository.js';
 import type { AcknowledgeSetInput, CloseInput, ListQuery, OpenPageInput, UpdatePageInput } from './site-visits.validation.js';
 import { SITE_VISIT_WORKFLOW } from './site-visits.workflow.js';
@@ -118,7 +118,7 @@ export async function listVisits(projectId: string, query: ListQuery) {
 }
 
 /** Turns what PLENG wrote down about the contractor's acknowledgement into the contractor representative who acts. */
-async function resolveAcknowledgement(recorder: AuthContext, projectId: string, input: NonNullable<CloseInput['acknowledgement']>): Promise<VisitAcknowledgement> {
+async function resolveAcknowledgement(recorder: AuthContext, projectId: string, input: NonNullable<AcknowledgeSetInput['acknowledgement']>): Promise<VisitAcknowledgement> {
   const rep = await findContractorRep(projectId, input.contactUserId);
   if (!rep) throw new ConflictError('That person is not an active contractor representative on this project.');
   if (input.happenedAt.getTime() > Date.now() + 5 * 60_000) throw new ValidationError('The time cannot be in the future.');
@@ -133,7 +133,7 @@ async function resolveAcknowledgement(recorder: AuthContext, projectId: string, 
 
 /**
  * Closes the page. The project manager records who was present and settles the inspection's drafts: each is issued or discarded,
- * together, and when the contractor acknowledged the set at the closing meeting that is recorded too. From then on the page is
+ * together, (who was present, the contractor's representative included, is the proof the instructions were received). From then on the page is
  * locked (its records can still be corrected, but never without saying why). All of it commits together, or none of it does.
  */
 export async function closePage(actor: AuthContext, projectId: string, id: string, input: CloseInput, meta: RequestMeta) {
@@ -146,10 +146,9 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
   const members = await repo.findActiveMemberIds(projectId, input.attendedUserIds);
   const outsiders = input.attendedUserIds.filter((userId) => !members.has(userId));
   if (outsiders.length > 0) throw new ValidationError('Everyone recorded as present must be an active member of the project', outsiders);
-  const acknowledgement = input.acknowledgement ? await resolveAcknowledgement(actor, projectId, input.acknowledgement) : undefined;
   // Every earlier instruction that is still open must have been looked at: the follow-up form is this visit's report.
   const unfilled = await unfilledReferences(projectId, id);
-  if (unfilled.length > 0) throw new ConflictError(`Fill in the follow-up for every earlier instruction before closing the inspection: ${unfilled.join(', ')}`);
+  if (unfilled.length > 0) throw new ConflictError(`Report on every earlier instruction before closing the inspection: ${unfilled.join(', ')}`);
 
   return withTransaction(async (tx: Tx) => {
     const now = new Date();
@@ -157,8 +156,14 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
     const updated = await repo.transitionSiteVisit(projectId, id, current.status as SiteVisitStatus, 'closed', { completedAt: now, decidedBy: actor.userId, decidedAt: now }, tx);
     if (!updated) throw new ConflictError('The inspection was changed by someone else. Reload and try again.');
     await repo.recordAttendance(id, input.attendedUserIds, tx);
-    const settled = await settleVisitInstructions(actor, projectId, id, { issueIds: input.issueInstructionIds, discardIds: input.discardInstructionIds, acknowledgement }, meta, tx);
-    const row = acknowledgement && settled.acknowledged > 0 ? ((await repo.recordAcknowledgement(projectId, id, acknowledgement, tx)) ?? updated) : updated;
+    const settled = await settleVisitInstructions(actor, projectId, id, { issueIds: input.issueInstructionIds, discardIds: input.discardInstructionIds }, meta, tx);
+    // Receipt: a contractor representative who was present has received every instruction of this inspection.
+    for (const userId of input.attendedUserIds) {
+      if (await findContractorRep(projectId, userId, tx)) {
+        await markVisitReceived(projectId, id, userId, now, tx);
+        break;
+      }
+    }
     await recordAudit(tx, {
       actorUserId: actor.userId,
       action: 'site_visit.closed',
@@ -169,7 +174,7 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
       newValue: { status: 'closed', present: input.attendedUserIds.length, ...settled },
       requestId: meta.requestId,
     });
-    return publicRecord(row);
+    return publicRecord(updated);
   });
 }
 

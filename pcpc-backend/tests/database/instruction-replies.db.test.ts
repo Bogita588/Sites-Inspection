@@ -18,12 +18,11 @@ beforeAll(async () => {
 afterAll(() => overrideStorage(null));
 
 const P = () => `/projects/${fx.projectId}/instructions`;
-async function made(title: string, acknowledge = true): Promise<string> {
+async function made(title: string): Promise<string> {
   const created = await fx.post('consultant', P(), { instructionType: 'work_sequence', dueDate: '2027-02-01', title, body: `${title}: do it` });
   expect(created.status).toBe(201);
   const id = created.body.data.id as string;
   expect((await fx.post('consultant', `${P()}/${id}/transitions`, { to: 'issued' })).status).toBe(200);
-  if (acknowledge) expect((await fx.post('contractor', `${P()}/${id}/transitions`, { to: 'acknowledged' })).status).toBe(200);
   return id;
 }
 const reply = (who: string, id: string, body: object) => fx.post(who, `${P()}/${id}/replies`, body);
@@ -31,10 +30,10 @@ const decide = (who: string, id: string, replyId: string, body: object) => fx.po
 type Listed = { id: string; type: string; status: string; amount: string | null; reviewers: { userId: string; required: boolean; decision: string | null; note: string | null }[]; canDecide: boolean }[];
 const list = async (who: string, id: string) => (await fx.get(who, `${P()}/${id}/replies`)).body.data as Listed;
 
-describe('the contractor replies after acknowledging', () => {
-  it('cannot before acknowledging, nor after it is closed, and only the contractor replies', async () => {
-    const early = await made('Not yet', false);
-    expect((await reply('contractor', early, { type: 'revision', body: 'The drawing is wrong' })).status).toBe(409);
+describe('the contractor replies as soon as an instruction is issued', () => {
+  it('cannot on a draft, nor after it is closed, and only the contractor replies', async () => {
+    const draft = (await fx.post('consultant', P(), { instructionType: 'work_sequence', dueDate: '2027-02-01', title: 'Draft only', body: 'Draft only: do it' })).body.data.id as string;
+    expect((await reply('contractor', draft, { type: 'revision', body: 'The drawing is wrong' })).status).toBe(404);
     const id = await made('Replies');
     for (const who of ['pm', 'consultant', 'cow', 'client']) expect((await reply(who, id, { type: 'revision', body: 'Not mine to say' })).status, who).toBe(403);
     expect((await reply('contractor', id, { type: 'revision', body: 'The drawing is wrong' })).status).toBe(201);

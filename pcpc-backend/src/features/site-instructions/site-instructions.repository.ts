@@ -271,3 +271,27 @@ export async function listVisitInstructions(projectId: string, siteVisitId: stri
     .where(and(eq(instructions.projectId, projectId), eq(instructions.siteVisitId, siteVisitId), isNull(instructions.deletedAt), inArray(instructions.status, statuses)))
     .orderBy(asc(instructions.createdAt), asc(instructions.id));
 }
+
+/**
+ * Records that an issued instruction has reached a contractor representative's screen, the first time only. It does not touch the
+ * instruction's version or its updated time: reading is not a change, and it must never make anyone's page reload.
+ */
+export async function markContractorFirstSeen(ids: string[], userId: string, at: Date, executor: DbExecutor = db): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await executor
+    .update(instructions)
+    .set({ contractorFirstSeenAt: at, contractorFirstSeenBy: userId })
+    .where(and(inArray(instructions.id, ids), isNull(instructions.contractorFirstSeenAt), ne(instructions.status, 'draft')))
+    .returning({ id: instructions.id });
+  return rows.map((row) => row.id);
+}
+
+/** At the closing meeting: every issued instruction of the inspection counts as received by a contractor representative who was present. */
+export async function markVisitReceived(projectId: string, siteVisitId: string, userId: string, at: Date, executor: DbExecutor = db): Promise<number> {
+  const rows = await executor
+    .update(instructions)
+    .set({ contractorFirstSeenAt: at, contractorFirstSeenBy: userId })
+    .where(and(eq(instructions.projectId, projectId), eq(instructions.siteVisitId, siteVisitId), isNull(instructions.contractorFirstSeenAt), isNull(instructions.deletedAt), ne(instructions.status, 'draft')))
+    .returning({ id: instructions.id });
+  return rows.length;
+}

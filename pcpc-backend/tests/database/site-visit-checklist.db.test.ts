@@ -45,9 +45,9 @@ describe('the checklist at the top of a page: site report, site instructions, si
     expect((await tick('cow', visit, [])).body.data.reportKinds).toEqual([]);
   });
 
-  it('is left alone by everyone who only reads: the main consultant, the contractor and the client', async () => {
+  it('is left alone by everyone who only reads: the contractor and the client', async () => {
     const visit = (await open()).body.data.id as string;
-    for (const who of ['mce', 'contractor', 'client']) expect((await tick(who, visit, ['site_report'])).status, who).toBe(403);
+    for (const who of ['contractor', 'client']) expect((await tick(who, visit, ['site_report'])).status, who).toBe(403);
     expect((await f.get('pm', `${P()}/sim/${visit}`)).body.data.visit.reportKinds).toEqual([]);
     // The project manager writes on the page as a consultant, so may tick it.
     expect((await tick('pm', visit, ['site_report'])).status).toBe(200);

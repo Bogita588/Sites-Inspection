@@ -5,8 +5,8 @@ import { instructions, siteVisits, visitFollowupLines } from '../../database/sch
 import { users } from '../../database/schema/users.js';
 import type { Visibility } from '../../shared/constants/database.js';
 
-/** Instructions that are issued and acknowledged and not yet finished: what a visit looks at again. */
-export const FOLLOWUP_OPEN_STATUSES = ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification', 'site_verified'] as const;
+/** Instructions that are in force (issued) and not yet finished: what a visit looks at again. 'acknowledged' is only an old state. */
+export const FOLLOWUP_OPEN_STATUSES = ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification', 'site_verified'] as const;
 
 export type LineRow = typeof visitFollowupLines.$inferSelect;
 

@@ -36,10 +36,11 @@ describe('suggestions: writing', () => {
     expect(response.body.data.onBehalfOfName).toBe('Mr Otieno, client');
   });
 
-  it('does not let the client write on someone else’s behalf, and keeps the contractor and main consultant out', async () => {
+  it('does not let the client write on someone else’s behalf, and keeps the contractor out', async () => {
     expect((await write('client', { description: 'Something sensible', onBehalfOfName: 'Someone' })).status).toBe(400);
     expect((await write('contractor')).status).toBe(403);
-    expect((await write('mce')).status).toBe(403);
+    // The Project Lead may write suggestions on any project (it is only the client's own words that need a name).
+    expect((await write('mce')).status).not.toBe(403);
   });
 
   it('refuses a visit from another project', async () => {

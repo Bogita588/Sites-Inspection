@@ -26,9 +26,9 @@ export function FollowUpForm({ projectId, visitId, currentUserId }: { projectId:
   const closed = visitStatus !== 'open';
 
   return (
-    <section role="region" aria-label="Follow-up on earlier instructions" className="pcpc-card space-y-3 p-4">
+    <section role="region" aria-label="Earlier instructions" className="pcpc-card space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">{closed ? 'Follow-up report' : 'Follow-up on earlier instructions'}</h2>
+        <h2 className="text-lg font-bold">{closed ? 'Report on earlier instructions' : 'Earlier instructions'}</h2>
         <span className="text-xs text-muted-foreground">{`${filled} of ${rows.length} done`}</span>
       </div>
       {!closed && (

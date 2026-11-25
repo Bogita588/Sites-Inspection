@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { waitingForYou, type InstructionRights } from '@/lib/instruction-waiting';
 
-const none: InstructionRights = { issue: false, acknowledge: false, respond: false, verifySite: false, verify: false };
+const none: InstructionRights = { issue: false, respond: false, verifySite: false, verify: false };
 
 describe('what is waiting on a person for an instruction', () => {
-  it('is for the contractor to acknowledge, and then nothing: the work is checked on site', () => {
-    const contractor = { ...none, acknowledge: true, respond: true };
-    expect(waitingForYou('issued', contractor)).toBe('Acknowledge it');
+  it('is nothing for the contractor: an issued instruction is in force and the work is checked on site', () => {
+    const contractor = { ...none, respond: true };
+    expect(waitingForYou('issued', contractor)).toBeNull();
     expect(waitingForYou('acknowledged', contractor)).toBeNull();
     expect(waitingForYou('reopened', contractor)).toBeNull();
     // Old rows that were already marked in progress can still be submitted.
@@ -28,7 +28,7 @@ describe('what is waiting on a person for an instruction', () => {
 
   it('is nothing for someone who only reads, or whose step is not now', () => {
     expect(waitingForYou('issued', none)).toBeNull();
-    expect(waitingForYou('issued', { ...none, verify: true, verifySite: true })).toBeNull();
-    expect(waitingForYou('completed', { ...none, acknowledge: true, respond: true, verify: true })).toBeNull();
+    expect(waitingForYou('draft', none)).toBeNull();
+    expect(waitingForYou('completed', { ...none, respond: true, verify: true })).toBeNull();
   });
 });

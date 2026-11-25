@@ -229,8 +229,8 @@ async function stillRemovable(actor: AuthContext, projectId: string, row: repo.A
     const status = parent.status ?? '';
     if ((await can(actor.userId, 'instruction:respond', { projectId })) && WORK_STATUSES.includes(status)) return true;
     if ((await can(actor.userId, 'instruction:create', { projectId })) && ['draft', 'issued'].includes(status)) return true;
-    if ((await can(actor.userId, 'instruction:verify_site', { projectId })) && ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'].includes(status)) return true;
-    if ((await can(actor.userId, 'instruction:verify', { projectId })) && ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification', 'site_verified'].includes(status)) return true;
+    if ((await can(actor.userId, 'instruction:verify_site', { projectId })) && ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'].includes(status)) return true;
+    if ((await can(actor.userId, 'instruction:verify', { projectId })) && ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification', 'site_verified'].includes(status)) return true;
     return false;
   }
   if (row.entityType === 'observation') return !parent.inspectionClosed;

@@ -117,7 +117,7 @@ describe('adapter and navigation', () => {
 
   it('keeps Suggestions inside the Site Instruction Book, with no menu entry of their own', () => {
     const section = PROJECT_SECTIONS.find((entry) => entry.key === 'site-inspection')!;
-    expect(section.children).toBeUndefined();
+    expect(section.children?.map((child) => child.key)).toEqual(['inspections', 'follow-up']);
     expect(section.matches).toContain('/sim');
   });
 });

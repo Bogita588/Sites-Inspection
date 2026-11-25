@@ -16,7 +16,6 @@ import {
 } from '@/lib/format';
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
-import { AcknowledgeSeveral } from '@/components/inspection/AcknowledgeSeveral';
 import { RecordForContractorDialog } from '@/components/inspection/RecordForContractorDialog';
 import { recordedText } from '@/lib/instruction-records';
 import { EmailContractorDialog, InstructionEmailPanel } from '@/components/inspection/InstructionEmailPanel';
@@ -36,7 +35,7 @@ import type { InstructionStatus, ProjectDetail, ResponseKind } from '@/types/api
 /**
  * The same instructions, seen from two places:
  *   authoring  Site inspection > Instructions. Where they are WRITTEN: issued, edited, followed up. Everyone else only views them.
- *   progress   Progress > Instructions. Where they are ACTED ON: the contractor acknowledges, works and submits; the clerk of works
+ *   progress   Progress > Instructions. Where they are ACTED ON: the contractor replies and reports the work; the clerk of works
  *              verifies on site; the project manager verifies and closes. The people who wrote them only view them.
  *   inspection An inspection's page of the Site Instruction Book: writing AND acting together, each by the person's own permission, so
  *              the contractor, the clerk of works, the consultants and the project manager all work on an instruction where it was written.
@@ -71,7 +70,7 @@ interface InstructionsViewProps {
   onClearInitialSuggestionToInstruct?: () => void;
   onClearInitialObservationToInstruct?: () => void;
   onCreateInstruction: (data: InstructionFormData) => void | Promise<void>;
-  /** Edits an instruction the contractor has not acknowledged yet. */
+  /** Corrects an issued instruction (or edits a draft). */
   onAmendInstruction: (id: string, edit: InstructionEdit) => Promise<void>;
   onTransitionInstruction: (
     instructionId: string,
@@ -81,8 +80,8 @@ interface InstructionsViewProps {
   onAddResponse: (instructionId: string, kind: ResponseKind, body: string) => void | Promise<void>;
 }
 
-/** Where the work can be checked on site: acknowledged (the normal route), reopened, and the old in-progress and submitted states. */
-const CHECKABLE: readonly string[] = ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'];
+/** Where the work can be checked on site: issued (the normal route), acknowledged (old), reopened, and the old in-progress and submitted states. */
+const CHECKABLE: readonly string[] = ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'];
 
 export function InstructionsView({
   mode = 'authoring',
@@ -193,7 +192,6 @@ export function InstructionsView({
   // What a person may do depends on where they are: writing happens in Site inspection, acting happens in Progress.
   const canCreate = writes && canDo(activePersona.session, 'instruction:create', project.id);
   const canIssue = writes && canDo(activePersona.session, 'instruction:issue', project.id);
-  const canAcknowledge = acts && canDo(activePersona.session, 'instruction:acknowledge', project.id);
   const mayRespond = canDo(activePersona.session, 'instruction:respond', project.id);
   const canRespond = acts && mayRespond;
   // Questions and answers go both ways: the contractor asks in Progress, and the people who write instructions answer where they write.
@@ -251,7 +249,7 @@ export function InstructionsView({
 
   const followsReference = selectedIns?.followsInstructionId ? (instructions.find((i) => i.id === selectedIns.followsInstructionId)?.reference ?? null) : null;
   const followUps = selectedIns ? instructions.filter((i) => i.followsInstructionId === selectedIns.id) : [];
-  // Anyone who writes instructions (a consultant or the clerk of works) may edit one, before the contractor acknowledges it.
+  // Anyone who writes instructions (a consultant or the clerk of works) may edit one, while it is issued or a draft.
   const mayEditSelected = Boolean(selectedIns) && canAmend;
 
   const handleOpenCreateModal = (preselectedObsId?: string, preselectedVisitId?: string, followsId?: string) =>
@@ -374,10 +372,10 @@ export function InstructionsView({
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
             {mode === 'inspection'
-              ? 'Every instruction on the project. Open one to read its thread and act on it: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued.'
+              ? 'Every instruction on the project. Open one to read its thread and act on it: the contractor replies and reports the work; the clerk of works verifies on site; the project manager verifies and closes. An issued instruction can be corrected; to change what it asks for, issue a follow-up.'
               : authoring
-              ? 'Formal directives written by the consultants and the project manager. Before the contractor acknowledges one it can be edited; after that, a follow-up is issued. Everyone else views them here.'
-              : 'Work through the instructions: the contractor acknowledges, works and submits; the clerk of works verifies on site; the project manager verifies and closes.'}
+              ? 'Formal directives written by the consultants and the project manager. An issued instruction can be corrected; to change what it asks for, issue a follow-up. Everyone else views them here.'
+              : 'Work through the instructions: the contractor replies and reports the work; the clerk of works verifies on site; the project manager verifies and closes.'}
           </p>
         </div>
         {canCreate && (
@@ -392,7 +390,6 @@ export function InstructionsView({
         )}
       </div>
 
-      {canAcknowledge && <AcknowledgeSeveral instructions={instructions} onAcknowledge={(id, comment) => onTransitionInstruction(id, 'acknowledged', comment)} />}
 
       {/* KPI Tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -565,7 +562,7 @@ export function InstructionsView({
             <div className="space-y-5">
               {/* WHAT HAPPENS NEXT, for this person */}
               {(() => {
-                const step = nextStep(selectedIns.status, { issue: canIssue, acknowledge: canAcknowledge, respond: canRespond, verifySite: canVerifySite, verify: canVerify });
+                const step = nextStep(selectedIns.status, { issue: canIssue, respond: canRespond, verifySite: canVerifySite, verify: canVerify });
                 const style = step.tone === 'you' ? 'border-primary bg-primary-soft' : step.tone === 'done' ? 'border-success/40 bg-success-soft/40' : 'border-border bg-sunken/40';
                 return (
                   <section aria-label="What happens next" className={`rounded-md border p-3 ${style}`}>
@@ -693,25 +690,6 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {/* ISSUED -> ACKNOWLEDGED (Contractor) */}
-                {selectedIns.status === 'issued' && canAcknowledge && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleExecuteTransition(
-                          'acknowledged',
-                          'Contractor acknowledges receipt & compliance timeline'
-                        )
-                      }
-                      className="pcpc-btn pcpc-btn-primary text-xs"
-                    >
-                      <Icon name="check" className="size-4" />
-                      Acknowledge Instruction Receipt
-                    </button>
-                  </div>
-                )}
-
                 {/* LEGACY: only for work that was already marked in progress under the old process. Nothing new enters this state. */}
                 {selectedIns.status === 'in_progress' && canRespond && (
                   <div className="space-y-2">
@@ -739,7 +717,7 @@ export function InstructionsView({
                   </div>
                 )}
 
-                {/* EDIT (until the contractor acknowledges it) or FOLLOW UP (after) */}
+                {/* EDIT (a draft, or an issued instruction) or FOLLOW UP (once work is under way) */}
                 {((canAmend && selectedIns.status === 'issued' && mayEditSelected) || (canCreate && selectedIns.status === 'draft')) && (
                   <button type="button" onClick={() => setEditing(true)} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
                     Edit instruction
@@ -756,7 +734,7 @@ export function InstructionsView({
                     >
                       Issue a follow-up instruction
                     </button>
-                    <p className="text-xs text-muted-foreground">The contractor has acknowledged this, so it can no longer be edited. A follow-up leaves it as it is.</p>
+                    <p className="text-xs text-muted-foreground">This is already in force, so a follow-up leaves it as it is.</p>
                   </div>
                 )}
 
@@ -766,7 +744,7 @@ export function InstructionsView({
                       ? 'Verified on site. Waiting for the project manager to verify and close it.'
                       : selectedIns.status === 'submitted_for_verification'
                         ? 'Submitted. Waiting for it to be verified.'
-                        : 'Acknowledged. The clerk of works checks the work on site at the next visit. You can reply below if the cost, the time or the instruction itself needs to change.'}
+                        : 'Issued. The clerk of works checks the work on site at the next visit. You can reply below if the cost, the time or the instruction itself needs to change.'}
                   </p>
                 ) : null}
 
@@ -801,7 +779,7 @@ export function InstructionsView({
                               toast.error('Say what is wrong and what must be corrected.');
                               return;
                             }
-                            handleExecuteTransition('acknowledged', transitionComment);
+                            handleExecuteTransition('issued', transitionComment);
                           }}
                           className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
                         >
@@ -851,7 +829,7 @@ export function InstructionsView({
                               toast.error('Say why it goes back and what remains to be fixed.');
                               return;
                             }
-                            handleExecuteTransition('acknowledged', transitionComment);
+                            handleExecuteTransition('issued', transitionComment);
                           }}
                           className="pcpc-btn pcpc-btn-danger min-h-11 text-xs"
                         >

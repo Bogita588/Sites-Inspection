@@ -222,21 +222,14 @@ describe('closing an inspection with instructions written on it', () => {
     expect(onConfirm).toHaveBeenCalledWith({ attendedUserIds: ['u1'], issueInstructionIds: ['d1'], discardInstructionIds: ['d2'] });
   });
 
-  it('records the contractor acknowledging the whole set, as the one contractor representative', async () => {
+  it('asks nothing about acknowledgement: who was present is the record that the contractor received the set', async () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={drafts} onConfirm={onConfirm} onClose={() => {}} />);
+    expect(screen.queryByText(/acknowledg/i)).toBeNull();
     await user().click(screen.getByRole('checkbox', { name: /amina hassan/i }));
-    await user().click(screen.getByRole('checkbox', { name: /acknowledged all 2/i }));
-    expect(screen.getByLabelText(/contractor representative/i)).toHaveDisplayValue('Peter Otieno');
     await user().click(screen.getByRole('button', { name: /issue 2 and close inspection/i }));
     await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
-    const sent = onConfirm.mock.calls[0]![0] as { acknowledgement: { contactUserId: string; method: string } };
-    expect(sent.acknowledgement).toMatchObject({ contactUserId: 'u9', method: 'in_person' });
-  });
-
-  it('offers no acknowledgement when nothing is being issued', async () => {
-    render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={[]} onConfirm={vi.fn()} onClose={() => {}} />);
-    expect(screen.queryByText(/did the contractor acknowledge/i)).toBeNull();
+    expect(Object.keys(onConfirm.mock.calls[0]![0] as object).sort()).toEqual(['attendedUserIds', 'discardInstructionIds', 'issueInstructionIds']);
   });
 
   it('starts now by default, and asks for a date only when it is scheduled for later', async () => {

@@ -3,18 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { historyTitle, nextStep } from '@/lib/instruction-story';
 import type { InstructionRights } from '@/lib/instruction-waiting';
 
-const none: InstructionRights = { issue: false, acknowledge: false, respond: false, verifySite: false, verify: false };
+const none: InstructionRights = { issue: false, respond: false, verifySite: false, verify: false };
 
 describe('what happens next', () => {
-  it('is the contractor\'s turn to acknowledge an issued instruction, and everyone else waits', () => {
-    expect(nextStep('issued', { ...none, acknowledge: true }).tone).toBe('you');
-    expect(nextStep('issued', none)).toMatchObject({ tone: 'waiting', headline: 'Waiting for the contractor to acknowledge it' });
+  it('is nobody\'s button for the contractor on an issued instruction: it is in force, and the work is checked on site', () => {
+    expect(nextStep('issued', { ...none, respond: true }).tone).toBe('waiting');
+    expect(nextStep('issued', none)).toMatchObject({ tone: 'waiting', headline: 'Issued. The work will be checked at the next site visit' });
+    expect(nextStep('issued', { ...none, verifySite: true })).toMatchObject({ tone: 'you', headline: 'Your turn: check the work on site' });
   });
 
-  it('is the clerk of works\' turn to check an acknowledged instruction, and the contractor has nothing to press', () => {
-    expect(nextStep('acknowledged', { ...none, verifySite: true })).toMatchObject({ tone: 'you', headline: 'Your turn: check the work on site' });
-    expect(nextStep('acknowledged', { ...none, respond: true, acknowledge: true }).tone).toBe('waiting');
-    expect(nextStep('acknowledged', { ...none, verify: true }).headline).toMatch(/waiting for the clerk of works/i);
+  it('is the clerk of works\' turn to check an issued instruction, and the contractor has nothing to press', () => {
+    expect(nextStep('issued', { ...none, verifySite: true })).toMatchObject({ tone: 'you', headline: 'Your turn: check the work on site' });
+    expect(nextStep('issued', { ...none, respond: true }).tone).toBe('waiting');
+    expect(nextStep('issued', { ...none, verify: true }).headline).toMatch(/waiting for the clerk of works/i);
   });
 
   it('is the project manager\'s turn to close what was verified on site', () => {
@@ -38,7 +39,7 @@ describe('what happened, in plain words', () => {
 
   it('reads work going back to the contractor as that, not as another acknowledgement', () => {
     expect(historyTitle({ action: 'instruction.acknowledged', previousStatus: 'site_verified' })).toBe('Sent back to the contractor');
-    expect(historyTitle({ action: 'instruction.acknowledged', previousStatus: 'issued' })).toBe('Acknowledged by the contractor');
+    expect(historyTitle({ action: 'instruction.acknowledged', previousStatus: 'issued' })).toBe('Acknowledged by the contractor (earlier process)');
   });
 
   it('never shows a raw action name', () => {

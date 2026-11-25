@@ -13,7 +13,7 @@ function wording(rule: AlertRuleKey, c: repo.Candidate, today: string): string {
   const what = `${c.title}`;
   switch (rule) {
     case 'unacknowledged':
-      return `${what}. The contractor has not yet acknowledged it.`;
+      return `${what}. No contractor representative has opened it yet.`;
     case 'due_soon':
       return `${what}. Due ${c.dueDate ? dayText(c.dueDate) : 'soon'}, and the work has not been sent for checking.`;
     case 'overdue': {

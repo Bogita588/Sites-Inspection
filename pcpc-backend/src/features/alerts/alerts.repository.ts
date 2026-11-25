@@ -65,8 +65,10 @@ export async function findCandidates(rule: AlertRuleKey, value: number, now: Dat
   const live = and(isNull(instructions.deletedAt), projectMayAlert(today));
   const hoursAgo = new Date(now.getTime() - value * 3_600_000);
   switch (rule) {
+    // Nobody acknowledges an instruction any more: it is in force when issued. This alert (its key is kept so settings and old alerts
+    // still read) now means "issued, and no contractor representative has opened it or been at the closing meeting".
     case 'unacknowledged': {
-      const rows = await executor.select(columns).from(instructions).innerJoin(projects, eq(projects.id, instructions.projectId)).where(and(live, eq(instructions.status, 'issued'), lte(instructions.issuedAt, hoursAgo)));
+      const rows = await executor.select(columns).from(instructions).innerJoin(projects, eq(projects.id, instructions.projectId)).where(and(live, eq(instructions.status, 'issued'), isNull(instructions.contractorFirstSeenAt), lte(instructions.issuedAt, hoursAgo)));
       return rows.map((row) => ({ candidate: toCandidate(row, row.issuedAt) }));
     }
     case 'due_soon': {

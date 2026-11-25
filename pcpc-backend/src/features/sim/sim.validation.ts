@@ -31,8 +31,8 @@ const instructionItem = z.object({
   assignedProjectOrganisationId: z.uuid().optional(),
   // Every party on the project can read an instruction by default.
   // Left out, the type decides (a design change starts flagged for the quantity surveyor).
-  // Off by default: a draft can be reviewed before the contractor sees it.
-  issueNow: z.boolean().default(false),
+  // Left out, an instruction is issued the moment it is written (when the writer may issue). Say false to keep it as a draft.
+  issueNow: z.boolean().optional(),
   observationRef: ref.optional(),
   observationId: z.uuid().optional(),
 });

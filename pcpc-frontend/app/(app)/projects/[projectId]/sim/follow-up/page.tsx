@@ -30,7 +30,6 @@ function FollowUpBody() {
   const rights = useMemo(
     () => ({
       issue: canDo(session, 'instruction:issue', projectId),
-      acknowledge: canDo(session, 'instruction:acknowledge', projectId),
       respond: canDo(session, 'instruction:respond', projectId),
       verifySite: canDo(session, 'instruction:verify_site', projectId),
       verify: canDo(session, 'instruction:verify', projectId),

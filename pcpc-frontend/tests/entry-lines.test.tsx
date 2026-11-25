@@ -105,7 +105,7 @@ describe('saving', () => {
   it('saves an observation with its visit and the writer\'s discipline, and the line goes', async () => {
     const { user, actions } = setup();
     await user.type(text(3), 'Honeycombing at C4');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     await waitFor(() => expect(actions.observation).toHaveBeenCalledTimes(1));
     expect(actions.observation).toHaveBeenCalledWith(expect.objectContaining({ description: 'Honeycombing at C4', disciplineId: 'd1', siteVisitId: 'v1' }));
     expect(await screen.findByText('1 entry saved.')).toBeInTheDocument();
@@ -121,7 +121,7 @@ describe('saving', () => {
     await user.type(text(3), 'Honeycombing at C4');
     await user.selectOptions(screen.getByLabelText('Kind of entry 4'), 'instruction:defect_rectification');
     await user.type(text(4), 'Repair column C4');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     await waitFor(() => expect(order).toEqual(['observation', 'instruction']));
     expect(actions.instruction).toHaveBeenCalledWith(
       expect.objectContaining({ body: 'Repair column C4', instructionType: 'defect_rectification', assignedProjectOrganisationId: 'po1', issueImmediately: false }),
@@ -160,7 +160,7 @@ describe('saving', () => {
     const { user, actions } = setup({}, { observation: vi.fn().mockRejectedValueOnce(new Error('The server is busy')).mockResolvedValue(undefined) });
     await user.type(text(3), 'First finding');
     await user.type(text(4), 'Second finding');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     expect(await screen.findByText(/1 saved, 1 not saved/)).toBeInTheDocument();
     expect(actions.observation).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('alert')).toHaveTextContent(/^Not saved: /);
@@ -171,7 +171,7 @@ describe('saving', () => {
     const { user, actions } = setup();
     await user.selectOptions(screen.getByLabelText('Kind of entry 3'), 'instruction:');
     await user.type(text(3), 'Do something about it');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: Choose what the instruction is for.');
     expect(actions.instruction).not.toHaveBeenCalled();
   });
@@ -181,7 +181,7 @@ describe('saving', () => {
     await user.type(text(3), 'Crack in the wall');
     await user.click(screen.getAllByRole('button', { name: 'Add sketch' })[0]!);
     await user.click(screen.getByRole('button', { name: 'Finish sketch' }));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     await waitFor(() => expect(actions.observation).toHaveBeenCalled());
     expect((actions.observation as ReturnType<typeof vi.fn>).mock.calls[0]![0].photos.map((file: File) => file.name)).toEqual(['sketch-1.png']);
   });
@@ -190,10 +190,10 @@ describe('saving', () => {
     const { user, actions } = setup();
     await user.selectOptions(screen.getByLabelText('Kind of entry 3'), 'suggestion');
     await user.type(text(3), 'Move the ramp');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: Say whose suggestion this is.');
     await user.type(screen.getByLabelText('For'), 'Mrs Kamau');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     await waitFor(() => expect(actions.suggestion).toHaveBeenCalledWith(expect.objectContaining({ description: 'Move the ramp', onBehalfOfName: 'Mrs Kamau', siteVisitId: 'v1' })));
   });
 });
@@ -204,7 +204,7 @@ describe('several contractors', () => {
     await user.selectOptions(screen.getByLabelText('Instructions on this page go to'), 'po2');
     await user.selectOptions(screen.getByLabelText('Kind of entry 3'), 'instruction:design_change');
     await user.type(text(3), 'Revise the slab');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     await waitFor(() => expect(actions.instruction).toHaveBeenCalledWith(expect.objectContaining({ assignedProjectOrganisationId: 'po2' }), expect.anything()));
   });
 
@@ -219,7 +219,7 @@ describe('keeping what is typed', () => {
     const { user, store } = setup();
     await user.type(text(3), 'Honeycombing at C4');
     await waitFor(async () => expect((await store.list('u1:v1'))[0]?.meta.text).toBe('Honeycombing at C4'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: /^save( instructions as drafts)?$/i }));
     await waitFor(async () => expect(await store.list('u1:v1')).toEqual([]));
   });
 

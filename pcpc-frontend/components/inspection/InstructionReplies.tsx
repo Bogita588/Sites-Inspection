@@ -12,11 +12,11 @@ const STATUS_LABEL: Record<ReplyStatus, string> = { pending: 'Waiting for an ans
 const STATUS_STYLE: Record<ReplyStatus, string> = { pending: 'text-muted-foreground', accepted: 'text-success', declined: 'text-danger', needs_info: 'text-warning' };
 const DECISION_WORD: Record<ReplyDecision, string> = { accepted: 'accepted', declined: 'declined', needs_info: 'asked for more information' };
 
-/** Statuses in which a reply can still be made: after the contractor has acknowledged, until the instruction is closed. */
-export const REPLYABLE: readonly string[] = ['acknowledged', 'in_progress', 'submitted_for_verification', 'site_verified', 'reopened', 'paused', 'on_hold'];
+/** Statuses in which a reply can still be made: from the moment it is issued, until the instruction is closed. */
+export const REPLYABLE: readonly string[] = ['issued', 'acknowledged', 'in_progress', 'submitted_for_verification', 'site_verified', 'reopened', 'paused', 'on_hold'];
 
 /**
- * The contractor's replies on an acknowledged instruction (a revision, more information, a change of cost or of time), who each is
+ * The contractor's replies on an issued instruction (a revision, more information, a change of cost or of time), who each is
  * directed to, and what they decided. The contractor writes; the people it is directed to, and the project manager, answer.
  */
 export function InstructionReplies({ projectId, instructionId, status, canReply }: { projectId: string; instructionId: string; status: string; canReply: boolean }) {

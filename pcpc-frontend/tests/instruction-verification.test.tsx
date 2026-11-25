@@ -93,7 +93,7 @@ describe('step 1: the clerk of works verifies on site', () => {
     expect(onTransition).not.toHaveBeenCalled();
     fill(screen.getByPlaceholderText(/what you checked on site/i), 'The east face is still rough');
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', 'The east face is still rough');
+    expect(onTransition).toHaveBeenCalledWith('i1', 'issued', 'The east face is still rough');
   });
 
   it('is not offered to the clerk of works once it is verified, and it cannot close anything', () => {
@@ -117,7 +117,7 @@ describe('step 2: the project manager verifies and closes', () => {
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/say why it goes back/i));
     fill(screen.getByPlaceholderText(/notes \(optional\), or why it goes back/i), 'The test results are missing');
     await user.click(screen.getByRole('button', { name: /send back to the contractor/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', 'The test results are missing');
+    expect(onTransition).toHaveBeenCalledWith('i1', 'issued', 'The test results are missing');
   });
 
   it('can also close work the clerk of works has not verified, and is asked why', async () => {
@@ -183,10 +183,10 @@ describe('writing an instruction', () => {
     return view;
   }
 
-  it('asks what it is for and when it is due, and offers the nine types', async () => {
+  it('asks what it is for and when it is due, and offers the nine types and Other', async () => {
     await openDialog();
     const type = screen.getByLabelText(/what is it for/i);
-    expect(within(type).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['', 'defect_rectification', 'design_clarification', 'design_change', 'hse_compliance', 'quality_testing', 'work_sequence', 'suspension_hold', 'site_logistics', 'statutory_compliance']);
+    expect(within(type).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['', 'defect_rectification', 'design_clarification', 'design_change', 'hse_compliance', 'quality_testing', 'work_sequence', 'suspension_hold', 'site_logistics', 'statutory_compliance', '__other__']);
     expect(screen.getByLabelText(/deadline/i)).toBeInTheDocument();
     expect(screen.getByText(/fixed once the instruction is issued/i)).toBeInTheDocument();
   });
@@ -223,7 +223,7 @@ describe('editing an instruction, and following it up', () => {
   const MINE = [...CONSULTANT];
   const mine = (status: InstructionStatus, over: Partial<SiteInstruction> = {}) => instruction(status, { createdBy: { userId: 'u', fullName: 'A Person', role: 'consultant' }, ...over });
 
-  it('can be edited before the contractor acknowledges it, by the person who wrote it', () => {
+  it('can be corrected while it is issued, by the person who wrote it', () => {
     setup(MINE, mine('issued'));
     expect(screen.getByRole('button', { name: /edit instruction/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /issue a follow-up/i })).toBeNull();
@@ -296,9 +296,9 @@ describe('instructions are written in Site inspection and acted on in Progress',
     expect(screen.getAllByText('Repair column C4').length).toBeGreaterThan(0);
   });
 
-  it('lets the contractor act on it in Progress', () => {
+  it('gives the contractor nothing to acknowledge in Progress: an issued instruction is already in force', () => {
     progress(CONTRACTOR, instruction('issued'));
-    expect(screen.getByRole('button', { name: /acknowledge instruction receipt/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /acknowledge instruction receipt/i })).toBeNull();
   });
 
   it('offers the verification step in Site inspection too, to whoever holds it: the clerk of works verifies on site, the project manager closes', () => {
@@ -377,10 +377,10 @@ describe('an instruction opened on its inspection page', () => {
     expect(screen.queryByPlaceholderText(/search instructions/i)).toBeNull();
   });
 
-  it('lets the contractor acknowledge it there', async () => {
-    const { onTransition, user } = onPage(CONTRACTOR, instruction('issued'));
-    await user.click(screen.getByRole('button', { name: /acknowledge instruction receipt/i }));
-    expect(onTransition).toHaveBeenCalledWith('i1', 'acknowledged', expect.anything());
+  it('gives the contractor nothing to acknowledge there either', () => {
+    const { onTransition } = onPage(CONTRACTOR, instruction('issued'));
+    expect(screen.queryByRole('button', { name: /acknowledge instruction receipt/i })).toBeNull();
+    expect(onTransition).not.toHaveBeenCalled();
   });
 
   it('lets the contractor send a progress update or ask a question, and no one else\'s kind of reply', async () => {

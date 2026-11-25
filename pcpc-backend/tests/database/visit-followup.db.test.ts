@@ -17,7 +17,6 @@ afterAll(() => overrideStorage(null));
 
 const P = (project = fx.projectId) => `/projects/${project}`;
 const attended = () => ['consultant', 'contractor'].map((key) => fx.ids[key]);
-const meeting = () => ({ contactUserId: fx.ids['contractor'], method: 'in_person', happenedAt: new Date(Date.now() - 60_000).toISOString() });
 
 async function openVisit(project = fx.projectId, who = 'consultant'): Promise<string> {
   const opened = await fx.post(who, `${P(project)}/site-visits`, { purpose: 'Walk-round' });
@@ -33,7 +32,7 @@ async function acknowledgedInstruction(title: string, project = fx.projectId): P
   // Closing needs every earlier instruction looked at, so whoever is filling the form does that first.
   const filler = project === fx.projectId ? 'cow' : 'contractor';
   for (const row of (await form(filler, visit, project)).rows) expect((await fill(filler, visit, row.instruction.id, { status: 'not_started', note: 'Not seen' }, project)).status).toBe(200);
-  const closed = await fx.post('pm', `${P(project)}/site-visits/${visit}/close`, { attendedUserIds: attended(), issueInstructionIds: [id], acknowledgement: meeting() });
+  const closed = await fx.post('pm', `${P(project)}/site-visits/${visit}/close`, { attendedUserIds: attended(), issueInstructionIds: [id] });
   expect(closed.status, JSON.stringify(closed.body)).toBe(200);
   return id;
 }
@@ -82,7 +81,7 @@ describe('the follow-up form of a visit', () => {
     const saved = await fill('cow', visit, id, { status: 'partly', note: 'Rails fixed, paint missing' });
     expect(saved.status).toBe(200);
     expect(saved.body.data.verified).toBe(false);
-    expect(await statusOf(id)).toBe('acknowledged');
+    expect(await statusOf(id)).toBe('issued');
     const row = (await form('cow', visit)).rows.find((entry) => entry.instruction.id === id)!;
     expect(row.line).toMatchObject({ status: 'partly', note: 'Rails fixed, paint missing', reportedByContractor: false });
     const history = JSON.stringify((await fx.get('contractor', `${P()}/instructions/${id}/history`)).body);
@@ -98,7 +97,7 @@ describe('the follow-up form of a visit', () => {
     const visit = await openVisit();
     const refused = await fill('cow', visit, id, { status: 'done', note: 'Cover is 40mm as drawn' });
     expect(refused.status).toBe(400);
-    expect(await statusOf(id)).toBe('acknowledged');
+    expect(await statusOf(id)).toBe('issued');
     expect((await form('cow', visit)).rows.find((entry) => entry.instruction.id === id)!.line).toBeNull();
     await evidence('cow', id);
     const saved = await fill('cow', visit, id, { status: 'done', note: 'Cover is 40mm as drawn' });
@@ -124,7 +123,7 @@ describe('closing needs every earlier instruction followed up', () => {
     const visit = await openVisit();
     const blocked = await fx.post('pm', `${P()}/site-visits/${visit}/close`, { attendedUserIds: attended() });
     expect(blocked.status).toBe(409);
-    expect(blocked.body.error.message).toMatch(/follow-up/i);
+    expect(blocked.body.error.message).toMatch(/report on every earlier instruction/i);
     for (const id of [a, b]) expect((await fill('cow', visit, id, { status: 'not_started', note: 'Crew not on site yet' })).status).toBe(200);
     // Other earlier instructions in the shared project also need a line before this visit can close.
     for (const row of (await form('cow', visit)).rows) if (!row.line) expect((await fill('cow', visit, row.instruction.id, { status: 'not_started', note: 'Not seen' })).status).toBe(200);
@@ -171,7 +170,7 @@ describe('a project with no clerk of works', () => {
     const saved = await fill('contractor', visit, instructionIds[0]!, { status: 'done', note: 'Finished on Friday, photos sent' }, other);
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.data).toMatchObject({ reportedByContractor: true, verified: false });
-    expect(await statusOf(instructionIds[0]!, other)).toBe('acknowledged');
+    expect(await statusOf(instructionIds[0]!, other)).toBe('issued');
     expect((await form('contractor', visit, other)).rows[0]!.line).toMatchObject({ status: 'done', reportedByContractor: true });
   });
 });

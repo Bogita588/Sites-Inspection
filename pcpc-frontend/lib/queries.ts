@@ -1070,14 +1070,8 @@ export function useVisitActions(projectId: string) {
       onSuccess: done,
     }),
     close: useMutation({
-      mutationFn: ({ visitId, ...body }: { visitId: string; attendedUserIds: string[]; issueInstructionIds?: string[]; discardInstructionIds?: string[]; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
+      mutationFn: ({ visitId, ...body }: { visitId: string; attendedUserIds: string[]; issueInstructionIds?: string[]; discardInstructionIds?: string[] }) =>
         api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body }),
-      onSuccess: done,
-    }),
-    /** The contractor acknowledges every issued instruction of an inspection at once; PLENG can write it down for them. */
-    acknowledgeSet: useMutation({
-      mutationFn: ({ visitId, acknowledgement }: { visitId: string; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
-        api<{ acknowledged: number }>(`/projects/${projectId}/site-visits/${visitId}/acknowledge`, { method: 'POST', body: acknowledgement ? { acknowledgement } : {} }),
       onSuccess: done,
     }),
   };

@@ -104,7 +104,9 @@ export async function saveEntries(actor: AuthContext, projectId: string, siteVis
   // What a person may write depends on their role, item by item.
   if (input.observations.length > 0 && !(await can(actor.userId, 'observation:create', { projectId }))) throw new ForbiddenError('Your role may not record observations');
   if (input.instructions.length > 0 && !(await can(actor.userId, 'instruction:create', { projectId }))) throw new ForbiddenError('Your role may not write instructions');
-  if (input.instructions.some((item) => item.issueNow) && !(await can(actor.userId, 'instruction:issue', { projectId }))) {
+  // Issued when written unless saved as a draft; a writer who may not issue (the clerk of works) is not refused, their entries stay drafts.
+  const mayIssue = await can(actor.userId, 'instruction:issue', { projectId });
+  if (input.instructions.some((item) => item.issueNow === true) && !(await can(actor.userId, 'instruction:issue', { projectId }))) {
     throw new ForbiddenError('Your role may write instructions but not issue them. Save them as drafts instead.');
   }
 
@@ -123,7 +125,7 @@ export async function saveEntries(actor: AuthContext, projectId: string, siteVis
 
     for (const { ref, observationRef, observationId, issueNow, ...fields } of input.instructions) {
       const linked = observationRef ? idByRef.get(observationRef) : observationId;
-      const record = await createInstruction(actor, projectId, { ...fields, siteVisitId, ...(linked ? { observationId: linked } : {}) }, meta, tx, { issueNow });
+      const record = await createInstruction(actor, projectId, { ...fields, siteVisitId, ...(linked ? { observationId: linked } : {}) }, meta, tx, { issueNow: mayIssue && issueNow !== false });
       if (ref) idByRef.set(ref, record.id);
       created.instructions.push({ ref: ref ?? null, ...record });
     }

@@ -34,7 +34,7 @@ const FINISHED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
 export function instructionWaitsOn(status: InstructionStatus): string {
   switch (status) {
     case 'draft': return 'Waiting to be issued';
-    case 'issued': return 'Waiting for the contractor to acknowledge';
+    case 'issued':
     case 'acknowledged':
     case 'in_progress':
     case 'reopened': return 'Waiting for the clerk of works to check the work';
@@ -49,7 +49,7 @@ export function instructionWaitsOn(status: InstructionStatus): string {
 const STATUS_WORDS: Record<InstructionStatus, string> = {
   draft: 'Draft',
   issued: 'Issued',
-  acknowledged: 'Acknowledged',
+  acknowledged: 'Issued',
   in_progress: 'In progress',
   submitted_for_verification: 'Work submitted',
   site_verified: 'Verified on site',

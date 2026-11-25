@@ -19,8 +19,8 @@ export interface InstructionEdit {
 }
 
 /**
- * Edits an instruction the contractor has NOT acknowledged yet. Once they acknowledge it, it is what they are working to, so it can
- * no longer be edited: a follow-up instruction is issued instead. Every edit needs a reason, and the history keeps the original.
+ * Corrects an issued instruction (or edits a draft). Every correction needs a reason, and the history keeps the original, so the
+ * contractor can always see what changed. To change what the work is, issue a follow-up instruction instead.
  */
 export function EditInstructionDialog({ instruction, onConfirm, onClose }: { instruction: SiteInstruction; onConfirm: (edit: InstructionEdit) => Promise<void>; onClose: () => void }) {
   const [body, setBody] = useState(instruction.body);
@@ -62,7 +62,7 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
         <p className="text-xs text-muted-foreground">
           {isDraft
             ? 'This draft has not been issued, so it is edited directly.'
-            : 'The contractor has not acknowledged this yet, so it can still be edited. Once they acknowledge it, it can no longer be edited: you would issue a follow-up instead. The history keeps the original wording.'}
+            : 'This is already issued, so the contractor can see it. Say why you are correcting it; the history keeps the original wording.'}
         </p>
         <Field label="What the contractor must do" required>
           <textarea className="pcpc-input h-auto py-2" rows={4} value={body} onChange={(event) => setBody(event.target.value)} />

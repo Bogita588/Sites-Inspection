@@ -142,7 +142,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
 
           {followsInstructionId && (
             <p className="rounded border border-info/30 bg-info-soft/30 p-2 text-xs text-muted-foreground">
-              {`This is a follow-up to ${followed?.reference ?? 'an earlier instruction'}. The contractor has already acknowledged it, so it cannot be edited; this instruction carries the change.`}
+              {`This is a follow-up to ${followed?.reference ?? 'an earlier instruction'}. The earlier one stays as it is; this instruction carries the change.`}
             </p>
           )}
 
@@ -156,7 +156,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
               placeholder="Specify exact contractual instructions, drawings, required rectification standards, and conditions to be met..."
               className="pcpc-input h-auto py-2 text-xs"
             />
-            <p className="mt-1 text-xs italic text-muted-foreground">After the contractor acknowledges it, this text can no longer be edited.</p>
+            <p className="mt-1 text-xs italic text-muted-foreground">Once issued, the contractor can see it; later corrections need a reason and are kept in the history.</p>
           </div>
 
           <SketchField files={sketches} onChange={setSketches} hint="Draw it with a finger or a pen, or add a photo of the work to the board and sketch over it. The contractor sees it with the instruction." />

@@ -30,9 +30,9 @@ describe('withdrawing an issued instruction', () => {
     expect((await withdraw('pm', id, 'Issued to the wrong contractor')).status).toBe(200);
   });
 
-  it('lets the Project Lead withdraw, even though they cannot issue', async () => {
+  it('lets the Project Lead pause and withdraw', async () => {
     const id = await issued();
-    expect((await fx.post('mce', `${P()}/${id}/transitions`, { to: 'paused' })).status).toBe(403);
+    expect((await fx.post('mce', `${P()}/${id}/transitions`, { to: 'paused' })).status).toBe(200);
     expect((await withdraw('mce', id, 'Superseded by the revised drawings')).status).toBe(200);
   });
 

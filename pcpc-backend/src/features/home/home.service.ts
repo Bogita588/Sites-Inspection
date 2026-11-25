@@ -4,7 +4,7 @@ import { projectHasClerkOfWorks } from '../projects/index.js';
 import * as repo from './home.repository.js';
 
 /**
- * What waits on a person, by their role on the project. The contractor acknowledges instructions issued to them; the clerk of works verifies
+ * What waits on a person, by their role on the project. Instructions are in force when issued, so the contractor has nothing to acknowledge; the clerk of works verifies
  * the work on site, at the visits; the project manager verifies and closes what the clerk of works has checked (or finished work directly, when
  * the project has no clerk of works). Whoever writes instructions (the consultants, and the clerk of works) is also waited on for the
  * contractor's questions about instructions they wrote. The client has nothing waiting on them here.
@@ -12,13 +12,13 @@ import * as repo from './home.repository.js';
 export async function awaitingStatuses(role: string, projectId: string): Promise<string[]> {
   switch (role) {
     case 'contractor_representative':
-      // The contractor acknowledges what was issued. After that there is nothing for them to press: the work is checked on site.
+      // Nothing waits on the contractor to press: the work is checked on site. Their questions and replies are answered by others.
       // ('in_progress' is the old step, kept only for rows that were already there.)
-      return ['issued', 'in_progress'];
+      return ['in_progress'];
     case 'clerk_of_works':
-      return ['acknowledged', 'reopened', 'submitted_for_verification'];
+      return ['issued', 'acknowledged', 'reopened', 'submitted_for_verification'];
     case 'project_manager':
-      return (await projectHasClerkOfWorks(projectId)) ? ['site_verified'] : ['site_verified', 'acknowledged', 'reopened', 'submitted_for_verification'];
+      return (await projectHasClerkOfWorks(projectId)) ? ['site_verified'] : ['site_verified', 'issued', 'acknowledged', 'reopened', 'submitted_for_verification'];
     default:
       return [];
   }
