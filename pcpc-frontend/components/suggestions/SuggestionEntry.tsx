@@ -76,9 +76,8 @@ export function SuggestionEntry({
       <RemoveRecordButton projectId={projectId} kind="suggestion" id={suggestion.id} reference={suggestion.reference} wrapClass="mt-2" />
       {onDecide && suggestion.status === 'submitted' && (
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Decide ${suggestion.reference}`}>
-          <button type="button" className={button} onClick={() => onDecide('accepted')}>Accept</button>
-          <button type="button" className={button} onClick={() => onDecide('noted')}>Note</button>
-          <button type="button" className={button} onClick={() => onDecide('declined')}>Decline</button>
+          <button type="button" className={button} onClick={() => onDecide('accepted')}>Approve</button>
+          <button type="button" className={button} onClick={() => onDecide('declined')}>Close, no instruction</button>
         </div>
       )}
     </li>

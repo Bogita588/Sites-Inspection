@@ -95,7 +95,7 @@ export function InstructionEntry({
   instruction: SiteInstruction;
   projectId: string;
   files?: ApiAttachment[];
-  /** Given only to those who write instructions, and only while the contractor has not acknowledged it. */
+  /** Given only to those who write instructions, for a draft or an issued instruction. */
   onEdit?: () => void;
   /** Opens the instruction to read its thread and act on it. */
   onOpen?: () => void;

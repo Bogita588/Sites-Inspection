@@ -8,7 +8,6 @@ import { InstructionsView } from '@/components/inspection/InstructionsView';
 import { NewObservationDialog } from '@/components/inspection/NewObservationDialog';
 import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
 import { LoadFailed } from '@/components/inspection/PageStates';
-import { AcknowledgeSetBanner } from '@/components/sim/AcknowledgeSetBanner';
 import { CloseInspectionDialog } from '@/components/sim/CloseInspectionDialog';
 import { FollowUpForm } from '@/components/sim/FollowUpForm';
 import { EntryLines, type EntryActions } from '@/components/sim/EntryLines';
@@ -23,7 +22,9 @@ import { useInspectionData, useInstructionDetail } from '@/lib/inspection-data';
 import { waitingForYou } from '@/lib/instruction-waiting';
 import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { usePersona } from '@/lib/persona';
+import { AddSitePersonDialog } from '@/components/people/AddSitePersonDialog';
 import { canDo, defaultDisciplineId } from '@/lib/portal';
+import { useSimLive } from '@/lib/sim-live';
 import { useAddResponse, useSimPage, useTransitionInstruction, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
 import { allowedKinds, mergeEntries, type LineRules } from '@/lib/sim-lines';
@@ -44,6 +45,8 @@ export default function SimPageRoute() {
   const persona = usePersona(projectId);
   const data = useInspectionData(projectId);
   const page = useSimPage(projectId, visitId);
+  // Teammates on site write on the same page: what they add shows here within seconds.
+  const live = useSimLive(projectId, visitId);
   const record = useRecordActions(projectId, data.disciplines);
   const suggestionActions = useSuggestionActions(projectId);
   const upload = useUploadEvidence(projectId);
@@ -52,6 +55,7 @@ export default function SimPageRoute() {
   const save = useSave();
   const [open, setOpen] = useState<Open>(null);
   const [closing, setClosing] = useState(false);
+  const [addingPerson, setAddingPerson] = useState(false);
   // Instructions issued from this page, for the prepared emails.
   const [issued, setIssued] = useState<IssuedInstruction[]>([]);
   // The instruction open for reading and acting on, where it was written.
@@ -99,7 +103,7 @@ export default function SimPageRoute() {
 
   const can = { observation: canDo(session, 'observation:create', projectId), instruction: canDo(session, 'instruction:create', projectId), suggestion: canDo(session, 'suggestion:create', projectId) };
   const canIssue = canDo(session, 'instruction:issue', projectId);
-  const rules: LineRules = { allowed: allowedKinds(can, page.data.canWrite), defaultDisciplineId: defaultDisciplineId(session, projectId, data.disciplines), onBehalf: can.observation };
+  const rules: LineRules = { allowed: allowedKinds(can, page.data.canWrite || page.data.canSuggest === true), defaultDisciplineId: defaultDisciplineId(session, projectId, data.disciplines), onBehalf: can.observation };
   const sections = { observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId), suggestions: canDo(session, 'suggestion:view', projectId) };
   const savedCount = mergeEntries(sections.observations ? observations : [], sections.instructions ? instructions : [], sections.suggestions ? suggestions : []).length;
   const actions: EntryActions = {
@@ -126,6 +130,7 @@ export default function SimPageRoute() {
 
   return (
     <>
+      {live.paused && page.data.canWrite && <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-xs font-bold">Live updating paused: no signal. Your teammates&apos; entries will appear when the signal returns.</p>}
       <SimPageView
         projectId={projectId}
         project={{ name: data.project.name, organisations: data.project.organisations }}
@@ -161,18 +166,6 @@ export default function SimPageRoute() {
         followUp={sections.instructions ? <FollowUpForm projectId={projectId} visitId={visitId} currentUserId={session?.user.userId} /> : undefined}
         issuedBanner={
           <>
-            {page.data.visit.status === 'closed' && (
-              <AcknowledgeSetBanner
-                count={instructions.filter((entry) => entry.status === 'issued').length}
-                canAcknowledge={canDo(session, 'instruction:acknowledge', projectId)}
-                canRecord={canIssue && !canDo(session, 'instruction:acknowledge', projectId)}
-                contractors={data.members.filter((member) => member.status === 'active' && member.role === 'contractor_representative')}
-                onAcknowledge={async () => save(async () => void (await visits.acknowledgeSet.mutateAsync({ visitId })), 'All acknowledged.')}
-                onRecord={async (contactUserId) =>
-                  save(async () => void (await visits.acknowledgeSet.mutateAsync({ visitId, acknowledgement: { contactUserId, method: 'in_person', happenedAt: new Date().toISOString() } })), 'Acknowledgement recorded.')
-                }
-              />
-            )}
             <IssuedBanner projectId={projectId} issued={issued} canEmail={canIssue} onDismiss={() => setIssued([])} />
           </>
         }
@@ -182,7 +175,6 @@ export default function SimPageRoute() {
           instruction.awaitingYou
             ? (waitingForYou(instruction.status, {
                 issue: canDo(session, 'instruction:issue', projectId),
-                acknowledge: canDo(session, 'instruction:acknowledge', projectId),
                 respond: canDo(session, 'instruction:respond', projectId),
                 verifySite: canDo(session, 'instruction:verify_site', projectId),
                 verify: canDo(session, 'instruction:verify', projectId),
@@ -196,6 +188,7 @@ export default function SimPageRoute() {
         onEditInstruction={(instruction) => setOpen({ kind: 'edit-instruction', instruction })}
         onSetReportKinds={async (reportKinds) => save(async () => void (await visits.setReportKinds.mutateAsync({ visitId, reportKinds })), 'Saved.')}
         onCloseInspection={() => setClosing(true)}
+        {...(canDo(session, 'project:add_site_person', projectId) && page.data.visit.status === 'open' ? { onAddPerson: () => setAddingPerson(true) } : {})}
         onFilePages={filePages}
         onUpdatePage={updatePage}
       />
@@ -239,6 +232,7 @@ export default function SimPageRoute() {
           onConfirm={(edit) => record.editInstruction(open.instruction, edit)}
         />
       )}
+      {addingPerson && <AddSitePersonDialog project={data.project} allKinds={canDo(session, 'project:edit', projectId)} onClose={() => setAddingPerson(false)} />}
       {closing && (
         <CloseInspectionDialog
           reference={page.data.visit.reference}

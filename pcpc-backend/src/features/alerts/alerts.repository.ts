@@ -65,8 +65,10 @@ export async function findCandidates(rule: AlertRuleKey, value: number, now: Dat
   const live = and(isNull(instructions.deletedAt), projectMayAlert(today));
   const hoursAgo = new Date(now.getTime() - value * 3_600_000);
   switch (rule) {
+    // Nobody acknowledges an instruction any more: it is in force when issued. This alert (its key is kept so settings and old alerts
+    // still read) now means "issued, and no contractor representative has opened it or been at the closing meeting".
     case 'unacknowledged': {
-      const rows = await executor.select(columns).from(instructions).innerJoin(projects, eq(projects.id, instructions.projectId)).where(and(live, eq(instructions.status, 'issued'), lte(instructions.issuedAt, hoursAgo)));
+      const rows = await executor.select(columns).from(instructions).innerJoin(projects, eq(projects.id, instructions.projectId)).where(and(live, eq(instructions.status, 'issued'), isNull(instructions.contractorFirstSeenAt), lte(instructions.issuedAt, hoursAgo)));
       return rows.map((row) => ({ candidate: toCandidate(row, row.issuedAt) }));
     }
     case 'due_soon': {
@@ -135,6 +137,7 @@ export async function stillActiveOnProject(projectId: string, userIds: string[],
 export interface Preference {
   userId: string;
   delivery: AlertDeliveryMode;
+  summaryFrequency: 'daily' | 'weekly';
   mutedRules: string[];
   snoozedUntil: Date | null;
   lastSummaryAt: Date | null;
@@ -143,10 +146,10 @@ export interface Preference {
 export async function preferencesFor(userIds: string[], executor: DbExecutor = db): Promise<Map<string, Preference>> {
   if (userIds.length === 0) return new Map();
   const rows = await executor.select().from(alertPreferences).where(inArray(alertPreferences.userId, userIds));
-  return new Map(rows.map((row) => [row.userId, { userId: row.userId, delivery: row.delivery as AlertDeliveryMode, mutedRules: row.mutedRules, snoozedUntil: row.snoozedUntil, lastSummaryAt: row.lastSummaryAt }]));
+  return new Map(rows.map((row) => [row.userId, { userId: row.userId, delivery: row.delivery as AlertDeliveryMode, summaryFrequency: row.summaryFrequency === 'daily' ? 'daily' : 'weekly', mutedRules: row.mutedRules, snoozedUntil: row.snoozedUntil, lastSummaryAt: row.lastSummaryAt }]));
 }
 
-export async function savePreference(userId: string, values: { delivery?: string; mutedRules?: string[]; snoozedUntil?: Date | null; lastSummaryAt?: Date }, executor: DbExecutor = db): Promise<void> {
+export async function savePreference(userId: string, values: { delivery?: string; summaryFrequency?: string; mutedRules?: string[]; snoozedUntil?: Date | null; lastSummaryAt?: Date }, executor: DbExecutor = db): Promise<void> {
   const now = new Date();
   await executor
     .insert(alertPreferences)
@@ -184,12 +187,12 @@ export async function alertsSince(userIds: string[], since: Date, executor: DbEx
     .orderBy(notifications.createdAt);
 }
 
-/** Everyone who is on the morning summary: those who chose it, and those who never chose anything (the default). */
-export async function summaryRecipients(executor: DbExecutor = db): Promise<{ userId: string; lastSummaryAt: Date | null }[]> {
+/** Everyone who is on the morning summary: those who chose it, and those who never chose anything (the default, once a week). */
+export async function summaryRecipients(executor: DbExecutor = db): Promise<{ userId: string; lastSummaryAt: Date | null; frequency: 'daily' | 'weekly' }[]> {
   const rows = await executor
-    .select({ userId: users.id, delivery: alertPreferences.delivery, lastSummaryAt: alertPreferences.lastSummaryAt, snoozedUntil: alertPreferences.snoozedUntil })
+    .select({ userId: users.id, delivery: alertPreferences.delivery, frequency: alertPreferences.summaryFrequency, lastSummaryAt: alertPreferences.lastSummaryAt, snoozedUntil: alertPreferences.snoozedUntil })
     .from(users)
     .leftJoin(alertPreferences, eq(alertPreferences.userId, users.id))
     .where(and(eq(users.status, 'active'), isNull(users.deletedAt)));
-  return rows.filter((row) => (row.delivery ?? 'summary') === 'summary').map((row) => ({ userId: row.userId, lastSummaryAt: row.lastSummaryAt }));
+  return rows.filter((row) => (row.delivery ?? 'summary') === 'summary').map((row) => ({ userId: row.userId, lastSummaryAt: row.lastSummaryAt, frequency: row.frequency === 'daily' ? ('daily' as const) : ('weekly' as const) }));
 }

@@ -7,7 +7,7 @@ import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { EntryList } from '@/components/sim/EntryList';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
-import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate } from '@/lib/format';
+import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, visitTypeLabel, formatDate, formatDateTime } from '@/lib/format';
 import type { PendingPage } from '@/lib/paper';
 import { mergeEntries } from '@/lib/sim-lines';
 import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
@@ -67,6 +67,8 @@ interface Props {
   /** Ticks or unticks the checklist. Throws (after telling the person) when it fails. */
   onSetReportKinds: (kinds: SiteReportKind[]) => Promise<void>;
   onCloseInspection: () => void;
+  /** Registers a contractor, client or beneficiary representative on site (offered to those who may, while the page is open). */
+  onAddPerson?: () => void;
   onFilePages: (items: PendingPage[]) => Promise<number[]>;
   onUpdatePage: (id: string, changes: PageChanges) => Promise<void>;
 }
@@ -125,6 +127,7 @@ export function SimPageView({
   onEditInstruction,
   onSetReportKinds,
   onCloseInspection,
+  onAddPerson,
   onFilePages,
   onUpdatePage,
 }: Props) {
@@ -156,13 +159,14 @@ export function SimPageView({
             <div className="flex flex-wrap items-center gap-2">
               <span className="pcpc-eyebrow">Site Instruction Manual</span>
               <Badge tone={SIM_STATE_TONE[visit.status]}>{SIM_STATE_LABEL[visit.status]}</Badge>
-              <Badge>{VISIT_TYPE_LABEL[visit.visitType]}</Badge>
+              <Badge>{visitTypeLabel(visit.visitType)}</Badge>
             </div>
             <h1 className="text-xl font-bold leading-tight md:text-2xl">{visit.purpose}</h1>
             {(visit.locationText || visit.constructionStage) && <p className="text-xs text-muted-foreground">{[visit.locationText, visit.constructionStage].filter(Boolean).join(' \u00b7 ')}</p>}
           </div>
           <div className="flex flex-wrap items-start gap-2">
             <SimPagePdfButton projectId={projectId} visitId={visit.id} reference={visit.reference} />
+            {onAddPerson && <button type="button" className={secondary} onClick={onAddPerson}>Add person on site</button>}
             {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
           </div>
         </div>
@@ -173,6 +177,7 @@ export function SimPageView({
           <Fact label="Date">{formatDate(visit.scheduledAt ?? visit.createdAt)}</Fact>
           <Fact label="Number">{visit.reference}</Fact>
           <Fact label="Reported by">{reportedBy}</Fact>
+          {visit.status === 'closed' && visit.decidedBy && <Fact label="Closed by">{`${visit.decidedBy.fullName}${visit.decidedAt ? `, ${formatDateTime(visit.decidedAt)}` : ''}`}</Fact>}
         </dl>
 
         <fieldset className="border-t border-border pt-3" disabled={!canWrite}>

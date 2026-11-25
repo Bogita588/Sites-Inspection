@@ -764,6 +764,14 @@ export function useSetProjectAlerts(projectId: string) {
   });
 }
 
+export function useSetProjectEmailSwitches(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { closingToContractor?: boolean; closingToClient?: boolean; scheduledToTeam?: boolean }) => api<{ emailClosingContractor: boolean; emailClosingClient: boolean; emailScheduled: boolean }>(`/projects/${projectId}/email-switches`, { method: 'PATCH', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
 export function useEndMember(projectId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -867,7 +875,7 @@ export function useCalendar(from: string, to: string, projectId?: string, { enab
 export function useOpenInspection() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
+    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; startNow?: boolean; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: (_visit, variables) =>
       Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: ['calendar'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
@@ -1049,8 +1057,18 @@ export function useVisitActions(projectId: string) {
   const done = () => Promise.all([refresh('site-visits'), refresh('sim'), refresh('instructions'), client.invalidateQueries({ queryKey: ['calendar'] })]);
   return {
     open: useMutation({
-      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
+      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; startNow?: boolean; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
         api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    /** A planned inspection is started on site: it becomes open. */
+    start: useMutation({
+      mutationFn: (visitId: string) => api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/start`, { method: 'POST', body: {} }),
+      onSuccess: done,
+    }),
+    /** A planned inspection that will not take place. */
+    cancel: useMutation({
+      mutationFn: (visitId: string) => api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/cancel`, { method: 'POST', body: {} }),
       onSuccess: done,
     }),
     /** Ticks or unticks the checklist at the top of the page: site report, site instructions, site incident. */
@@ -1060,14 +1078,8 @@ export function useVisitActions(projectId: string) {
       onSuccess: done,
     }),
     close: useMutation({
-      mutationFn: ({ visitId, ...body }: { visitId: string; attendedUserIds: string[]; issueInstructionIds?: string[]; discardInstructionIds?: string[]; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
+      mutationFn: ({ visitId, ...body }: { visitId: string; attendedUserIds: string[]; issueInstructionIds?: string[]; discardInstructionIds?: string[] }) =>
         api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/close`, { method: 'POST', body }),
-      onSuccess: done,
-    }),
-    /** The contractor acknowledges every issued instruction of an inspection at once; PLENG can write it down for them. */
-    acknowledgeSet: useMutation({
-      mutationFn: ({ visitId, acknowledgement }: { visitId: string; acknowledgement?: { contactUserId: string; method: string; happenedAt: string } }) =>
-        api<{ acknowledged: number }>(`/projects/${projectId}/site-visits/${visitId}/acknowledge`, { method: 'POST', body: acknowledgement ? { acknowledgement } : {} }),
       onSuccess: done,
     }),
   };
@@ -1081,7 +1093,7 @@ export const INBOX_KEY = ['inbox'] as const;
 export function useInbox({ enabled = true }: Gate = {}) {
   return useQuery({
     queryKey: INBOX_KEY,
-    queryFn: () => api<ApiInbox>('/me/notifications', { query: { limit: 20 } }),
+    queryFn: () => api<ApiInbox>('/me/notifications', { query: { limit: 50 } }),
     enabled,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
@@ -1140,6 +1152,32 @@ export function useSetEmailEnabled() {
     mutationFn: (enabled: boolean) => api<ApiSettings>('/settings/email', { method: 'PATCH', body: { enabled } }),
     onSuccess: (data) => client.setQueryData(SETTINGS_KEY, data),
   });
+}
+
+export type ThreadMode = 'inspection' | 'project' | 'separate';
+
+export function useEmailPreferences() {
+  return useQuery({ queryKey: ['email-preferences'], queryFn: () => api<{ threadMode: ThreadMode }>('/me/email-preferences'), staleTime: 60_000 });
+}
+
+export function useSetThreadMode() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (threadMode: ThreadMode) => api<{ threadMode: ThreadMode }>('/me/email-preferences', { method: 'PUT', body: { threadMode } }),
+    onSuccess: (data) => client.setQueryData(['email-preferences'], data),
+  });
+}
+
+export function useSetEmailSender() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: { provider?: 'google' | 'mailgun' | null; fromName?: string; replyToFallback?: string }) => api<ApiSettings>('/settings/email-sender', { method: 'PATCH', body: patch }),
+    onSuccess: (data) => client.setQueryData(SETTINGS_KEY, data),
+  });
+}
+
+export function useSendTestEmail() {
+  return useMutation({ mutationFn: () => api<{ sentTo: string; mode: string }>('/settings/test-email', { method: 'POST' }) });
 }
 
 /* ------------------------------ administration ------------------------------ */
@@ -1205,5 +1243,15 @@ export function useRetryEmail() {
   return useMutation({
     mutationFn: (id: string) => api<unknown>(`/admin/emails/${id}/retry`, { method: 'POST' }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+/** Registers a contractor, client or beneficiary representative on site. Returns the invitation to hand over (once). */
+export function useAddSitePerson(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { fullName: string; email: string; phone?: string; jobTitle?: string; roleKey: string; projectOrganisationId: string }) =>
+      api<{ userId: string; memberId: string; fullName: string; roleKey: string; invite: { token: string; expiresAt: string; emailed: boolean } }>(`/projects/${projectId}/site-people`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
   });
 }

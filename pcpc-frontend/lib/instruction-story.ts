@@ -8,22 +8,17 @@ export interface NextStep {
   detail?: string;
 }
 
-const CHECKABLE = ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'];
+const CHECKABLE = ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'];
 
 /**
  * What happens next with an instruction, in words, for THIS person: whose turn it is and what the turn is. It follows the same steps as
- * the panel and the "waiting on you" mark: acknowledge the set, the clerk of works checks the work at the next visit, the project manager closes it.
+ * the panel and the "waiting on you" mark: it is in force when issued, the clerk of works checks the work at the next visit, the project manager closes it.
  */
 export function nextStep(status: string, rights: InstructionRights): NextStep {
   if (status === 'draft') {
     return rights.issue
-      ? { tone: 'you', headline: 'Your turn: issue it', detail: 'It is issued to the contractor with the other instructions from this inspection, when the inspection is closed.' }
+      ? { tone: 'you', headline: 'Your turn: issue it', detail: 'The contractor cannot see it until it is issued. Issue it now, or when the inspection is closed.' }
       : { tone: 'waiting', headline: 'Waiting to be issued', detail: 'It is still being written.' };
-  }
-  if (status === 'issued') {
-    return rights.acknowledge
-      ? { tone: 'you', headline: 'Your turn: acknowledge it', detail: 'Acknowledge all the instructions from this inspection at once.' }
-      : { tone: 'waiting', headline: 'Waiting for the contractor to acknowledge it' };
   }
   if (status === 'in_progress' && rights.respond) {
     return { tone: 'you', headline: 'Your turn: send the finished work', detail: 'This was marked in progress under the old process. Describe what was done.' };
@@ -32,7 +27,7 @@ export function nextStep(status: string, rights: InstructionRights): NextStep {
     if (rights.verifySite) return { tone: 'you', headline: 'Your turn: check the work on site', detail: 'Attach your own photograph, say what you checked, then verify it. Say "Not started" or "Partly done" in the visit follow-up if it is not finished.' };
     if (rights.verify) return { tone: 'waiting', headline: 'Waiting for the clerk of works to check the work', detail: 'If the project has no clerk of works, you can verify and close it yourself.' };
     if (rights.respond) return { tone: 'waiting', headline: 'The work is being done and will be checked on site', detail: 'You have nothing to press. Reply below if the cost, the time or the instruction itself needs to change.' };
-    return { tone: 'waiting', headline: 'Acknowledged. The work will be checked at the next site visit' };
+    return { tone: 'waiting', headline: 'Issued. The work will be checked at the next site visit' };
   }
   if (status === 'site_verified') {
     return rights.verify ? { tone: 'you', headline: 'Your turn: verify and close it', detail: 'The clerk of works has verified it on site.' } : { tone: 'waiting', headline: 'Verified on site. Waiting for the project manager to close it' };
@@ -47,7 +42,7 @@ const ACTION_WORDS: Record<string, string> = {
   'instruction.created': 'Drafted',
   'instruction.draft_updated': 'Draft edited',
   'instruction.issued': 'Issued to the contractor',
-  'instruction.acknowledged': 'Acknowledged by the contractor',
+  'instruction.acknowledged': 'Acknowledged by the contractor (earlier process)',
   'instruction.amended': 'Edited',
   'instruction.in_progress': 'Marked in progress',
   'instruction.submitted_for_verification': 'Finished work sent in',
@@ -65,7 +60,7 @@ const ACTION_WORDS: Record<string, string> = {
 
 /** One line of "What happened" in plain words. Work sent back to the contractor reads as that, not as "acknowledged" again. */
 export function historyTitle(entry: Pick<AuditEntry, 'action' | 'previousStatus' | 'newStatus'>): string {
-  const sentBack = (entry.action === 'instruction.acknowledged' || entry.action === 'instruction.in_progress') && ['submitted_for_verification', 'site_verified'].includes(entry.previousStatus ?? '');
+  const sentBack = (entry.action === 'instruction.issued' || entry.action === 'instruction.acknowledged' || entry.action === 'instruction.in_progress') && ['submitted_for_verification', 'site_verified'].includes(entry.previousStatus ?? '');
   if (sentBack) return 'Sent back to the contractor';
   const known = ACTION_WORDS[entry.action];
   if (known) return known;

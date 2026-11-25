@@ -171,9 +171,9 @@ describe('the Issue Site Instruction dialog', () => {
     expect(screen.queryByLabelText(/visibility/i)).toBeNull();
   });
 
-  it('offers the nine types, and a deadline five days ahead', () => {
+  it('offers the nine types and Other, and a deadline five days ahead', () => {
     open();
-    expect(within(screen.getByLabelText(/what is it for/i)).getAllByRole('option')).toHaveLength(10);
+    expect(within(screen.getByLabelText(/what is it for/i)).getAllByRole('option')).toHaveLength(11);
     const inFive = new Date();
     inFive.setDate(inFive.getDate() + 5);
     expect(screen.getByLabelText(/deadline/i)).toHaveValue(inFive.toISOString().slice(0, 10));

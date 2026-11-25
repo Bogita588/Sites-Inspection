@@ -12,13 +12,14 @@ const fill = (element: HTMLElement, value: string) => fireEvent.change(element, 
 const user = () => userEvent.setup({ delay: null });
 
 describe('opening an inspection', () => {
-  it('offers the six kinds of inspection that exist, with nothing about requests, and defaults to routine', () => {
+  it('offers the seven kinds of inspection and Other, with nothing about requests, and defaults to routine', () => {
     render(<OpenInspectionDialog onConfirm={vi.fn()} onClose={() => {}} />);
     const kinds = within(screen.getByLabelText(/^Kind of inspection/)).getAllByRole('option').map((option) => option.getAttribute('value'));
-    expect(kinds).toEqual(['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection']);
+    // The seven kinds, then "Other" for a kind of the person's own.
+    expect(kinds).toEqual(['', 'routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection', 'client_visit', '__other__']);
     expect(screen.getByLabelText(/^Kind of inspection/)).toHaveDisplayValue('Routine inspection');
-    expect(OFFERED_VISIT_TYPES.map((type) => VISIT_TYPE_LABEL[type])).toEqual(['Routine inspection', 'Random / unannounced', 'Stage inspection', 'Emergency inspection', 'Follow-up inspection', 'Final inspection']);
-    expect(screen.getByText(/opens at once/i)).toBeInTheDocument();
+    expect(OFFERED_VISIT_TYPES.map((type) => VISIT_TYPE_LABEL[type])).toEqual(['Routine inspection', 'Random / unannounced', 'Stage inspection', 'Emergency inspection', 'Follow-up inspection', 'Final inspection', 'Client visit (suggestions)']);
+    expect(screen.getByText(/start now, on site/i)).toBeInTheDocument();
     expect(screen.queryByText(/request|approval|approve/i)).toBeNull();
   });
 
@@ -142,7 +143,7 @@ describe('the checklist when an inspection is opened', () => {
 
   it('says who writes on the new sheet: the consultants and the clerk of works', () => {
     render(<OpenInspectionDialog onConfirm={vi.fn()} onClose={() => {}} />);
-    expect(screen.getByText(/the consultants and the clerk of works write on it/i)).toBeInTheDocument();
+    expect(screen.getByText(/the consultants and the clerk of works write on the page/i)).toBeInTheDocument();
   });
 });
 
@@ -221,20 +222,27 @@ describe('closing an inspection with instructions written on it', () => {
     expect(onConfirm).toHaveBeenCalledWith({ attendedUserIds: ['u1'], issueInstructionIds: ['d1'], discardInstructionIds: ['d2'] });
   });
 
-  it('records the contractor acknowledging the whole set, as the one contractor representative', async () => {
+  it('asks nothing about acknowledgement: who was present is the record that the contractor received the set', async () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={drafts} onConfirm={onConfirm} onClose={() => {}} />);
+    expect(screen.queryByText(/acknowledg/i)).toBeNull();
     await user().click(screen.getByRole('checkbox', { name: /amina hassan/i }));
-    await user().click(screen.getByRole('checkbox', { name: /acknowledged all 2/i }));
-    expect(screen.getByLabelText(/contractor representative/i)).toHaveDisplayValue('Peter Otieno');
     await user().click(screen.getByRole('button', { name: /issue 2 and close inspection/i }));
     await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
-    const sent = onConfirm.mock.calls[0]![0] as { acknowledgement: { contactUserId: string; method: string } };
-    expect(sent.acknowledgement).toMatchObject({ contactUserId: 'u9', method: 'in_person' });
+    expect(Object.keys(onConfirm.mock.calls[0]![0] as object).sort()).toEqual(['attendedUserIds', 'discardInstructionIds', 'issueInstructionIds']);
   });
 
-  it('offers no acknowledgement when nothing is being issued', async () => {
-    render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={[]} onConfirm={vi.fn()} onClose={() => {}} />);
-    expect(screen.queryByText(/did the contractor acknowledge/i)).toBeNull();
+  it('starts now by default, and asks for a date only when it is scheduled for later', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<OpenInspectionDialog onConfirm={onConfirm} onClose={() => {}} />);
+    expect(screen.queryByLabelText(/date and time/i)).toBeNull();
+    await userEvent.type(screen.getByLabelText(/what is it for/i), 'Pour check');
+    await userEvent.click(screen.getByLabelText(/schedule for later/i));
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule inspection' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose the date and time');
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/date and time/i), { target: { value: '2026-12-02T08:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule inspection' }));
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ startNow: false, scheduledAt: new Date('2026-12-02T08:00').toISOString() }));
   });
 });

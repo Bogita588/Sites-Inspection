@@ -57,6 +57,10 @@ export interface Project {
   /** The project's own alert switch, and the last day of a pause (alerts return the day after). */
   alertsEnabled?: boolean;
   alertsPausedUntil?: string | null;
+  /** The project manager's email switches: the closing email to the contractor's people and to the client side, and the scheduling email to the team. */
+  emailClosingContractor?: boolean;
+  emailClosingClient?: boolean;
+  emailScheduled?: boolean;
   reference: string;
   name: string;
   /** The project's name as a web address (kilimani-primary-school). */
@@ -128,11 +132,13 @@ export type Visibility = 'internal' | 'contractor' | 'client' | 'all_parties';
 /** 'sim_page' = a photo of a page of the physical Site Instruction Manual. */
 export type AttachmentKind = 'evidence' | 'sim_page';
 
-export type SiteVisitType =
+/** The kinds of inspection that have a name. A person may also write a kind of their own ("Other"), so a kind is any short text. */
+export type KnownSiteVisitType =
   | 'scheduled' | 'routine' | 'random' | 'emergency' | 'contractor_requested'
-  | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection';
+  | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection' | 'client_visit';
+export type SiteVisitType = KnownSiteVisitType | (string & {});
 /** An inspection's SIM page is open (everyone but the client writes on it) or closed (locked). The older values are for rows written before. */
-export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
+export type SiteVisitStatus = 'scheduled' | 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
 /** What a page of the Site Instruction Manual is ticked as being (optional, any combination). */
@@ -143,10 +149,11 @@ export type SiteReportKind = 'site_report' | 'site_instruction' | 'site_incident
 export type InstructionStatus =
   | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification' | 'site_verified'
   | 'completed' | 'paused' | 'on_hold' | 'withdrawn' | 'reopened';
-/** What an instruction is for. Required when one is written. */
-export type InstructionType =
+/** What an instruction is for. Required when one is written. A person may also write a type of their own ("Other"), so a type is any short text. */
+export type KnownInstructionType =
   | 'defect_rectification' | 'design_clarification' | 'design_change' | 'hse_compliance' | 'quality_testing'
   | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
+export type InstructionType = KnownInstructionType | (string & {});
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
 export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request' | 'suggestion';
@@ -544,12 +551,17 @@ export interface ApiSimIndexEntry extends ApiSiteVisit {
   canWrite: boolean;
   /** Whether THIS person may close the inspection right now (the project manager, while it is open). */
   canClose: boolean;
+  /** A planned inspection: may THIS person start it on site, or cancel it? */
+  canStart?: boolean;
+  canCancel?: boolean;
 }
 
 /** One inspection's SIM page. */
 export interface ApiSimPage {
   visit: ApiSiteVisit;
   canWrite: boolean;
+  /** May this person add a suggestion to this page right now? The client side may, though they write nothing else on it. */
+  canSuggest?: boolean;
   canClose: boolean;
   /** May this person file or correct pages of the paper manual right now? */
   canFilePages: boolean;
@@ -815,7 +827,19 @@ export interface ApiInbox {
 
 /** System-wide settings. Email is off until an administrator turns it on. */
 export interface ApiSettings {
-  email: { enabled: boolean; updatedAt: string | null; updatedBy: string | null };
+  email: {
+    enabled: boolean;
+    updatedAt: string | null;
+    updatedBy: string | null;
+    /** The mail service the administrator chose (null: whichever is set up). */
+    provider: 'google' | 'mailgun' | null;
+    fromName: string;
+    /** Who replies go to when an email names nobody. */
+    replyToFallback: string;
+    /** Which mail services are set up on the server, and the one in use now. */
+    available: { google: boolean; mailgun: boolean };
+    active: 'google' | 'mailgun' | null;
+  };
 }
 
 /** What a person wants by email, one switch per kind of message. No saved choice means on. */

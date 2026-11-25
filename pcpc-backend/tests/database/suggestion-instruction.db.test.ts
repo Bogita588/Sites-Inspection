@@ -9,7 +9,7 @@ beforeAll(async () => {
 const sug = () => `/projects/${fx.projectId}/suggestions`;
 const ins = () => `/projects/${fx.projectId}/instructions`;
 const INS = (over: object = {}) => ({ body: 'Relocate the entrance ramp to the east side as the client asked', instructionType: 'design_change', dueDate: '2026-12-15', ...over });
-async function suggestion(decision?: 'accepted' | 'noted' | 'declined') {
+async function suggestion(decision?: 'accepted' | 'declined') {
   const id = (await fx.post('client', sug(), { description: 'Move the entrance ramp to the east side' })).body.data.id as string;
   if (decision) expect((await fx.post('pm', `${sug()}/${id}/decision`, { decision, reason: 'Considered' })).status).toBe(200);
   return id;
@@ -33,8 +33,8 @@ describe('an instruction written from an accepted suggestion', () => {
     expect(list.filter((entry) => entry.suggestionId === id)).toHaveLength(3);
   });
 
-  it('is refused for a suggestion that is still waiting, noted or declined', async () => {
-    for (const decision of [undefined, 'noted', 'declined'] as const) {
+  it('is refused for a suggestion that is still waiting or closed with no instruction', async () => {
+    for (const decision of [undefined, 'declined'] as const) {
       const id = await suggestion(decision);
       const response = await fx.post('consultant', ins(), INS({ suggestionId: id }));
       expect(response.status, String(decision)).toBe(400);

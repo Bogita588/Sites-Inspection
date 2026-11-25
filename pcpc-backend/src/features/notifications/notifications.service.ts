@@ -3,7 +3,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { CATEGORY_LABELS, EXTERNAL_CONTACT_ROLES, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, SUGGESTION_RULES, type Audience, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, CLIENT_SIDE_ROLES, EXTERNAL_CONTACT_ROLES, INSPECTION_TEAM_ROLES, INSTRUCTION_EMAIL, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, SUGGESTION_RULES, type Audience, type InspectionEvent, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
 import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
@@ -18,6 +18,8 @@ export interface InstructionNotice {
     assignedProjectOrganisationId: string | null;
     createdBy: string;
     issuedBy: string | null;
+    /** The inspection it was written on, if any: an instruction issued on an inspection is carried by that inspection's closing email. */
+    siteVisitId?: string | null;
   };
   /** Shown under the headline: the reason, question or answer, whichever the event carries. */
   note?: string | null | undefined;
@@ -39,6 +41,15 @@ async function resolveAudience(audience: Audience, notice: InstructionNotice, tx
     case 'issuer':
       return [instruction.issuedBy ?? instruction.createdBy];
   }
+}
+
+/** The people of an event's audience who are emailed as well: everyone, or only the audiences the email rules name. */
+async function emailedUsers(notice: InstructionNotice, tx: Tx): Promise<'all' | Set<string>> {
+  const rule = INSTRUCTION_EMAIL[notice.event];
+  if (rule === undefined) return 'all';
+  const people = new Set<string>();
+  if (rule !== 'none') for (const audience of rule) for (const userId of await resolveAudience(audience, notice, tx)) people.add(userId);
+  return people;
 }
 
 /**
@@ -76,7 +87,10 @@ export async function notifyInstruction(tx: Tx, notice: InstructionNotice): Prom
   if (await isEmailEnabled()) {
     // The contractor, client and beneficiary are emailed about a new instruction by the person who issued it, from their own mail app.
     const external = PREPARED_EMAIL_EVENTS.includes(notice.event) ? await repo.externalContacts(notice.projectId, created.map((row) => row.userId), EXTERNAL_CONTACT_ROLES, tx) : new Set<string>();
-    await repo.queueEmails(created.filter((row) => !external.has(row.userId)), tx);
+    // Email goes only to the audiences the rules name for this event; the rest have the bell. On an inspection, issuing is bell only.
+    const emailed = await emailedUsers(notice, tx);
+    const onInspection = notice.event === 'instruction.issued' && Boolean(notice.instruction.siteVisitId);
+    await repo.queueEmails(created.filter((row) => !external.has(row.userId) && !onInspection && (emailed === 'all' || emailed.has(row.userId))), tx);
   }
   return recipients.length;
 }
@@ -203,6 +217,101 @@ export async function notifyProject(tx: Tx, notice: ProjectNotice): Promise<numb
   return created.length;
 }
 
+/**
+ * A contractor's reply waits for its reviewers (event 'instruction.reply_directed'), or a reviewer's answer goes back to the contractor who
+ * made it (event 'instruction.reply_answered'). The people are named by the reply itself, not by a role rule. Both are bell and email: a
+ * reply needs an answer, and an answer is what the contractor is waiting for. Call inside the change's transaction.
+ */
+export async function notifyReply(
+  tx: Tx,
+  notice: { event: 'instruction.reply_directed' | 'instruction.reply_answered'; actorUserId: string; projectId: string; recipientUserIds: string[]; instruction: { id: string; reference: string; title: string }; note: string },
+): Promise<number> {
+  const recipients = await repo.stillOnProject(notice.projectId, [...new Set(notice.recipientUserIds)].filter((userId) => userId !== notice.actorUserId), tx);
+  const text = notice.note.trim();
+  const created = await repo.insertMany(
+    recipients.map((userId) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'instruction',
+      event: notice.event,
+      entityType: 'instruction',
+      entityId: notice.instruction.id,
+      title: INSTRUCTION_RULES[notice.event].title(notice.instruction.reference),
+      body: text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text || notice.instruction.title,
+      actorUserId: notice.actorUserId,
+    })),
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  return created.length;
+}
+
+export interface InspectionNotice {
+  event: InspectionEvent;
+  actorUserId: string;
+  projectId: string;
+  visit: { id: string; reference: string; purpose: string | null; locationText: string | null; scheduledAt: Date | null };
+  /** Who closed it (closing email only). */
+  closedByName?: string;
+}
+
+const when = (date: Date | null) => (date ? date.toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }) : '');
+
+/**
+ * Tells people about an inspection: planned or cancelled (the team), or closed (one message per person, with what that person should
+ * read). The project manager's switches decide who is included: the contractor's people, the client side (off until chosen), and the
+ * team's scheduling emails. Only people on the project are told (the Project Lead sees every project and is not emailed about all of them). The person who did it is not told. Call inside the change's transaction.
+ */
+export async function notifyInspection(tx: Tx, notice: InspectionNotice): Promise<number> {
+  const switches = await repo.emailSwitches(notice.projectId, tx);
+  const members = await repo.activeMembersWithRoles(notice.projectId, [...INSPECTION_TEAM_ROLES, ...CLIENT_SIDE_ROLES], tx);
+  const closing = notice.event === 'inspection.closed';
+  const side = (role: string) => (role === 'contractor_representative' ? 'contractor' : (CLIENT_SIDE_ROLES as readonly string[]).includes(role) ? 'client' : 'team');
+  const people = new Map<string, 'team' | 'contractor' | 'client'>();
+  for (const member of members) {
+    const kind = side(member.roleKey);
+    if (kind === 'client' && !(closing && switches.closingToClient)) continue;
+    if (kind === 'contractor' && closing && !switches.closingToContractor) continue;
+    // Planned and cancelled inspections concern the working team, not the client side.
+    if (!closing && !switches.scheduledToTeam) continue;
+    // A person with two roles on the project keeps the fuller message.
+    if (people.get(member.userId) !== 'team') people.set(member.userId, kind);
+  }
+  people.delete(notice.actorUserId);
+  if (!closing && !switches.scheduledToTeam) return 0;
+
+  const issued = closing ? await repo.issuedOnVisit(notice.visit.id, tx) : [];
+  const reference = notice.visit.reference;
+  const place = notice.visit.locationText ? ` at ${notice.visit.locationText}` : '';
+  const purpose = notice.visit.purpose ? `\n${notice.visit.purpose}` : '';
+  const listing = issued.length > 0 ? `${issued.length} ${issued.length === 1 ? 'instruction was' : 'instructions were'} issued:\n${issued.map((entry) => `${entry.reference}: ${entry.title}`).join('\n')}` : 'No instructions were issued.';
+  const title = { 'inspection.scheduled': `Inspection ${reference} scheduled`, 'inspection.cancelled': `Inspection ${reference} cancelled`, 'inspection.closed': `Inspection ${reference} closed` }[notice.event];
+  const bodyFor = (kind: 'team' | 'contractor' | 'client'): string => {
+    if (notice.event === 'inspection.scheduled') return `${when(notice.visit.scheduledAt)}${place}${purpose}`.trim();
+    if (notice.event === 'inspection.cancelled') return `It will not take place.${purpose}`;
+    const by = notice.closedByName ? `Closed by ${notice.closedByName}.` : 'Closed.';
+    // The client side reads the page itself; the instructions are for the people who carry them out.
+    return kind === 'client' ? `${by} Open it to read the report.` : `${by}\n${listing}`;
+  };
+  const wanted = [...people.entries()];
+  const created = await repo.insertMany(
+    wanted.map(([userId, kind]) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'inspection',
+      event: notice.event,
+      entityType: 'site_visit',
+      entityId: notice.visit.id,
+      title,
+      body: bodyFor(kind),
+      actorUserId: notice.actorUserId,
+    })),
+    tx,
+  );
+  if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  return created.length;
+}
+
 const present = (row: repo.NotificationRow) => ({
   id: row.id,
   projectId: row.projectId,
@@ -231,6 +340,15 @@ export async function markRead(userId: string, id: string) {
 
 export async function markAllRead(userId: string) {
   return { updated: await repo.markAllRead(userId) };
+}
+
+export async function emailPreferences(userId: string) {
+  return { threadMode: await repo.threadModeOf(userId) };
+}
+
+export async function setEmailPreferences(userId: string, threadMode: 'inspection' | 'project' | 'separate') {
+  await repo.saveThreadMode(userId, threadMode);
+  return emailPreferences(userId);
 }
 
 export async function preferences(userId: string) {

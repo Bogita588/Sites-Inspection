@@ -158,18 +158,20 @@ describe('the calendar', () => {
 });
 
 describe('a new inspection from the calendar', () => {
-  it('opens the form with the chosen day already filled in, and goes to the new page', async () => {
+  it('opens the form with the chosen day already filled in, and schedules the inspection for that day', async () => {
     render(<CalendarScreen now={NOW} />);
     await userEvent.click(day(/^Tuesday 17 November/));
     await userEvent.click(screen.getByRole('button', { name: 'New inspection on 17 Nov' }));
     const form = screen.getByRole('dialog');
-    expect(within(form).getByLabelText(/when/i)).toHaveValue('2026-11-17T09:00');
+    expect(within(form).getByLabelText(/date and time/i)).toHaveValue('2026-11-17T09:00');
     await userEvent.selectOptions(within(form).getByLabelText(/which project/i), 'p1');
     await userEvent.type(within(form).getByLabelText(/what is it for/i), 'Check the Level 3 slab');
-    await userEvent.click(within(form).getByRole('button', { name: 'Open inspection' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Schedule inspection' }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', purpose: 'Check the Level 3 slab', scheduledAt: new Date('2026-11-17T09:00').toISOString() }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/projects/p1/sim/new-visit'));
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', purpose: 'Check the Level 3 slab', startNow: false, scheduledAt: new Date('2026-11-17T09:00').toISOString() }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    // A planned inspection is not written on yet, so the person stays where they are.
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('starts on the project that is being shown', async () => {

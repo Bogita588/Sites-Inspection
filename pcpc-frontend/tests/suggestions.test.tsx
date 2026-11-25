@@ -22,24 +22,24 @@ const person = { userId: 'u-client', fullName: 'Cleo Client', role: 'client_repr
 const suggestion = (over: Partial<Suggestion> = {}): Suggestion => ({ id: 's1', projectId: 'p', reference: 'SUG-0001', description: 'Move the entrance ramp to the east side', status: 'submitted', recordedBy: person, recordedAt: '2026-11-10T09:00:00Z', version: 1, ...over }) as Suggestion;
 
 describe('SuggestionEntry', () => {
-  it('shows what was asked, who asked, and gives the project manager the three decisions while it waits', async () => {
+  it('shows what was asked, who asked, and gives the project manager the two answers while it waits', async () => {
     const onDecide = vi.fn();
     render(<ul><SuggestionEntry suggestion={suggestion({ locationText: 'Main entrance' })} projectId="p" onDecide={onDecide} /></ul>);
     expect(screen.getByText('SUG-0001')).toBeInTheDocument();
     expect(screen.getByText('Waiting for a decision')).toBeInTheDocument();
     expect(screen.getByText(/Move the entrance ramp/)).toBeInTheDocument();
     expect(screen.getByText(/Cleo Client/)).toBeInTheDocument();
-    await userEvent.setup({ delay: null }).click(within(screen.getByRole('group', { name: 'Decide SUG-0001' })).getByRole('button', { name: 'Decline' }));
+    await userEvent.setup({ delay: null }).click(within(screen.getByRole('group', { name: 'Decide SUG-0001' })).getByRole('button', { name: 'Close, no instruction' }));
     expect(onDecide).toHaveBeenCalledWith('declined');
   });
 
   it('offers no decision to anyone else, and none once it is decided, and shows the reason', () => {
     const { rerender } = render(<ul><SuggestionEntry suggestion={suggestion()} projectId="p" /></ul>);
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     rerender(<ul><SuggestionEntry suggestion={suggestion({ status: 'declined', decisionReason: 'Outside the approved design', decidedBy: { userId: 'u-pm', fullName: 'Pat Manager', role: 'project_manager' }, decidedAt: '2026-11-11T09:00:00Z' })} projectId="p" onDecide={vi.fn()} /></ul>);
-    expect(screen.getByText(/Declined by Pat Manager/)).toBeInTheDocument();
+    expect(screen.getByText(/Closed, no instruction by Pat Manager/)).toBeInTheDocument();
     expect(screen.getByText('Outside the approved design')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
   it('says whose it is when PLENG wrote it for the client', () => {
@@ -92,17 +92,17 @@ describe('DecideSuggestionDialog', () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup({ delay: null });
     const { unmount } = render(<DecideSuggestionDialog reference="SUG-0001" decision="declined" onConfirm={onConfirm} onClose={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await user.click(screen.getByRole('button', { name: 'Close it' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Say why');
     expect(onConfirm).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText(/Reason/), 'Outside the approved design');
-    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await user.click(screen.getByRole('button', { name: 'Close it' }));
     expect(onConfirm).toHaveBeenCalledWith('Outside the approved design');
     unmount();
 
     const accept = vi.fn().mockResolvedValue(undefined);
     render(<DecideSuggestionDialog reference="SUG-0002" decision="accepted" onConfirm={accept} onClose={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(accept).toHaveBeenCalledWith('');
   });
 });
@@ -117,7 +117,7 @@ describe('adapter and navigation', () => {
 
   it('keeps Suggestions inside the Site Instruction Book, with no menu entry of their own', () => {
     const section = PROJECT_SECTIONS.find((entry) => entry.key === 'site-inspection')!;
-    expect(section.children).toBeUndefined();
+    expect(section.children?.map((child) => child.key)).toEqual(['inspections', 'follow-up']);
     expect(section.matches).toContain('/sim');
   });
 });

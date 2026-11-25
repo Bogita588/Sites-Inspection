@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { ChoiceWithOther } from '@/components/ui/ChoiceWithOther';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import type { InstructionType } from '@/types/api';
 import type { SiteInstruction } from '@/types/view';
@@ -18,8 +19,8 @@ export interface InstructionEdit {
 }
 
 /**
- * Edits an instruction the contractor has NOT acknowledged yet. Once they acknowledge it, it is what they are working to, so it can
- * no longer be edited: a follow-up instruction is issued instead. Every edit needs a reason, and the history keeps the original.
+ * Corrects an issued instruction (or edits a draft). Every correction needs a reason, and the history keeps the original, so the
+ * contractor can always see what changed. To change what the work is, issue a follow-up instruction instead.
  */
 export function EditInstructionDialog({ instruction, onConfirm, onClose }: { instruction: SiteInstruction; onConfirm: (edit: InstructionEdit) => Promise<void>; onClose: () => void }) {
   const [body, setBody] = useState(instruction.body);
@@ -61,7 +62,7 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
         <p className="text-xs text-muted-foreground">
           {isDraft
             ? 'This draft has not been issued, so it is edited directly.'
-            : 'The contractor has not acknowledged this yet, so it can still be edited. Once they acknowledge it, it can no longer be edited: you would issue a follow-up instead. The history keeps the original wording.'}
+            : 'This is already issued, so the contractor can see it. Say why you are correcting it; the history keeps the original wording.'}
         </p>
         <Field label="What the contractor must do" required>
           <textarea className="pcpc-input h-auto py-2" rows={4} value={body} onChange={(event) => setBody(event.target.value)} />
@@ -70,12 +71,13 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
           <input className="pcpc-input" maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="What is it for?">
-            <select className="pcpc-input" value={type} onChange={(event) => setType(event.target.value as InstructionType | '')}>
-              {!instruction.instructionType && <option value="">No type</option>}
-              {INSTRUCTION_TYPES.map((entry) => <option key={entry} value={entry}>{INSTRUCTION_TYPE_INFO[entry].label}</option>)}
-            </select>
-          </Field>
+          <ChoiceWithOther
+            label="What is it for?"
+            options={INSTRUCTION_TYPES.map((entry) => ({ value: entry, label: INSTRUCTION_TYPE_INFO[entry].label }))}
+            value={type}
+            emptyLabel="No type"
+            onChange={(next) => setType(next as InstructionType | '')}
+          />
           <Field label="Deadline">
             <input type="date" className="pcpc-input" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
           </Field>

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SUGGESTION_DECISIONS, SUGGESTION_STATUSES } from '../../shared/constants/database.js';
+import { SUGGESTION_ANSWERS, SUGGESTION_STATUSES } from '../../shared/constants/database.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
@@ -16,10 +16,10 @@ export const createSuggestionBody = z.object({
 
 export const decisionBody = z
   .object({
-    decision: z.enum(SUGGESTION_DECISIONS),
+    decision: z.enum(SUGGESTION_ANSWERS),
     reason: z.string().trim().min(3).max(2000).optional(),
   })
-  .refine((body) => body.decision !== 'declined' || Boolean(body.reason), { path: ['reason'], message: 'Say why the suggestion is declined' });
+  .refine((body) => body.decision !== 'declined' || Boolean(body.reason), { path: ['reason'], message: 'Say why no instruction will be written' });
 
 export const listQuery = paginationQuery.extend({
   siteVisitId: z.uuid().optional(),

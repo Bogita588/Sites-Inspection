@@ -56,6 +56,8 @@ export const RECORD_TYPE_PREFIXES = {
 /** A client's suggestion: submitted, then the project manager accepts it, notes it, or declines it (with a reason). */
 export const SUGGESTION_STATUSES = ['submitted', 'accepted', 'noted', 'declined'] as const;
 export const SUGGESTION_DECISIONS = ['accepted', 'noted', 'declined'] as const;
+/** What the project manager may answer now: approve it (an instruction is written from it) or close it with no instruction. 'noted' is an old answer that is still read, never given. */
+export const SUGGESTION_ANSWERS = ['accepted', 'declined'] as const;
 
 export const VISIBILITIES = ['internal', 'contractor', 'client', 'all_parties'] as const;
 
@@ -73,12 +75,12 @@ export const SITE_VISIT_TYPES = [
 
 // An inspection's SIM page is OPEN (anyone but the client may write on it) or CLOSED (locked). The older request-and-approval
 // statuses are kept only so that rows written before this change stay valid; the seed converts them to open or closed.
-export const SITE_VISIT_STATUSES = ['open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+export const SITE_VISIT_STATUSES = ['scheduled', 'open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
 export const LEGACY_OPEN_VISIT_STATUSES = ['requested', 'approved'] as const;
 export const LEGACY_CLOSED_VISIT_STATUSES = ['completed', 'rejected', 'cancelled'] as const;
 
 /** The kinds of inspection a person may choose now. Older kinds stay valid in the database but are not offered. */
-export const OFFERED_SITE_VISIT_TYPES = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'] as const;
+export const OFFERED_SITE_VISIT_TYPES = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection', 'client_visit'] as const;
 
 /** The roles a person can be given on a project. A person's "usual role" is one of these: it only pre-fills the tick when a project is set up. */
 export const ASSIGNABLE_PROJECT_ROLE_KEYS = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'beneficiary_representative'] as const;
@@ -169,7 +171,13 @@ export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarificati
 export const ALERT_RULE_KEYS = ['unacknowledged', 'due_soon', 'overdue', 'verification_waiting', 'question_unanswered'] as const;
 /** How a person is told about alerts: one email each morning, an email for each alert, or only in the bell. */
 export const ALERT_DELIVERY_MODES = ['summary', 'each', 'bell'] as const;
-export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project'] as const;
+
+/** How often the summary email comes: every morning there is something to say, or once a week. */
+export const SUMMARY_FREQUENCIES = ['daily', 'weekly'] as const;
+
+/** How a person's project emails are grouped in their mail app: one conversation per inspection, per project, or each on its own. */
+export const THREAD_MODES = ['inspection', 'project', 'separate'] as const;
+export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project', 'inspection'] as const;
 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;

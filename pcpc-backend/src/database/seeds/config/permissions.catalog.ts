@@ -2,8 +2,9 @@
 // The only place permissions are defined. Keys are `resource:action`.
 
 export const PERMISSION_CATALOG = {
+  // 'add_site_person' registers a contractor, client or beneficiary representative on the project, on site, without the administrator.
   // 'change_manager' puts someone else in charge of a project. Only the administrator holds it.
-  project: ['view', 'create', 'edit', 'manage_members', 'change_manager', 'close', 'update_phase'],
+  project: ['view', 'create', 'edit', 'manage_members', 'change_manager', 'close', 'update_phase', 'add_site_person'],
   // Inspections are not requested or approved: this site does not handle visit logistics. 'view' is the base right to read them.
   site_visit: ['view'],
   // 'open' starts an inspection's SIM page (anyone but the client); 'close' ends it and records who was present (the PM).

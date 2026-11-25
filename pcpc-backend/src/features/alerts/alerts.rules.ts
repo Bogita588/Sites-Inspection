@@ -12,7 +12,7 @@ export interface AlertRuleText {
 
 // What each alert says. Edit here to change the words; the numbers (hours and days) are the administrator's, in the settings.
 export const ALERT_RULES: Record<AlertRuleKey, AlertRuleText> = {
-  unacknowledged: { audience: 'issuer_and_manager', label: 'Not acknowledged', title: (r) => `${r} has not been acknowledged` },
+  unacknowledged: { audience: 'issuer_and_manager', label: 'Not seen by the contractor', title: (r) => `${r} has not been seen by the contractor` },
   due_soon: { audience: 'issuer_and_manager', label: 'Due soon', title: (r) => `${r} is due soon` },
   overdue: { audience: 'issuer_and_manager', label: 'Overdue', title: (r) => `${r} is overdue` },
   verification_waiting: { audience: 'verifier', label: 'Waiting for verification', title: (r) => `${r} is waiting for verification` },

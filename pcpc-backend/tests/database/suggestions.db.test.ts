@@ -36,10 +36,11 @@ describe('suggestions: writing', () => {
     expect(response.body.data.onBehalfOfName).toBe('Mr Otieno, client');
   });
 
-  it('does not let the client write on someone else’s behalf, and keeps the contractor and main consultant out', async () => {
+  it('does not let the client write on someone else’s behalf, and keeps the contractor out', async () => {
     expect((await write('client', { description: 'Something sensible', onBehalfOfName: 'Someone' })).status).toBe(400);
     expect((await write('contractor')).status).toBe(403);
-    expect((await write('mce')).status).toBe(403);
+    // The Project Lead may write suggestions on any project (it is only the client's own words that need a name).
+    expect((await write('mce')).status).not.toBe(403);
   });
 
   it('refuses a visit from another project', async () => {
@@ -72,15 +73,16 @@ describe('suggestions: the decision', () => {
     }
   });
 
-  it('accepts, notes and declines, once each, and a decline needs a reason', async () => {
+  it('accepts or closes with no instruction, once each, and closing needs a reason', async () => {
     const accepted = (await write()).body.data.id as string;
     const done = await fx.post('pm', `${base()}/${accepted}/decision`, { decision: 'accepted', reason: 'Good idea, will raise it with the contractor' });
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ status: 'accepted', decisionReason: 'Good idea, will raise it with the contractor', decidedBy: fx.ids['pm'] });
     expect(done.body.data.decidedAt).toBeTruthy();
 
+    // There are two answers now. The old "noted" is no longer given.
     const noted = (await write()).body.data.id as string;
-    expect((await fx.post('pm', `${base()}/${noted}/decision`, { decision: 'noted' })).body.data.status).toBe('noted');
+    expect((await fx.post('pm', `${base()}/${noted}/decision`, { decision: 'noted' })).status).toBe(400);
 
     const declined = (await write()).body.data.id as string;
     expect((await fx.post('pm', `${base()}/${declined}/decision`, { decision: 'declined' })).status).toBe(400);
@@ -102,7 +104,7 @@ describe('suggestions: the decision', () => {
 describe('suggestions: history and notifications', () => {
   it('records who wrote and who decided', async () => {
     const id = (await write()).body.data.id as string;
-    await fx.post('pm', `${base()}/${id}/decision`, { decision: 'noted', reason: 'For the next phase' });
+    await fx.post('pm', `${base()}/${id}/decision`, { decision: 'declined', reason: 'For the next phase' });
     const rows = await db.select({ action: auditLogs.action, actor: auditLogs.actorUserId, reason: auditLogs.reason }).from(auditLogs).where(eq(auditLogs.entityId, id));
     expect(rows.map((r) => r.action).sort()).toEqual(['suggestion.created', 'suggestion.decided']);
     expect(rows.find((r) => r.action === 'suggestion.decided')).toMatchObject({ actor: fx.ids['pm'], reason: 'For the next phase' });
@@ -131,7 +133,7 @@ describe('suggestions: photos', () => {
 
   it('locks the photos once it is decided', async () => {
     const id = (await write()).body.data.id as string;
-    await fx.post('pm', `${base()}/${id}/decision`, { decision: 'noted' });
+    await fx.post('pm', `${base()}/${id}/decision`, { decision: 'declined', reason: 'Outside the approved design' });
     expect((await photo('client', id)).status).toBe(409);
   });
 

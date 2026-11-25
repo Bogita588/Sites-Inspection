@@ -51,6 +51,6 @@ describe('the words for audiences and pages', () => {
     expect(VISIT_STATUS_LABEL.open).toBe('Open');
     expect(VISIT_STATUS_LABEL.closed).toBe('Closed');
     for (const old of ['requested', 'approved'] as const) expect(SIM_STATE_LABEL[old], old).toBe('Open');
-    for (const old of ['completed', 'rejected', 'cancelled'] as const) expect(SIM_STATE_LABEL[old], old).toBe('Closed');
+    for (const old of ['completed', 'rejected'] as const) expect(SIM_STATE_LABEL[old], old).toBe('Closed');
   });
 });

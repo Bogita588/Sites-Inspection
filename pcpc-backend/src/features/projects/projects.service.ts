@@ -1,5 +1,6 @@
 import { withTransaction } from '../../database/transaction.js';
 import { RETIRED_PROJECT_ROLE_KEYS, type ProjectOrganisationRole } from '../../shared/constants/database.js';
+import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { ValidationError } from '../../shared/errors/validation-error.js';
@@ -10,8 +11,10 @@ import { diffRecord } from '../../shared/utils/record-changes.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getAccessSummary } from '../authorization/index.js';
+import { issueUserToken, sendAccountEmail } from '../auth/index.js';
+import { insertInvitedUser } from '../users/index.js';
 import * as repo from './projects.repository.js';
-import type { AddMemberInput, AddTeamInput, AddOrganisationInput, AlertSwitchInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+import type { AddSitePersonInput, EmailSwitchInput, AddMemberInput, AddTeamInput, AddOrganisationInput, AlertSwitchInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 /**
  * Where a note came from, as a key: the author's discipline when they have one ("architecture"), otherwise their role on the
@@ -486,6 +489,23 @@ export async function lookupProject(actor: AuthContext, key: string) {
   return { id: project.id, slug: project.slug };
 }
 
+/** The project manager's email switches: who gets the closing email, and whether the team is told when an inspection is scheduled. */
+export async function setEmailSwitches(actor: AuthContext, projectId: string, input: EmailSwitchInput, meta: RequestMeta) {
+  const project = await repo.findProjectById(projectId);
+  if (!project) throw new NotFoundError('Project not found');
+  const values: { emailClosingContractor?: boolean; emailClosingClient?: boolean; emailScheduled?: boolean } = {};
+  if (input.closingToContractor !== undefined) values.emailClosingContractor = input.closingToContractor;
+  if (input.closingToClient !== undefined) values.emailClosingClient = input.closingToClient;
+  if (input.scheduledToTeam !== undefined) values.emailScheduled = input.scheduledToTeam;
+  const before = { closingToContractor: project.emailClosingContractor, closingToClient: project.emailClosingClient, scheduledToTeam: project.emailScheduled };
+  const after = { closingToContractor: values.emailClosingContractor ?? before.closingToContractor, closingToClient: values.emailClosingClient ?? before.closingToClient, scheduledToTeam: values.emailScheduled ?? before.scheduledToTeam };
+  return withTransaction(async (tx) => {
+    await repo.setEmailSwitches(projectId, values, tx);
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'project.email_switches_changed', entityType: 'project', entityId: projectId, projectId, previousValue: before, newValue: after, requestId: meta.requestId });
+    return { emailClosingContractor: after.closingToContractor, emailClosingClient: after.closingToClient, emailScheduled: after.scheduledToTeam };
+  });
+}
+
 /** Turns the project's alerts on or off, or pauses them until a day. The platform switch and each person's own choices still apply on top. */
 export async function setAlertSwitch(actor: AuthContext, projectId: string, input: AlertSwitchInput, meta: RequestMeta) {
   const project = await repo.findProjectById(projectId);
@@ -509,4 +529,44 @@ export async function setAlertSwitch(actor: AuthContext, projectId: string, inpu
     });
     return { alertsEnabled: input.enabled ?? project.alertsEnabled, alertsPausedUntil: input.pausedUntil === undefined ? project.alertsPausedUntil : input.pausedUntil };
   });
+}
+
+/** The kind of organisation each on-site role belongs to on the project. */
+const ORGANISATION_FOR_SITE_ROLE: Record<AddSitePersonInput['roleKey'], string> = {
+  contractor_representative: 'contractor',
+  client_representative: 'client',
+  beneficiary_representative: 'beneficiary',
+};
+
+/**
+ * Registers a person on site, in one step: the account (invited, no password), their place on the project, and the invitation to hand over
+ * on the spot. The project manager and the Project Lead may register any of the three kinds of representative; the clerk of works may
+ * register a contractor's representative only. No staff, no system roles, and only into this project. It is all audited under the actor's name.
+ */
+export async function addSitePerson(actor: AuthContext, projectId: string, input: AddSitePersonInput, meta: RequestMeta) {
+  if (!(await repo.findProjectById(projectId))) throw new NotFoundError('Project not found');
+  const placed = await repo.findProjectOrganisation(input.projectOrganisationId);
+  if (placed?.projectId !== projectId) throw new ValidationError('projectOrganisationId does not belong to this project');
+  if (placed.projectRole !== ORGANISATION_FOR_SITE_ROLE[input.roleKey]) throw new ValidationError('That role does not belong to that organisation on this project');
+  const everyKind = await can(actor.userId, 'project:edit', { projectId });
+  if (!everyKind && input.roleKey !== 'contractor_representative') throw new ForbiddenError('You may only register a contractor\'s representative');
+  const role = await repo.findProjectRoleByKey(input.roleKey);
+  if (!role) throw new ValidationError(`Unknown project role "${input.roleKey}"`);
+
+  try {
+    const result = await withTransaction(async (tx) => {
+      const userId = await insertInvitedUser({ organisationId: placed.organisationId, email: input.email.trim().toLowerCase(), fullName: input.fullName, phone: input.phone ?? null, jobTitle: input.jobTitle || null, primaryDisciplineId: null, usualRoleKey: input.roleKey }, tx);
+      const invite = await issueUserToken(userId, 'invite', actor.userId, tx);
+      const member = await repo.insertMember({ projectId, userId, roleId: role.id, projectOrganisationId: input.projectOrganisationId, disciplineId: null }, tx);
+      if (!member) throw new ConflictError('The user already has that role on this project');
+      await recordAudit(tx, { actorUserId: actor.userId, action: 'user.created_on_site', entityType: 'user', entityId: userId, projectId, newValue: { organisationId: placed.organisationId, role: input.roleKey, status: 'invited' }, requestId: meta.requestId });
+      await recordAudit(tx, { actorUserId: actor.userId, action: 'project.member_added', entityType: 'project', entityId: projectId, projectId, newValue: { userId, role: input.roleKey }, requestId: meta.requestId });
+      return { userId, invite, member };
+    });
+    const emailed = await sendAccountEmail({ kind: 'invite', email: input.email.trim().toLowerCase(), fullName: input.fullName, token: result.invite.token, expiresAt: result.invite.expiresAt });
+    return { userId: result.userId, memberId: result.member.id, fullName: input.fullName, roleKey: input.roleKey, invite: { token: result.invite.token, expiresAt: result.invite.expiresAt, emailed } };
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ConflictError('Someone with this email already has an account. Ask the administrator to add them to the project.');
+    throw error;
+  }
 }

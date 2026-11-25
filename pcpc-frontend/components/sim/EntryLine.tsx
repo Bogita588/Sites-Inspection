@@ -8,7 +8,7 @@ import { describeSize, photoProblem, ACCEPTED_IMAGE_TYPES } from '@/lib/image';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import { setCaption } from '@/lib/photo-caption';
 import { MAX_SKETCHES } from '@/lib/sketch';
-import { typeValueOf, isBlank, type LineRules, type SimLine } from '@/lib/sim-lines';
+import { OTHER_TYPE_VALUE, hasOwnType, typeValueOf, isBlank, type LineRules, type SimLine } from '@/lib/sim-lines';
 import type { LineStatus } from '@/lib/use-sim-lines';
 import { MAX_FILES_AT_ONCE } from '@/lib/upload-queue';
 import type { ProjectOrganisation } from '@/types/api';
@@ -57,6 +57,9 @@ export function EntryLine({ line, number, rules, disciplines, observations, cont
   const [more, setMore] = useState(false);
   const [pad, setPad] = useState<number | null>(null);
   const made = useRef(0);
+  // A photo chosen to be drawn on: the sketch board opens with it already on the board.
+  const markupInput = useRef<HTMLInputElement>(null);
+  const [markup, setMarkup] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const filled = !isBlank(line);
   const attached = line.photos.length + line.sketches.length;
@@ -91,9 +94,13 @@ export function EntryLine({ line, number, rules, disciplines, observations, cont
               <optgroup label="Instruction: what is it for?">
                 <option value="instruction:">Instruction, choose what it is for</option>
                 {INSTRUCTION_TYPES.map((type) => <option key={type} value={`instruction:${type}`}>{INSTRUCTION_TYPE_INFO[type].label}</option>)}
+                <option value={OTHER_TYPE_VALUE}>Other, write what it is for\u2026</option>
               </optgroup>
             )}
           </select>
+          {line.kind === 'instruction' && hasOwnType(line) && (
+            <input type="text" aria-label={`What entry ${number} is for, in your own words`} maxLength={60} value={line.instructionType} placeholder="What is it for?" onChange={(event) => onChange({ instructionType: event.target.value, typeOther: true })} className={`${field} w-full sm:w-52`} />
+          )}
           {line.kind === 'instruction' && (
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <label htmlFor={`${id}-deadline`} className="pcpc-eyebrow">Deadline</label>
@@ -128,6 +135,10 @@ export function EntryLine({ line, number, rules, disciplines, observations, cont
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 flex-1 text-sm sm:flex-none" disabled={line.sketches.length >= MAX_SKETCHES} onClick={() => { made.current += 1; setPad(made.current); }}>
             Add sketch
+          </button>
+          <input ref={markupInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label={`Choose a photo to sketch on for entry ${number}`} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) { made.current += 1; setMarkup(file); setPad(made.current); } }} />
+          <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 flex-1 text-sm sm:flex-none" disabled={line.sketches.length >= MAX_SKETCHES} onClick={() => markupInput.current?.click()}>
+            Sketch on a photo
           </button>
           <input ref={imageInput} type="file" multiple accept={ACCEPTED_IMAGE_TYPES.join(',')} className="sr-only" tabIndex={-1} aria-label={`Choose images for entry ${number}`} onChange={(event) => { pickImages(event.target.files); event.target.value = ''; }} />
           <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 flex-1 text-sm sm:flex-none" disabled={line.photos.length >= MAX_FILES_AT_ONCE} onClick={() => imageInput.current?.click()}>
@@ -198,11 +209,13 @@ export function EntryLine({ line, number, rules, disciplines, observations, cont
       {pad !== null && (
         <SketchPad
           position={pad}
-          onCancel={() => setPad(null)}
+          {...(markup ? { initialPhoto: markup } : {})}
+          onCancel={() => { setPad(null); setMarkup(null); }}
           onDone={(file) => {
             setCaption(file, 'Sketch');
             onChange({ sketches: [...line.sketches, file] });
             setPad(null);
+            setMarkup(null);
           }}
         />
       )}

@@ -19,3 +19,4 @@ export async function upsertSetting(key: string, value: unknown, updatedBy: stri
   if (!row) throw new Error('Setting upsert returned no row');
   return row;
 }
+

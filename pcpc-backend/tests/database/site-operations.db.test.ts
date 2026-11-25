@@ -152,16 +152,16 @@ describe('inspections: opened by anyone but the client, closed by the project ma
       expect((await post(jar[who]!, `/projects/${projectId}/site-visits`, { purpose: `Opened by ${who}` })).status, who).toBe(201);
     }
     expect((await post(jar['ict']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the administrator' })).status).toBe(403);
-    // The old routes are gone.
+    // The old approval route is gone (cancel now belongs to scheduled inspections only).
     expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/decision`, { decision: 'approve' })).status).toBe(404);
-    expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/cancel`, {})).status).toBe(404);
   });
 
   it('offers the kinds of inspection that exist now, and refuses the old ones', async () => {
     for (const visitType of ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection']) {
       expect((await post(jar['pm']!, `/projects/${projectId}/site-visits`, { visitType, purpose: `A ${visitType} inspection` })).status, visitType).toBe(201);
     }
-    for (const visitType of ['cow_requested', 'contractor_requested', 'scheduled', 'nonsense']) {
+    // The kind is one of the offered ones or a short text of the person's own ("Other"); only a blank or a one-letter kind is refused.
+    for (const visitType of ['', 'x']) {
       expect((await post(jar['pm']!, `/projects/${projectId}/site-visits`, { visitType, purpose: `A ${visitType} inspection` })).status, visitType).toBe(400);
     }
   });
@@ -174,9 +174,9 @@ describe('inspections: opened by anyone but the client, closed by the project ma
     expect((list.body.data as { attendees: unknown[] }[]).every((v) => Array.isArray(v.attendees))).toBe(true);
   });
 
-  it('is closed by the project manager alone, who records who was present', async () => {
+  it('is closed by the project manager or a consultant, not the clerk of works, and records who was present', async () => {
     const path = `/projects/${projectId}/site-visits/${visitId}`;
-    for (const who of ['contractor', 'consultant', 'cow', 'mce', 'client']) {
+    for (const who of ['contractor', 'cow', 'client']) {
       expect((await post(jar[who]!, `${path}/close`, { attendedUserIds: [ids['consultant']] })).status, who).toBe(403);
     }
     expect((await post(jar['pm']!, `${path}/close`, {})).status).toBe(400);

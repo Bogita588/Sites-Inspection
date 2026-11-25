@@ -7,6 +7,7 @@ import { publicRecord } from '../../shared/utils/response-shape.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
 import { notifySuggestion } from '../notifications/index.js';
+import { assertSimOpen } from '../sim-access/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './suggestions.repository.js';
 import type { CreateSuggestionInput, DecisionInput, ListQuery } from './suggestions.validation.js';
@@ -24,6 +25,8 @@ export async function createSuggestion(actor: AuthContext, projectId: string, in
   if (onBehalf && !input.onBehalfOfName) throw new ValidationError('Say whose suggestion this is (the person in the client team who made it)');
   if (!onBehalf && input.onBehalfOfName) throw new ValidationError('Only PLENG staff write a suggestion on someone else’s behalf');
   if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId))) throw new ValidationError('siteVisitId does not belong to this project');
+  // Written on an inspection, it goes on that inspection's page, so the page must still be open (a closed page takes nothing more).
+  if (input.siteVisitId) await assertSimOpen(projectId, input.siteVisitId);
 
   return withTransaction(async (tx) => {
     const reference = await nextReference(tx, projectId, 'suggestion');

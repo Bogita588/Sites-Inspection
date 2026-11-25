@@ -1,7 +1,7 @@
 import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
-import { instructionResponses, instructions, siteVisits } from '../../database/schema/site-operations.js';
+import { instructionResponses, instructions, siteVisits, suggestions } from '../../database/schema/site-operations.js';
 import { projects } from '../../database/schema/projects.js';
 import { LEGACY_OPEN_VISIT_STATUSES } from '../../shared/constants/database.js';
 
@@ -78,4 +78,14 @@ export async function listOpenClarificationRows(projectId: string, authorId: str
         sql`(select r.kind from ${instructionResponses} r where r.instruction_id = ${instructions.id} and r.kind in ('clarification_request', 'clarification_reply') order by r.created_at desc, r.id desc limit 1) = 'clarification_request'`,
       ),
     );
+}
+
+/** Suggestions still waiting for a decision on a project: they wait on whoever may decide (the project manager). */
+export async function countSubmittedSuggestions(projectId: string, visibilities: string[], executor: DbExecutor = db): Promise<number> {
+  if (visibilities.length === 0) return 0;
+  const [row] = await executor
+    .select({ n: sql<number>`count(*)::int` })
+    .from(suggestions)
+    .where(and(sql`${suggestions.projectId} = ${projectId}`, sql`${suggestions.status} = 'submitted'`, inArray(suggestions.visibility, visibilities), isNull(suggestions.deletedAt)));
+  return row?.n ?? 0;
 }

@@ -7,6 +7,7 @@ import { ConflictError } from '../../shared/errors/conflict-error.js';
 import { ForbiddenError } from '../../shared/errors/forbidden-error.js';
 import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import type { AuthContext } from '../../shared/types/express-auth.js';
+import { mapLimit } from '../../shared/utils/map-limit.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { can, getVisibleVisibilities } from '../authorization/index.js';
@@ -228,8 +229,8 @@ async function stillRemovable(actor: AuthContext, projectId: string, row: repo.A
     const status = parent.status ?? '';
     if ((await can(actor.userId, 'instruction:respond', { projectId })) && WORK_STATUSES.includes(status)) return true;
     if ((await can(actor.userId, 'instruction:create', { projectId })) && ['draft', 'issued'].includes(status)) return true;
-    if ((await can(actor.userId, 'instruction:verify_site', { projectId })) && ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'].includes(status)) return true;
-    if ((await can(actor.userId, 'instruction:verify', { projectId })) && ['acknowledged', 'reopened', 'in_progress', 'submitted_for_verification', 'site_verified'].includes(status)) return true;
+    if ((await can(actor.userId, 'instruction:verify_site', { projectId })) && ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification'].includes(status)) return true;
+    if ((await can(actor.userId, 'instruction:verify', { projectId })) && ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitted_for_verification', 'site_verified'].includes(status)) return true;
     return false;
   }
   if (row.entityType === 'observation') return !parent.inspectionClosed;
@@ -532,12 +533,18 @@ export async function listFolderFiles(actor: AuthContext, projectId: string, que
  * Photos for a printed page, by attachment id, for ones the caller has already been shown (so the viewer may see them). A photo that cannot be
  * prepared is simply missing from the result. They are made one after another: a long book must not use up the server's memory.
  */
+const PDF_PHOTO_PARALLEL = 8;
+
 export async function photosForPdf(projectId: string, ids: string[]): Promise<Map<string, PdfImage>> {
-  const photos = new Map<string, PdfImage>();
-  for (const id of ids) {
+  // Photos come from storage one round trip each, so several are fetched at once: one at a time made a book take minutes.
+  const prepared = await mapLimit(ids, PDF_PHOTO_PARALLEL, async (id) => {
     const row = await repo.findAttachment(projectId, id);
-    const image = row ? await imageForPdf(row) : null;
+    return row ? await imageForPdf(row) : null;
+  });
+  const photos = new Map<string, PdfImage>();
+  ids.forEach((id, index) => {
+    const image = prepared[index];
     if (image) photos.set(id, image);
-  }
+  });
   return photos;
 }

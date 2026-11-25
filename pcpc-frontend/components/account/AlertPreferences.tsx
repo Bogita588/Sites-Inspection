@@ -1,14 +1,19 @@
 'use client';
 
 import { Switch } from '@/components/ui/Switch';
-import { useAlertPreferences, useSaveAlertPreferences, type AlertDelivery } from '@/lib/alerts';
+import { useAlertPreferences, useSaveAlertPreferences, type AlertDelivery, type SummaryFrequency } from '@/lib/alerts';
 import { formatDateTime } from '@/lib/format';
 import { useSave } from '@/lib/use-save';
 
 const DELIVERY: { value: AlertDelivery; label: string; text: string }[] = [
-  { value: 'summary', label: 'One email each morning', text: 'Everything that needs attention, in one email at about 07:00.' },
+  { value: 'summary', label: 'One summary email', text: 'Everything that needs attention, in one email at about 07:00. It is never sent when there is nothing to say.' },
   { value: 'each', label: 'An email for each alert', text: 'As soon as it happens, during the day.' },
   { value: 'bell', label: 'The bell only', text: 'No emails about alerts.' },
+];
+
+const FREQUENCY: { value: SummaryFrequency; label: string }[] = [
+  { value: 'weekly', label: 'Once a week' },
+  { value: 'daily', label: 'Every morning there is something' },
 ];
 
 /** "Alerts" on My account: how the person is told, which alerts they do not want, and a pause when they are away. */
@@ -42,6 +47,17 @@ export function AlertPreferences() {
               </label>
             ))}
           </fieldset>
+          {prefs.data.delivery === 'summary' && (
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-sm font-bold">How often is the summary sent?</legend>
+              {FREQUENCY.map((option) => (
+                <label key={option.value} className="flex min-h-11 items-center gap-3 text-sm">
+                  <input type="radio" name="summary-frequency" checked={prefs.data.summaryFrequency === option.value} disabled={set.isPending} onChange={() => run({ summaryFrequency: option.value }, 'Saved.')} />
+                  <span className="font-semibold">{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div>
             <h3 className="mb-1 text-sm font-bold">Which alerts do I want?</h3>
             <ul className="divide-y divide-border">

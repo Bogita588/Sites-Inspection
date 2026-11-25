@@ -13,7 +13,7 @@ function wording(rule: AlertRuleKey, c: repo.Candidate, today: string): string {
   const what = `${c.title}`;
   switch (rule) {
     case 'unacknowledged':
-      return `${what}. The contractor has not yet acknowledged it.`;
+      return `${what}. No contractor representative has opened it yet.`;
     case 'due_soon':
       return `${what}. Due ${c.dueDate ? dayText(c.dueDate) : 'soon'}, and the work has not been sent for checking.`;
     case 'overdue': {
@@ -104,13 +104,16 @@ export async function sendMorningSummaries(now = new Date(), settings?: AlertSet
   if (clock.minutes < toMinutes(config.summary.time) || config.quietDays.includes(clock.weekday)) return 0;
   const dayStart = nairobiDayStart(now);
   const emailOn = await isEmailEnabled();
-  const recipients = (await repo.summaryRecipients()).filter((r) => !r.lastSummaryAt || r.lastSummaryAt < dayStart);
+  // Daily people get one when there was none today; weekly people (the default) when the last was a week ago or more.
+  const WEEK = 7 * 86_400_000;
+  const recipients = (await repo.summaryRecipients()).filter((r) => (r.frequency === 'daily' ? !r.lastSummaryAt || r.lastSummaryAt < dayStart : !r.lastSummaryAt || r.lastSummaryAt.getTime() <= dayStart.getTime() - WEEK + 86_400_000));
   if (recipients.length === 0) return 0;
-  const earliest = new Date(Math.min(...recipients.map((r) => (r.lastSummaryAt ?? new Date(dayStart.getTime() - 86_400_000)).getTime())));
+  const firstWindow = (r: (typeof recipients)[number]) => new Date(dayStart.getTime() - (r.frequency === 'daily' ? 86_400_000 : WEEK));
+  const earliest = new Date(Math.min(...recipients.map((r) => (r.lastSummaryAt ?? firstWindow(r)).getTime())));
   const items = await repo.alertsSince(recipients.map((r) => r.userId), earliest);
   let sent = 0;
   for (const recipient of recipients) {
-    const since = recipient.lastSummaryAt ?? new Date(dayStart.getTime() - 86_400_000);
+    const since = recipient.lastSummaryAt ?? firstWindow(recipient);
     const mine = items.filter((i) => i.userId === recipient.userId && i.createdAt > since);
     await withTransaction(async (tx) => {
       await repo.savePreference(recipient.userId, { lastSummaryAt: now }, tx);

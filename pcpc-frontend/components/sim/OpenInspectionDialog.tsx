@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { ChoiceWithOther } from '@/components/ui/ChoiceWithOther';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { startOfWorkingDay } from '@/lib/calendar';
@@ -16,14 +17,16 @@ export interface OpenInspectionValues {
   locationText?: string;
   constructionStage?: string;
   scheduledAt?: string;
+  /** False when the inspection is planned for later and will be started on site. */
+  startNow?: boolean;
   emergencyReason?: string;
   /** The optional checklist: what this sheet is. */
   reportKinds?: SiteReportKind[];
 }
 
 /**
- * Opens an inspection's SIM page. There is nothing to request and nobody to approve: anyone on the project except the client may
- * open one, of any kind, and as many as the project needs.
+ * Opens an inspection's SIM page. There is nothing to request and nobody to approve: anyone on the project may open one, of any
+ * kind, and as many as the project needs. A client on site alone opens a client visit and writes suggestions on it.
  */
 export function OpenInspectionDialog({
   onConfirm,
@@ -31,6 +34,7 @@ export function OpenInspectionDialog({
   projects,
   defaultDate,
   defaultProjectId,
+  defaultVisitType = 'routine',
 }: {
   onConfirm: (values: OpenInspectionValues) => Promise<void>;
   onClose: () => void;
@@ -40,12 +44,16 @@ export function OpenInspectionDialog({
   defaultDate?: string;
   /** The project to start on when the person chose one before opening the dialog. */
   defaultProjectId?: string;
+  /** The kind to start on. The client side, who write suggestions only, start on a client visit. */
+  defaultVisitType?: SiteVisitType;
 }) {
   const [projectId, setProjectId] = useState(projects?.length === 1 ? projects[0]!.id : projects?.some((project) => project.id === defaultProjectId) ? defaultProjectId! : '');
-  const [visitType, setVisitType] = useState<SiteVisitType>('routine');
+  const [visitType, setVisitType] = useState<SiteVisitType>(defaultVisitType);
   const [purpose, setPurpose] = useState('');
   const [place, setPlace] = useState('');
   const [stage, setStage] = useState('');
+  // A day chosen on the calendar means planning ahead; otherwise the inspection starts now, on site.
+  const [mode, setMode] = useState<'now' | 'later'>(defaultDate ? 'later' : 'now');
   const [when, setWhen] = useState(defaultDate ? startOfWorkingDay(defaultDate) : '');
   const [note, setNote] = useState('');
   const [kinds, setKinds] = useState<SiteReportKind[]>([]);
@@ -56,7 +64,9 @@ export function OpenInspectionDialog({
     event.preventDefault();
     if (saving) return;
     if (projects && !projectId) return setProblem('Choose the project.');
+    if (visitType.trim().length < 2) return setProblem('Choose the kind of inspection, or write your own.');
     if (purpose.trim().length < 3) return setProblem('Say what the inspection is for.');
+    if (mode === 'later' && !when) return setProblem('Choose the date and time of the inspection.');
     setProblem(null);
     setSaving(true);
     try {
@@ -66,7 +76,7 @@ export function OpenInspectionDialog({
         purpose: purpose.trim(),
         ...(place.trim() ? { locationText: place.trim() } : {}),
         ...(stage.trim() ? { constructionStage: stage.trim() } : {}),
-        ...(when ? { scheduledAt: new Date(when).toISOString() } : {}),
+        ...(mode === 'later' ? { startNow: false, scheduledAt: new Date(when).toISOString() } : {}),
         ...(visitType === 'emergency' && note.trim() ? { emergencyReason: note.trim() } : {}),
         ...(kinds.length > 0 ? { reportKinds: kinds } : {}),
       });
@@ -89,12 +99,28 @@ export function OpenInspectionDialog({
             </select>
           </Field>
         )}
-        <p className="text-xs text-muted-foreground">Its Site Instruction Manual page opens at once. The consultants and the clerk of works write on it, everyone on the project reads it, and the project manager closes it.</p>
-        <Field label="Kind of inspection" required>
-          <select className="pcpc-input" value={visitType} onChange={(event) => setVisitType(event.target.value as SiteVisitType)}>
-            {OFFERED_VISIT_TYPES.map((type) => <option key={type} value={type}>{VISIT_TYPE_LABEL[type]}</option>)}
-          </select>
-        </Field>
+        <fieldset>
+          <legend className="pcpc-eyebrow mb-1">When does it happen?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([['now', 'Start now, on site', 'Its page opens at once and is ready to write on.'], ['later', 'Schedule for later', 'It shows as Scheduled. Start it on site on the day.']] as const).map(([key, title, note]) => (
+              <label key={key} className={`flex min-h-11 cursor-pointer flex-wrap items-start gap-x-2 rounded-lg border p-3 text-sm ${mode === key ? 'border-primary bg-primary-soft' : 'border-border'}`}>
+                <input type="radio" name="inspection-mode" className="mt-0.5 size-4" checked={mode === key} onChange={() => setMode(key)} />
+                <span className="font-bold">{title}</span>
+                <span className="basis-full pl-6 text-xs text-muted-foreground">{note}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="text-xs text-muted-foreground">The consultants and the clerk of works write on the page on site, everyone on the project reads it, and the project manager or a consultant closes it on site.</p>
+        <ChoiceWithOther
+          label="Kind of inspection"
+          required
+          options={OFFERED_VISIT_TYPES.map((type) => ({ value: type, label: VISIT_TYPE_LABEL[type] }))}
+          value={visitType}
+          emptyLabel="Choose a kind"
+          placeholder="For example: Pre-handover snag walk"
+          onChange={(next) => setVisitType(next)}
+        />
         <Field label="What is it for?" required>
           <textarea className="pcpc-input h-auto py-2" rows={3} maxLength={2000} value={purpose} onChange={(event) => setPurpose(event.target.value)} />
         </Field>
@@ -106,9 +132,11 @@ export function OpenInspectionDialog({
             <input className="pcpc-input" maxLength={200} value={stage} placeholder="For example: Superstructure" onChange={(event) => setStage(event.target.value)} />
           </Field>
         </div>
-        <Field label="When (if not now)">
-          <input type="datetime-local" className="pcpc-input" value={when} onChange={(event) => setWhen(event.target.value)} />
-        </Field>
+        {mode === 'later' && (
+          <Field label="Date and time" required>
+            <input type="datetime-local" className="pcpc-input" value={when} onChange={(event) => setWhen(event.target.value)} />
+          </Field>
+        )}
         {visitType === 'emergency' && (
           <Field label="Why the emergency? (optional)">
             <textarea className="pcpc-input h-auto py-2" rows={2} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
@@ -128,7 +156,7 @@ export function OpenInspectionDialog({
         {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Cancel</button>
-          <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary min-h-11 disabled:opacity-60">{saving ? 'Opening\u2026' : 'Open inspection'}</button>
+          <button type="submit" disabled={saving} className="pcpc-btn pcpc-btn-primary min-h-11 disabled:opacity-60">{saving ? (mode === 'later' ? 'Scheduling\u2026' : 'Opening\u2026') : mode === 'later' ? 'Schedule inspection' : 'Open inspection'}</button>
         </div>
       </form>
     </Modal>

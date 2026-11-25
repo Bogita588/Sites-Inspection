@@ -5,6 +5,7 @@ import {
   applyTypeValue,
   defaultDeadline,
   filledLines,
+  hasOwnType,
   isBlank,
   lineProblem,
   mergeEntries,
@@ -60,14 +61,33 @@ describe('the one dropdown', () => {
   });
 
   it('turns a chosen value into a kind, and a kind of instruction into its type', () => {
-    expect(applyTypeValue('observation')).toEqual({ kind: 'observation', instructionType: '' });
-    expect(applyTypeValue('instruction:hse_compliance')).toEqual({ kind: 'instruction', instructionType: 'hse_compliance' });
-    expect(applyTypeValue('instruction:')).toEqual({ kind: 'instruction', instructionType: '' });
+    expect(applyTypeValue('observation')).toEqual({ kind: 'observation', instructionType: '', typeOther: false });
+    expect(applyTypeValue('instruction:hse_compliance')).toEqual({ kind: 'instruction', instructionType: 'hse_compliance', typeOther: false });
+    expect(applyTypeValue('instruction:')).toEqual({ kind: 'instruction', instructionType: '', typeOther: false });
+    // "Other": the person writes what it is for.
+    expect(applyTypeValue('instruction:__other__')).toEqual({ kind: 'instruction', instructionType: '', typeOther: true });
   });
 
   it('changes nothing for a value it does not know', () => {
     expect(applyTypeValue('instruction:made_up')).toBeNull();
     expect(applyTypeValue('whatever')).toBeNull();
+  });
+});
+
+describe('a type of the person\'s own', () => {
+  it('shows as Other while it is empty or not one of the known types, and as the type once it is known', () => {
+    expect(typeValueOf({ kind: 'instruction', instructionType: '', typeOther: true })).toBe('instruction:__other__');
+    expect(typeValueOf({ kind: 'instruction', instructionType: 'Procurement of materials' })).toBe('instruction:__other__');
+    expect(typeValueOf({ kind: 'instruction', instructionType: 'design_change' })).toBe('instruction:design_change');
+    expect(hasOwnType({ instructionType: '', typeOther: false })).toBe(false);
+  });
+
+  it('must be written, and be at least two letters', () => {
+    const rules = { allowed: ['observation', 'suggestion', 'instruction'] as ('observation' | 'suggestion' | 'instruction')[], onBehalf: false, defaultDisciplineId: '' };
+    const base = { ...newLine(rules), kind: 'instruction' as const, text: 'Replace the cracked lintel', typeOther: true };
+    expect(lineProblem({ ...base, instructionType: '' }, rules)).toBe('Write what the instruction is for.');
+    expect(lineProblem({ ...base, instructionType: 'x' }, rules)).toMatch(/at least two letters/);
+    expect(lineProblem({ ...base, instructionType: 'Procurement' }, rules)).toBeNull();
   });
 });
 
@@ -163,8 +183,8 @@ describe('who may write what', () => {
     expect(allowedKinds({ observation: true, instruction: true, suggestion: true }, true)).toEqual(['observation', 'instruction', 'suggestion']);
   });
 
-  it('offers only a suggestion once the inspection is closed', () => {
-    expect(allowedKinds({ observation: true, instruction: true, suggestion: true }, false)).toEqual(['suggestion']);
+  it('offers nothing once the inspection is closed', () => {
+    expect(allowedKinds({ observation: true, instruction: true, suggestion: true }, false)).toEqual([]);
   });
 
   it('offers a client a suggestion and a contractor nothing', () => {

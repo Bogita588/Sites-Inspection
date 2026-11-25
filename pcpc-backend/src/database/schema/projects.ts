@@ -20,6 +20,10 @@ export const projects = pgTable('projects', {
     plannedStartDate: date('planned_start_date', { mode: 'string' }), plannedEndDate: date('planned_end_date', { mode: 'string' }),
     // Alerts about stuck or late work: switched off for the project, or paused until a day (a site shutdown), inclusive.
     alertsEnabled: boolean('alerts_enabled').notNull().default(true), alertsPausedUntil: date('alerts_paused_until', { mode: 'string' }),
+    // The project manager's email switches: the closing email to the contractor's people (on) and to the client side (off until chosen),
+    // and the email to the team when an inspection is scheduled, moved or cancelled (on).
+    emailClosingContractor: boolean('email_closing_contractor').notNull().default(true), emailClosingClient: boolean('email_closing_client').notNull().default(false),
+    emailScheduled: boolean('email_scheduled').notNull().default(true),
     createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(), version: versionColumn(),
   },
   (table) => [

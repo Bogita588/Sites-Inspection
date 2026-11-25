@@ -281,6 +281,41 @@
       "when": 1795525204143,
       "tag": "0039_ip3_instruction_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795590389290,
+      "tag": "0040_sc1_scheduled_visits",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795591357248,
+      "tag": "0041_oth1_open_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795593472300,
+      "tag": "0042_rcv1_instruction_receipt",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795602366354,
+      "tag": "0043_mail2_inspection_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795603508529,
+      "tag": "0044_mail4_summary_threads",
+      "breakpoints": true
     }
   ]
 }

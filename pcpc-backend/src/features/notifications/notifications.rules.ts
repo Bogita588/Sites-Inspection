@@ -29,6 +29,10 @@ export const INSTRUCTION_EVENTS = [
   'instruction.link_renewed',
   /** The email prepared for the contractor was not confirmed as sent after a day (told to the person who prepared it and the project manager). */
   'instruction.email_unconfirmed',
+  /** The contractor made a reply (cost, time, information, revision). Told to the people it is directed to; they are named by the reply. */
+  'instruction.reply_directed',
+  /** A reviewer answered a reply. Told to the contractor who made it. */
+  'instruction.reply_answered',
 ] as const;
 export type InstructionEvent = (typeof INSTRUCTION_EVENTS)[number];
 
@@ -53,10 +57,28 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
   'instruction.link_requested': { audience: ['project_manager'], title: (r) => `${r}: a contact asks for a new link` },
   'instruction.link_renewed': { audience: [], title: (r) => `${r}: your new link` },
   'instruction.email_unconfirmed': { audience: [], title: (r) => `${r}: the email to the contractor is not confirmed as sent` },
+  'instruction.reply_directed': { audience: [], title: (r) => `${r}: a reply waits for your answer` },
+  'instruction.reply_answered': { audience: [], title: (r) => `${r}: your reply was answered` },
+};
+
+/**
+ * Which of an event's audience is also EMAILED. An event not listed emails all its audience. Everyone named in a rule still gets the bell
+ * notice; email is kept for what is a record or cannot wait (see claude/notifications-design.md). Edits, acknowledgements and completions
+ * are bell only; an instruction issued on an inspection is bell only too, because the closing email carries it.
+ */
+export const INSTRUCTION_EMAIL: Partial<Record<InstructionEvent, 'none' | readonly Audience[]>> = {
+  'instruction.issued': ['project_manager', 'contractor'],
+  'instruction.amended': 'none',
+  'instruction.acknowledged': 'none',
+  'instruction.completed': 'none',
+  'instruction.submitted': ['verifier'],
+  'instruction.site_verified': ['project_manager'],
+  'instruction.sent_back': ['contractor'],
+  'instruction.withdrawn': ['contractor'],
 };
 
 /** How each category is named where a person switches it on or off. */
-export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates' } as const;
+export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates', inspection: 'Inspections' } as const;
 
 export const PROJECT_EVENTS = ['project.phase_changed'] as const;
 export type ProjectEvent = (typeof PROJECT_EVENTS)[number];
@@ -73,8 +95,18 @@ export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_mana
 };
 
 /**
- * The people who read by email alone are not emailed automatically when an instruction is issued: the person who issues it prepares the
- * email in their own mail app and confirms it (see instruction-emails). Their in-app notice stays, and every other event still emails.
+ * The people who read by email alone (a contractor, client or beneficiary representative who has never signed in) are not emailed automatically
+ * when an instruction is issued: the person who issues it prepares the email in their own mail app and confirms it (see instruction-emails).
+ * Their in-app notice stays. Representatives with an account are emailed by the platform, like everyone else.
  */
 export const PREPARED_EMAIL_EVENTS: readonly InstructionEvent[] = ['instruction.issued', 'instruction.follow_up_issued'];
 export const EXTERNAL_CONTACT_ROLES: readonly string[] = ['contractor_representative', 'client_representative', 'beneficiary_representative'];
+
+/** What happens to an inspection that people are emailed about: planned, cancelled, or closed. */
+export const INSPECTION_EVENTS = ['inspection.scheduled', 'inspection.cancelled', 'inspection.closed'] as const;
+export type InspectionEvent = (typeof INSPECTION_EVENTS)[number];
+
+/** The people who work on a project day to day: told about every inspection. The Project Lead is told too (see notifyInspection). */
+export const INSPECTION_TEAM_ROLES = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative'] as const;
+/** The client side, who get the closing email only when the project manager has switched that on. */
+export const CLIENT_SIDE_ROLES = ['client_representative', 'beneficiary_representative'] as const;

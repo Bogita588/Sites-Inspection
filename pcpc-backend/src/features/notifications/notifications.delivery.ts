@@ -1,8 +1,9 @@
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { withTransaction } from '../../database/transaction.js';
-import { getEmailSender, type EmailSender } from '../../infrastructure/email/index.js';
+import { availableProviders, getEmailSender, type EmailSender } from '../../infrastructure/email/index.js';
 import { buildEmail, linkFor } from './notifications.email.js';
+import { threadHeaders } from './notifications.thread.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
 
@@ -60,7 +61,17 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
         counts.skipped++;
         continue;
       }
+      // The person's own choice of how their project emails are grouped in their mail app.
+      const thread = threadHeaders({
+        mode: await repo.threadModeOf(row.userId),
+        deliveryId: row.id,
+        projectId: row.projectId,
+        projectLabel: `${row.projectReference} ${row.projectName}`,
+        inspection: await repo.inspectionOf(row.entityType, row.entityId),
+        baseUrl,
+      });
       const email = buildEmail({
+        ...(thread.subject ? { subject: thread.subject } : {}),
         recipientName: row.fullName,
         projectName: row.projectName,
         projectReference: row.projectReference,
@@ -69,7 +80,9 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
         link: token ? `${baseUrl}/l/${token}` : linkFor(baseUrl, row),
         ...(token ? { emailOnly: true } : { settingsLink: `${baseUrl}/account` }),
       });
-      const result = await sender.send({ to: row.email, toName: row.fullName, ...email });
+      // A reply to a project's email goes to that project's project manager (not to the person themselves); when there is none, the administrator's fallback applies.
+      const replyTo = await repo.projectManagerEmail(row.projectId, row.userId);
+      const result = await sender.send({ to: row.email, toName: row.fullName, ...email, messageId: thread.messageId, ...(thread.inReplyTo ? { inReplyTo: thread.inReplyTo, references: thread.references ?? [] } : {}), ...(replyTo ? { replyTo } : {}) });
       const attempts = row.attempts + 1;
       if (result.kind === 'sent') {
         await repo.markSent(row.id, attempts, result.messageId, now);
@@ -95,7 +108,8 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
 /** Checks for due emails every few seconds, for as long as the API runs. Returns a function that stops it. */
 export function startDeliveryWorker(intervalMs = 5_000, options: { linkProvider?: EmailLinkProvider } = {}): () => void {
   const sender = getEmailSender();
-  logger.info({ mode: sender.mode }, sender.mode === 'mailgun' ? 'Email delivery started' : 'Email delivery started in log-only mode: nothing will be sent');
+  const available = availableProviders();
+  logger.info({ available }, available.google || available.mailgun ? 'Email delivery started' : 'Email delivery started in log-only mode: nothing will be sent');
   let running = false;
   const timer = setInterval(() => {
     if (running) return;

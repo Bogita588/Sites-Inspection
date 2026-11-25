@@ -108,7 +108,7 @@ export function EntryLines({ pageKey, visitId, rules, disciplines, observations,
         <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-1 flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-lg sm:flex-row sm:items-center sm:justify-between md:bottom-2">
           <p className="text-sm font-bold">{`${sim.ready} ${sim.ready === 1 ? 'entry' : 'entries'} ready`}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => void save(false)} className="pcpc-btn pcpc-btn-secondary min-h-11">{sim.busy ? 'Saving...' : 'Save'}</button>
+            <button type="button" onClick={() => void save(false)} className="pcpc-btn pcpc-btn-secondary min-h-11">{sim.busy ? 'Saving...' : canIssue && hasInstruction ? 'Save instructions as drafts' : 'Save'}</button>
             {canIssue && hasInstruction && (
               <button type="button" onClick={() => void save(true)} className="pcpc-btn pcpc-btn-primary min-h-11">{sim.busy ? 'Saving...' : 'Save and issue instructions'}</button>
             )}

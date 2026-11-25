@@ -14,11 +14,13 @@ export interface EmailParts {
   settingsLink?: string;
   /** The person reads by email alone: the link opens the record without signing in. */
   emailOnly?: boolean;
+  /** Replaces the usual subject, so every email of a conversation carries the same one. */
+  subject?: string;
 }
 
 export function buildEmail(parts: EmailParts): { subject: string; text: string; html: string } {
   const label = parts.projectReference ? `${parts.projectReference} ${parts.projectName}` : parts.projectName;
-  const subject = `[${label}] ${parts.title}`;
+  const subject = parts.subject ?? `[${label}] ${parts.title}`;
   const first = parts.recipientName.trim().split(/\s+/)[0] ?? '';
   const text = [
     first ? `Hello ${first},` : 'Hello,',
@@ -56,6 +58,7 @@ const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_wor
 export function linkFor(baseUrl: string, row: { entityType: string; entityId: string; projectId: string; projectSlug?: string; roleKey: string | null }): string {
   const project = `${baseUrl}/projects/${row.projectSlug ?? row.projectId}`;
   if (row.entityType === 'suggestion') return `${project}/suggestions?open=${row.entityId}`;
+  if (row.entityType === 'site_visit') return `${project}/sim/${row.entityId}`;
   if (row.entityType !== 'instruction') return project;
   return `${project}${row.roleKey && WORKS_UNDER_PROGRESS.has(row.roleKey) ? '/progress/instructions' : '/instructions'}?open=${row.entityId}`;
 }

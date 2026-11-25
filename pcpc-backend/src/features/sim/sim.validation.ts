@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { openChoice } from '../../shared/utils/open-choice.js';
 import { INSTRUCTION_TYPES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
@@ -23,15 +24,15 @@ const instructionItem = z.object({
   title: z.string().trim().max(200).optional(),
   body: z.string().trim().min(3).max(10_000),
   /** What the instruction is for. Required. */
-  instructionType: z.enum(INSTRUCTION_TYPES),
+  instructionType: openChoice(INSTRUCTION_TYPES),
   /** Required: the clerk of works verifies before it. */
   dueDate: z.iso.date(),
   disciplineKey: discipline,
   assignedProjectOrganisationId: z.uuid().optional(),
   // Every party on the project can read an instruction by default.
   // Left out, the type decides (a design change starts flagged for the quantity surveyor).
-  // Off by default: a draft can be reviewed before the contractor sees it.
-  issueNow: z.boolean().default(false),
+  // Left out, an instruction is issued the moment it is written (when the writer may issue). Say false to keep it as a draft.
+  issueNow: z.boolean().optional(),
   observationRef: ref.optional(),
   observationId: z.uuid().optional(),
 });

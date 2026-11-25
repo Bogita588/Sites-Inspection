@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './projects.service.js';
-import type { AddMemberInput, AddTeamInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+import type { AddSitePersonInput, AddMemberInput, AddTeamInput, AddOrganisationInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -34,6 +34,10 @@ export const addMember: RequestHandler = async (request, response) => {
   sendSuccess(response, row, 201);
 };
 
+export const addSitePerson: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.addSitePerson(getAuth(request), projectId(request), request.body as AddSitePersonInput, meta(request)), 201);
+};
+
 export const addTeam: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.addTeam(getAuth(request), projectId(request), request.body as AddTeamInput, meta(request)), 201);
 };
@@ -56,6 +60,10 @@ export const endMember: RequestHandler = async (request, response) => {
 
 export const lookup: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.lookupProject(getAuth(request), String(request.params['key'])));
+};
+
+export const setEmailSwitches: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.setEmailSwitches(getAuth(request), projectId(request), request.body, meta(request)));
 };
 
 export const setAlertSwitch: RequestHandler = async (request, response) => {

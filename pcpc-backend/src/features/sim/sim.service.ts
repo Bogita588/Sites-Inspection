@@ -9,7 +9,7 @@ import { countObservationsByVisit, createObservation, listObservations } from '.
 import { countSuggestionsByVisit, listSuggestions } from '../suggestions/index.js';
 import { INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, countInstructionsByVisit, createInstruction, instructionTimelines, listInstructions } from '../site-instructions/index.js';
 import { waitingInstructions } from '../home/index.js';
-import { assertSimWriter, getSimAccess } from '../sim-access/index.js';
+import { assertSimWriter, getSimAccess, getVisit } from '../sim-access/index.js';
 import { listVisits } from '../site-visits/index.js';
 import { CONTENTS_PER_PAGE, addFooters, drawBookCover, drawContents, drawInspection, newDocument, renderInspectionPdf, type ContentsEntry, type PrintPage, type PrintPhoto } from './sim.pdf.js';
 import * as repo from './sim.repository.js';
@@ -27,12 +27,14 @@ const PAGE = { limit: 200, offset: 0 } as const;
  */
 export async function listPages(actor: AuthContext, projectId: string) {
   const visits = await listVisits(projectId, { ...PAGE } as Parameters<typeof listVisits>[1]);
-  const [observations, instructions, suggestions, writer, closer, paper, waiting] = await Promise.all([
+  const [observations, instructions, suggestions, writer, suggester, closer, opener, paper, waiting] = await Promise.all([
     countObservationsByVisit(actor, projectId),
     countInstructionsByVisit(actor, projectId),
     countSuggestionsByVisit(actor, projectId),
     can(actor.userId, 'observation:create', { projectId }),
+    can(actor.userId, 'suggestion:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
+    can(actor.userId, 'sim_page:open', { projectId }),
     paperPageSummaries(projectId, visits.map((visit) => visit.id)),
     waitingInstructions(actor, projectId),
   ]);
@@ -46,8 +48,21 @@ export async function listPages(actor: AuthContext, projectId: string) {
     /** How many instructions written on this inspection wait on the viewer. */
     awaitingYou: waitingByVisit.get(visit.id) ?? 0,
     canWrite: visit.status === 'open' && writer,
+    canSuggest: visit.status === 'open' && (writer || suggester),
     canClose: visit.status === 'open' && closer,
+    /** A planned inspection may be started on site, or cancelled, by anyone who may open inspections. */
+    canStart: visit.status === 'scheduled' && opener,
+    canCancel: visit.status === 'scheduled' && opener,
   }));
+}
+
+/**
+ * Whether an inspection's page has changed since the person's screen last loaded it. Cheap enough to ask every few seconds: the screens of
+ * everyone on site ask, and reload the page only when the answer differs. It gives away nothing but "something changed" and whether the page is open.
+ */
+export async function pageRevision(projectId: string, siteVisitId: string) {
+  const visit = await getVisit(projectId, siteVisitId);
+  return { revision: await repo.pageFingerprint(projectId, siteVisitId), status: visit.status };
 }
 
 /** One visit's page: the visit, whether this person may write on it, and every entry they are allowed to see. */
@@ -71,6 +86,8 @@ export async function getPage(actor: AuthContext, projectId: string, siteVisitId
     visit: access.visit,
     canWrite: access.canWrite,
     canClose: access.canClose,
+    /** May this person add a suggestion to this page right now (the client side may, though they write nothing else)? */
+    canSuggest: access.canSuggest,
     /** May this person file or correct pages of the paper manual right now? */
     canFilePages: access.canFilePages,
     lockedReason: access.lockedReason,
@@ -91,7 +108,9 @@ export async function saveEntries(actor: AuthContext, projectId: string, siteVis
   // What a person may write depends on their role, item by item.
   if (input.observations.length > 0 && !(await can(actor.userId, 'observation:create', { projectId }))) throw new ForbiddenError('Your role may not record observations');
   if (input.instructions.length > 0 && !(await can(actor.userId, 'instruction:create', { projectId }))) throw new ForbiddenError('Your role may not write instructions');
-  if (input.instructions.some((item) => item.issueNow) && !(await can(actor.userId, 'instruction:issue', { projectId }))) {
+  // Issued when written unless saved as a draft; a writer who may not issue (the clerk of works) is not refused, their entries stay drafts.
+  const mayIssue = await can(actor.userId, 'instruction:issue', { projectId });
+  if (input.instructions.some((item) => item.issueNow === true) && !(await can(actor.userId, 'instruction:issue', { projectId }))) {
     throw new ForbiddenError('Your role may write instructions but not issue them. Save them as drafts instead.');
   }
 
@@ -110,7 +129,7 @@ export async function saveEntries(actor: AuthContext, projectId: string, siteVis
 
     for (const { ref, observationRef, observationId, issueNow, ...fields } of input.instructions) {
       const linked = observationRef ? idByRef.get(observationRef) : observationId;
-      const record = await createInstruction(actor, projectId, { ...fields, siteVisitId, ...(linked ? { observationId: linked } : {}) }, meta, tx, { issueNow });
+      const record = await createInstruction(actor, projectId, { ...fields, siteVisitId, ...(linked ? { observationId: linked } : {}) }, meta, tx, { issueNow: mayIssue && issueNow !== false });
       if (ref) idByRef.set(ref, record.id);
       created.instructions.push({ ref: ref ?? null, ...record });
     }
@@ -137,7 +156,7 @@ const plainDay = (value: string): string => {
   return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 };
 const when = (value: Date): string => value.toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-const VISIT_STATUS: Record<string, string> = { open: 'Open', closed: 'Closed' };
+const VISIT_STATUS: Record<string, string> = { scheduled: 'Scheduled', open: 'Open', closed: 'Closed', cancelled: 'Cancelled' };
 
 type PageFile = { id: string; mimeType: string; caption?: string | null; kind?: string | null; simPageNumber?: number | null; signatoryName?: string | null; signatoryOrganisation?: string | null; signatoryRole?: string | null; signedOn?: string | null; createdAt: Date };
 const isPhoto = (file: PageFile): boolean => file.mimeType.startsWith('image/');
@@ -161,6 +180,7 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
   observations.forEach((entry) => { userIds.add(entry.recordedBy); if (entry.disciplineId) disciplineIds.add(entry.disciplineId); });
   instructions.forEach((entry) => { userIds.add(entry.createdBy); if (entry.issuedBy) userIds.add(entry.issuedBy); if (entry.disciplineId) disciplineIds.add(entry.disciplineId); });
   suggestions.forEach((entry) => userIds.add(entry.recordedBy));
+  if (page.visit.decidedBy) userIds.add(page.visit.decidedBy);
   const context = await repo.printContext(projectId, [...userIds], [...disciplineIds]);
   const person = (id: string | null): string => (id ? (context.users.get(id) ?? 'A team member') : '');
 
@@ -185,6 +205,7 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
         ...(visit.locationText ? [['Location', visit.locationText] as [string, string]] : []),
         ...(visit.constructionStage ? [['Construction stage', visit.constructionStage] as [string, string]] : []),
         ['Status', VISIT_STATUS[visit.status] ?? visit.status],
+        ...(visit.status === 'closed' && visit.decidedBy ? [['Closed by', `${person(visit.decidedBy)}${visit.decidedAt ? `, ${when(visit.decidedAt)}` : ''}`] as [string, string]] : []),
       ],
     },
     inspectionPhotos: inspection.photos,
@@ -237,6 +258,7 @@ export async function pagePdf(actor: AuthContext, projectId: string, siteVisitId
 }
 
 /** The most inspections one book holds. A longer period is printed in parts, by choosing the dates. */
+const BOOK_PREPARE_AHEAD = 3;
 const BOOK_LIMIT = 120;
 const dayOf = (value: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(value);
 
@@ -275,13 +297,17 @@ export async function bookPdf(actor: AuthContext, projectId: string, query: Book
   const labels: string[] = [];
   const firstFront = doc.bufferedPageRange().count - contentsPages - 1;
   for (let index = 0; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Book ${context.project.reference}`;
-  for (const visit of chosen) {
-    const printed: PrintPage = await buildPrintPage(actor, projectId, visit.id, { scans: query.scans !== 'false' });
-    doc.addPage();
-    const start = doc.bufferedPageRange().count - 1;
-    drawInspection(doc, printed);
-    for (let index = start; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Manual ${visit.reference}`;
-    entries.push({ reference: visit.reference, title: visit.purpose, date: nairobiDay(visit.scheduledAt ?? visit.createdAt), page: start + 1 });
+  // Several inspections are prepared at once (their photos wait on storage), then drawn in order; only a few are held in memory.
+  for (let from = 0; from < chosen.length; from += BOOK_PREPARE_AHEAD) {
+    const batch = chosen.slice(from, from + BOOK_PREPARE_AHEAD);
+    const pages = await Promise.all(batch.map((visit) => buildPrintPage(actor, projectId, visit.id, { scans: query.scans !== 'false' })));
+    batch.forEach((visit, offset) => {
+      doc.addPage();
+      const start = doc.bufferedPageRange().count - 1;
+      drawInspection(doc, pages[offset] as PrintPage);
+      for (let index = start; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Manual ${visit.reference}`;
+      entries.push({ reference: visit.reference, title: visit.purpose, date: nairobiDay(visit.scheduledAt ?? visit.createdAt), page: start + 1 });
+    });
   }
   drawContents(doc, firstFront + 1, entries);
   addFooters(doc, (index) => labels[index] ?? `Site Instruction Book ${context.project.reference}`, printedOn);

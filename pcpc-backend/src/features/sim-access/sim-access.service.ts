@@ -13,7 +13,13 @@ import * as repo from './sim-access.repository.js';
 // ---------------------------------------------------------------------------------------------------------------------
 
 const CLOSED_MESSAGE = 'This inspection is closed, so its Site Instruction Manual page is locked.';
+const SCHEDULED_MESSAGE = 'This inspection is scheduled. Start it on site to write on its page.';
+const CANCELLED_MESSAGE = 'This inspection was cancelled, so its page cannot be written on.';
 const READ_ONLY_MESSAGE = 'Your role can read this Site Instruction Manual page but not write on it.';
+
+function lockedMessage(status: string): string {
+  return status === 'scheduled' ? SCHEDULED_MESSAGE : status === 'cancelled' ? CANCELLED_MESSAGE : CLOSED_MESSAGE;
+}
 
 export async function getVisit(projectId: string, id: string) {
   const visit = await repo.findVisit(projectId, id);
@@ -24,26 +30,30 @@ export async function getVisit(projectId: string, id: string) {
 export interface SimAccess {
   visit: Awaited<ReturnType<typeof getVisit>>;
   canWrite: boolean;
+  /** Whether this person may add suggestions to the page right now: everyone who writes on it, and the client side, who write nothing else. */
+  canSuggest: boolean;
   /** Whether this person may close the page right now (the project manager, while it is open). */
   canClose: boolean;
   /** Whether this person may file or correct pages of the paper manual right now (the people who file it, while the page is open). */
   canFilePages: boolean;
   /** Why the page cannot be written on right now; null when it can. */
   lockedReason: string | null;
-  /** 'closed' = the inspection is closed (a state); 'read_only' = it is open but this role cannot write; null = writable. */
+  /** 'closed' = the inspection is closed, cancelled or not started yet (a state); 'read_only' = it is open but this role cannot write; null = writable. */
   lockedKind: 'closed' | 'read_only' | null;
 }
 
 export async function getSimAccess(actor: AuthContext, projectId: string, visitId: string): Promise<SimAccess> {
   const visit = await getVisit(projectId, visitId);
-  if (visit.status !== 'open') return { visit, canWrite: false, canClose: false, canFilePages: false, lockedReason: CLOSED_MESSAGE, lockedKind: 'closed' };
-  const [writer, closer, filer] = await Promise.all([
+  if (visit.status !== 'open') return { visit, canWrite: false, canSuggest: false, canClose: false, canFilePages: false, lockedReason: lockedMessage(visit.status), lockedKind: 'closed' };
+  const [writer, suggester, closer, filer] = await Promise.all([
     can(actor.userId, 'observation:create', { projectId }),
+    can(actor.userId, 'suggestion:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
     can(actor.userId, 'sim_page:upload', { projectId }),
   ]);
-  if (writer) return { visit, canWrite: true, canClose: closer, canFilePages: filer, lockedReason: null, lockedKind: null };
-  return { visit, canWrite: false, canClose: closer, canFilePages: filer, lockedReason: READ_ONLY_MESSAGE, lockedKind: 'read_only' };
+  if (writer) return { visit, canWrite: true, canSuggest: true, canClose: closer, canFilePages: filer, lockedReason: null, lockedKind: null };
+  // The client side may add suggestions to an open page, and nothing else on it.
+  return { visit, canWrite: false, canSuggest: suggester, canClose: closer, canFilePages: filer, lockedReason: suggester ? 'Your role may add suggestions to this page, but not other entries.' : READ_ONLY_MESSAGE, lockedKind: 'read_only' };
 }
 
 /** Throws unless the actor may write on this inspection's SIM page right now. */
@@ -57,5 +67,5 @@ export async function assertSimWriter(actor: AuthContext, projectId: string, vis
 /** Throws unless this inspection's page is still open. Closing locks it for everyone: the paper manual can no longer be filed or corrected. */
 export async function assertSimOpen(projectId: string, visitId: string): Promise<void> {
   const visit = await getVisit(projectId, visitId);
-  if (visit.status !== 'open') throw new ConflictError(CLOSED_MESSAGE);
+  if (visit.status !== 'open') throw new ConflictError(lockedMessage(visit.status));
 }

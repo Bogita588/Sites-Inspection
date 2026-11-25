@@ -14,6 +14,8 @@ export function createSimRouter(): Router {
   // The whole book comes before the routes with an inspection's id, so "book" is never read as one.
   router.get(`${base}/book/pdf`, authenticate, validateRequest({ params: projectParams, query: bookQuery }), requirePermission('sim_page:view', projectIdFromParams), controller.bookPdf);
   router.get(`${base}/:siteVisitId`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), controller.get);
+  // Asked every few seconds by everyone with the page open: has anything on it changed?
+  router.get(`${base}/:siteVisitId/revision`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), controller.revision);
   router.get(`${base}/:siteVisitId/pdf`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), controller.pdf);
   router.post(`${base}/:siteVisitId/entries`, authenticate, validateRequest({ params: pageParams }), requirePermission('sim_page:view', projectIdFromParams), validateRequest({ body: saveEntriesBody }), controller.save);
   return router;

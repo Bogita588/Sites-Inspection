@@ -25,6 +25,14 @@ export const get: RequestHandler = async (request, response) => {
   sendSuccess(response, await getVisit(projectId(request), visitId(request)));
 };
 
+export const start: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.startVisit(getAuth(request), projectId(request), visitId(request), meta(request)));
+};
+
+export const cancel: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.cancelVisit(getAuth(request), projectId(request), visitId(request), meta(request)));
+};
+
 export const close: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.closePage(getAuth(request), projectId(request), visitId(request), request.body as CloseInput, meta(request)));
 };

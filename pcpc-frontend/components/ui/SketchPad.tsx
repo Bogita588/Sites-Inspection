@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { PdfPagePicker } from '@/components/ui/PdfPagePicker';
-import { SketchTools, toggle, type ToolChoice } from '@/components/ui/SketchTools';
+import { SketchTools, chip, toggle, type ToolChoice } from '@/components/ui/SketchTools';
 import { photoProblem, prepareImage } from '@/lib/image';
 import { isPdf, openPdf, PdfProblem, type PdfDocument } from '@/lib/pdf-pages';
 import {
@@ -45,6 +45,8 @@ import { commitLive, drawSegment, makeRng, replayStroke, usesLiveLayer } from '@
 
 interface Props {
   position: number;
+  /** A photo to start from: it is put on the board at once, ready to draw over. */
+  initialPhoto?: File;
   onDone: (file: File) => void;
   onCancel: () => void;
 }
@@ -72,7 +74,7 @@ function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
  * Apple Pencil and a mouse all draw the same way (pointer events); with a pen in hand, fingers look around instead (one drags, two zoom).
  * The board is saved as one PNG, cropped to what is on it, so it travels like any photo: the same upload, the same visibility, the same PDF.
  */
-export function SketchPad({ position, onDone, onCancel }: Props) {
+export function SketchPad({ position, initialPhoto, onDone, onCancel }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -104,7 +106,7 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
   const [canRestore, setCanRestore] = useState(false);
   const [adding, setAdding] = useState(false);
   // On a phone held sideways there is little height, so the tools start folded away and the drawing gets the room.
-  const [toolsOpen, setToolsOpen] = useState(() => typeof window === 'undefined' || window.innerHeight >= 512);
+  const [toolsOpen, setToolsOpen] = useState(() => typeof window === 'undefined' || window.innerHeight >= 400);
   const [busy, setBusy] = useState(false);
   const [penOnly, setPenOnly] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -459,6 +461,15 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
     return () => window.removeEventListener('keydown', keys, true);
   }, [cancel]);
 
+  // Marking up a photo: it goes on the board as soon as the board is ready (once, even if the page re-renders).
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialPhoto || started.current) return;
+    started.current = true;
+    void addPhoto(initialPhoto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPhoto]);
+
   /* ------------------------------ what the buttons do ------------------------------ */
 
   const show = (rect: { x: number; y: number; width: number; height: number }) => {
@@ -643,30 +654,30 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
     }, 'image/png');
   }
 
-  const button = 'pcpc-btn pcpc-btn-secondary min-h-11 text-xs disabled:opacity-50';
+  const button = 'pcpc-btn pcpc-btn-secondary min-h-10 shrink-0 whitespace-nowrap px-3 text-xs disabled:opacity-50';
   return createPortal(
     <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sketch" className="fixed inset-0 z-[70] flex flex-col bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2 short:flex-nowrap short:gap-1 short:py-1">
-        <div className="flex flex-wrap items-center gap-2 short:flex-nowrap short:gap-1">
-          <h2 className="px-2 text-sm font-bold short:sr-only">Sketch board</h2>
-          <button type="button" aria-expanded={adding} className={toggle(adding)} onClick={() => setAdding((open) => !open)}>Add</button>
+      <div className="flex flex-nowrap items-center justify-between gap-1 border-b border-border p-1">
+        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto">
+          <h2 className="hidden px-2 text-sm font-bold md:block">Sketch board</h2>
+          <button type="button" aria-expanded={adding} className={chip(adding)} onClick={() => setAdding((open) => !open)}>Add</button>
           <button type="button" className={button} aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)}>−</button>
           <button type="button" className={button} aria-label="Zoom in" onClick={() => zoomBy(1.3)}>+</button>
           <button type="button" className={button} onClick={fitAll}>Fit</button>
-          <button type="button" aria-expanded={toolsOpen} className={toggle(toolsOpen)} onClick={() => setToolsOpen((open) => !open)}>Tools</button>
+          <button type="button" aria-expanded={toolsOpen} className={chip(toolsOpen)} onClick={() => setToolsOpen((open) => !open)}>Tools</button>
         </div>
-        <div className="flex gap-2 short:gap-1">
+        <div className="flex shrink-0 gap-1">
           <button type="button" className={button} onClick={cancel}>Cancel</button>
-          <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-xs disabled:opacity-50" disabled={counts.strokes === 0} onClick={done}>Use this sketch</button>
+          <button type="button" className="pcpc-btn pcpc-btn-primary min-h-10 shrink-0 whitespace-nowrap px-3 text-xs disabled:opacity-50" disabled={counts.strokes === 0} onClick={done}>Use this sketch</button>
         </div>
       </div>
 
       {adding && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-sunken p-2" role="group" aria-label="Add to the board">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-border bg-sunken p-1" role="group" aria-label="Add to the board">
           <button type="button" className={button} onClick={() => place('sheet', blankSheet(window.innerWidth, window.innerHeight))}>Blank sheet</button>
           <button type="button" className={button} disabled={busy} onClick={() => photoInput.current?.click()}>Photo</button>
           <button type="button" className={button} disabled={busy} onClick={() => pdfInput.current?.click()}>PDF</button>
-          <span className="text-xs text-muted-foreground">A photo from your camera or gallery, or one page of a PDF such as a drawing. You can also draw on the empty board.</span>
+          <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">A photo from your camera or gallery, or a PDF page. Or just draw on the empty board.</span>
         </div>
       )}
       <input ref={pdfInput} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-label="Choose a PDF" data-testid="sketch-pdf" onChange={(event) => { void addPdf(event.target.files?.[0]); event.target.value = ''; }} />
@@ -705,21 +716,22 @@ export function SketchPad({ position, onDone, onCancel }: Props) {
       )}
 
       {toolsOpen && (
-      <div className="max-h-[45dvh] space-y-2 overflow-y-auto border-t border-border bg-card p-2 short:max-h-[40dvh]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Tool">
-            <button type="button" aria-pressed={choice.tool === 'brush'} className={toggle(choice.tool === 'brush')} onClick={() => chooseTool('brush')}>Draw</button>
-            <button type="button" aria-pressed={choice.tool === 'eraser'} className={toggle(choice.tool === 'eraser')} onClick={() => chooseTool('eraser')}>Eraser</button>
-            <button type="button" aria-pressed={choice.tool === 'select'} className={toggle(choice.tool === 'select')} onClick={() => chooseTool('select')}>Move sheets</button>
-            <button type="button" aria-pressed={choice.tool === 'hand'} className={toggle(choice.tool === 'hand')} onClick={() => chooseTool('hand')}>Move view</button>
+      <div className="border-t border-border bg-card">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto p-1">
+          <div className="flex shrink-0 gap-1" role="group" aria-label="Tool">
+            <button type="button" aria-pressed={choice.tool === 'brush'} className={chip(choice.tool === 'brush')} onClick={() => chooseTool('brush')}>Draw</button>
+            <button type="button" aria-pressed={choice.tool === 'eraser'} className={chip(choice.tool === 'eraser')} onClick={() => chooseTool('eraser')}>Eraser</button>
+            <button type="button" aria-pressed={choice.tool === 'select'} className={chip(choice.tool === 'select')} onClick={() => chooseTool('select')}>Move sheets</button>
+            <button type="button" aria-pressed={choice.tool === 'hand'} className={chip(choice.tool === 'hand')} onClick={() => chooseTool('hand')}>Move view</button>
           </div>
-          <div className="flex gap-2">
-            <button type="button" className={button} disabled={counts.strokes === 0 && !canRestore} onClick={undo}>Undo</button>
-            <button type="button" className={button} disabled={counts.redo === 0} onClick={redoStroke}>Redo</button>
-            <button type="button" className={button} disabled={counts.strokes === 0} onClick={clearAll}>Clear</button>
-          </div>
+          <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-border" />
+          <button type="button" className={button} disabled={counts.strokes === 0 && !canRestore} onClick={undo}>Undo</button>
+          <button type="button" className={button} disabled={counts.redo === 0} onClick={redoStroke}>Redo</button>
+          <button type="button" className={button} disabled={counts.strokes === 0} onClick={clearAll}>Clear</button>
         </div>
-        <SketchTools choice={choice} recent={recent} selected={selected} cropping={cropping} onCrop={startCrop} onApplyCrop={applyCrop} onCancelCrop={stopCropping} onChange={(patch) => setChoice({ ...choice, ...patch, ...(patch.brush || patch.colour || patch.size ? { tool: 'brush' } : {}) })} onRemove={removeSelected} />
+        <div className="overflow-x-auto border-t border-border/60 p-1">
+          <SketchTools choice={choice} recent={recent} selected={selected} cropping={cropping} onCrop={startCrop} onApplyCrop={applyCrop} onCancelCrop={stopCropping} onChange={(patch) => setChoice({ ...choice, ...patch, ...(patch.brush || patch.colour || patch.size ? { tool: 'brush' } : {}) })} onRemove={removeSelected} />
+        </div>
       </div>
       )}
     </div>,

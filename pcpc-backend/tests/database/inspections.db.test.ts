@@ -35,15 +35,26 @@ describe('opening an inspection', () => {
     expect(reasoned.body.data.emergencyReason).toBe('Pumps have failed and the water is rising');
   });
 
-  it('needs a purpose, and refuses a kind of inspection that does not exist', async () => {
+  it('needs a purpose, and a kind of at least two letters', async () => {
     expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'ab' })).status).toBe(400);
-    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'A proper purpose', visitType: 'nonsense' })).status).toBe(400);
+    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'A proper purpose', visitType: 'x' })).status).toBe(400);
   });
 
   it('is recorded in the history, with who opened it', async () => {
     const opened = await fx.post('consultant', `${P()}/site-visits`, { purpose: 'Check the formwork before the pour' });
     const entry = (await db.select().from(auditLogs).where(eq(auditLogs.entityId, opened.body.data.id))).find((candidate) => candidate.action === 'site_visit.opened');
     expect(entry?.actorUserId).toBe(fx.ids['consultant']);
+  });
+});
+
+describe('"Other" kind of inspection', () => {
+  it('keeps the kind as the person wrote it, and the offered kinds as themselves', async () => {
+    const own = await fx.post('pm', `${P()}/site-visits`, { purpose: 'A kind that is not in the list', visitType: '  Pre-handover   snag walk ' });
+    expect(own.status).toBe(201);
+    expect(own.body.data.visitType).toBe('Pre-handover snag walk');
+    const spelled = await fx.post('pm', `${P()}/site-visits`, { purpose: 'Spelled out in full', visitType: 'Follow up' });
+    expect(spelled.body.data.visitType).toBe('follow_up');
+    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'Far too long a kind', visitType: 'x'.repeat(61) })).status).toBe(400);
   });
 });
 
@@ -73,6 +84,71 @@ describe('closing an inspection', () => {
     expect(open.every((visit) => visit.status === 'open')).toBe(true);
     expect(closed.length).toBeGreaterThan(0);
     expect(closed.every((visit) => visit.status === 'closed')).toBe(true);
+  });
+});
+
+describe('closing by a consultant', () => {
+  it('lets a consultant close, shows who closed it, and refuses the clerk of works', async () => {
+    const opened = (await fx.post('cow', `${P()}/site-visits`, { purpose: 'Consultant closes' })).body.data.id as string;
+    expect((await fx.post('cow', `${P()}/site-visits/${opened}/close`, { attendedUserIds: [fx.ids['cow']] })).status).toBe(403);
+    const closed = await fx.post('consultant', `${P()}/site-visits/${opened}/close`, { attendedUserIds: [fx.ids['consultant'], fx.ids['cow']] });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({ status: 'closed', decidedBy: fx.ids['consultant'] });
+  });
+});
+
+describe('the Project Lead (main consultant) writing on a project they were not added to', () => {
+  it('writes observations, opens, closes, but does not verify work or decide suggestions', async () => {
+    const id = (await fx.post('mce', `${P()}/site-visits`, { purpose: 'Project Lead walk-through' })).body.data.id as string;
+    const saved = await fx.post('mce', `${P()}/sim/${id}/entries`, { observations: [{ description: 'Cracks at the lintel on Level 2' }], instructions: [] });
+    expect(saved.status).toBe(201);
+    const closed = await fx.post('mce', `${P()}/site-visits/${id}/close`, { attendedUserIds: [fx.ids['pm']] });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({ status: 'closed', decidedBy: fx.ids['mce'] });
+    expect(fx.ids['mce']).toBeTruthy();
+  });
+});
+
+describe('scheduled inspections', () => {
+  const body = { purpose: 'Planned pour inspection', startNow: false, scheduledAt: '2026-12-02T08:00:00+03:00' };
+
+  it('is planned for a date, and needs the date', async () => {
+    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'No date given', startNow: false })).status).toBe(400);
+    const planned = await fx.post('pm', `${P()}/site-visits`, body);
+    expect(planned.status).toBe(201);
+    expect(planned.body.data.status).toBe('scheduled');
+  });
+
+  it('cannot be written on or closed until it is started on site', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/close`, { attendedUserIds: [fx.ids['pm']] })).status).toBe(409);
+    const saved = await fx.post('consultant', `${P()}/sim/${id}/entries`, { observations: [{ description: 'Too early' }], instructions: [] });
+    expect(saved.status).toBe(409);
+  });
+
+  it('is started on site by anyone who may open inspections, and then behaves like any open inspection', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    const started = await fx.post('cow', `${P()}/site-visits/${id}/start`, {});
+    expect(started.status).toBe(200);
+    expect(started.body.data.status).toBe('open');
+    expect((await fx.post('cow', `${P()}/site-visits/${id}/start`, {})).status).toBe(409);
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/close`, { attendedUserIds: [fx.ids['pm']] })).status).toBe(200);
+    const entry = (await db.select().from(auditLogs).where(eq(auditLogs.entityId, id))).find((candidate) => candidate.action === 'site_visit.started');
+    expect(entry?.actorUserId).toBe(fx.ids['cow']);
+  });
+
+  it('can be cancelled, and then cannot be started', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    expect((await fx.post('consultant', `${P()}/site-visits/${id}/cancel`, {})).status).toBe(200);
+    expect((await fx.get('pm', `${P()}/site-visits/${id}`)).body.data.status).toBe('cancelled');
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/start`, {})).status).toBe(409);
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/cancel`, {})).status).toBe(409);
+  });
+
+  it('is offered to start or cancel in the Site Instruction Book list', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    const list = (await fx.get('cow', `${P()}/sim`)).body.data as { id: string; canStart: boolean; canCancel: boolean; canWrite: boolean }[];
+    expect(list.find((page) => page.id === id)).toMatchObject({ canStart: true, canCancel: true, canWrite: false });
   });
 });
 

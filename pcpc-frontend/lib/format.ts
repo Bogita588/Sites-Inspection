@@ -17,6 +17,7 @@ import type {
   ReportStatus,
   SiteVisitStatus,
   SiteVisitType,
+  KnownSiteVisitType,
   Visibility,
 } from '@/types/api';
 
@@ -100,36 +101,49 @@ export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
   beneficiary: 'Beneficiary',
 };
 
-export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
+export const VISIT_TYPE_LABEL: Record<KnownSiteVisitType, string> = {
   routine: 'Routine inspection',
   random: 'Random / unannounced',
   stage_inspection: 'Stage inspection',
   emergency: 'Emergency inspection',
   follow_up: 'Follow-up inspection',
   final_inspection: 'Final inspection',
+  client_visit: 'Client visit (suggestions)',
   // Older kinds, kept so old inspections still read properly. They are no longer offered.
   scheduled: 'Scheduled visit',
   cow_requested: 'Clerk of works visit',
   contractor_requested: 'Contractor visit',
 };
 
+/** The words for a kind of inspection; a kind of the person's own ("Other") is shown as they wrote it. */
+export const visitTypeLabel = (type: SiteVisitType): string => (type in VISIT_TYPE_LABEL ? VISIT_TYPE_LABEL[type as KnownSiteVisitType] : type);
+
 /** The kinds of inspection a person may choose now, in the order they are offered. */
-export const OFFERED_VISIT_TYPES: SiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'];
+export const OFFERED_VISIT_TYPES: KnownSiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection', 'client_visit'];
 
 /** An inspection's SIM page is open or closed. The older request-and-approval values read as one or the other. */
 export const isOpenVisit = (status: SiteVisitStatus): boolean => status === 'open' || status === 'requested' || status === 'approved';
 
+/** A planned inspection that has not started yet. Nothing can be written on it until it is started on site. */
+export const isScheduledVisit = (status: SiteVisitStatus): boolean => status === 'scheduled';
+
+/** Planned, and its date has passed without it being started. */
+export const isOverdueVisit = (status: SiteVisitStatus, scheduledAt: string | null | undefined, now: number = Date.now()): boolean =>
+  status === 'scheduled' && Boolean(scheduledAt) && new Date(scheduledAt as string).getTime() < now;
+
 export const VISIT_STATUS_LABEL: Record<SiteVisitStatus, string> = {
+  scheduled: 'Scheduled',
   open: 'Open',
   closed: 'Closed',
   requested: 'Open',
   approved: 'Open',
   rejected: 'Closed',
   completed: 'Closed',
-  cancelled: 'Closed',
+  cancelled: 'Cancelled',
 };
 
 export const VISIT_STATUS_TONE: Record<SiteVisitStatus, Tone> = {
+  scheduled: 'info',
   open: 'success',
   closed: 'neutral',
   requested: 'success',
@@ -184,7 +198,7 @@ export const INSTRUCTION_STATUS_LABEL: Record<InstructionStatus, string> = {
   reopened: 'Reopened',
 };
 
-export const SUGGESTION_STATUS_LABEL = { submitted: 'Waiting for a decision', accepted: 'Accepted', noted: 'Noted', declined: 'Declined' } as const;
+export const SUGGESTION_STATUS_LABEL = { submitted: 'Waiting for a decision', accepted: 'Approved', noted: 'Noted', declined: 'Closed, no instruction' } as const;
 export const SUGGESTION_STATUS_TONE: Record<keyof typeof SUGGESTION_STATUS_LABEL, Tone> = { submitted: 'info', accepted: 'success', noted: 'neutral', declined: 'danger' };
 
 export const INSTRUCTION_STATUS_TONE: Record<InstructionStatus, Tone> = {

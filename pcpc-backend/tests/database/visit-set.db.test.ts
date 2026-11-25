@@ -17,7 +17,6 @@ afterAll(() => overrideStorage(null));
 
 const P = () => `/projects/${fx.projectId}`;
 const attended = () => ['consultant', 'contractor'].map((key) => fx.ids[key]);
-const meeting = () => ({ contactUserId: fx.ids['contractor'], method: 'in_person', happenedAt: new Date(Date.now() - 60_000).toISOString() });
 
 async function visit(): Promise<string> {
   const opened = await fx.post('consultant', `${P()}/site-visits`, { purpose: 'Walk-round before the pour' });
@@ -77,10 +76,9 @@ describe('closing an inspection settles its drafts together', () => {
     expect((await close(v, { issueInstructionIds: [a] })).status).toBe(200);
   });
 
-  it('lets the clerk of works draft, but only the project manager issues at close', async () => {
+  it('lets the clerk of works draft, and the project manager issue it at close', async () => {
     const v = await visit();
     const a = await draft(v, 'Written by the clerk of works', 'cow');
-    expect((await fx.post('consultant', `${P()}/site-visits/${v}/close`, { attendedUserIds: attended(), issueInstructionIds: [a] })).status).toBe(403);
     expect((await close(v, { issueInstructionIds: [a] })).status).toBe(200);
   });
 
@@ -90,62 +88,51 @@ describe('closing an inspection settles its drafts together', () => {
   });
 });
 
-describe('the contractor acknowledges the whole set once', () => {
-  it('records it at close: every instruction acknowledged as the contractor, written down by the project manager', async () => {
+describe('receipt: the contractor has the instructions of an inspection', () => {
+  const firstSeen = async (id: string) => {
+    const row = (await fx.get('pm', `${P()}/instructions/${id}`)).body.data as { contractorFirstSeenAt: string | null; contractorFirstSeenBy: string | null };
+    return row;
+  };
+
+  it('counts a contractor representative present at the closing as having received every instruction of it', async () => {
     const v = await visit();
     const a = await draft(v, 'Set one');
     const b = await draft(v, 'Set two');
-    const closed = await close(v, { issueInstructionIds: [a, b], acknowledgement: meeting() });
-    expect(closed.status).toBe(200);
-    expect(closed.body.data.acknowledgedByUserId).toBe(fx.ids['contractor']);
-    expect(closed.body.data.acknowledgementRecordedBy).toBe(fx.ids['pm']);
+    expect((await close(v, { issueInstructionIds: [a, b] })).status).toBe(200);
     for (const id of [a, b]) {
-      expect(await status('contractor', id)).toBe('acknowledged');
-      const entry = ((await fx.get('contractor', `${P()}/instructions/${id}/history`)).body.data as { action: string; recorded: { byName: string; method: string } | null }[]).find((h) => h.action === 'instruction.acknowledged');
-      expect(entry?.recorded?.method).toBe('in_person');
+      expect(await status('pm', id)).toBe('issued');
+      expect((await firstSeen(id)).contractorFirstSeenBy).toBe(fx.ids['contractor']);
     }
   });
 
-  it('leaves the set issued when nobody acknowledged, and the contractor then acknowledges all at once', async () => {
+  it('records the first time the contractor representative opens an instruction when they were not at the closing', async () => {
     const v = await visit();
-    const a = await draft(v, 'Later one');
-    const b = await draft(v, 'Later two');
-    expect((await close(v, { issueInstructionIds: [a, b] })).status).toBe(200);
-    expect(await status('pm', a)).toBe('issued');
-    const acknowledged = await fx.post('contractor', `${P()}/site-visits/${v}/acknowledge`, {});
-    expect(acknowledged.status).toBe(200);
-    expect(acknowledged.body.data.acknowledged).toBe(2);
-    expect(await status('pm', a)).toBe('acknowledged');
-    expect(await status('pm', b)).toBe('acknowledged');
-    expect((await fx.get('pm', `${P()}/site-visits/${v}`)).body.data.acknowledgedByUserId).toBe(fx.ids['contractor']);
-    // Nothing is left to acknowledge.
-    expect((await fx.post('contractor', `${P()}/site-visits/${v}/acknowledge`, {})).status).toBe(409);
+    const a = await draft(v, 'Sent while absent');
+    const absent = await followUpEverything(v).then(() => fx.post('pm', `${P()}/site-visits/${v}/close`, { attendedUserIds: [fx.ids['consultant']], issueInstructionIds: [a] }));
+    expect(absent.status).toBe(200);
+    expect((await firstSeen(a)).contractorFirstSeenAt).toBeNull();
+    expect((await fx.get('contractor', `${P()}/instructions/${a}`)).status).toBe(200);
+    const seen = await firstSeen(a);
+    expect(seen.contractorFirstSeenBy).toBe(fx.ids['contractor']);
+    // Only the first time counts.
+    const again = (await fx.get('contractor', `${P()}/instructions/${a}`)).body.data as { contractorFirstSeenAt: string | null };
+    expect(again.contractorFirstSeenAt ?? seen.contractorFirstSeenAt).toBe(seen.contractorFirstSeenAt);
   });
 
-  it('lets the project manager write it down afterwards, but only for a contractor representative, with how and when', async () => {
+  it('is not recorded by the people who write and check the work, nor for a draft', async () => {
     const v = await visit();
-    const a = await draft(v, 'Told by phone');
-    expect((await close(v, { issueInstructionIds: [a] })).status).toBe(200);
-    expect((await fx.post('pm', `${P()}/site-visits/${v}/acknowledge`, {})).status).toBe(400);
-    expect((await fx.post('pm', `${P()}/site-visits/${v}/acknowledge`, { acknowledgement: { ...meeting(), contactUserId: fx.ids['client'] } })).status).toBe(409);
-    expect((await fx.post('pm', `${P()}/site-visits/${v}/acknowledge`, { acknowledgement: { ...meeting(), happenedAt: new Date(Date.now() + 3_600_000).toISOString() } })).status).toBe(400);
-    expect((await fx.post('pm', `${P()}/site-visits/${v}/acknowledge`, { acknowledgement: { ...meeting(), method: 'phone_call' } })).status).toBe(200);
-    expect(await status('pm', a)).toBe('acknowledged');
-  });
-
-  it('is refused for people who neither receive nor issue instructions', async () => {
-    const v = await visit();
-    const a = await draft(v, 'Not for the client');
-    expect((await close(v, { issueInstructionIds: [a] })).status).toBe(200);
-    expect((await fx.post('client', `${P()}/site-visits/${v}/acknowledge`, {})).status).toBe(403);
+    const a = await draft(v, 'Looked at by PLENG only', 'cow');
+    expect((await fx.get('cow', `${P()}/instructions/${a}`)).status).toBe(200);
+    expect((await firstSeen(a)).contractorFirstSeenAt).toBeNull();
+    expect((await fx.get('contractor', `${P()}/instructions/${a}`)).status).toBe(404);
   });
 });
 
-describe('after acknowledgement the clerk of works verifies directly', () => {
+describe('an issued instruction needs no acknowledgement: the clerk of works verifies directly', () => {
   it('verifies on site and the project manager closes it, with no start or submit step', async () => {
     const v = await visit();
     const a = await draft(v, 'Verify straight away');
-    expect((await close(v, { issueInstructionIds: [a], acknowledgement: meeting() })).status).toBe(200);
+    expect((await close(v, { issueInstructionIds: [a] })).status).toBe(200);
     // The contractor has nothing more to press: the work is checked at the next visit.
     expect((await fx.post('cow', `${P()}/instructions/${a}/transitions`, { to: 'site_verified', comment: 'Rebar cover is 40mm as drawn' })).status).toBe(400);
     const registered = await fx.post('cow', `${P()}/attachments`, { entityType: 'instruction', entityId: a, filename: 'cover.jpg', mimeType: 'image/jpeg', sizeBytes: 2048 });
@@ -158,10 +145,10 @@ describe('after acknowledgement the clerk of works verifies directly', () => {
     expect((await fx.post('pm', `${P()}/instructions/${a}/transitions`, { to: 'completed' })).status).toBe(200);
   });
 
-  it('lets a verifier send it back to acknowledged, with a reason, and tells the contractor it was sent back', async () => {
+  it('lets a verifier send it back to the contractor, with a reason, and tells the contractor it was sent back', async () => {
     const v = await visit();
     const a = await draft(v, 'Sent back');
-    expect((await close(v, { issueInstructionIds: [a], acknowledgement: meeting() })).status).toBe(200);
+    expect((await close(v, { issueInstructionIds: [a] })).status).toBe(200);
     expect((await fx.post('pm', `${P()}/instructions/${a}/transitions`, { to: 'completed', comment: 'Seen in person; the clerk of works was away' })).status).toBe(200);
     expect((await fx.post('pm', `${P()}/instructions/${a}/transitions`, { to: 'reopened', comment: 'Crack found again' })).status).toBe(200);
     expect((await fx.post('pm', `${P()}/instructions/${a}/transitions`, { to: 'completed', comment: 'Fixed and seen' })).status).toBe(200);

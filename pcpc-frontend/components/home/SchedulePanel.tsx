@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
-import { VISIT_TYPE_LABEL } from '@/lib/format';
+import { visitTypeLabel } from '@/lib/format';
 import { matchesFilter, orderSchedule, scheduleKind, summarise, type ScheduleFilter, type ScheduleKind } from '@/lib/schedule';
 import type { ApiOverviewInspection } from '@/types/api';
 
@@ -83,7 +83,7 @@ export function SchedulePanel({ inspections, now }: { inspections: ApiOverviewIn
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold">{inspection.purpose}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {[`${inspection.reference}`, `${inspection.projectName} (${inspection.projectReference})`, inspection.locationText, VISIT_TYPE_LABEL[inspection.visitType]].filter(Boolean).join(' \u00b7 ')}
+                      {[`${inspection.reference}`, `${inspection.projectName} (${inspection.projectReference})`, inspection.locationText, visitTypeLabel(inspection.visitType)].filter(Boolean).join(' \u00b7 ')}
                     </span>
                   </span>
                 </Link>

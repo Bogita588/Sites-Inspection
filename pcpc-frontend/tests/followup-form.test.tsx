@@ -95,7 +95,7 @@ describe('the follow-up on earlier instructions', () => {
   it('is the report once the inspection is closed: no controls, and a title that says so', () => {
     data = form({ visitStatus: 'closed', canFill: false, fillerRole: null, rows: [row(1, { status: 'done', note: 'Verified', filledByName: 'Cy Cow', reportedByContractor: true, updatedAt: '2026-11-20T08:00:00Z' })] });
     render(<FollowUpForm projectId="p" visitId="v" />);
-    expect(screen.getByRole('heading', { name: 'Follow-up report' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Report on earlier instructions' })).toBeInTheDocument();
     expect(screen.getByText(/reported by the contractor/i)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });

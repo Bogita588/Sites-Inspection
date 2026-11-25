@@ -174,9 +174,9 @@ export function CalendarScreen({ now }: { now?: Date }) {
             await save(async () => {
               const visit = await openInspection.mutateAsync({ projectId: chosen!, ...values });
               target = `/projects/${chosen}/sim/${visit.id}`;
-            }, 'Inspection opened.');
+            }, values.startNow === false ? 'Inspection scheduled.' : 'Inspection opened.');
             // Straight to its page, which is open and ready to write on.
-            if (target) router.push(target);
+            if (target && values.startNow !== false) router.push(target);
           }}
         />
       )}

@@ -1,0 +1,73 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AddSitePersonDialog } from '@/components/people/AddSitePersonDialog';
+import { QrCode } from '@/components/people/QrCode';
+import type { ProjectDetail } from '@/types/api';
+
+const mutate = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/queries', () => ({ useAddSitePerson: () => ({ mutateAsync: mutate }) }));
+vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<void>) => work() }));
+
+const project = {
+  id: 'p',
+  organisations: [
+    { id: 'po-contractor', organisationId: 'o1', organisationName: 'Mwangi Builders', projectRole: 'contractor' },
+    { id: 'po-client', organisationId: 'o2', organisationName: 'County Government', projectRole: 'client' },
+  ],
+} as unknown as Pick<ProjectDetail, 'id' | 'organisations'>;
+
+const user = () => userEvent.setup({ delay: null });
+
+beforeEach(() => mutate.mockReset());
+
+describe('the QR code', () => {
+  it('is an image with a label, drawn on this page', () => {
+    render(<QrCode value="https://pcpc.example/accept-invite?token=abc" label="Invitation for Joseph" />);
+    expect(screen.getByRole('img', { name: 'Invitation for Joseph' })).toBeInTheDocument();
+  });
+});
+
+describe('Add person on site', () => {
+  it('offers the clerk of works the contractor representative only, and the project manager all three', () => {
+    const { unmount } = render(<AddSitePersonDialog project={project} allKinds={false} onClose={vi.fn()} />);
+    expect(screen.getByRole('option', { name: /Contractor Rep/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Client Rep/i })).toBeNull();
+    unmount();
+    render(<AddSitePersonDialog project={project} allKinds onClose={vi.fn()} />);
+    expect(screen.getByRole('option', { name: /Client Rep/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Beneficiary Rep/i })).toBeInTheDocument();
+  });
+
+  it('asks for a name and an email, and sends nothing without them', async () => {
+    render(<AddSitePersonDialog project={project} allKinds onClose={vi.fn()} />);
+    await user().click(screen.getByRole('button', { name: 'Add person' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/full name/i);
+    await user().type(screen.getByLabelText(/Full name/), 'Joseph Mwangi');
+    await user().click(screen.getByRole('button', { name: 'Add person' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/email/i);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('adds the person, then shows the invitation as a code with Share and Copy', async () => {
+    mutate.mockResolvedValue({ userId: 'u', memberId: 'm', fullName: 'Joseph Mwangi', roleKey: 'contractor_representative', invite: { token: 'tok123', expiresAt: '2026-12-01T00:00:00Z', emailed: false } });
+    const onClose = vi.fn();
+    render(<AddSitePersonDialog project={project} allKinds={false} onClose={onClose} />);
+    const u = user();
+    await u.type(screen.getByLabelText(/Full name/), 'Joseph Mwangi');
+    await u.type(screen.getByLabelText(/Email/), 'joseph@builder.test');
+    await u.type(screen.getByLabelText(/Phone/), '0712345678');
+    await u.click(screen.getByRole('button', { name: 'Add person' }));
+    expect(mutate).toHaveBeenCalledWith({ fullName: 'Joseph Mwangi', email: 'joseph@builder.test', roleKey: 'contractor_representative', projectOrganisationId: 'po-contractor', phone: '0712345678' });
+    expect(await screen.findByRole('img', { name: /Invitation for Joseph Mwangi/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(screen.getByText(/No email was sent/)).toBeInTheDocument();
+  });
+
+  it('says so when the project has no organisation for that role', () => {
+    render(<AddSitePersonDialog project={{ id: 'p', organisations: [] } as unknown as Pick<ProjectDetail, 'id' | 'organisations'>} allKinds={false} onClose={vi.fn()} />);
+    expect(screen.getByText(/has no .* organisation yet/i)).toBeInTheDocument();
+  });
+});

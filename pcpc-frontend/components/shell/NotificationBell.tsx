@@ -3,11 +3,12 @@
 /**
  * components/shell/NotificationBell.tsx
  *
- * The bell in the top bar: how many messages are unread, and the latest ones. Choosing a message marks it read and opens the
- * instruction it is about. The inbox is checked again every minute (lib/queries.ts), so nothing here needs a live connection.
+ * The bell in the top bar: a plain dot when something is unread (never a number, so a number anywhere in PCPC always means "act"),
+ * and the latest messages, ONE LINE PER ENTRY (an instruction with five updates is one line saying "5 updates"). Choosing a line marks
+ * its messages read and opens the entry. On a project page the list can be narrowed to that project. The inbox is checked again every minute (lib/queries.ts), so nothing here needs a live connection.
  */
 
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
@@ -17,11 +18,34 @@ import type { ApiNotification } from '@/types/api';
 
 /** The page a message opens: the instruction, in the Site Instruction Book, where everyone reads and acts on it. */
 export function notificationHref(item: ApiNotification): string {
+  // An inspection (scheduled, cancelled, closed) opens its page.
+  if (item.entityType === 'site_visit') return `/projects/${item.projectSlug ?? item.projectId}/sim/${item.entityId}`;
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
   // An alert that the contractor has gone quiet opens the instruction with the reminder ready to prepare.
   const remind = ['alert.unacknowledged', 'alert.due_soon', 'alert.overdue'].includes(item.event) ? '&remind=1' : '';
   return `/projects/${item.projectSlug ?? item.projectId}/sim/instructions?open=${item.entityId}${remind}`;
+}
+
+/** One line in the bell: everything that happened to one entry, newest first. */
+export interface NotificationGroup {
+  key: string;
+  latest: ApiNotification;
+  count: number;
+  unreadIds: string[];
+}
+
+/** Groups the messages (newest first) by the entry they are about. The groups keep the order of their newest message. */
+export function groupNotifications(items: ApiNotification[]): NotificationGroup[] {
+  const groups = new Map<string, NotificationGroup>();
+  for (const item of items) {
+    const key = `${item.entityType}:${item.entityId}`;
+    const group = groups.get(key) ?? { key, latest: item, count: 0, unreadIds: [] };
+    group.count += 1;
+    if (!item.readAt) group.unreadIds.push(item.id);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 export function timeAgo(value: string, now: number = Date.now()): string {
@@ -40,7 +64,9 @@ export function NotificationBell() {
   const inbox = useInbox({ enabled: Boolean(session) });
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
+  const params = useParams<{ projectId?: string }>();
   const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<'all' | 'project'>('all');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -61,12 +87,16 @@ export function NotificationBell() {
 
   if (!session) return null;
   const unread = inbox.data?.unreadCount ?? 0;
-  const items = inbox.data?.items ?? [];
+  const here = params?.projectId;
+  const narrowed = Boolean(here) && scope === 'project';
+  const all = inbox.data?.items ?? [];
+  const items = narrowed ? all.filter((item) => item.projectId === here || item.projectSlug === here) : all;
+  const groups = groupNotifications(items);
 
-  const choose = (item: ApiNotification) => {
-    if (!item.readAt) markRead.mutate(item.id);
+  const choose = (group: NotificationGroup) => {
+    for (const id of group.unreadIds) markRead.mutate(id);
     setOpen(false);
-    router.push(notificationHref(item));
+    router.push(notificationHref(group.latest));
   };
 
   return (
@@ -75,15 +105,13 @@ export function NotificationBell() {
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+        aria-label={unread > 0 ? 'Notifications, unread' : 'Notifications'}
         onClick={() => setOpen((value) => !value)}
         className="relative flex size-11 items-center justify-center rounded-full hover:bg-accent"
       >
         <Icon name="bell" />
         {unread > 0 && (
-          <span aria-hidden="true" className="absolute top-1 right-1 min-w-4 rounded-full bg-attention px-1 text-center text-xs leading-4 font-bold text-attention-foreground">
-            {unread > 9 ? '9+' : unread}
-          </span>
+          <span aria-hidden="true" data-testid="unread-dot" className="absolute top-2 right-2 size-3 rounded-full bg-attention ring-2 ring-background" />
         )}
       </button>
       {open && (
@@ -99,30 +127,43 @@ export function NotificationBell() {
               Mark all read
             </button>
           </div>
-          {inbox.isError && <p className="px-3 py-4 text-sm text-muted-foreground">Could not load your notifications. They will refresh in a minute.</p>}
-          {!inbox.isError && items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing yet. You will see here when something needs you.</p>}
-          {items.length > 0 && (
-            <ul className="max-h-[70dvh] overflow-y-auto">
-              {items.map((item) => (
-                <li key={item.id} className="border-b border-border last:border-b-0">
-                  <button type="button" onClick={() => choose(item)} className="flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-accent">
-                    <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${item.readAt ? 'bg-transparent' : 'bg-attention'}`} />
-                    <span className="min-w-0 flex-1">
-                      <span className={`block text-sm ${item.readAt ? 'font-medium' : 'font-bold'}`}>
-                        {item.title}
-                        {!item.readAt && <span className="sr-only"> (unread)</span>}
-                      </span>
-                      {item.projectName && (
-                        <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">
-                          {item.projectReference ? `${item.projectReference} \u00b7 ` : ''}{item.projectName}
-                        </span>
-                      )}
-                      {item.body && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{item.body}</span>}
-                      <span className="mt-1 block text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
-                    </span>
-                  </button>
-                </li>
+          {here && (
+            <div role="group" aria-label="Show notifications for" className="flex gap-1 border-b border-border px-3 py-2">
+              {([['all', 'All projects'], ['project', 'This project']] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)} className={`min-h-9 rounded-full px-3 text-sm font-semibold ${scope === value ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-accent'}`}>{label}</button>
               ))}
+            </div>
+          )}
+          {inbox.isError && <p className="px-3 py-4 text-sm text-muted-foreground">Could not load your notifications. They will refresh in a minute.</p>}
+          {!inbox.isError && groups.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">{narrowed ? 'Nothing yet on this project.' : 'Nothing yet. You will see here when something needs you.'}</p>}
+          {groups.length > 0 && (
+            <ul className="max-h-[70dvh] overflow-y-auto">
+              {groups.map((group) => {
+                const item = group.latest;
+                const isUnread = group.unreadIds.length > 0;
+                return (
+                  <li key={group.key} className="border-b border-border last:border-b-0">
+                    <button type="button" onClick={() => choose(group)} className="flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-accent">
+                      <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${isUnread ? 'bg-attention' : 'bg-transparent'}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-sm ${isUnread ? 'font-bold' : 'font-medium'}`}>
+                          {item.title}
+                          {isUnread && <span className="sr-only"> (unread)</span>}
+                        </span>
+                        {item.projectName && (
+                          <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">
+                            {item.projectReference ? `${item.projectReference} \u00b7 ` : ''}{item.projectName}
+                          </span>
+                        )}
+                        {item.body && <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{item.body}</span>}
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {group.count > 1 ? `${group.count} updates \u00b7 latest ` : ''}{timeAgo(item.createdAt)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

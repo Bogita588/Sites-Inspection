@@ -72,15 +72,14 @@ describe('instructions, what waits on me, and what is late', () => {
     expect([issued, late]).toHaveLength(2);
   });
 
-  it('shows the contractor what they must act on, the late one first, and counts it as overdue', async () => {
+  it('shows the contractor nothing to press, and counts the late instruction as overdue', async () => {
     const data = await overview('contractor');
-    expect(data.waiting?.total).toBe(2);
-    expect(data.waiting?.items[0]).toMatchObject({ kind: 'instruction', overdue: true });
+    expect(data.waiting?.total ?? 0).toBe(0);
     expect(data.overdue).toEqual({ instructions: 1, requests: 0 });
   });
 
   it('shows the clerk of works finished work to verify, and the project manager what the clerk of works has verified', async () => {
-    expect((await overview('cow')).waiting?.total).toBe(1);
+    expect((await overview('cow')).waiting?.total).toBe(3);
     expect((await overview('pm')).waiting?.total).toBe(1);
   });
 

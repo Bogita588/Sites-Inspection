@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { ALERT_DELIVERY_MODES, ALERT_RULE_KEYS, DELIVERY_STATUSES, NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
+import { ALERT_DELIVERY_MODES, ALERT_RULE_KEYS, DELIVERY_STATUSES, NOTIFICATION_CATEGORIES, SUMMARY_FREQUENCIES, THREAD_MODES } from '../../shared/constants/database.js';
 import { createdAt, sqlValueList, updatedAt, uuidPk } from './_helpers.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -87,6 +87,8 @@ export const alertPreferences = pgTable(
     userId: uuid('user_id').primaryKey(),
     /** One email each morning, an email for each alert, or only the bell. */
     delivery: text('delivery').notNull().default('summary'),
+    /** How often the summary comes: every morning there is something to say, or once a week (the default). */
+    summaryFrequency: text('summary_frequency').notNull().default('weekly'),
     /** Alert kinds this person does not want. */
     mutedRules: text('muted_rules').array().notNull().default(sql`'{}'::text[]`),
     /** No alerts for this person until then (leave). */
@@ -98,6 +100,21 @@ export const alertPreferences = pgTable(
   (table) => [
     foreignKey({ name: 'alert_preferences_user_fk', columns: [table.userId], foreignColumns: [users.id] }).onDelete('restrict'),
     check('alert_preferences_delivery_check', sql`${table.delivery} IN (${sqlValueList(ALERT_DELIVERY_MODES)})`),
+    check('alert_preferences_summary_frequency_check', sql`${table.summaryFrequency} IN (${sqlValueList(SUMMARY_FREQUENCIES)})`),
+  ],
+);
+
+// How a person wants their project emails grouped in their mail app. No row means one conversation per inspection.
+export const emailPreferences = pgTable(
+  'email_preferences',
+  {
+    userId: uuid('user_id').primaryKey(),
+    threadMode: text('thread_mode').notNull().default('inspection'),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({ name: 'email_preferences_user_fk', columns: [table.userId], foreignColumns: [users.id] }).onDelete('restrict'),
+    check('email_preferences_thread_mode_check', sql`${table.threadMode} IN (${sqlValueList(THREAD_MODES)})`),
   ],
 );
 

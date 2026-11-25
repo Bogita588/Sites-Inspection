@@ -7,7 +7,7 @@ import { instructions, siteVisits } from '../../database/schema/site-operations.
 import { LEGACY_OPEN_VISIT_STATUSES } from '../../shared/constants/database.js';
 
 /** An inspection is open while its SIM page can be written on. Older rows may still say "requested" or "approved". */
-const OPEN = ['open', ...LEGACY_OPEN_VISIT_STATUSES];
+const OPEN = ['scheduled', 'open', ...LEGACY_OPEN_VISIT_STATUSES];
 /** An instruction stops having a deadline that matters once it is finished or withdrawn; drafts are not yet issued. */
 const NO_DEADLINE = ['draft', 'completed', 'withdrawn'];
 

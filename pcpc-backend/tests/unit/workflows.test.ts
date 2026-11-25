@@ -25,10 +25,11 @@ describe('instruction workflow', () => {
   });
 
   it('lets only a verifier complete an instruction, never the contractor', () => {
-    for (const from of ['acknowledged', 'in_progress', 'submitted_for_verification'] as const) {
+    // An instruction is in force once issued, so it can be completed from there too (nothing is acknowledged any more).
+    for (const from of ['issued', 'acknowledged', 'in_progress', 'submitted_for_verification'] as const) {
       expect(requiredPermission(INSTRUCTION_WORKFLOW, from, 'completed')).toBe('instruction:verify');
     }
-    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'issued', 'completed')).toBeNull();
+    expect(requiredPermission(INSTRUCTION_WORKFLOW, 'draft', 'completed')).toBeNull();
   });
 
   it('keeps issuing a consultant action and responding a contractor action', () => {

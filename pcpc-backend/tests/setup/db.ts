@@ -36,6 +36,7 @@ export async function resetDatabase(): Promise<void> {
         instruction_emails,
         alert_log,
         alert_preferences,
+        email_preferences,
         access_link_codes,
         access_links,
         notification_deliveries,

@@ -56,6 +56,7 @@ function noticeFor(
       assignedProjectOrganisationId: row.assignedProjectOrganisationId,
       createdBy: row.createdBy,
       issuedBy: row.issuedBy,
+      siteVisitId: row.siteVisitId ?? null,
     },
     note,
   };
@@ -65,9 +66,9 @@ const issuedEvent = (row: repo.InstructionRow) => (row.followsInstructionId ? 'i
 
 /** Which status moves are announced, and as what. Moves not listed (paused, withdrawn, reopened, resumed) tell no one for now. */
 function transitionEvent(from: InstructionStatus, to: InstructionStatus, row: repo.InstructionRow): InstructionNotice['event'] | null {
-  if (to === 'issued') return issuedEvent(row);
   // Work sent back by a verifier goes to the contractor's list again; it is not a new acknowledgement.
-  if ((to === 'acknowledged' || to === 'in_progress') && IN_VERIFICATION.includes(from)) return 'instruction.sent_back';
+  if ((to === 'issued' || to === 'acknowledged' || to === 'in_progress') && IN_VERIFICATION.includes(from)) return 'instruction.sent_back';
+  if (to === 'issued') return issuedEvent(row);
   if (to === 'acknowledged') return 'instruction.acknowledged';
   if (to === 'submitted_for_verification') return 'instruction.submitted';
   if (to === 'site_verified') return 'instruction.site_verified';
@@ -271,7 +272,17 @@ export async function listInstructions(actor: AuthContext, projectId: string, qu
   const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   // Which of these wait on the viewer: the same answer the sidebar's number is made from.
   const waiting = new Set((await waitingInstructions(actor, projectId)).map((entry) => entry.id));
-  return rows.map((row) => ({ ...present(row), awaitingYou: waiting.has(row.id) }));
+  // Receipt: an instruction reaching a contractor representative's screen for the first time is recorded (once).
+  const seen = new Map<string, Date>();
+  if (await can(actor.userId, 'instruction:acknowledge', { projectId })) {
+    const at = new Date();
+    for (const id of await repo.markContractorFirstSeen(rows.filter((row) => row.status !== 'draft' && !row.contractorFirstSeenAt).map((row) => row.id), actor.userId, at)) seen.set(id, at);
+  }
+  return rows.map((row) => ({
+    ...present(row),
+    ...(seen.has(row.id) ? { contractorFirstSeenAt: seen.get(row.id)!, contractorFirstSeenBy: actor.userId } : {}),
+    awaitingYou: waiting.has(row.id),
+  }));
 }
 
 export const TYPE_LABEL: Record<string, string> = {
@@ -415,12 +426,18 @@ export async function instructionSheet(actor: AuthContext, projectId: string, id
 }
 
 export async function getInstruction(actor: AuthContext, projectId: string, id: string) {
-  return present(await getVisibleOrThrow(actor, projectId, id));
+  const row = await getVisibleOrThrow(actor, projectId, id);
+  // Receipt: the contractor representative opening an issued instruction for the first time is recorded (once).
+  if (row.status !== 'draft' && !row.contractorFirstSeenAt && (await can(actor.userId, 'instruction:acknowledge', { projectId }))) {
+    const at = new Date();
+    if ((await repo.markContractorFirstSeen([id], actor.userId, at)).length > 0) return present({ ...row, contractorFirstSeenAt: at, contractorFirstSeenBy: actor.userId });
+  }
+  return present(row);
 }
 
 const IN_VERIFICATION: readonly InstructionStatus[] = ['submitted_for_verification', 'site_verified'];
 /** Moves that send work back to the contractor. 'acknowledged' is the current one; 'in_progress' is the legacy one. */
-const isSendBack = (from: InstructionStatus, to: InstructionStatus): boolean => IN_VERIFICATION.includes(from) && (to === 'acknowledged' || to === 'in_progress');
+const isSendBack = (from: InstructionStatus, to: InstructionStatus): boolean => IN_VERIFICATION.includes(from) && (to === 'issued' || to === 'acknowledged' || to === 'in_progress');
 
 /**
  * Verification has two steps, and the workflow config says who may take each. The rules that depend on more than a role are here:
@@ -558,6 +575,11 @@ export async function settleVisitInstructions(
 
   const acknowledged = input.acknowledgement ? await acknowledgeVisitSet(projectId, visitId, input.acknowledgement, meta, tx) : 0;
   return { issued: input.issueIds.length, discarded: input.discardIds.length, acknowledged };
+}
+
+/** Receipt by attendance: a contractor representative who was at the closing meeting has received every instruction of the inspection. */
+export async function markVisitReceived(projectId: string, visitId: string, repUserId: string, at: Date, tx: Tx): Promise<number> {
+  return repo.markVisitReceived(projectId, visitId, repUserId, at, tx);
 }
 
 /** Who wrote an action down for the contractor, how it was said, and when. Null for anything done directly. */

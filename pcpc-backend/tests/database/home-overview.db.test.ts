@@ -94,12 +94,12 @@ describe('what is waiting on me', () => {
     await setStatus(verified, 'site_verified');
   });
 
-  it('counts, for the contractor, every issued instruction they act on, and no draft', async () => {
-    expect(mine(await overview('contractor')).awaitingYou).toBe(2);
+  it('counts nothing for the contractor: an issued instruction is in force, there is nothing for them to acknowledge', async () => {
+    expect(mine(await overview('contractor')).awaitingYou).toBe(0);
   });
 
-  it('counts, for the clerk of works, the finished work waiting for them to verify on site', async () => {
-    expect(mine(await overview('cow')).awaitingYou).toBe(1);
+  it('counts, for the clerk of works, every issued instruction and the finished work waiting for them to check on site', async () => {
+    expect(mine(await overview('cow')).awaitingYou).toBe(3);
   });
 
   it('counts, for the project manager, only what the clerk of works has verified while the project has a clerk of works', async () => {
@@ -120,6 +120,17 @@ describe('what is waiting on me', () => {
     await f.post('consultant', `${P()}/instructions/${id}/responses`, { kind: 'clarification_reply', body: 'Use the precast type.' });
     expect(mine(await overview('consultant')).awaitingYou).toBe(0);
   });
+
+  it('counts, for the project manager only, a suggestion waiting for a decision, until it is decided', async () => {
+    const before = mine(await overview('pm')).awaitingYou;
+    const written = await f.post('client', `${P()}/suggestions`, { description: 'Please add a ramp at the clinic entrance' });
+    expect(written.status).toBe(201);
+    const id = written.body.data.id as string;
+    expect(mine(await overview('pm')).awaitingYou).toBe(before + 1);
+    for (const who of ['consultant', 'client', 'contractor']) expect(mine(await overview(who)).awaitingYou, who).not.toBe(before + 1);
+    expect((await f.post('pm', `${P()}/suggestions/${id}/decision`, { decision: 'declined', reason: 'Not in the design' })).status).toBe(200);
+    expect(mine(await overview('pm')).awaitingYou).toBe(before);
+  });
 });
 
 describe('where what is waiting on me is marked', () => {
@@ -131,14 +142,14 @@ describe('where what is waiting on me is marked', () => {
     const elsewhere = (await make({ title: 'Written elsewhere' })).body.data.id as string;
     for (const id of [onVisit, elsewhere]) expect((await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' })).status).toBe(200);
 
-    // To the contractor, both wait. The list says which, and the inspection list counts the one written on it.
-    const marked = (await f.get('contractor', `${P()}/instructions`)).body.data as { id: string; awaitingYou: boolean }[];
+    // To the clerk of works, both wait. The list says which, and the inspection list counts the one written on it.
+    const marked = (await f.get('cow', `${P()}/instructions`)).body.data as { id: string; awaitingYou: boolean }[];
     expect(marked.find((entry) => entry.id === onVisit)?.awaitingYou).toBe(true);
     expect(marked.find((entry) => entry.id === elsewhere)?.awaitingYou).toBe(true);
-    const pages = (await f.get('contractor', `${P()}/sim`)).body.data as { id: string; awaitingYou: number }[];
+    const pages = (await f.get('cow', `${P()}/sim`)).body.data as { id: string; awaitingYou: number }[];
     expect(pages.find((page) => page.id === visit)?.awaitingYou).toBe(1);
-    // Everything the contractor is waited on for adds up to the number the sidebar shows.
-    expect(marked.filter((entry) => entry.awaitingYou).length).toBe(mine(await overview('contractor')).awaitingYou);
+    // Everything the clerk of works is waited on for adds up to the number the sidebar shows.
+    expect(marked.filter((entry) => entry.awaitingYou).length).toBe(mine(await overview('cow')).awaitingYou);
 
     // To the consultant who wrote them, nothing waits yet.
     const theirs = (await f.get('consultant', `${P()}/instructions`)).body.data as { awaitingYou: boolean }[];

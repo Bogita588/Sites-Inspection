@@ -85,8 +85,8 @@ describe('the replies on an instruction', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
-  it('offers no reply before the instruction is acknowledged, or once it is closed', () => {
-    show(true, 'issued');
+  it('offers a reply as soon as the instruction is issued, but not on a draft or once it is closed', () => {
+    show(true, 'draft');
     expect(screen.queryByRole('form', { name: 'Reply to PLENG' })).toBeNull();
     show(true, 'completed');
     expect(screen.queryByRole('form', { name: 'Reply to PLENG' })).toBeNull();

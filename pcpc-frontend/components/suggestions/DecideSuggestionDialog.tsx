@@ -8,9 +8,9 @@ import type { SuggestionStatus } from '@/types/api';
 type Decision = Exclude<SuggestionStatus, 'submitted'>;
 
 const WORDS: Record<Decision, { title: string; hint: string; button: string }> = {
-  accepted: { title: 'Accept this suggestion', hint: 'It will be carried forward. Accepting does not create an instruction: you write that yourself when you are ready.', button: 'Accept' },
-  noted: { title: 'Note this suggestion', hint: 'Recorded and kept in view, with no commitment to act on it.', button: 'Note it' },
-  declined: { title: 'Decline this suggestion', hint: 'The person who wrote it will be told why.', button: 'Decline' },
+  accepted: { title: 'Approve this suggestion', hint: 'It will be acted on. Approving does not write the instruction: you write it from this suggestion next, with the button that appears.', button: 'Approve' },
+  noted: { title: 'Noted suggestion', hint: 'An older answer that is no longer given.', button: 'Note it' },
+  declined: { title: 'Close this suggestion with no instruction', hint: 'It will not be directed as an instruction. The person who wrote it will be told why.', button: 'Close it' },
 };
 
 /** The project manager's decision on a suggestion. A decline needs a reason; for the others it is optional. */
@@ -23,7 +23,7 @@ export function DecideSuggestionDialog({ reference, decision, onConfirm, onClose
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
-    if (decision === 'declined' && reason.trim().length < 3) return setProblem('Say why it is declined.');
+    if (decision === 'declined' && reason.trim().length < 3) return setProblem('Say why no instruction will be written.');
     setProblem(null);
     setSaving(true);
     try {

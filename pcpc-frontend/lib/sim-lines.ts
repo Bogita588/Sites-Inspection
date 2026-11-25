@@ -6,7 +6,7 @@
  */
 import type { InstructionFormData } from '@/components/inspection/NewInstructionDialog';
 import type { ObservationFormData } from '@/components/inspection/NewObservationDialog';
-import { INSTRUCTION_TYPES } from '@/lib/instruction-types';
+import { INSTRUCTION_TYPES, isKnownInstructionType } from '@/lib/instruction-types';
 import type { SuggestionFormData } from '@/lib/suggestions';
 import type { InstructionType } from '@/types/api';
 import type { Observation, SiteInstruction, Suggestion } from '@/types/view';
@@ -19,6 +19,8 @@ export interface SimLine {
   kind: LineKind;
   /** What an instruction is for. Empty until chosen; only an instruction needs it. */
   instructionType: InstructionType | '';
+  /** The person chose "Other" for what the instruction is for, and writes it in their own words (kept in `instructionType`). */
+  typeOther?: boolean;
   text: string;
   /** YYYY-MM-DD. Only an instruction has one. */
   deadline: string;
@@ -94,16 +96,22 @@ export const isBlank = (line: SimLine): boolean => line.text.trim() === '' && li
 
 const INSTRUCTION_PREFIX = 'instruction:';
 
-export const typeValueOf = (line: Pick<SimLine, 'kind' | 'instructionType'>): string =>
-  line.kind === 'instruction' ? `${INSTRUCTION_PREFIX}${line.instructionType}` : line.kind;
+export const OTHER_TYPE_VALUE = `${INSTRUCTION_PREFIX}__other__`;
+
+/** Whether an instruction line's type is the person's own words: "Other" was chosen, or the type is not one of the known ones. */
+export const hasOwnType = (line: Pick<SimLine, 'instructionType' | 'typeOther'>): boolean => Boolean(line.typeOther) || (line.instructionType !== '' && !isKnownInstructionType(line.instructionType));
+
+export const typeValueOf = (line: Pick<SimLine, 'kind' | 'instructionType' | 'typeOther'>): string =>
+  line.kind === 'instruction' ? (hasOwnType(line) ? OTHER_TYPE_VALUE : `${INSTRUCTION_PREFIX}${line.instructionType}`) : line.kind;
 
 /** What a chosen dropdown value changes on the line. An unknown value changes nothing. */
-export function applyTypeValue(value: string): Pick<SimLine, 'kind' | 'instructionType'> | null {
-  if (value === 'observation' || value === 'suggestion') return { kind: value, instructionType: '' };
+export function applyTypeValue(value: string): Pick<SimLine, 'kind' | 'instructionType' | 'typeOther'> | null {
+  if (value === 'observation' || value === 'suggestion') return { kind: value, instructionType: '', typeOther: false };
+  if (value === OTHER_TYPE_VALUE) return { kind: 'instruction', instructionType: '', typeOther: true };
   if (value.startsWith(INSTRUCTION_PREFIX)) {
     const type = value.slice(INSTRUCTION_PREFIX.length);
-    if ((INSTRUCTION_TYPES as string[]).includes(type)) return { kind: 'instruction', instructionType: type as InstructionType };
-    if (type === '') return { kind: 'instruction', instructionType: '' };
+    if ((INSTRUCTION_TYPES as string[]).includes(type)) return { kind: 'instruction', instructionType: type as InstructionType, typeOther: false };
+    if (type === '') return { kind: 'instruction', instructionType: '', typeOther: false };
   }
   return null;
 }
@@ -117,7 +125,8 @@ export function lineProblem(line: SimLine, rules: Pick<LineRules, 'allowed' | 'o
     return line.kind === 'observation' ? 'Describe what you saw.' : line.kind === 'suggestion' ? 'Describe your suggestion.' : 'Write the instruction.';
   }
   if (line.kind === 'instruction') {
-    if (!line.instructionType) return 'Choose what the instruction is for.';
+    if (!line.instructionType.trim()) return line.typeOther ? 'Write what the instruction is for.' : 'Choose what the instruction is for.';
+    if (line.instructionType.trim().length < 2) return 'Write what the instruction is for (at least two letters).';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(line.deadline)) return 'Choose a deadline.';
   }
   if (line.kind === 'suggestion' && rules.onBehalf && line.onBehalfOfName.trim().length < 2) return 'Say whose suggestion this is.';
@@ -206,6 +215,6 @@ export function allowedKinds(can: { observation: boolean; instruction: boolean; 
   const kinds: LineKind[] = [];
   if (open && can.observation) kinds.push('observation');
   if (open && can.instruction) kinds.push('instruction');
-  if (can.suggestion) kinds.push('suggestion');
+  if (open && can.suggestion) kinds.push('suggestion');
   return kinds;
 }

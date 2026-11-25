@@ -76,14 +76,25 @@ describe('the prepared email: preparing it', () => {
     expect((await open(tokenIn(third.body)!)).body.data.state).toBe('valid');
   });
 
-  it('leaves the automatic issue email to staff only, and still emails the contractor for other events', async () => {
+  const queuedFor = async (id: string) => {
+    const ids = (await db.select().from(notifications).where(eq(notifications.entityId, id))).map((n) => n.id);
+    return (await db.select().from(notificationDeliveries)).filter((d) => ids.includes(d.notificationId));
+  };
+  const setStatus = (who: string, status: string) => db.update(users).set({ status }).where(eq(users.id, f.ids[who]!));
+
+  it('leaves the issue email to the issuer for a contractor with no account yet, who is still told in the bell', async () => {
+    await setStatus('contractor', 'invited');
     const id = await issue('Automatic');
-    const rows = await db.select().from(notifications).where(eq(notifications.entityId, id));
-    expect(rows.some((n) => n.userId === f.ids['contractor'])).toBe(true);
-    const ids = rows.map((n) => n.id);
-    const queued = (await db.select().from(notificationDeliveries)).filter((d) => ids.includes(d.notificationId));
+    expect((await db.select().from(notifications).where(eq(notifications.entityId, id))).some((n) => n.userId === f.ids['contractor'])).toBe(true);
+    const queued = await queuedFor(id);
     expect(queued.some((d) => d.userId === f.ids['contractor'])).toBe(false);
     expect(queued.some((d) => d.userId === f.ids['pm'])).toBe(true);
+    await setStatus('contractor', 'active');
+  });
+
+  it('emails a contractor who has an account automatically when an instruction is issued off site', async () => {
+    const id = await issue('Automatic for an account');
+    expect((await queuedFor(id)).some((d) => d.userId === f.ids['contractor'])).toBe(true);
   });
 });
 

@@ -118,21 +118,21 @@ describe('the main consultant is a system role', () => {
     expect(await drafts('contractor')).not.toContain(draft.body.data.id);
   });
 
-  it('can open an inspection on any project and read its page, but writes nothing in it and cannot close one', async () => {
+  it('can open an inspection on any project and read its page, writes in it, and may close it', async () => {
     const opened = await fx.post('smce', `/projects/${fx.projectId}/site-visits`, { purpose: 'Review of the Level 3 slab before the pour' });
     expect(opened.status).toBe(201);
     expect(opened.body.data.status).toBe('open');
     const page = await fx.get('smce', `/projects/${fx.projectId}/sim/${opened.body.data.id}`);
     expect(page.status).toBe(200);
-    expect(page.body.data.canWrite).toBe(false);
+    expect(page.body.data.canWrite).toBe(true);
     const note = await fx.post('smce', `/projects/${fx.projectId}/observations`, { description: 'Formwork looks complete', siteVisitId: opened.body.data.id });
-    expect(note.status).toBe(403);
+    expect(note.status).toBe(201);
     const closing = await fx.post('smce', `/projects/${fx.projectId}/site-visits/${opened.body.data.id}/close`, { attendedUserIds: [fx.ids['consultant']] });
-    expect(closing.status).toBe(403);
+    expect(closing.status).toBe(200);
   });
 
-  it('cannot issue instructions, verify work or manage people', async () => {
-    expect((await fx.post('smce', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Nope', body: 'Not allowed to issue' })).status).toBe(403);
+  it('writes instructions but cannot verify work or manage people', async () => {
+    expect((await fx.post('smce', `/projects/${fx.projectId}/instructions`, { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Written by the Project Lead', body: 'Allowed to write' })).status).toBe(201);
     // The Project Lead looks people up to choose a project manager, but cannot invite or manage them.
     expect((await fx.get('smce', '/users')).status).toBe(200);
     expect((await fx.post('smce', '/users', { organisationId: '00000000-0000-7000-8000-000000000000', email: 'y@test.local', fullName: 'Y' })).status).toBe(403);
