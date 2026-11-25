@@ -67,7 +67,7 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
  * are bell only; an instruction issued on an inspection is bell only too, because the closing email carries it.
  */
 export const INSTRUCTION_EMAIL: Partial<Record<InstructionEvent, 'none' | readonly Audience[]>> = {
-  'instruction.issued': ['project_manager'],
+  'instruction.issued': ['project_manager', 'contractor'],
   'instruction.amended': 'none',
   'instruction.acknowledged': 'none',
   'instruction.completed': 'none',
@@ -95,8 +95,9 @@ export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_mana
 };
 
 /**
- * The people who read by email alone are not emailed automatically when an instruction is issued: the person who issues it prepares the
- * email in their own mail app and confirms it (see instruction-emails). Their in-app notice stays, and every other event still emails.
+ * The people who read by email alone (a contractor, client or beneficiary representative who has never signed in) are not emailed automatically
+ * when an instruction is issued: the person who issues it prepares the email in their own mail app and confirms it (see instruction-emails).
+ * Their in-app notice stays. Representatives with an account are emailed by the platform, like everyone else.
  */
 export const PREPARED_EMAIL_EVENTS: readonly InstructionEvent[] = ['instruction.issued', 'instruction.follow_up_issued'];
 export const EXTERNAL_CONTACT_ROLES: readonly string[] = ['contractor_representative', 'client_representative', 'beneficiary_representative'];

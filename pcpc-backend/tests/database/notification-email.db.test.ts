@@ -30,6 +30,9 @@ const resetDeliveries = async () => { await db.update(notificationDeliveries).se
 beforeAll(async () => {
   f = await buildFixture();
   expect((await f.patch('ict', '/settings/email', { enabled: true })).status).toBe(200);
+  // These tests are about the project manager's email. A contractor with no account yet reads by the email the issuer prepares, so is never queued here
+  // (a contractor with an account is emailed by the platform: see event-email.db.test.ts).
+  await db.update(users).set({ status: 'invited' }).where(eq(users.id, f.ids['contractor']!));
 });
 
 describe('email: queueing', () => {
@@ -177,7 +180,7 @@ describe('email: the administrator\'s switch', () => {
     const during = await issueOne('While off');
     await during.issue();
     expect((await deliveriesFor('pm')).length).toBe(count);
-    const inbox = (await f.get('contractor', '/me/notifications?limit=50')).body.data.items as { entityId: string }[];
+    const inbox = (await f.get('pm', '/me/notifications?limit=50')).body.data.items as { entityId: string }[];
     expect(inbox.some((n) => n.entityId === during.id)).toBe(true);
 
     await f.patch('ict', '/settings/email', { enabled: true });

@@ -224,14 +224,18 @@ export async function markAllRead(userId: string, executor: DbExecutor = db): Pr
   return rows.length;
 }
 
-/** Which of these people are contractor, client or beneficiary representatives on the project. */
+/**
+ * Which of these people are contractor, client or beneficiary representatives on the project AND have no working account yet (never signed in, or disabled). They read by the email the
+ * issuer prepares (with a link that needs no password); people with an account are emailed by the platform like everyone else.
+ */
 export async function externalContacts(projectId: string, userIds: string[], roleKeys: readonly string[], executor: DbExecutor = db): Promise<Set<string>> {
   if (userIds.length === 0) return new Set();
   const rows = await executor
     .select({ userId: projectMembers.userId })
     .from(projectMembers)
     .innerJoin(roles, eq(roles.id, projectMembers.roleId))
-    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), inArray(projectMembers.userId, userIds), inArray(roles.key, [...roleKeys])));
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), inArray(projectMembers.userId, userIds), inArray(roles.key, [...roleKeys]), sql`${users.status} <> 'active'`));
   return new Set(rows.map((row) => row.userId));
 }
 
