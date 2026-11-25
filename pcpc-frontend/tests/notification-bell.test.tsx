@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NotificationBell, notificationHref, timeAgo } from '@/components/shell/NotificationBell';
+import { groupNotifications, NotificationBell, notificationHref, timeAgo } from '@/components/shell/NotificationBell';
 import type { ApiInbox, ApiNotification, Membership, Session } from '@/types/api';
 
 const push = vi.fn();
@@ -11,8 +11,9 @@ const markAll = vi.fn();
 let inbox: ApiInbox;
 let failed = false;
 let session: Session;
+let params: { projectId?: string } = {};
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), useParams: () => params }));
 vi.mock('@/lib/session', () => ({ useSession: () => ({ session }) }));
 vi.mock('@/lib/queries', () => ({
   useInbox: () => ({ data: failed ? undefined : inbox, isError: failed }),
@@ -38,6 +39,7 @@ const note = (id: string, over: Partial<ApiNotification> = {}): ApiNotification 
 beforeEach(() => {
   vi.clearAllMocks();
   failed = false;
+  params = {};
   inbox = { unreadCount: 0, items: [] };
   session = {
     user: { userId: 'u1', organisationId: 'o1', email: 'a@x.test', fullName: 'Wanjiru Kamau' },
@@ -51,10 +53,12 @@ describe('the notification bell', () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
   });
 
-  it('shows how many are unread, and caps it at 9+', () => {
+  it('shows a plain dot when something is unread, never a number', () => {
     inbox = { unreadCount: 12, items: [note('1')] };
     render(<NotificationBell />);
-    expect(screen.getByRole('button', { name: 'Notifications, 12 unread' })).toHaveTextContent('9+');
+    const bell = screen.getByRole('button', { name: 'Notifications, unread' });
+    expect(bell).not.toHaveTextContent(/\d/);
+    expect(screen.getByTestId('unread-dot')).toBeInTheDocument();
   });
 
   it('says so when there is nothing yet, and when the inbox could not be loaded', async () => {
@@ -73,7 +77,7 @@ describe('the notification bell', () => {
     inbox = { unreadCount: 1, items: [note('1')] };
     render(<NotificationBell />);
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
+    await user.click(screen.getByRole('button', { name: 'Notifications, unread' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('button', { name: /INS-0001 submitted/ }));
     expect(markRead).toHaveBeenCalledWith('1');
     expect(push).toHaveBeenCalledWith('/projects/p1/sim/instructions?open=i-1');
@@ -94,7 +98,7 @@ describe('the notification bell', () => {
     inbox = { unreadCount: 2, items: [note('1'), note('2')] };
     const user = userEvent.setup({ delay: null });
     const view = render(<NotificationBell />);
-    await user.click(screen.getByRole('button', { name: /Notifications, 2 unread/ }));
+    await user.click(screen.getByRole('button', { name: /Notifications, unread/ }));
     await user.click(screen.getByRole('button', { name: 'Mark all read' }));
     expect(markAll).toHaveBeenCalledTimes(1);
     view.unmount();
@@ -111,6 +115,50 @@ describe('the notification bell', () => {
     await user.click(screen.getByRole('button', { name: /Notifications/ }));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('one line per entry', () => {
+  const sameEntry = (id: string, over: Partial<ApiNotification> = {}) => note(id, { entityId: 'i-7', title: `INS-0007 update ${id}`, ...over });
+
+  it('groups messages about the same entry, newest first, and keeps the unread ones', () => {
+    const groups = groupNotifications([sameEntry('3'), sameEntry('2', { readAt: new Date().toISOString() }), sameEntry('1'), note('9')]);
+    expect(groups.map((g) => [g.latest.id, g.count, g.unreadIds])).toEqual([['3', 3, ['3', '1']], ['9', 1, ['9']]]);
+  });
+
+  it('shows an entry with several updates as one line, and marks all of them read when chosen', async () => {
+    inbox = { unreadCount: 3, items: [sameEntry('3'), sameEntry('2'), sameEntry('1')] };
+    render(<NotificationBell />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: /Notifications/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Notifications' });
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(dialog).getByText(/3 updates/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /INS-0007 update 3/ }));
+    expect(markRead.mock.calls.map((c) => c[0]).sort()).toEqual(['1', '2', '3']);
+    expect(push).toHaveBeenCalledWith('/projects/p1/sim/instructions?open=i-7');
+  });
+});
+
+describe('this project or all projects', () => {
+  const two = () => [note('1', { projectId: 'p1', title: 'On project one' }), note('2', { projectId: 'p2', title: 'On project two' })];
+
+  it('offers the choice only inside a project, and narrows the list to it', async () => {
+    inbox = { unreadCount: 2, items: two() };
+    const user = userEvent.setup({ delay: null });
+    const outside = render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: /Notifications/ }));
+    expect(screen.queryByRole('button', { name: 'This project' })).toBeNull();
+    outside.unmount();
+    params = { projectId: 'p1' };
+    render(<NotificationBell />);
+    await user.click(screen.getByRole('button', { name: /Notifications/ }));
+    expect(screen.getByText('On project two')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'This project' }));
+    expect(screen.getByText('On project one')).toBeInTheDocument();
+    expect(screen.queryByText('On project two')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'All projects' }));
+    expect(screen.getByText('On project two')).toBeInTheDocument();
   });
 });
 

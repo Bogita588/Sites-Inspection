@@ -1085,7 +1085,7 @@ export const INBOX_KEY = ['inbox'] as const;
 export function useInbox({ enabled = true }: Gate = {}) {
   return useQuery({
     queryKey: INBOX_KEY,
-    queryFn: () => api<ApiInbox>('/me/notifications', { query: { limit: 20 } }),
+    queryFn: () => api<ApiInbox>('/me/notifications', { query: { limit: 50 } }),
     enabled,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
