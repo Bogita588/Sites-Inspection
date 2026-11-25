@@ -399,13 +399,27 @@ describe('the sketch field in a form', () => {
       return <SketchField files={files} onChange={setFiles} />;
     }
     render(<Host />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: /Sketch or mark up a photo/ }));
     draw(board());
     await user.click(screen.getByRole('button', { name: 'Use this sketch' }));
     expect(await screen.findByLabelText('Tagline for sketch-1.png')).toHaveValue('Sketch');
     await user.click(screen.getByRole('button', { name: 'Remove sketch-1.png' }));
     expect(screen.queryByLabelText('Tagline for sketch-1.png')).not.toBeInTheDocument();
+  });
+
+  it('opens the board with the chosen photo already on it, ready to draw over', async () => {
+    const user = userEvent.setup({ delay: null });
+    function Host() {
+      const [files, setFiles] = useState<File[]>([]);
+      return <SketchField files={files} onChange={setFiles} />;
+    }
+    render(<Host />);
+    await user.upload(screen.getByLabelText('Choose a photo to sketch on'), new File(['jpg'], 'wall.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('dialog', { name: 'Sketch' })).toBeInTheDocument();
+    // The photo is chosen on the board (the move tool is in hand), with no need to press Add.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move sheets' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.queryByRole('group', { name: 'Add to the board' })).toBeNull();
   });
 
   it('stops at the most sketches one record takes', () => {
@@ -446,6 +460,8 @@ describe('the sketch board on a phone held sideways', () => {
     expect(root.className).toMatch(/pt-\[env\(safe-area-inset-top\)\]/);
     expect(root.className).toMatch(/pb-\[env\(safe-area-inset-bottom\)\]/);
     expect(root.className).toMatch(/pl-\[env\(safe-area-inset-left\)\]/);
-    expect(screen.getByRole('heading', { name: 'Sketch board' }).className).toMatch(/short:sr-only/);
+    // The bar is always one scrolling row, and the title shows only on wide screens, so the drawing keeps the height.
+    expect(screen.getByRole('heading', { name: 'Sketch board', hidden: true }).className).toMatch(/hidden/);
+    expect(screen.getByRole('button', { name: 'Cancel' }).parentElement?.parentElement?.className).toMatch(/flex-nowrap/);
   });
 });
