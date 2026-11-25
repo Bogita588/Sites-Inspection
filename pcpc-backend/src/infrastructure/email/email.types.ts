@@ -4,6 +4,14 @@ export interface OutgoingEmail {
   subject: string;
   text: string;
   html: string;
+  /** Where a reply goes (for example the project's project manager). Falls back to the administrator's setting. */
+  replyTo?: string;
+  /** Thread headers: with the same subject they make mail apps show related emails as one conversation. */
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  /** The sender's display name, when the administrator has set one. */
+  fromName?: string;
 }
 
 /**
@@ -18,6 +26,6 @@ export type SendResult =
   | { kind: 'failed'; retry: boolean; reason: string };
 
 export interface EmailSender {
-  readonly mode: 'mailgun' | 'log';
+  readonly mode: 'mailgun' | 'google' | 'log';
   send(email: OutgoingEmail): Promise<SendResult>;
 }

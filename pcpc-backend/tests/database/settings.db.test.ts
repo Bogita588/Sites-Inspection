@@ -55,3 +55,32 @@ describe('the email on/off switch', () => {
     expect((await fx.patch('ict', '/settings/email', {})).status).toBe(400);
   });
 });
+
+describe('the email sender settings', () => {
+  it('start with no choice, and show which services are set up on the server', async () => {
+    const email = (await fx.get('ict', '/settings')).body.data.email;
+    expect(email).toMatchObject({ provider: null, fromName: '', replyToFallback: '' });
+    expect(email.available).toEqual({ google: false, mailgun: false });
+    expect(email.active).toBeNull();
+  });
+
+  it('save the sender name and the fallback reply address, audited, one part at a time', async () => {
+    const response = await fx.patch('ict', '/settings/email-sender', { fromName: 'PCPC (PLENG)', replyToFallback: 'ict_team@pleng.net' });
+    expect(response.status).toBe(200);
+    expect(response.body.data.email).toMatchObject({ fromName: 'PCPC (PLENG)', replyToFallback: 'ict_team@pleng.net' });
+    expect((await fx.patch('ict', '/settings/email-sender', { fromName: 'PLENG' })).body.data.email).toMatchObject({ fromName: 'PLENG', replyToFallback: 'ict_team@pleng.net' });
+    const entries = await db.select().from(auditLogs).where(and(eq(auditLogs.action, 'settings.email_sender_changed'), eq(auditLogs.actorUserId, fx.ids['ict']!)));
+    expect(entries).toHaveLength(2);
+  });
+
+  it('refuse a mail service that is not set up on the server, a bad address, and an empty change', async () => {
+    expect((await fx.patch('ict', '/settings/email-sender', { provider: 'google' })).status).toBe(409);
+    expect((await fx.patch('ict', '/settings/email-sender', { replyToFallback: 'not an address' })).status).toBe(400);
+    expect((await fx.patch('ict', '/settings/email-sender', {})).status).toBe(400);
+  });
+
+  it('belong to the administrator: others cannot change them', async () => {
+    expect((await fx.patch('pm', '/settings/email-sender', { fromName: 'X' })).status).toBe(403);
+  });
+
+});

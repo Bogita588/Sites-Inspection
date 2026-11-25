@@ -823,7 +823,19 @@ export interface ApiInbox {
 
 /** System-wide settings. Email is off until an administrator turns it on. */
 export interface ApiSettings {
-  email: { enabled: boolean; updatedAt: string | null; updatedBy: string | null };
+  email: {
+    enabled: boolean;
+    updatedAt: string | null;
+    updatedBy: string | null;
+    /** The mail service the administrator chose (null: whichever is set up). */
+    provider: 'google' | 'mailgun' | null;
+    fromName: string;
+    /** Who replies go to when an email names nobody. */
+    replyToFallback: string;
+    /** Which mail services are set up on the server, and the one in use now. */
+    available: { google: boolean; mailgun: boolean };
+    active: 'google' | 'mailgun' | null;
+  };
 }
 
 /** What a person wants by email, one switch per kind of message. No saved choice means on. */

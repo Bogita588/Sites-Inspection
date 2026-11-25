@@ -1146,6 +1146,18 @@ export function useSetEmailEnabled() {
   });
 }
 
+export function useSetEmailSender() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: { provider?: 'google' | 'mailgun' | null; fromName?: string; replyToFallback?: string }) => api<ApiSettings>('/settings/email-sender', { method: 'PATCH', body: patch }),
+    onSuccess: (data) => client.setQueryData(SETTINGS_KEY, data),
+  });
+}
+
+export function useSendTestEmail() {
+  return useMutation({ mutationFn: () => api<{ sentTo: string; mode: string }>('/settings/test-email', { method: 'POST' }) });
+}
+
 /* ------------------------------ administration ------------------------------ */
 
 export function useAdminOverview({ enabled = true }: Gate = {}) {

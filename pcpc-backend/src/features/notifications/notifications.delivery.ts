@@ -1,7 +1,7 @@
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { withTransaction } from '../../database/transaction.js';
-import { getEmailSender, type EmailSender } from '../../infrastructure/email/index.js';
+import { availableProviders, getEmailSender, type EmailSender } from '../../infrastructure/email/index.js';
 import { buildEmail, linkFor } from './notifications.email.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
@@ -95,7 +95,8 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
 /** Checks for due emails every few seconds, for as long as the API runs. Returns a function that stops it. */
 export function startDeliveryWorker(intervalMs = 5_000, options: { linkProvider?: EmailLinkProvider } = {}): () => void {
   const sender = getEmailSender();
-  logger.info({ mode: sender.mode }, sender.mode === 'mailgun' ? 'Email delivery started' : 'Email delivery started in log-only mode: nothing will be sent');
+  const available = availableProviders();
+  logger.info({ available }, available.google || available.mailgun ? 'Email delivery started' : 'Email delivery started in log-only mode: nothing will be sent');
   let running = false;
   const timer = setInterval(() => {
     if (running) return;

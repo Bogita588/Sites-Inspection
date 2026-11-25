@@ -41,6 +41,13 @@ const envSchema = z.object({
   MAILGUN_FROM: optionalText,
   // https://api.mailgun.net for a US domain, https://api.eu.mailgun.net for an EU one.
   MAILGUN_API_URL: z.string().url().default('https://api.mailgun.net'),
+  // Email through Google Workspace (SMTP with an app password of a real mailbox, for example the ICT team's). Leave user and password empty to not use it.
+  SMTP_HOST: z.string().default('smtp.gmail.com'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_USER: optionalText,
+  SMTP_PASSWORD: optionalText,
+  // The address shown as the sender. Defaults to SMTP_USER.
+  SMTP_FROM: optionalText,
   // PLENG's own Mailgun account for account emails (invitations and password resets). Separate from the project-workflow email above and NOT
   // affected by the administrator's email switch. Leave all three empty and the administrator passes the link on by hand, as before.
   ACCOUNT_MAILGUN_API_KEY: optionalText,
@@ -53,6 +60,7 @@ const envSchema = z.object({
   // All or nothing: a half-set mail configuration would silently send nothing.
   const set = [value.MAILGUN_API_KEY, value.MAILGUN_DOMAIN, value.MAILGUN_FROM].filter(Boolean).length;
   if (set > 0 && set < 3) context.addIssue({ code: 'custom', path: ['MAILGUN_API_KEY'], message: 'MAILGUN_API_KEY, MAILGUN_DOMAIN and MAILGUN_FROM must be set together' });
+  if (Boolean(value.SMTP_USER) !== Boolean(value.SMTP_PASSWORD)) context.addIssue({ code: 'custom', path: ['SMTP_USER'], message: 'SMTP_USER and SMTP_PASSWORD must be set together' });
   const account = [value.ACCOUNT_MAILGUN_API_KEY, value.ACCOUNT_MAILGUN_DOMAIN, value.ACCOUNT_MAILGUN_FROM].filter(Boolean).length;
   if (account > 0 && account < 3) context.addIssue({ code: 'custom', path: ['ACCOUNT_MAILGUN_API_KEY'], message: 'ACCOUNT_MAILGUN_API_KEY, ACCOUNT_MAILGUN_DOMAIN and ACCOUNT_MAILGUN_FROM must be set together' });
 });

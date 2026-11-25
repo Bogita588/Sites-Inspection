@@ -15,6 +15,14 @@ const PERMANENT = new Set([400, 404, 413, 422]);
 
 const cleanName = (name: string) => name.replace(/["<>\r\n]/g, '').trim();
 
+/** "PCPC <a@b>" with another display name: keeps the address, swaps the name. */
+export function withDisplayName(from: string, name: string | undefined): string {
+  const clean = name ? cleanName(name) : '';
+  if (!clean) return from;
+  const address = /<([^>]+)>/.exec(from)?.[1] ?? from;
+  return `${clean} <${address}>`;
+}
+
 /** Sends through Mailgun's HTTP API. `fetchImpl` is only for tests. */
 export function createMailgunSender(config: MailgunConfig, fetchImpl: typeof fetch = fetch): EmailSender {
   const url = `${config.apiUrl.replace(/\/+$/, '')}/v3/${encodeURIComponent(config.domain)}/messages`;
@@ -25,12 +33,16 @@ export function createMailgunSender(config: MailgunConfig, fetchImpl: typeof fet
     async send(email: OutgoingEmail): Promise<SendResult> {
       const name = cleanName(email.toName);
       const body = new URLSearchParams({
-        from: config.from,
+        from: withDisplayName(config.from, email.fromName),
         to: name ? `${name} <${email.to}>` : email.to,
         subject: email.subject,
         text: email.text,
         html: email.html,
       });
+      if (email.replyTo) body.set('h:Reply-To', email.replyTo);
+      if (email.messageId) body.set('h:Message-Id', email.messageId);
+      if (email.inReplyTo) body.set('h:In-Reply-To', email.inReplyTo);
+      if (email.references?.length) body.set('h:References', email.references.join(' '));
       try {
         const response = await fetchImpl(url, {
           method: 'POST',
