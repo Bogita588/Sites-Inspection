@@ -52,14 +52,13 @@ describe('role permission config', () => {
     expect(holders).toEqual(['ict_admin']);
   });
 
-  it('makes the main consultant one system-wide role that sees every project and closes projects, but never writes, issues or verifies', () => {
+  it('makes the main consultant one system-wide role that sees every project and closes projects, and writes like a consultant but never verifies or decides', () => {
     const role = ROLE_DEFINITIONS.find((definition) => definition.key === 'main_consultant');
     expect(role?.scope).toBe('system');
     for (const key of ROLE_PERMISSIONS.main_consultant) {
-      expect(/:(issue|verify|assign|manage_members|submit|acknowledge|respond|amend|decide|request)/.test(key), key).toBe(false);
+      expect(/:(verify|verify_site|assign|manage_members|submit|acknowledge|respond|decide|request)/.test(key), key).toBe(false);
     }
     expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'sim_page:open', 'sim_page:view']));
-    expect(ROLE_PERMISSIONS.main_consultant).not.toContain('observation:create');
   });
 
   it('has no per-project main consultant any more', () => {
@@ -79,12 +78,12 @@ describe('role permission config', () => {
     const holders = (permission: string) => Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => (keys as readonly string[]).includes(permission)).map(([role]) => role).sort();
     const everyone = ['beneficiary_representative', 'clerk_of_works', 'client_representative', 'consultant', 'contractor_representative', 'main_consultant', 'project_manager'];
     expect(holders('sim_page:open')).toEqual(everyone);
-    const writers = ['clerk_of_works', 'consultant', 'project_manager'];
+    const writers = ['clerk_of_works', 'consultant', 'main_consultant', 'project_manager'];
     for (const permission of ['observation:create', 'observation:edit', 'instruction:create', 'instruction:issue', 'instruction:amend']) expect(holders(permission), permission).toEqual(writers);
   });
 
   it('leaves everyone else only viewing what the consultants, the project manager and the clerk of works write', () => {
-    for (const role of ['main_consultant', 'contractor_representative', 'client_representative', 'beneficiary_representative'] as const) {
+    for (const role of ['contractor_representative', 'client_representative', 'beneficiary_representative'] as const) {
       for (const key of ['observation:create', 'observation:edit', 'instruction:create', 'instruction:issue', 'instruction:amend']) expect(ROLE_PERMISSIONS[role], `${role} ${key}`).not.toContain(key);
     }
   });
@@ -98,9 +97,9 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.clerk_of_works).not.toContain('instruction:verify');
   });
 
-  it('lets the project manager and the consultants close an inspection, but not the clerk of works, while everyone on the project can read it', () => {
+  it('lets the project manager, the consultants and the Project Lead close an inspection, but not the clerk of works, while everyone on the project can read it', () => {
     const closers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('sim_page:close')).map(([role]) => role);
-    expect(closers.sort()).toEqual(['consultant', 'project_manager']);
+    expect(closers.sort()).toEqual(['consultant', 'main_consultant', 'project_manager']);
     expect(ROLE_PERMISSIONS.clerk_of_works).not.toContain('sim_page:close');
     for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'main_consultant'] as const) {
       expect(ROLE_PERMISSIONS[role], role).toContain('sim_page:view');
@@ -137,5 +136,10 @@ describe('role permission config', () => {
   it('has no request or approval of visits at all: inspections are opened and closed, and the only visit permission left is to read them', () => {
     const visitKeys = new Set(Object.values(ROLE_PERMISSIONS).flat().filter((key) => key.startsWith('site_visit:')));
     expect([...visitKeys]).toEqual(['site_visit:view']);
+  });
+
+  it('lets the Project Lead write in the Site Instruction Book of every project, but not verify work or decide suggestions', () => {
+    expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['observation:create', 'instruction:create', 'instruction:issue', 'sim_page:close', 'sim_page:upload', 'suggestion:create']));
+    for (const withheld of ['instruction:verify', 'instruction:verify_site', 'suggestion:decide', 'progress:review']) expect(ROLE_PERMISSIONS.main_consultant, withheld).not.toContain(withheld);
   });
 });

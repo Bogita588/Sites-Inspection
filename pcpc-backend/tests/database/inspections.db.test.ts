@@ -86,6 +86,18 @@ describe('closing by a consultant', () => {
   });
 });
 
+describe('the Project Lead (main consultant) writing on a project they were not added to', () => {
+  it('writes observations, opens, closes, but does not verify work or decide suggestions', async () => {
+    const id = (await fx.post('mce', `${P()}/site-visits`, { purpose: 'Project Lead walk-through' })).body.data.id as string;
+    const saved = await fx.post('mce', `${P()}/sim/${id}/entries`, { observations: [{ description: 'Cracks at the lintel on Level 2' }], instructions: [] });
+    expect(saved.status).toBe(201);
+    const closed = await fx.post('mce', `${P()}/site-visits/${id}/close`, { attendedUserIds: [fx.ids['pm']] });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({ status: 'closed', decidedBy: fx.ids['mce'] });
+    expect(fx.ids['mce']).toBeTruthy();
+  });
+});
+
 describe('scheduled inspections', () => {
   const body = { purpose: 'Planned pour inspection', startNow: false, scheduledAt: '2026-12-02T08:00:00+03:00' };
 

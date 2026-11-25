@@ -58,8 +58,13 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'organisation:create', 'organisation:edit', 'user:view',
     // Withdraws an issued instruction, with a reason. It is never deleted, and the contractor still sees it.
     'instruction:withdraw',
-    'site_visit:view', 'sim_page:open', 'sim_page:view',
-    'instruction:view', 'progress:view', 'extension:view', 'suggestion:view',
+    // Writes in the Site Instruction Book of EVERY project, without being added to each one (a platform role applies everywhere): the same
+    // as a consultant, plus closing an inspection on site. Verifying finished work, deciding suggestions and the progress figures stay with
+    // the project's own people. Every write carries the Project Lead's own name.
+    'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
+    'observation:create', 'observation:edit', 'suggestion:create',
+    'instruction:view', 'instruction:create', 'instruction:issue', 'instruction:amend',
+    'progress:view', 'extension:view', 'suggestion:view',
     'document:view', 'document:manage', 'audit:view', 'oversight:view',
   ],
   project_manager: [

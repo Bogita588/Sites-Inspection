@@ -175,7 +175,7 @@ describe('inspections: opened by anyone but the client, closed by the project ma
 
   it('is closed by the project manager or a consultant, not the clerk of works, and records who was present', async () => {
     const path = `/projects/${projectId}/site-visits/${visitId}`;
-    for (const who of ['contractor', 'cow', 'mce', 'client']) {
+    for (const who of ['contractor', 'cow', 'client']) {
       expect((await post(jar[who]!, `${path}/close`, { attendedUserIds: [ids['consultant']] })).status, who).toBe(403);
     }
     expect((await post(jar['pm']!, `${path}/close`, {})).status).toBe(400);
