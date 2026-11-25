@@ -131,7 +131,7 @@ export type AttachmentKind = 'evidence' | 'sim_page';
 /** The kinds of inspection that have a name. A person may also write a kind of their own ("Other"), so a kind is any short text. */
 export type KnownSiteVisitType =
   | 'scheduled' | 'routine' | 'random' | 'emergency' | 'contractor_requested'
-  | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection';
+  | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection' | 'client_visit';
 export type SiteVisitType = KnownSiteVisitType | (string & {});
 /** An inspection's SIM page is open (everyone but the client writes on it) or closed (locked). The older values are for rows written before. */
 export type SiteVisitStatus = 'scheduled' | 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
@@ -556,6 +556,8 @@ export interface ApiSimIndexEntry extends ApiSiteVisit {
 export interface ApiSimPage {
   visit: ApiSiteVisit;
   canWrite: boolean;
+  /** May this person add a suggestion to this page right now? The client side may, though they write nothing else on it. */
+  canSuggest?: boolean;
   canClose: boolean;
   /** May this person file or correct pages of the paper manual right now? */
   canFilePages: boolean;

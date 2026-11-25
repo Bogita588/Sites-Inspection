@@ -13,7 +13,7 @@ import { Modal } from '@/components/ui/Modal';
 describe('forms on the shared dialog', () => {
   it('opens as a named dialog, locks the page behind it, and gives the page back when it closes', () => {
     const { unmount } = render(<DecideSuggestionDialog reference="SUG-001" decision="declined" onConfirm={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole('dialog', { name: /Decline this suggestion/ })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Close this suggestion with no instruction/ })).toBeInTheDocument();
     expect(document.body.style.overflow).toBe('hidden');
     unmount();
     expect(document.body.style.overflow).toBe('');
@@ -45,8 +45,8 @@ describe('forms on the shared dialog', () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     render(<DecideSuggestionDialog reference="SUG-001" decision="declined" onConfirm={onConfirm} onClose={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: 'Decline' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Say why it is declined.');
+    await user.click(screen.getByRole('button', { name: 'Close it' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Say why no instruction will be written.');
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });

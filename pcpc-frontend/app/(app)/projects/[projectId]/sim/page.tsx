@@ -44,6 +44,7 @@ export default function SimIndexPage() {
 
       {opening && (
         <OpenInspectionDialog
+          {...(canDo(session, 'observation:create', projectId) ? {} : { defaultVisitType: 'client_visit' as const })}
           onClose={() => setOpening(false)}
           onConfirm={async (values) => {
             let id = '';

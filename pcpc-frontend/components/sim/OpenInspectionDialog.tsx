@@ -25,8 +25,8 @@ export interface OpenInspectionValues {
 }
 
 /**
- * Opens an inspection's SIM page. There is nothing to request and nobody to approve: anyone on the project except the client may
- * open one, of any kind, and as many as the project needs.
+ * Opens an inspection's SIM page. There is nothing to request and nobody to approve: anyone on the project may open one, of any
+ * kind, and as many as the project needs. A client on site alone opens a client visit and writes suggestions on it.
  */
 export function OpenInspectionDialog({
   onConfirm,
@@ -34,6 +34,7 @@ export function OpenInspectionDialog({
   projects,
   defaultDate,
   defaultProjectId,
+  defaultVisitType = 'routine',
 }: {
   onConfirm: (values: OpenInspectionValues) => Promise<void>;
   onClose: () => void;
@@ -43,9 +44,11 @@ export function OpenInspectionDialog({
   defaultDate?: string;
   /** The project to start on when the person chose one before opening the dialog. */
   defaultProjectId?: string;
+  /** The kind to start on. The client side, who write suggestions only, start on a client visit. */
+  defaultVisitType?: SiteVisitType;
 }) {
   const [projectId, setProjectId] = useState(projects?.length === 1 ? projects[0]!.id : projects?.some((project) => project.id === defaultProjectId) ? defaultProjectId! : '');
-  const [visitType, setVisitType] = useState<SiteVisitType>('routine');
+  const [visitType, setVisitType] = useState<SiteVisitType>(defaultVisitType);
   const [purpose, setPurpose] = useState('');
   const [place, setPlace] = useState('');
   const [stage, setStage] = useState('');

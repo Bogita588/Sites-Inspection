@@ -47,7 +47,7 @@ describe('grouping what the inspections produced', () => {
   it('puts an undecided suggestion on the person who decides, and on the project manager for everyone else', () => {
     expect(build({ canDecide: true }).find((entry) => entry.reference === 'SUG-0001')).toMatchObject({ group: 'you', action: 'Decide' });
     expect(build({ canDecide: false }).find((entry) => entry.reference === 'SUG-0001')).toMatchObject({ group: 'others', waiting: 'Waiting for the project manager to decide' });
-    expect(build().find((entry) => entry.reference === 'SUG-0002')).toMatchObject({ group: 'done', statusLabel: 'Accepted' });
+    expect(build().find((entry) => entry.reference === 'SUG-0002')).toMatchObject({ group: 'done', statusLabel: 'Approved' });
   });
 
   it('narrows by inspection and by kind, and links each entry to the screen that shows it', () => {

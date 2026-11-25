@@ -127,7 +127,7 @@ export function buildFollowUp({ instructions, observations, suggestions, waiting
       siteVisitId: suggestion.siteVisitId,
       siteVisitReference: suggestion.siteVisitReference,
       origin: suggestion.onBehalfOfName ? `From ${suggestion.onBehalfOfName}` : `From ${suggestion.recordedBy.fullName}`,
-      statusLabel: open ? 'Waiting for a decision' : suggestion.status === 'accepted' ? 'Accepted' : suggestion.status === 'noted' ? 'Noted' : 'Declined',
+      statusLabel: open ? 'Waiting for a decision' : suggestion.status === 'accepted' ? 'Approved' : suggestion.status === 'noted' ? 'Noted' : 'Closed, no instruction',
       group: open ? (canDecide ? 'you' : 'others') : 'done',
       waiting: open ? (canDecide ? 'Decide on it' : 'Waiting for the project manager to decide') : '',
       action: open && canDecide ? 'Decide' : 'Open',

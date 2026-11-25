@@ -183,8 +183,8 @@ describe('who may write what', () => {
     expect(allowedKinds({ observation: true, instruction: true, suggestion: true }, true)).toEqual(['observation', 'instruction', 'suggestion']);
   });
 
-  it('offers only a suggestion once the inspection is closed', () => {
-    expect(allowedKinds({ observation: true, instruction: true, suggestion: true }, false)).toEqual(['suggestion']);
+  it('offers nothing once the inspection is closed', () => {
+    expect(allowedKinds({ observation: true, instruction: true, suggestion: true }, false)).toEqual([]);
   });
 
   it('offers a client a suggestion and a contractor nothing', () => {

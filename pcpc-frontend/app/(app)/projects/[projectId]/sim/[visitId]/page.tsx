@@ -101,7 +101,7 @@ export default function SimPageRoute() {
 
   const can = { observation: canDo(session, 'observation:create', projectId), instruction: canDo(session, 'instruction:create', projectId), suggestion: canDo(session, 'suggestion:create', projectId) };
   const canIssue = canDo(session, 'instruction:issue', projectId);
-  const rules: LineRules = { allowed: allowedKinds(can, page.data.canWrite), defaultDisciplineId: defaultDisciplineId(session, projectId, data.disciplines), onBehalf: can.observation };
+  const rules: LineRules = { allowed: allowedKinds(can, page.data.canWrite || page.data.canSuggest === true), defaultDisciplineId: defaultDisciplineId(session, projectId, data.disciplines), onBehalf: can.observation };
   const sections = { observations: canDo(session, 'site_visit:view', projectId), instructions: canDo(session, 'instruction:view', projectId), suggestions: canDo(session, 'suggestion:view', projectId) };
   const savedCount = mergeEntries(sections.observations ? observations : [], sections.instructions ? instructions : [], sections.suggestions ? suggestions : []).length;
   const actions: EntryActions = {

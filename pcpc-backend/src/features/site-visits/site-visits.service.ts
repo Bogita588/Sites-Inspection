@@ -147,7 +147,8 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
   const outsiders = input.attendedUserIds.filter((userId) => !members.has(userId));
   if (outsiders.length > 0) throw new ValidationError('Everyone recorded as present must be an active member of the project', outsiders);
   // Every earlier instruction that is still open must have been looked at: the follow-up form is this visit's report.
-  const unfilled = await unfilledReferences(projectId, id);
+  // A client's own visit holds their suggestions only, so it has no earlier instructions to report on.
+  const unfilled = current.visitType === 'client_visit' ? [] : await unfilledReferences(projectId, id);
   if (unfilled.length > 0) throw new ConflictError(`Report on every earlier instruction before closing the inspection: ${unfilled.join(', ')}`);
 
   return withTransaction(async (tx: Tx) => {

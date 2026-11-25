@@ -27,11 +27,12 @@ const PAGE = { limit: 200, offset: 0 } as const;
  */
 export async function listPages(actor: AuthContext, projectId: string) {
   const visits = await listVisits(projectId, { ...PAGE } as Parameters<typeof listVisits>[1]);
-  const [observations, instructions, suggestions, writer, closer, opener, paper, waiting] = await Promise.all([
+  const [observations, instructions, suggestions, writer, suggester, closer, opener, paper, waiting] = await Promise.all([
     countObservationsByVisit(actor, projectId),
     countInstructionsByVisit(actor, projectId),
     countSuggestionsByVisit(actor, projectId),
     can(actor.userId, 'observation:create', { projectId }),
+    can(actor.userId, 'suggestion:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
     can(actor.userId, 'sim_page:open', { projectId }),
     paperPageSummaries(projectId, visits.map((visit) => visit.id)),
@@ -47,6 +48,7 @@ export async function listPages(actor: AuthContext, projectId: string) {
     /** How many instructions written on this inspection wait on the viewer. */
     awaitingYou: waitingByVisit.get(visit.id) ?? 0,
     canWrite: visit.status === 'open' && writer,
+    canSuggest: visit.status === 'open' && (writer || suggester),
     canClose: visit.status === 'open' && closer,
     /** A planned inspection may be started on site, or cancelled, by anyone who may open inspections. */
     canStart: visit.status === 'scheduled' && opener,
@@ -84,6 +86,8 @@ export async function getPage(actor: AuthContext, projectId: string, siteVisitId
     visit: access.visit,
     canWrite: access.canWrite,
     canClose: access.canClose,
+    /** May this person add a suggestion to this page right now (the client side may, though they write nothing else)? */
+    canSuggest: access.canSuggest,
     /** May this person file or correct pages of the paper manual right now? */
     canFilePages: access.canFilePages,
     lockedReason: access.lockedReason,

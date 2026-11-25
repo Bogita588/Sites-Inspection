@@ -215,6 +215,6 @@ export function allowedKinds(can: { observation: boolean; instruction: boolean; 
   const kinds: LineKind[] = [];
   if (open && can.observation) kinds.push('observation');
   if (open && can.instruction) kinds.push('instruction');
-  if (can.suggestion) kinds.push('suggestion');
+  if (open && can.suggestion) kinds.push('suggestion');
   return kinds;
 }

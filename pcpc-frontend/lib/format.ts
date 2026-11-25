@@ -108,6 +108,7 @@ export const VISIT_TYPE_LABEL: Record<KnownSiteVisitType, string> = {
   emergency: 'Emergency inspection',
   follow_up: 'Follow-up inspection',
   final_inspection: 'Final inspection',
+  client_visit: 'Client visit (suggestions)',
   // Older kinds, kept so old inspections still read properly. They are no longer offered.
   scheduled: 'Scheduled visit',
   cow_requested: 'Clerk of works visit',
@@ -118,7 +119,7 @@ export const VISIT_TYPE_LABEL: Record<KnownSiteVisitType, string> = {
 export const visitTypeLabel = (type: SiteVisitType): string => (type in VISIT_TYPE_LABEL ? VISIT_TYPE_LABEL[type as KnownSiteVisitType] : type);
 
 /** The kinds of inspection a person may choose now, in the order they are offered. */
-export const OFFERED_VISIT_TYPES: KnownSiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'];
+export const OFFERED_VISIT_TYPES: KnownSiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection', 'client_visit'];
 
 /** An inspection's SIM page is open or closed. The older request-and-approval values read as one or the other. */
 export const isOpenVisit = (status: SiteVisitStatus): boolean => status === 'open' || status === 'requested' || status === 'approved';
@@ -197,7 +198,7 @@ export const INSTRUCTION_STATUS_LABEL: Record<InstructionStatus, string> = {
   reopened: 'Reopened',
 };
 
-export const SUGGESTION_STATUS_LABEL = { submitted: 'Waiting for a decision', accepted: 'Accepted', noted: 'Noted', declined: 'Declined' } as const;
+export const SUGGESTION_STATUS_LABEL = { submitted: 'Waiting for a decision', accepted: 'Approved', noted: 'Noted', declined: 'Closed, no instruction' } as const;
 export const SUGGESTION_STATUS_TONE: Record<keyof typeof SUGGESTION_STATUS_LABEL, Tone> = { submitted: 'info', accepted: 'success', noted: 'neutral', declined: 'danger' };
 
 export const INSTRUCTION_STATUS_TONE: Record<InstructionStatus, Tone> = {

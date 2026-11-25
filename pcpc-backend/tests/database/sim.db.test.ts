@@ -74,7 +74,9 @@ describe('who may write on an inspection\'s SIM page, and when', () => {
       const page = await fx.get(who, sim(visit));
       expect(page.status, who).toBe(200);
       expect(page.body.data.canWrite, who).toBe(false);
-      expect(page.body.data.lockedReason, who).toMatch(/can read this site instruction manual page but not write/i);
+      // The client side may add suggestions to an open page; nobody else who only reads may add anything.
+      expect(page.body.data.canSuggest, who).toBe(who === 'client');
+      expect(page.body.data.lockedReason, who).toMatch(who === 'client' ? /add suggestions to this page/i : /can read this site instruction manual page but not write/i);
       expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS()] })).status, who).toBe(403);
     }
   });

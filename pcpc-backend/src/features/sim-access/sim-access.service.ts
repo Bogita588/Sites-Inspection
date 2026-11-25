@@ -30,6 +30,8 @@ export async function getVisit(projectId: string, id: string) {
 export interface SimAccess {
   visit: Awaited<ReturnType<typeof getVisit>>;
   canWrite: boolean;
+  /** Whether this person may add suggestions to the page right now: everyone who writes on it, and the client side, who write nothing else. */
+  canSuggest: boolean;
   /** Whether this person may close the page right now (the project manager, while it is open). */
   canClose: boolean;
   /** Whether this person may file or correct pages of the paper manual right now (the people who file it, while the page is open). */
@@ -42,14 +44,16 @@ export interface SimAccess {
 
 export async function getSimAccess(actor: AuthContext, projectId: string, visitId: string): Promise<SimAccess> {
   const visit = await getVisit(projectId, visitId);
-  if (visit.status !== 'open') return { visit, canWrite: false, canClose: false, canFilePages: false, lockedReason: lockedMessage(visit.status), lockedKind: 'closed' };
-  const [writer, closer, filer] = await Promise.all([
+  if (visit.status !== 'open') return { visit, canWrite: false, canSuggest: false, canClose: false, canFilePages: false, lockedReason: lockedMessage(visit.status), lockedKind: 'closed' };
+  const [writer, suggester, closer, filer] = await Promise.all([
     can(actor.userId, 'observation:create', { projectId }),
+    can(actor.userId, 'suggestion:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
     can(actor.userId, 'sim_page:upload', { projectId }),
   ]);
-  if (writer) return { visit, canWrite: true, canClose: closer, canFilePages: filer, lockedReason: null, lockedKind: null };
-  return { visit, canWrite: false, canClose: closer, canFilePages: filer, lockedReason: READ_ONLY_MESSAGE, lockedKind: 'read_only' };
+  if (writer) return { visit, canWrite: true, canSuggest: true, canClose: closer, canFilePages: filer, lockedReason: null, lockedKind: null };
+  // The client side may add suggestions to an open page, and nothing else on it.
+  return { visit, canWrite: false, canSuggest: suggester, canClose: closer, canFilePages: filer, lockedReason: suggester ? 'Your role may add suggestions to this page, but not other entries.' : READ_ONLY_MESSAGE, lockedKind: 'read_only' };
 }
 
 /** Throws unless the actor may write on this inspection's SIM page right now. */
