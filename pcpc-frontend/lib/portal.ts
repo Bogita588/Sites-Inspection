@@ -98,6 +98,8 @@ export interface SubSectionDef {
   permission?: string;
   /** Paths under the project that must NOT count as this screen (a longer path belongs to a sibling). */
   except?: string[];
+  /** Other paths under the project that count as this screen (the entries it opens). */
+  alsoOn?: string[];
 }
 
 export interface SectionDef {
@@ -140,6 +142,11 @@ export const PROJECT_SECTIONS: SectionDef[] = [
     matches: ['/sim'],
     ready: true,
     tab: true,
+    // On site the team writes on an inspection; off site it follows up what the inspections produced.
+    children: [
+      { key: 'inspections', label: 'Inspections', path: '/sim', permission: 'sim_page:view', except: ['/sim/follow-up', '/sim/observations', '/sim/instructions', '/sim/suggestions'] },
+      { key: 'follow-up', label: 'Follow-up', path: '/sim/follow-up', permission: 'site_visit:view', alsoOn: ['/sim/observations', '/sim/instructions', '/sim/suggestions'] },
+    ],
     summary: 'Every inspection\'s sheet, and the observations, instructions and suggestions written in them.',
   },
   {
@@ -179,6 +186,7 @@ export function inSection(section: SectionDef, pathUnderProject: string): boolea
 
 /** Is this path (under the project) the screen? A screen does not claim paths that belong to a sibling. */
 export function onScreen(child: SubSectionDef, pathUnderProject: string): boolean {
+  if (child.alsoOn?.some((other) => pathUnderProject === other || pathUnderProject.startsWith(`${other}/`))) return true;
   if (child.except?.some((other) => pathUnderProject === other || pathUnderProject.startsWith(`${other}/`))) return false;
   return pathUnderProject === child.path || pathUnderProject.startsWith(`${child.path}/`);
 }

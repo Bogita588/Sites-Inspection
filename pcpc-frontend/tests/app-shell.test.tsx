@@ -121,7 +121,8 @@ describe('a project\'s sidebar', () => {
 
   it('keeps the workspace at the top and adds the project below it: Projects, Calendar, then Overview, Site Instruction Book, Progress, Reports, Docs, Team', () => {
     open();
-    expect(names()).toEqual(['Projects', 'Calendar', 'Overview', 'Site Instruction Book', 'Progress', 'Reports', 'Docs', 'Team']);
+    // The Site Instruction Book's two screens are always listed under it: Inspections, Follow-up.
+    expect(names()).toEqual(['Projects', 'Calendar', 'Overview', 'Site Instruction Book', 'Inspections', 'Follow-up', 'Progress', 'Reports', 'Docs', 'Team']);
     expect(within(screen.getByRole('group', { name: 'This project' })).getAllByRole('link').map((link) => link.textContent?.trim())).toContain('Overview');
   });
 

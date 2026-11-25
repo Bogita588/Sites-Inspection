@@ -22,10 +22,20 @@ beforeEach(() => {
 
 describe('the tabs across the top of a section (for phones and tablets)', () => {
   it('are not shown on screens that are not inside a section with screens', () => {
-    for (const path of ['/projects/p1', '/projects/p1/team', '/projects/p1/documents', '/projects/p1/reports', '/projects/p1/sim', '/projects/p1/sim/observations', '/projects/p1/progress']) {
+    for (const path of ['/projects/p1', '/projects/p1/team', '/projects/p1/documents', '/projects/p1/reports', '/projects/p1/progress']) {
       pathname = path;
       const { container, unmount } = render(<SectionTabs projectId="p1" />);
       expect(container, path).toBeEmptyDOMElement();
+      unmount();
+    }
+  });
+
+  it('give the Site Instruction Book a two-way switch, Inspections and Follow-up, with what waits on the person on Follow-up', () => {
+    for (const [path, current] of [['/projects/p1/sim', 'Inspections'], ['/projects/p1/sim/v1', 'Inspections'], ['/projects/p1/sim/follow-up', 'Follow-up'], ['/projects/p1/sim/instructions', 'Follow-up']] as const) {
+      pathname = path;
+      const { getByRole, unmount } = render(<SectionTabs projectId="p1" waiting={3} />);
+      expect(getByRole('link', { name: /^Follow-up/ })).toHaveTextContent('3');
+      expect(getByRole('link', { current: 'page' })).toHaveTextContent(current);
       unmount();
     }
   });

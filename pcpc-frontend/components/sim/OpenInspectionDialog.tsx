@@ -98,9 +98,10 @@ export function OpenInspectionDialog({
           <legend className="pcpc-eyebrow mb-1">When does it happen?</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {([['now', 'Start now, on site', 'Its page opens at once and is ready to write on.'], ['later', 'Schedule for later', 'It shows as Scheduled. Start it on site on the day.']] as const).map(([key, title, note]) => (
-              <label key={key} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${mode === key ? 'border-primary bg-primary-soft' : 'border-border'}`}>
+              <label key={key} className={`flex min-h-11 cursor-pointer flex-wrap items-start gap-x-2 rounded-lg border p-3 text-sm ${mode === key ? 'border-primary bg-primary-soft' : 'border-border'}`}>
                 <input type="radio" name="inspection-mode" className="mt-0.5 size-4" checked={mode === key} onChange={() => setMode(key)} />
-                <span><span className="block font-bold">{title}</span><span className="block text-xs text-muted-foreground">{note}</span></span>
+                <span className="font-bold">{title}</span>
+                <span className="basis-full pl-6 text-xs text-muted-foreground">{note}</span>
               </label>
             ))}
           </div>

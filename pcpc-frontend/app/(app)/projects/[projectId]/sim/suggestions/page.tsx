@@ -7,14 +7,13 @@ import { LoadFailed } from '@/components/inspection/PageStates';
 import { DecideSuggestionDialog } from '@/components/suggestions/DecideSuggestionDialog';
 import { NewSuggestionDialog } from '@/components/suggestions/NewSuggestionDialog';
 import { SuggestionEntry } from '@/components/suggestions/SuggestionEntry';
-import { SibTabs } from '@/components/sim/SibTabs';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { toSiteVisit, toSuggestion } from '@/lib/adapters';
 import { buildDirectory } from '@/lib/directory';
 import { canDo } from '@/lib/portal';
 import { useProjectId, useProjectPath } from '@/lib/project-route';
-import { useAwaitingYou, useApiInstructions, useApiSiteVisits, useApiSuggestions, useAttachments, useMembers, useProject } from '@/lib/queries';
+import { useApiInstructions, useApiSiteVisits, useApiSuggestions, useAttachments, useMembers, useProject } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSuggestionActions } from '@/lib/suggestions';
 import type { SuggestionStatus } from '@/types/api';
@@ -33,7 +32,6 @@ export default function SuggestionsPage() {
   const path = useProjectPath(projectId);
   const router = useRouter();
   const { session } = useSession();
-  const awaiting = useAwaitingYou(projectId);
   const openId = useSearchParams().get('open');
   const project = useProject(projectId);
   const members = useMembers(projectId);
@@ -62,7 +60,6 @@ export default function SuggestionsPage() {
 
   return (
     <div className="space-y-4">
-      <SibTabs projectId={projectId} waiting={awaiting} current="suggestions" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold md:text-2xl">Suggestions</h1>

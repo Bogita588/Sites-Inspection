@@ -63,7 +63,7 @@ const RAIL_LABEL = 'md:text-center md:text-2xs md:leading-tight md:break-words l
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const flag = item.badge ? (
     <>
-      <span aria-label={`${item.badge} need attention`} className="ml-auto rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground md:absolute md:top-0.5 md:right-1.5 md:ml-0 lg:static lg:ml-auto">{item.badge}</span>
+      <span aria-label={`${item.badge} need attention`} className={`ml-auto rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground md:absolute md:top-0.5 md:right-1.5 md:ml-0 lg:static lg:ml-auto ${item.children?.length ? 'lg:hidden' : ''}`}>{item.badge}</span>
     </>
   ) : null;
   const content = (
@@ -245,7 +245,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           // A flag on Site inspection while an inspection is open: that is where there is something to write on.
           // The same flag carries what waits on the person: instructions to act on sit with the section where they are worked through.
           ...(() => {
-            const total = (section.key === 'site-inspection' ? awaiting : 0);
+            const total = section.key === 'site-inspection' ? awaiting : 0;
             return total > 0 ? { badge: total } : {};
           })(),
           ...(section.children
@@ -255,6 +255,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   label: child.label,
                   href: `${base}${child.path}`,
                   active: onScreen(child, under),
+                  // What waits on the person is followed up on the Follow-up screen.
+                  ...(child.key === 'follow-up' && awaiting > 0 ? { badge: awaiting } : {}),
                 })),
               }
             : {}),
@@ -309,7 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {projectItems.map((item) => (
                   <li key={item.key}>
                     <NavLink item={item} />
-                    {item.active && item.children && item.children.length > 0 && (
+                    {item.children && item.children.length > 0 && (
                       <ul aria-label={`${item.label} screens`} className="mt-0.5 mb-1 ml-6 hidden space-y-0.5 border-l border-sidebar-border pl-2 lg:block">
                         {item.children.map((child) => (
                           <li key={child.key}>
@@ -378,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main" tabIndex={-1} className={`outline-none pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 md:pt-6 md:pb-8 ${showTabBar ? 'pb-28' : 'pb-8'}`}>
-          {projectId && <SectionTabs projectId={projectId} />}
+          {projectId && <SectionTabs projectId={projectId} waiting={awaiting} />}
           {children}
         </main>
       </div>

@@ -66,8 +66,8 @@ describe('sectionsFor', () => {
     for (const gone of ['meetings', 'sim', 'observations', 'instructions', 'site-visits', 'defects']) expect(keys, gone).not.toContain(gone);
   });
 
-  it('has no menu screens under the Site Instruction Book: its tabs are inside the book', () => {
-    expect(childKeys(ALL, 'site-inspection')).toBeUndefined();
+  it('lists two screens under the Site Instruction Book: Inspections (on site) and Follow-up (off site)', () => {
+    expect(childKeys(ALL, 'site-inspection')).toEqual(['inspections', 'follow-up']);
   });
 
   it('has no screens under Progress: instructions are worked on in the Site Instruction Book', () => {
