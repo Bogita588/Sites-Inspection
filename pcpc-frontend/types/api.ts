@@ -128,9 +128,11 @@ export type Visibility = 'internal' | 'contractor' | 'client' | 'all_parties';
 /** 'sim_page' = a photo of a page of the physical Site Instruction Manual. */
 export type AttachmentKind = 'evidence' | 'sim_page';
 
-export type SiteVisitType =
+/** The kinds of inspection that have a name. A person may also write a kind of their own ("Other"), so a kind is any short text. */
+export type KnownSiteVisitType =
   | 'scheduled' | 'routine' | 'random' | 'emergency' | 'contractor_requested'
   | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection';
+export type SiteVisitType = KnownSiteVisitType | (string & {});
 /** An inspection's SIM page is open (everyone but the client writes on it) or closed (locked). The older values are for rows written before. */
 export type SiteVisitStatus = 'scheduled' | 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
@@ -143,10 +145,11 @@ export type SiteReportKind = 'site_report' | 'site_instruction' | 'site_incident
 export type InstructionStatus =
   | 'draft' | 'issued' | 'acknowledged' | 'in_progress' | 'submitted_for_verification' | 'site_verified'
   | 'completed' | 'paused' | 'on_hold' | 'withdrawn' | 'reopened';
-/** What an instruction is for. Required when one is written. */
-export type InstructionType =
+/** What an instruction is for. Required when one is written. A person may also write a type of their own ("Other"), so a type is any short text. */
+export type KnownInstructionType =
   | 'defect_rectification' | 'design_clarification' | 'design_change' | 'hse_compliance' | 'quality_testing'
   | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
+export type InstructionType = KnownInstructionType | (string & {});
 export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
 
 export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request' | 'suggestion';

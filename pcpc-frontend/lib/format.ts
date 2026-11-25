@@ -17,6 +17,7 @@ import type {
   ReportStatus,
   SiteVisitStatus,
   SiteVisitType,
+  KnownSiteVisitType,
   Visibility,
 } from '@/types/api';
 
@@ -100,7 +101,7 @@ export const ORG_ROLE_LABEL: Record<OrganisationRole, string> = {
   beneficiary: 'Beneficiary',
 };
 
-export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
+export const VISIT_TYPE_LABEL: Record<KnownSiteVisitType, string> = {
   routine: 'Routine inspection',
   random: 'Random / unannounced',
   stage_inspection: 'Stage inspection',
@@ -113,8 +114,11 @@ export const VISIT_TYPE_LABEL: Record<SiteVisitType, string> = {
   contractor_requested: 'Contractor visit',
 };
 
+/** The words for a kind of inspection; a kind of the person's own ("Other") is shown as they wrote it. */
+export const visitTypeLabel = (type: SiteVisitType): string => (type in VISIT_TYPE_LABEL ? VISIT_TYPE_LABEL[type as KnownSiteVisitType] : type);
+
 /** The kinds of inspection a person may choose now, in the order they are offered. */
-export const OFFERED_VISIT_TYPES: SiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'];
+export const OFFERED_VISIT_TYPES: KnownSiteVisitType[] = ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection'];
 
 /** An inspection's SIM page is open or closed. The older request-and-approval values read as one or the other. */
 export const isOpenVisit = (status: SiteVisitStatus): boolean => status === 'open' || status === 'requested' || status === 'approved';

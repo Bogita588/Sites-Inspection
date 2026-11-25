@@ -7,7 +7,7 @@ import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { EntryList } from '@/components/sim/EntryList';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
-import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate, formatDateTime } from '@/lib/format';
+import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, visitTypeLabel, formatDate, formatDateTime } from '@/lib/format';
 import type { PendingPage } from '@/lib/paper';
 import { mergeEntries } from '@/lib/sim-lines';
 import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
@@ -156,7 +156,7 @@ export function SimPageView({
             <div className="flex flex-wrap items-center gap-2">
               <span className="pcpc-eyebrow">Site Instruction Manual</span>
               <Badge tone={SIM_STATE_TONE[visit.status]}>{SIM_STATE_LABEL[visit.status]}</Badge>
-              <Badge>{VISIT_TYPE_LABEL[visit.visitType]}</Badge>
+              <Badge>{visitTypeLabel(visit.visitType)}</Badge>
             </div>
             <h1 className="text-xl font-bold leading-tight md:text-2xl">{visit.purpose}</h1>
             {(visit.locationText || visit.constructionStage) && <p className="text-xs text-muted-foreground">{[visit.locationText, visit.constructionStage].filter(Boolean).join(' \u00b7 ')}</p>}

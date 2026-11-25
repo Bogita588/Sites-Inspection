@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { ChoiceWithOther } from '@/components/ui/ChoiceWithOther';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { startOfWorkingDay } from '@/lib/calendar';
@@ -60,6 +61,7 @@ export function OpenInspectionDialog({
     event.preventDefault();
     if (saving) return;
     if (projects && !projectId) return setProblem('Choose the project.');
+    if (visitType.trim().length < 2) return setProblem('Choose the kind of inspection, or write your own.');
     if (purpose.trim().length < 3) return setProblem('Say what the inspection is for.');
     if (mode === 'later' && !when) return setProblem('Choose the date and time of the inspection.');
     setProblem(null);
@@ -107,11 +109,15 @@ export function OpenInspectionDialog({
           </div>
         </fieldset>
         <p className="text-xs text-muted-foreground">The consultants and the clerk of works write on the page on site, everyone on the project reads it, and the project manager or a consultant closes it on site.</p>
-        <Field label="Kind of inspection" required>
-          <select className="pcpc-input" value={visitType} onChange={(event) => setVisitType(event.target.value as SiteVisitType)}>
-            {OFFERED_VISIT_TYPES.map((type) => <option key={type} value={type}>{VISIT_TYPE_LABEL[type]}</option>)}
-          </select>
-        </Field>
+        <ChoiceWithOther
+          label="Kind of inspection"
+          required
+          options={OFFERED_VISIT_TYPES.map((type) => ({ value: type, label: VISIT_TYPE_LABEL[type] }))}
+          value={visitType}
+          emptyLabel="Choose a kind"
+          placeholder="For example: Pre-handover snag walk"
+          onChange={(next) => setVisitType(next)}
+        />
         <Field label="What is it for?" required>
           <textarea className="pcpc-input h-auto py-2" rows={3} maxLength={2000} value={purpose} onChange={(event) => setPurpose(event.target.value)} />
         </Field>

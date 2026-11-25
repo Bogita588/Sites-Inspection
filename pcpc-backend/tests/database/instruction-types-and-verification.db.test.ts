@@ -46,9 +46,14 @@ async function attach(who: string, instructionId: string): Promise<void> {
 }
 
 describe('what an instruction is for', () => {
-  it('must be one of the nine types, and a due date must be given', async () => {
+  it('is one of the nine types or the person\'s own text, and a due date must be given', async () => {
     expect((await f.post('consultant', `${P()}/instructions`, draft({ instructionType: undefined }))).status).toBe(400);
-    expect((await f.post('consultant', `${P()}/instructions`, draft({ instructionType: 'general' }))).status).toBe(400);
+    expect((await f.post('consultant', `${P()}/instructions`, draft({ instructionType: 'g' }))).status).toBe(400);
+    // Anything longer is the person's own type ("Other"), kept as written.
+    const own = await f.post('consultant', `${P()}/instructions`, draft({ instructionType: ' Procurement   of materials ' }));
+    expect(own.status).toBe(201);
+    expect(own.body.data.instructionType).toBe('Procurement of materials');
+    expect((await f.post('consultant', `${P()}/instructions`, draft({ instructionType: 'Design Change' }))).body.data.instructionType).toBe('design_change');
     expect((await f.post('consultant', `${P()}/instructions`, draft({ dueDate: undefined }))).status).toBe(400);
     expect((await f.post('consultant', `${P()}/instructions`, draft({ dueDate: 'next week' }))).status).toBe(400);
     for (const type of INSTRUCTION_TYPES) {

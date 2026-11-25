@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { OFFERED_SITE_VISIT_TYPES, RECORD_METHODS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES } from '../../shared/constants/database.js';
+import { openChoice } from '../../shared/utils/open-choice.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
 
 export const siteVisitParams = z.object({ projectId: z.uuid(), siteVisitId: z.uuid() });
@@ -7,7 +8,7 @@ export const projectParams = z.object({ projectId: z.uuid() });
 
 /** Opening an inspection's SIM page. A project can have as many inspections as it needs, of any kind. */
 export const openPageBody = z.object({
-  visitType: z.enum(OFFERED_SITE_VISIT_TYPES).default('routine'),
+  visitType: openChoice(OFFERED_SITE_VISIT_TYPES).default('routine'),
   purpose: z.string().trim().min(3).max(2000),
   locationText: z.string().trim().max(500).optional(),
   constructionStage: z.string().trim().max(200).optional(),

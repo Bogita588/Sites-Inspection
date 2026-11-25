@@ -15,7 +15,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { ATTENDANCE_STATUSES, FOLLOWUP_STATUSES, REPLY_DECISIONS, REPLY_STATUSES, REPLY_TYPES, INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RECORD_METHODS, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SITE_VISIT_TYPES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
+import { ATTENDANCE_STATUSES, FOLLOWUP_STATUSES, REPLY_DECISIONS, REPLY_STATUSES, REPLY_TYPES, INSTRUCTION_STATUSES, RECORD_METHODS, RESPONSE_KINDS, SITE_REPORT_KINDS, SITE_VISIT_STATUSES, SUGGESTION_STATUSES, VISIBILITIES } from '../../shared/constants/database.js';
 import { disciplines } from './disciplines.js';
 import { projectOrganisations, projects } from './projects.js';
 import { users } from './users.js';
@@ -68,7 +68,7 @@ export const siteVisits = pgTable(
     foreignKey({ name: 'site_visits_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
     foreignKey({ name: 'site_visits_requested_by_fk', columns: [table.requestedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     foreignKey({ name: 'site_visits_decided_by_fk', columns: [table.decidedBy], foreignColumns: [users.id] }).onDelete('restrict'),
-    check('site_visits_type_check', sql`${table.visitType} IN (${sqlValueList(SITE_VISIT_TYPES)})`),
+    // visit_type holds one of the known kinds or a short text of the person's own ("Other"), so it is not limited to a list.
     check('site_visits_status_check', sql`${table.status} IN (${sqlValueList(SITE_VISIT_STATUSES)})`),
     check('site_visits_report_kinds_check', sql`${table.reportKinds} <@ ARRAY[${sqlValueList(SITE_REPORT_KINDS)}]::text[]`),
     uniqueIndex('site_visits_project_reference_unique').on(table.projectId, table.reference),
@@ -236,7 +236,7 @@ export const instructions = pgTable(
     foreignKey({ name: 'instructions_issued_by_fk', columns: [table.issuedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     check('instructions_status_check', sql`${table.status} IN (${sqlValueList(INSTRUCTION_STATUSES)})`),
     check('instructions_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),
-    check('instructions_type_check', sql`${table.instructionType} IS NULL OR ${table.instructionType} IN (${sqlValueList(INSTRUCTION_TYPES)})`),
+    // instruction_type holds one of the known types or a short text of the person's own ("Other"), so it is not limited to a list.
     uniqueIndex('instructions_project_reference_unique').on(table.projectId, table.reference),
     index('instructions_project_status_idx').on(table.projectId, table.status),
     index('instructions_observation_idx').on(table.observationId),

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { SavedNote } from '@/components/ui/SavedNote';
 import { SketchField } from '@/components/ui/SketchField';
+import { ChoiceWithOther } from '@/components/ui/ChoiceWithOther';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import type { InstructionType, ProjectOrganisation } from '@/types/api';
 import type { Discipline, Observation, SiteInstruction, SiteVisit } from '@/types/view';
@@ -86,7 +87,7 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
   /** Saves. With "again", the form stays open for the next one and keeps what the records share. */
   async function save(again: boolean) {
     if (saving) return;
-    if (!type) return setProblem('Choose what the instruction is for.');
+    if (type.trim().length < 2) return setProblem('Choose what the instruction is for, or write your own.');
     if (!body.trim()) return setProblem('Write the instruction.');
     if (!dueDate) return setProblem('Give the instruction a deadline.');
     setProblem(null);
@@ -126,11 +127,16 @@ export function NewInstructionDialog({ disciplines, defaultDisciplineId = '', or
         <form onSubmit={submit} noValidate className="space-y-4">
           {suggestionReference && <p className="rounded-md border border-border bg-surface p-2 text-xs">{`Written from the client's suggestion ${suggestionReference}. The suggestion itself is not changed.`}</p>}
           <div>
-            <label htmlFor="new-instruction-type" className="pcpc-eyebrow mb-1 block">What is it for? *</label>
-            <select id="new-instruction-type" value={type} onChange={(event) => setType(event.target.value as InstructionType | '')} className="pcpc-input text-xs">
-              <option value="">Choose a type</option>
-              {INSTRUCTION_TYPES.map((entry) => <option key={entry} value={entry}>{INSTRUCTION_TYPE_INFO[entry].label}</option>)}
-            </select>
+            <ChoiceWithOther
+              id="new-instruction-type"
+              label="What is it for?"
+              required
+              options={INSTRUCTION_TYPES.map((entry) => ({ value: entry, label: INSTRUCTION_TYPE_INFO[entry].label }))}
+              value={type}
+              emptyLabel="Choose a type"
+              placeholder="For example: Procurement of materials"
+              onChange={(next) => setType(next as InstructionType | '')}
+            />
             <p className="mt-1 text-xs italic text-muted-foreground">Fixed once the instruction is issued.</p>
           </div>
 

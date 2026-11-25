@@ -35,15 +35,26 @@ describe('opening an inspection', () => {
     expect(reasoned.body.data.emergencyReason).toBe('Pumps have failed and the water is rising');
   });
 
-  it('needs a purpose, and refuses a kind of inspection that does not exist', async () => {
+  it('needs a purpose, and a kind of at least two letters', async () => {
     expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'ab' })).status).toBe(400);
-    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'A proper purpose', visitType: 'nonsense' })).status).toBe(400);
+    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'A proper purpose', visitType: 'x' })).status).toBe(400);
   });
 
   it('is recorded in the history, with who opened it', async () => {
     const opened = await fx.post('consultant', `${P()}/site-visits`, { purpose: 'Check the formwork before the pour' });
     const entry = (await db.select().from(auditLogs).where(eq(auditLogs.entityId, opened.body.data.id))).find((candidate) => candidate.action === 'site_visit.opened');
     expect(entry?.actorUserId).toBe(fx.ids['consultant']);
+  });
+});
+
+describe('"Other" kind of inspection', () => {
+  it('keeps the kind as the person wrote it, and the offered kinds as themselves', async () => {
+    const own = await fx.post('pm', `${P()}/site-visits`, { purpose: 'A kind that is not in the list', visitType: '  Pre-handover   snag walk ' });
+    expect(own.status).toBe(201);
+    expect(own.body.data.visitType).toBe('Pre-handover snag walk');
+    const spelled = await fx.post('pm', `${P()}/site-visits`, { purpose: 'Spelled out in full', visitType: 'Follow up' });
+    expect(spelled.body.data.visitType).toBe('follow_up');
+    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'Far too long a kind', visitType: 'x'.repeat(61) })).status).toBe(400);
   });
 });
 

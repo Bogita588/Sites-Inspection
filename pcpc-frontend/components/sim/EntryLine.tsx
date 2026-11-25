@@ -8,7 +8,7 @@ import { describeSize, photoProblem, ACCEPTED_IMAGE_TYPES } from '@/lib/image';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import { setCaption } from '@/lib/photo-caption';
 import { MAX_SKETCHES } from '@/lib/sketch';
-import { typeValueOf, isBlank, type LineRules, type SimLine } from '@/lib/sim-lines';
+import { OTHER_TYPE_VALUE, hasOwnType, typeValueOf, isBlank, type LineRules, type SimLine } from '@/lib/sim-lines';
 import type { LineStatus } from '@/lib/use-sim-lines';
 import { MAX_FILES_AT_ONCE } from '@/lib/upload-queue';
 import type { ProjectOrganisation } from '@/types/api';
@@ -91,9 +91,13 @@ export function EntryLine({ line, number, rules, disciplines, observations, cont
               <optgroup label="Instruction: what is it for?">
                 <option value="instruction:">Instruction, choose what it is for</option>
                 {INSTRUCTION_TYPES.map((type) => <option key={type} value={`instruction:${type}`}>{INSTRUCTION_TYPE_INFO[type].label}</option>)}
+                <option value={OTHER_TYPE_VALUE}>Other, write what it is for\u2026</option>
               </optgroup>
             )}
           </select>
+          {line.kind === 'instruction' && hasOwnType(line) && (
+            <input type="text" aria-label={`What entry ${number} is for, in your own words`} maxLength={60} value={line.instructionType} placeholder="What is it for?" onChange={(event) => onChange({ instructionType: event.target.value, typeOther: true })} className={`${field} w-full sm:w-52`} />
+          )}
           {line.kind === 'instruction' && (
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <label htmlFor={`${id}-deadline`} className="pcpc-eyebrow">Deadline</label>

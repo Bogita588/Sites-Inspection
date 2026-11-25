@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { openChoice } from '../../shared/utils/open-choice.js';
 import { INSTRUCTION_STATUSES, INSTRUCTION_TYPES, RESPONSE_KINDS } from '../../shared/constants/database.js';
 import { paginationQuery } from '../../shared/utils/pagination.js';
 
@@ -10,7 +11,7 @@ export const createInstructionBody = z.object({
   title: z.string().trim().max(200).optional(),
   body: z.string().trim().min(3).max(10_000),
   /** What the instruction is for. Required. */
-  instructionType: z.enum(INSTRUCTION_TYPES),
+  instructionType: openChoice(INSTRUCTION_TYPES),
   // When left out, the type decides: a design change starts flagged for the quantity surveyor, everything else does not.
   /** Required: the clerk of works verifies before it, and it cannot be chased without one. */
   dueDate: z.iso.date(),
@@ -29,7 +30,7 @@ export const updateDraftBody = z.object({
   expectedVersion: z.number().int().min(1),
   title: z.string().trim().min(3).max(200).optional(),
   body: z.string().trim().min(3).max(10_000).optional(),
-  instructionType: z.enum(INSTRUCTION_TYPES).optional(),
+  instructionType: openChoice(INSTRUCTION_TYPES).optional(),
   // A draft may not lose its deadline: it can be changed, not removed.
   dueDate: z.iso.date().optional(),
   assignedProjectOrganisationId: z.uuid().nullable().optional(),
@@ -48,7 +49,7 @@ export const amendInstructionBody = z
     dueDate: z.iso.date().optional(),
     assignedProjectOrganisationId: z.uuid().nullable().optional(),
     // Changing what an issued instruction is for is an amendment like any other: it needs the reason above.
-    instructionType: z.enum(INSTRUCTION_TYPES).optional(),
+    instructionType: openChoice(INSTRUCTION_TYPES).optional(),
   })
   .refine((value) => AMENDABLE_FIELDS.some((field) => value[field] !== undefined), { message: 'Send at least one field to change' });
 
@@ -65,7 +66,7 @@ export const responseBody = z.object({
 export const listQuery = paginationQuery.extend({
   status: z.enum(INSTRUCTION_STATUSES).optional(),
   siteVisitId: z.uuid().optional(),
-  instructionType: z.enum(INSTRUCTION_TYPES).optional(),
+  instructionType: openChoice(INSTRUCTION_TYPES).optional(),
 });
 
 export type CreateInstructionInput = z.infer<typeof createInstructionBody>;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { openChoice } from '../../shared/utils/open-choice.js';
 import { INSTRUCTION_TYPES } from '../../shared/constants/database.js';
 
 export const projectParams = z.object({ projectId: z.uuid() });
@@ -23,7 +24,7 @@ const instructionItem = z.object({
   title: z.string().trim().max(200).optional(),
   body: z.string().trim().min(3).max(10_000),
   /** What the instruction is for. Required. */
-  instructionType: z.enum(INSTRUCTION_TYPES),
+  instructionType: openChoice(INSTRUCTION_TYPES),
   /** Required: the clerk of works verifies before it. */
   dueDate: z.iso.date(),
   disciplineKey: discipline,

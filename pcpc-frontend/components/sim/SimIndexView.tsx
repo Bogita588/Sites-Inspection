@@ -8,7 +8,7 @@ import { AttachmentImage } from '@/components/ui/AttachmentImage';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
-import { SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate, isOpenVisit, isOverdueVisit, isScheduledVisit } from '@/lib/format';
+import { SIM_STATE_LABEL, SIM_STATE_TONE, visitTypeLabel, formatDate, isOpenVisit, isOverdueVisit, isScheduledVisit } from '@/lib/format';
 import type { ApiSimIndexEntry } from '@/types/api';
 import { useProjectPath } from '@/lib/project-route';
 
@@ -115,7 +115,7 @@ export function SimIndexView({ projectId, pages, mayOpen, onOpen, onClosePage, o
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="pcpc-eyebrow">{page.reference}</span>
                       <Badge tone={SIM_STATE_TONE[page.status]}>{SIM_STATE_LABEL[page.status]}</Badge>
-                      <Badge>{VISIT_TYPE_LABEL[page.visitType]}</Badge>
+                      <Badge>{visitTypeLabel(page.visitType)}</Badge>
                       {isOverdueVisit(page.status, page.scheduledAt) && <Badge tone="danger">Overdue</Badge>}
                       {(page.awaitingYou ?? 0) > 0 && <Badge tone="warning">{`${page.awaitingYou} waiting for you`}</Badge>}
                     </div>

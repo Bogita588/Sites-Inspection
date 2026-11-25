@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { ChoiceWithOther } from '@/components/ui/ChoiceWithOther';
 import { INSTRUCTION_TYPE_INFO, INSTRUCTION_TYPES } from '@/lib/instruction-types';
 import type { InstructionType } from '@/types/api';
 import type { SiteInstruction } from '@/types/view';
@@ -70,12 +71,13 @@ export function EditInstructionDialog({ instruction, onConfirm, onClose }: { ins
           <input className="pcpc-input" maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="What is it for?">
-            <select className="pcpc-input" value={type} onChange={(event) => setType(event.target.value as InstructionType | '')}>
-              {!instruction.instructionType && <option value="">No type</option>}
-              {INSTRUCTION_TYPES.map((entry) => <option key={entry} value={entry}>{INSTRUCTION_TYPE_INFO[entry].label}</option>)}
-            </select>
-          </Field>
+          <ChoiceWithOther
+            label="What is it for?"
+            options={INSTRUCTION_TYPES.map((entry) => ({ value: entry, label: INSTRUCTION_TYPE_INFO[entry].label }))}
+            value={type}
+            emptyLabel="No type"
+            onChange={(next) => setType(next as InstructionType | '')}
+          />
           <Field label="Deadline">
             <input type="date" className="pcpc-input" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
           </Field>

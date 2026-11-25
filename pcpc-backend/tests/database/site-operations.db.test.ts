@@ -160,7 +160,8 @@ describe('inspections: opened by anyone but the client, closed by the project ma
     for (const visitType of ['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection']) {
       expect((await post(jar['pm']!, `/projects/${projectId}/site-visits`, { visitType, purpose: `A ${visitType} inspection` })).status, visitType).toBe(201);
     }
-    for (const visitType of ['cow_requested', 'contractor_requested', 'scheduled', 'nonsense']) {
+    // The kind is one of the offered ones or a short text of the person's own ("Other"); only a blank or a one-letter kind is refused.
+    for (const visitType of ['', 'x']) {
       expect((await post(jar['pm']!, `/projects/${projectId}/site-visits`, { visitType, purpose: `A ${visitType} inspection` })).status, visitType).toBe(400);
     }
   });

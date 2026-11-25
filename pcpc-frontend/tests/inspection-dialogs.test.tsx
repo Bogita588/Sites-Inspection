@@ -12,13 +12,14 @@ const fill = (element: HTMLElement, value: string) => fireEvent.change(element, 
 const user = () => userEvent.setup({ delay: null });
 
 describe('opening an inspection', () => {
-  it('offers the six kinds of inspection that exist, with nothing about requests, and defaults to routine', () => {
+  it('offers the six kinds of inspection and Other, with nothing about requests, and defaults to routine', () => {
     render(<OpenInspectionDialog onConfirm={vi.fn()} onClose={() => {}} />);
     const kinds = within(screen.getByLabelText(/^Kind of inspection/)).getAllByRole('option').map((option) => option.getAttribute('value'));
-    expect(kinds).toEqual(['routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection']);
+    // The six kinds, then "Other" for a kind of the person's own.
+    expect(kinds).toEqual(['', 'routine', 'random', 'stage_inspection', 'emergency', 'follow_up', 'final_inspection', '__other__']);
     expect(screen.getByLabelText(/^Kind of inspection/)).toHaveDisplayValue('Routine inspection');
     expect(OFFERED_VISIT_TYPES.map((type) => VISIT_TYPE_LABEL[type])).toEqual(['Routine inspection', 'Random / unannounced', 'Stage inspection', 'Emergency inspection', 'Follow-up inspection', 'Final inspection']);
-    expect(screen.getByText(/opens at once/i)).toBeInTheDocument();
+    expect(screen.getByText(/start now, on site/i)).toBeInTheDocument();
     expect(screen.queryByText(/request|approval|approve/i)).toBeNull();
   });
 
