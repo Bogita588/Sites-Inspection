@@ -123,3 +123,10 @@ export const alertSwitchBody = z
   .strict()
   .refine((value) => value.enabled !== undefined || value.pausedUntil !== undefined, { message: 'Nothing to change' });
 export type AlertSwitchInput = z.infer<typeof alertSwitchBody>;
+
+/** The project manager's email switches for the project (each may be changed on its own). */
+export const emailSwitchBody = z
+  .object({ closingToContractor: z.boolean().optional(), closingToClient: z.boolean().optional(), scheduledToTeam: z.boolean().optional() })
+  .strict()
+  .refine((value) => Object.values(value).some((entry) => entry !== undefined), { message: 'Nothing to change' });
+export type EmailSwitchInput = z.infer<typeof emailSwitchBody>;

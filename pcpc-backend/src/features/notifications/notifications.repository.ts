@@ -3,6 +3,7 @@ import { db } from '../../database/index.js';
 import type { DbExecutor, Tx } from '../../database/transaction.js';
 import { roles, userSystemRoles } from '../../database/schema/access-control.js';
 import { notificationDeliveries, notificationPreferences, notifications } from '../../database/schema/notifications.js';
+import { instructions } from '../../database/schema/site-operations.js';
 import { projectMembers, projects } from '../../database/schema/projects.js';
 import { users } from '../../database/schema/users.js';
 
@@ -232,4 +233,46 @@ export async function externalContacts(projectId: string, userIds: string[], rol
     .innerJoin(roles, eq(roles.id, projectMembers.roleId))
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), inArray(projectMembers.userId, userIds), inArray(roles.key, [...roleKeys])));
   return new Set(rows.map((row) => row.userId));
+}
+
+/** The people who hold any of these roles on the project now. */
+export async function activeMembersWithRoles(projectId: string, roleKeys: readonly string[], executor: DbExecutor): Promise<{ userId: string; roleKey: string }[]> {
+  if (roleKeys.length === 0) return [];
+  return executor
+    .selectDistinct({ userId: projectMembers.userId, roleKey: roles.key })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), inArray(roles.key, [...roleKeys])));
+}
+
+/** The project manager's email switches. */
+export async function emailSwitches(projectId: string, executor: DbExecutor) {
+  const [row] = await executor
+    .select({ closingToContractor: projects.emailClosingContractor, closingToClient: projects.emailClosingClient, scheduledToTeam: projects.emailScheduled })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  return row ?? { closingToContractor: true, closingToClient: false, scheduledToTeam: true };
+}
+
+/** The instructions issued on an inspection (not drafts, not withdrawn), in the order they were written. */
+export async function issuedOnVisit(visitId: string, executor: DbExecutor): Promise<{ reference: string; title: string }[]> {
+  return executor
+    .select({ reference: instructions.reference, title: instructions.title })
+    .from(instructions)
+    .where(and(eq(instructions.siteVisitId, visitId), isNull(instructions.deletedAt), sql`${instructions.status} not in ('draft', 'withdrawn')`))
+    .orderBy(instructions.reference);
+}
+
+/** The email address of a project's project manager other than this person (replies to a project's email go to them). */
+export async function projectManagerEmail(projectId: string, exceptUserId: string, executor: DbExecutor = db): Promise<string | null> {
+  const [row] = await executor
+    .select({ email: users.email })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), eq(roles.key, 'project_manager'), sql`${users.id} <> ${exceptUserId}`, sql`${users.status} = 'active'`))
+    .orderBy(projectMembers.createdAt)
+    .limit(1);
+  return row?.email ?? null;
 }

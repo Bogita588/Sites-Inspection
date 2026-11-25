@@ -8,6 +8,7 @@ import type { AuthContext } from '../../shared/types/express-auth.js';
 import { publicRecord } from '../../shared/utils/response-shape.js';
 import { requiredPermission } from '../../shared/workflow/state-machine.js';
 import { recordAudit } from '../audit-logs/index.js';
+import { notifyInspection } from '../notifications/index.js';
 import { can } from '../authorization/index.js';
 import { findContractorRep, recorderName } from '../instruction-records/index.js';
 import { nextReference } from '../reference-counters/index.js';
@@ -64,6 +65,8 @@ export async function openPage(actor: AuthContext, projectId: string, input: Ope
       newValue: { reference, status: visit.status, visitType: visit.visitType },
       requestId: meta.requestId,
     });
+    // A planned inspection tells the team when and where. One opened on site tells nobody: they are already there.
+    if (planned) await notifyInspection(tx, { event: 'inspection.scheduled', actorUserId: actor.userId, projectId, visit });
     return publicRecord(visit);
   });
 }
@@ -102,6 +105,7 @@ export async function cancelVisit(actor: AuthContext, projectId: string, id: str
     const updated = await repo.transitionSiteVisit(projectId, id, 'scheduled', 'cancelled', { decidedBy: actor.userId, decidedAt: new Date() }, tx);
     if (!updated) throw new ConflictError('The inspection was changed by someone else. Reload and try again.');
     await recordAudit(tx, { actorUserId: actor.userId, action: 'site_visit.cancelled', entityType: 'site_visit', entityId: id, projectId, previousValue: { status: 'scheduled' }, newValue: { status: 'cancelled' }, requestId: meta.requestId });
+    await notifyInspection(tx, { event: 'inspection.cancelled', actorUserId: actor.userId, projectId, visit: updated });
     return publicRecord(updated);
   });
 }
@@ -175,6 +179,7 @@ export async function closePage(actor: AuthContext, projectId: string, id: strin
       newValue: { status: 'closed', present: input.attendedUserIds.length, ...settled },
       requestId: meta.requestId,
     });
+    await notifyInspection(tx, { event: 'inspection.closed', actorUserId: actor.userId, projectId, visit: updated, closedByName: actor.fullName });
     return publicRecord(updated);
   });
 }

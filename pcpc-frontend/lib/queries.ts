@@ -764,6 +764,14 @@ export function useSetProjectAlerts(projectId: string) {
   });
 }
 
+export function useSetProjectEmailSwitches(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { closingToContractor?: boolean; closingToClient?: boolean; scheduledToTeam?: boolean }) => api<{ emailClosingContractor: boolean; emailClosingClient: boolean; emailScheduled: boolean }>(`/projects/${projectId}/email-switches`, { method: 'PATCH', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
 export function useEndMember(projectId: string) {
   const client = useQueryClient();
   return useMutation({

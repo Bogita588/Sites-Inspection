@@ -56,6 +56,7 @@ const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_wor
 export function linkFor(baseUrl: string, row: { entityType: string; entityId: string; projectId: string; projectSlug?: string; roleKey: string | null }): string {
   const project = `${baseUrl}/projects/${row.projectSlug ?? row.projectId}`;
   if (row.entityType === 'suggestion') return `${project}/suggestions?open=${row.entityId}`;
+  if (row.entityType === 'site_visit') return `${project}/sim/${row.entityId}`;
   if (row.entityType !== 'instruction') return project;
   return `${project}${row.roleKey && WORKS_UNDER_PROGRESS.has(row.roleKey) ? '/progress/instructions' : '/instructions'}?open=${row.entityId}`;
 }

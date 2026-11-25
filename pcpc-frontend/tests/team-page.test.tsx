@@ -6,6 +6,7 @@ import TeamPage from '@/app/(app)/projects/[projectId]/team/page';
 import type { Membership, Session } from '@/types/api';
 
 vi.mock('@/components/projects/ProjectAlerts', () => ({ ProjectAlerts: () => null }));
+vi.mock('@/components/projects/ProjectEmailSwitches', () => ({ ProjectEmailSwitches: () => null }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useRouter: () => ({ push: vi.fn() }) }));
 
 let session: Session;

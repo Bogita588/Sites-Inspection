@@ -18,6 +18,8 @@ import type { ApiNotification } from '@/types/api';
 
 /** The page a message opens: the instruction, in the Site Instruction Book, where everyone reads and acts on it. */
 export function notificationHref(item: ApiNotification): string {
+  // An inspection (scheduled, cancelled, closed) opens its page.
+  if (item.entityType === 'site_visit') return `/projects/${item.projectSlug ?? item.projectId}/sim/${item.entityId}`;
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
   // An alert that the contractor has gone quiet opens the instruction with the reminder ready to prepare.

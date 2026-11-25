@@ -14,7 +14,7 @@ import { can, getAccessSummary } from '../authorization/index.js';
 import { issueUserToken, sendAccountEmail } from '../auth/index.js';
 import { insertInvitedUser } from '../users/index.js';
 import * as repo from './projects.repository.js';
-import type { AddSitePersonInput, AddMemberInput, AddTeamInput, AddOrganisationInput, AlertSwitchInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
+import type { AddSitePersonInput, EmailSwitchInput, AddMemberInput, AddTeamInput, AddOrganisationInput, AlertSwitchInput, ChangeManagerInput, CreateProjectInput, UpdateProjectInput } from './projects.validation.js';
 
 /**
  * Where a note came from, as a key: the author's discipline when they have one ("architecture"), otherwise their role on the
@@ -487,6 +487,23 @@ export async function lookupProject(actor: AuthContext, key: string) {
   const project = isId ? await repo.findProjectById(key.toLowerCase()) : await repo.findProjectBySlug(key.toLowerCase());
   if (!project || !(await can(actor.userId, 'project:view', { projectId: project.id }))) throw new NotFoundError('Project not found');
   return { id: project.id, slug: project.slug };
+}
+
+/** The project manager's email switches: who gets the closing email, and whether the team is told when an inspection is scheduled. */
+export async function setEmailSwitches(actor: AuthContext, projectId: string, input: EmailSwitchInput, meta: RequestMeta) {
+  const project = await repo.findProjectById(projectId);
+  if (!project) throw new NotFoundError('Project not found');
+  const values: { emailClosingContractor?: boolean; emailClosingClient?: boolean; emailScheduled?: boolean } = {};
+  if (input.closingToContractor !== undefined) values.emailClosingContractor = input.closingToContractor;
+  if (input.closingToClient !== undefined) values.emailClosingClient = input.closingToClient;
+  if (input.scheduledToTeam !== undefined) values.emailScheduled = input.scheduledToTeam;
+  const before = { closingToContractor: project.emailClosingContractor, closingToClient: project.emailClosingClient, scheduledToTeam: project.emailScheduled };
+  const after = { closingToContractor: values.emailClosingContractor ?? before.closingToContractor, closingToClient: values.emailClosingClient ?? before.closingToClient, scheduledToTeam: values.emailScheduled ?? before.scheduledToTeam };
+  return withTransaction(async (tx) => {
+    await repo.setEmailSwitches(projectId, values, tx);
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'project.email_switches_changed', entityType: 'project', entityId: projectId, projectId, previousValue: before, newValue: after, requestId: meta.requestId });
+    return { emailClosingContractor: after.closingToContractor, emailClosingClient: after.closingToClient, emailScheduled: after.scheduledToTeam };
+  });
 }
 
 /** Turns the project's alerts on or off, or pauses them until a day. The platform switch and each person's own choices still apply on top. */

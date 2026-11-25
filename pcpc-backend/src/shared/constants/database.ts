@@ -171,7 +171,7 @@ export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarificati
 export const ALERT_RULE_KEYS = ['unacknowledged', 'due_soon', 'overdue', 'verification_waiting', 'question_unanswered'] as const;
 /** How a person is told about alerts: one email each morning, an email for each alert, or only in the bell. */
 export const ALERT_DELIVERY_MODES = ['summary', 'each', 'bell'] as const;
-export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project'] as const;
+export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project', 'inspection'] as const;
 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;

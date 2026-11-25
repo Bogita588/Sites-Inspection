@@ -20,6 +20,7 @@ import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ProjectMember } from '@/types/api';
 import { ProjectAlerts } from '@/components/projects/ProjectAlerts';
+import { ProjectEmailSwitches } from '@/components/projects/ProjectEmailSwitches';
 import { useProjectId } from '@/lib/project-route';
 
 const OUTSIDE_ROLES = ['contractor_representative', 'client_representative', 'beneficiary_representative'];
@@ -110,6 +111,7 @@ export default function TeamPage() {
         )}
       </div>
 
+      {mayManage && project.data && <ProjectEmailSwitches project={project.data} />}
       {mayManage && project.data && <ProjectAlerts project={project.data} />}
 
       {project.data && project.data.organisations.length > 0 && (

@@ -62,6 +62,10 @@ export const lookup: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.lookupProject(getAuth(request), String(request.params['key'])));
 };
 
+export const setEmailSwitches: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.setEmailSwitches(getAuth(request), projectId(request), request.body, meta(request)));
+};
+
 export const setAlertSwitch: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.setAlertSwitch(getAuth(request), projectId(request), request.body, meta(request)));
 };

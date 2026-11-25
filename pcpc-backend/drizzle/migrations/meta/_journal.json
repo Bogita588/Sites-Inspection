@@ -302,6 +302,13 @@
       "when": 1795593472300,
       "tag": "0042_rcv1_instruction_receipt",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795602366354,
+      "tag": "0043_mail2_inspection_email",
+      "breakpoints": true
     }
   ]
 }

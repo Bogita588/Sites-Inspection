@@ -56,7 +56,7 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
 };
 
 /** How each category is named where a person switches it on or off. */
-export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates' } as const;
+export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates', inspection: 'Inspections' } as const;
 
 export const PROJECT_EVENTS = ['project.phase_changed'] as const;
 export type ProjectEvent = (typeof PROJECT_EVENTS)[number];
@@ -78,3 +78,12 @@ export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_mana
  */
 export const PREPARED_EMAIL_EVENTS: readonly InstructionEvent[] = ['instruction.issued', 'instruction.follow_up_issued'];
 export const EXTERNAL_CONTACT_ROLES: readonly string[] = ['contractor_representative', 'client_representative', 'beneficiary_representative'];
+
+/** What happens to an inspection that people are emailed about: planned, cancelled, or closed. */
+export const INSPECTION_EVENTS = ['inspection.scheduled', 'inspection.cancelled', 'inspection.closed'] as const;
+export type InspectionEvent = (typeof INSPECTION_EVENTS)[number];
+
+/** The people who work on a project day to day: told about every inspection. The Project Lead is told too (see notifyInspection). */
+export const INSPECTION_TEAM_ROLES = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative'] as const;
+/** The client side, who get the closing email only when the project manager has switched that on. */
+export const CLIENT_SIDE_ROLES = ['client_representative', 'beneficiary_representative'] as const;

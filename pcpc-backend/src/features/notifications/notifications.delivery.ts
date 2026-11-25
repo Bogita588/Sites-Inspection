@@ -69,7 +69,9 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
         link: token ? `${baseUrl}/l/${token}` : linkFor(baseUrl, row),
         ...(token ? { emailOnly: true } : { settingsLink: `${baseUrl}/account` }),
       });
-      const result = await sender.send({ to: row.email, toName: row.fullName, ...email });
+      // A reply to a project's email goes to that project's project manager (not to the person themselves); when there is none, the administrator's fallback applies.
+      const replyTo = await repo.projectManagerEmail(row.projectId, row.userId);
+      const result = await sender.send({ to: row.email, toName: row.fullName, ...email, ...(replyTo ? { replyTo } : {}) });
       const attempts = row.attempts + 1;
       if (result.kind === 'sent') {
         await repo.markSent(row.id, attempts, result.messageId, now);

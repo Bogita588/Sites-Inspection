@@ -289,6 +289,12 @@ export async function activeMemberUserIds(projectId: string, executor: DbExecuto
   return new Set(rows.map((r) => r.userId));
 }
 
+/** The project manager's email switches. */
+export async function setEmailSwitches(projectId: string, values: { emailClosingContractor?: boolean; emailClosingClient?: boolean; emailScheduled?: boolean }, executor: DbExecutor = db) {
+  const [row] = await executor.update(projects).set({ ...values, updatedAt: new Date(), version: sql`${projects.version} + 1` }).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).returning();
+  return row ?? null;
+}
+
 /** The project's own alert switch and pause. */
 export async function setAlertSwitch(projectId: string, values: { alertsEnabled?: boolean; alertsPausedUntil?: string | null }, executor: DbExecutor = db) {
   const [row] = await executor.update(projects).set({ ...values, updatedAt: new Date(), version: sql`${projects.version} + 1` }).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).returning();

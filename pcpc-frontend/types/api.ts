@@ -57,6 +57,10 @@ export interface Project {
   /** The project's own alert switch, and the last day of a pause (alerts return the day after). */
   alertsEnabled?: boolean;
   alertsPausedUntil?: string | null;
+  /** The project manager's email switches: the closing email to the contractor's people and to the client side, and the scheduling email to the team. */
+  emailClosingContractor?: boolean;
+  emailClosingClient?: boolean;
+  emailScheduled?: boolean;
   reference: string;
   name: string;
   /** The project's name as a web address (kilimani-primary-school). */

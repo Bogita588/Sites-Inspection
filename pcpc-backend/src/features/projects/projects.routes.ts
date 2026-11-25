@@ -3,7 +3,7 @@ import { validateRequest } from '../../middleware/validate-request.js';
 import { authenticate } from '../auth/index.js';
 import { projectIdFromParams, requirePermission } from '../authorization/index.js';
 import * as controller from './projects.controller.js';
-import { addSitePersonBody, addMemberBody, addTeamBody, addOrganisationBody, changeManagerBody, createProjectBody, lookupParams, memberParams, alertSwitchBody, emailDeliveryBody, projectParams, updateProjectBody } from './projects.validation.js';
+import { addSitePersonBody, addMemberBody, addTeamBody, addOrganisationBody, changeManagerBody, createProjectBody, lookupParams, memberParams, alertSwitchBody, emailSwitchBody, emailDeliveryBody, projectParams, updateProjectBody } from './projects.validation.js';
 
 export function createProjectsRouter(): Router {
   const router = Router();
@@ -61,6 +61,13 @@ export function createProjectsRouter(): Router {
     validateRequest({ params: memberParams, body: emailDeliveryBody }),
     requirePermission('project:manage_members', projectIdFromParams),
     controller.setEmailDelivery,
+  );
+  router.patch(
+    '/projects/:projectId/email-switches',
+    authenticate,
+    validateRequest({ params: projectParams, body: emailSwitchBody }),
+    requirePermission('project:manage_members', projectIdFromParams),
+    controller.setEmailSwitches,
   );
   router.patch(
     '/projects/:projectId/alerts',
