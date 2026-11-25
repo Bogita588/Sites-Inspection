@@ -181,3 +181,29 @@ describe('printing the whole book', () => {
     expect(screen.getByRole('link', { name: 'Open and act' })).toBeInTheDocument();
   });
 });
+
+describe('scheduled inspections in the list', () => {
+  it('counts them apart from open and closed, and keeps cancelled ones with the closed', () => {
+    setup([page('1', 'scheduled'), page('2', 'open'), page('3', 'closed'), page('4', 'cancelled')]);
+    expect(screen.getByRole('button', { name: 'Scheduled (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Closed (2)' })).toBeInTheDocument();
+  });
+
+  it('offers Start on site and Cancel where the viewer may, and calls them with the page', async () => {
+    const onStart = vi.fn();
+    const onCancelPage = vi.fn();
+    const { user } = setup([page('1', 'scheduled', { canStart: true, canCancel: true, scheduledAt: '2999-01-01T08:00:00Z' })], { onStart, onCancelPage });
+    await user.click(screen.getByRole('button', { name: 'Start on site' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel inspection' }));
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+    expect(onCancelPage).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+    expect(screen.queryByText('Overdue')).toBeNull();
+  });
+
+  it('labels a scheduled inspection whose date has passed as overdue, and shows who closed a closed one', () => {
+    setup([page('1', 'scheduled', { scheduledAt: '2020-01-01T08:00:00Z' }), page('2', 'closed', { completedAt: '2026-11-05T10:00:00Z', decidedBy: 'u1' })], { closedByName: (id) => (id === 'u1' ? 'Jane Mwangi' : undefined) });
+    expect(screen.getByText('Overdue')).toBeInTheDocument();
+    expect(screen.getByText(/by Jane Mwangi/)).toBeInTheDocument();
+  });
+});

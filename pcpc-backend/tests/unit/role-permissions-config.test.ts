@@ -98,9 +98,10 @@ describe('role permission config', () => {
     expect(ROLE_PERMISSIONS.clerk_of_works).not.toContain('instruction:verify');
   });
 
-  it('lets only the project manager close an inspection, while everyone on the project can read it', () => {
+  it('lets the project manager and the consultants close an inspection, but not the clerk of works, while everyone on the project can read it', () => {
     const closers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('sim_page:close')).map(([role]) => role);
-    expect(closers).toEqual(['project_manager']);
+    expect(closers.sort()).toEqual(['consultant', 'project_manager']);
+    expect(ROLE_PERMISSIONS.clerk_of_works).not.toContain('sim_page:close');
     for (const role of ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative', 'client_representative', 'main_consultant'] as const) {
       expect(ROLE_PERMISSIONS[role], role).toContain('sim_page:view');
     }

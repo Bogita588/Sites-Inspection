@@ -13,6 +13,8 @@ export const openPageBody = z.object({
   constructionStage: z.string().trim().max(200).optional(),
   /** When the inspection takes place, if it is not now. */
   scheduledAt: z.iso.datetime({ offset: true }).optional(),
+  /** True (the default): the inspection starts now, on site. False: it is planned for `scheduledAt` and started on site later. */
+  startNow: z.boolean().default(true),
   /** Optional: why an emergency inspection was opened. Nobody approves it, so nothing is mandatory. */
   emergencyReason: z.string().trim().max(2000).optional(),
   /** The optional checklist at the top of the page: site report, site instructions, site incident. */
@@ -48,6 +50,7 @@ export const acknowledgeSetBody = z.object({ acknowledgement: acknowledgementBod
 export const listQuery = paginationQuery.extend({ status: z.enum(SITE_VISIT_STATUSES).optional() });
 
 export type OpenPageInput = z.infer<typeof openPageBody>;
+
 export type CloseInput = z.infer<typeof closeBody>;
 export type AcknowledgeSetInput = z.infer<typeof acknowledgeSetBody>;
 export type ListQuery = z.infer<typeof listQuery>;

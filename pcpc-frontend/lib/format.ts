@@ -119,17 +119,26 @@ export const OFFERED_VISIT_TYPES: SiteVisitType[] = ['routine', 'random', 'stage
 /** An inspection's SIM page is open or closed. The older request-and-approval values read as one or the other. */
 export const isOpenVisit = (status: SiteVisitStatus): boolean => status === 'open' || status === 'requested' || status === 'approved';
 
+/** A planned inspection that has not started yet. Nothing can be written on it until it is started on site. */
+export const isScheduledVisit = (status: SiteVisitStatus): boolean => status === 'scheduled';
+
+/** Planned, and its date has passed without it being started. */
+export const isOverdueVisit = (status: SiteVisitStatus, scheduledAt: string | null | undefined, now: number = Date.now()): boolean =>
+  status === 'scheduled' && Boolean(scheduledAt) && new Date(scheduledAt as string).getTime() < now;
+
 export const VISIT_STATUS_LABEL: Record<SiteVisitStatus, string> = {
+  scheduled: 'Scheduled',
   open: 'Open',
   closed: 'Closed',
   requested: 'Open',
   approved: 'Open',
   rejected: 'Closed',
   completed: 'Closed',
-  cancelled: 'Closed',
+  cancelled: 'Cancelled',
 };
 
 export const VISIT_STATUS_TONE: Record<SiteVisitStatus, Tone> = {
+  scheduled: 'info',
   open: 'success',
   closed: 'neutral',
   requested: 'success',

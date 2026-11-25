@@ -142,7 +142,7 @@ describe('the checklist when an inspection is opened', () => {
 
   it('says who writes on the new sheet: the consultants and the clerk of works', () => {
     render(<OpenInspectionDialog onConfirm={vi.fn()} onClose={() => {}} />);
-    expect(screen.getByText(/the consultants and the clerk of works write on it/i)).toBeInTheDocument();
+    expect(screen.getByText(/the consultants and the clerk of works write on the page/i)).toBeInTheDocument();
   });
 });
 
@@ -236,5 +236,19 @@ describe('closing an inspection with instructions written on it', () => {
   it('offers no acknowledgement when nothing is being issued', async () => {
     render(<CloseInspectionDialog reference="SV-0004" members={members} drafts={[]} onConfirm={vi.fn()} onClose={() => {}} />);
     expect(screen.queryByText(/did the contractor acknowledge/i)).toBeNull();
+  });
+
+  it('starts now by default, and asks for a date only when it is scheduled for later', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<OpenInspectionDialog onConfirm={onConfirm} onClose={() => {}} />);
+    expect(screen.queryByLabelText(/date and time/i)).toBeNull();
+    await userEvent.type(screen.getByLabelText(/what is it for/i), 'Pour check');
+    await userEvent.click(screen.getByLabelText(/schedule for later/i));
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule inspection' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose the date and time');
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/date and time/i), { target: { value: '2026-12-02T08:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule inspection' }));
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ startNow: false, scheduledAt: new Date('2026-12-02T08:00').toISOString() }));
   });
 });

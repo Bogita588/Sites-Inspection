@@ -21,7 +21,7 @@ export interface CloseValues {
 }
 
 /**
- * The project manager closes an inspection after the closing meeting. Three things happen together: who was present is recorded, the
+ * The project manager or a consultant closes an inspection after the closing meeting. Three things happen together: who was present is recorded, the
  * instructions written during the walk-round are issued (or discarded) as one set, and, if the contractor signed the Site Instruction
  * Book at the meeting, their acknowledgement of the whole set is recorded. Closing locks the page.
  */

@@ -132,7 +132,7 @@ export type SiteVisitType =
   | 'scheduled' | 'routine' | 'random' | 'emergency' | 'contractor_requested'
   | 'cow_requested' | 'stage_inspection' | 'follow_up' | 'final_inspection';
 /** An inspection's SIM page is open (everyone but the client writes on it) or closed (locked). The older values are for rows written before. */
-export type SiteVisitStatus = 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
+export type SiteVisitStatus = 'scheduled' | 'open' | 'closed' | 'requested' | 'approved' | 'rejected' | 'completed' | 'cancelled';
 export type AttendanceStatus = 'invited' | 'attended' | 'absent';
 
 /** What a page of the Site Instruction Manual is ticked as being (optional, any combination). */
@@ -544,6 +544,9 @@ export interface ApiSimIndexEntry extends ApiSiteVisit {
   canWrite: boolean;
   /** Whether THIS person may close the inspection right now (the project manager, while it is open). */
   canClose: boolean;
+  /** A planned inspection: may THIS person start it on site, or cancel it? */
+  canStart?: boolean;
+  canCancel?: boolean;
 }
 
 /** One inspection's SIM page. */

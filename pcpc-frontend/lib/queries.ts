@@ -867,7 +867,7 @@ export function useCalendar(from: string, to: string, projectId?: string, { enab
 export function useOpenInspection() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
+    mutationFn: ({ projectId, ...body }: { projectId: string; visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; startNow?: boolean; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
       api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
     onSuccess: (_visit, variables) =>
       Promise.all([client.invalidateQueries({ queryKey: OVERVIEW_KEY }), client.invalidateQueries({ queryKey: ['calendar'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'sim'] }), client.invalidateQueries({ queryKey: [...base(variables.projectId), 'site-visits'] })]),
@@ -1049,8 +1049,18 @@ export function useVisitActions(projectId: string) {
   const done = () => Promise.all([refresh('site-visits'), refresh('sim'), refresh('instructions'), client.invalidateQueries({ queryKey: ['calendar'] })]);
   return {
     open: useMutation({
-      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
+      mutationFn: (body: { visitType: SiteVisitType; purpose: string; locationText?: string; constructionStage?: string; scheduledAt?: string; startNow?: boolean; reportKinds?: SiteReportKind[]; emergencyReason?: string }) =>
         api<ApiSiteVisit>(`/projects/${projectId}/site-visits`, { method: 'POST', body }),
+      onSuccess: done,
+    }),
+    /** A planned inspection is started on site: it becomes open. */
+    start: useMutation({
+      mutationFn: (visitId: string) => api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/start`, { method: 'POST', body: {} }),
+      onSuccess: done,
+    }),
+    /** A planned inspection that will not take place. */
+    cancel: useMutation({
+      mutationFn: (visitId: string) => api<ApiSiteVisit>(`/projects/${projectId}/site-visits/${visitId}/cancel`, { method: 'POST', body: {} }),
       onSuccess: done,
     }),
     /** Ticks or unticks the checklist at the top of the page: site report, site instructions, site incident. */

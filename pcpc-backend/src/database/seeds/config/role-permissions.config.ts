@@ -28,7 +28,8 @@ export type RoleKey = (typeof ROLE_DEFINITIONS)[number]['key'];
 
 const consultant: readonly PermissionKey[] = [
   'project:view',
-  'site_visit:view', 'sim_page:open', 'sim_page:upload', 'sim_page:view',
+  // Consultants close an inspection on site, as the project manager does. The clerk of works does not.
+  'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
   'observation:create',
   'instruction:view', 'instruction:create', 'instruction:issue',
   'observation:edit',

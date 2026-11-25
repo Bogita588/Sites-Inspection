@@ -76,6 +76,59 @@ describe('closing an inspection', () => {
   });
 });
 
+describe('closing by a consultant', () => {
+  it('lets a consultant close, shows who closed it, and refuses the clerk of works', async () => {
+    const opened = (await fx.post('cow', `${P()}/site-visits`, { purpose: 'Consultant closes' })).body.data.id as string;
+    expect((await fx.post('cow', `${P()}/site-visits/${opened}/close`, { attendedUserIds: [fx.ids['cow']] })).status).toBe(403);
+    const closed = await fx.post('consultant', `${P()}/site-visits/${opened}/close`, { attendedUserIds: [fx.ids['consultant'], fx.ids['cow']] });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({ status: 'closed', decidedBy: fx.ids['consultant'] });
+  });
+});
+
+describe('scheduled inspections', () => {
+  const body = { purpose: 'Planned pour inspection', startNow: false, scheduledAt: '2026-12-02T08:00:00+03:00' };
+
+  it('is planned for a date, and needs the date', async () => {
+    expect((await fx.post('pm', `${P()}/site-visits`, { purpose: 'No date given', startNow: false })).status).toBe(400);
+    const planned = await fx.post('pm', `${P()}/site-visits`, body);
+    expect(planned.status).toBe(201);
+    expect(planned.body.data.status).toBe('scheduled');
+  });
+
+  it('cannot be written on or closed until it is started on site', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/close`, { attendedUserIds: [fx.ids['pm']] })).status).toBe(409);
+    const saved = await fx.post('consultant', `${P()}/sim/${id}/entries`, { observations: [{ description: 'Too early' }], instructions: [] });
+    expect(saved.status).toBe(409);
+  });
+
+  it('is started on site by anyone who may open inspections, and then behaves like any open inspection', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    const started = await fx.post('cow', `${P()}/site-visits/${id}/start`, {});
+    expect(started.status).toBe(200);
+    expect(started.body.data.status).toBe('open');
+    expect((await fx.post('cow', `${P()}/site-visits/${id}/start`, {})).status).toBe(409);
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/close`, { attendedUserIds: [fx.ids['pm']] })).status).toBe(200);
+    const entry = (await db.select().from(auditLogs).where(eq(auditLogs.entityId, id))).find((candidate) => candidate.action === 'site_visit.started');
+    expect(entry?.actorUserId).toBe(fx.ids['cow']);
+  });
+
+  it('can be cancelled, and then cannot be started', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    expect((await fx.post('consultant', `${P()}/site-visits/${id}/cancel`, {})).status).toBe(200);
+    expect((await fx.get('pm', `${P()}/site-visits/${id}`)).body.data.status).toBe('cancelled');
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/start`, {})).status).toBe(409);
+    expect((await fx.post('pm', `${P()}/site-visits/${id}/cancel`, {})).status).toBe(409);
+  });
+
+  it('is offered to start or cancel in the Site Instruction Book list', async () => {
+    const id = (await fx.post('pm', `${P()}/site-visits`, body)).body.data.id as string;
+    const list = (await fx.get('cow', `${P()}/sim`)).body.data as { id: string; canStart: boolean; canCancel: boolean; canWrite: boolean }[];
+    expect(list.find((page) => page.id === id)).toMatchObject({ canStart: true, canCancel: true, canWrite: false });
+  });
+});
+
 describe('inspections written before inspections were simply open or closed', () => {
   const legacy = async (reference: string, status: string, visitType: string) =>
     db.insert(siteVisits).values({ projectId: fx.projectId, reference, visitType, status, purpose: `Old ${status} visit`, requestedBy: fx.ids['cow']! });

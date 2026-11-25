@@ -10,6 +10,8 @@ import type { WorkflowConfig } from '../../shared/workflow/state-machine.js';
 export const SITE_VISIT_WORKFLOW: WorkflowConfig<SiteVisitStatus, PermissionKey> = {
   initial: 'open',
   transitions: {
+    // A planned inspection is started on site by anyone who may open one, or cancelled if it will not happen. An open one is closed.
+    scheduled: { open: 'sim_page:open', cancelled: 'sim_page:open' },
     open: { closed: 'sim_page:close' },
   },
 };

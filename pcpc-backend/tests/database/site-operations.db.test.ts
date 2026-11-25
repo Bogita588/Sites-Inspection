@@ -152,9 +152,8 @@ describe('inspections: opened by anyone but the client, closed by the project ma
       expect((await post(jar[who]!, `/projects/${projectId}/site-visits`, { purpose: `Opened by ${who}` })).status, who).toBe(201);
     }
     expect((await post(jar['ict']!, `/projects/${projectId}/site-visits`, { purpose: 'Opened by the administrator' })).status).toBe(403);
-    // The old routes are gone.
+    // The old approval route is gone (cancel now belongs to scheduled inspections only).
     expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/decision`, { decision: 'approve' })).status).toBe(404);
-    expect((await post(jar['pm']!, `/projects/${projectId}/site-visits/${visitId}/cancel`, {})).status).toBe(404);
   });
 
   it('offers the kinds of inspection that exist now, and refuses the old ones', async () => {
@@ -174,9 +173,9 @@ describe('inspections: opened by anyone but the client, closed by the project ma
     expect((list.body.data as { attendees: unknown[] }[]).every((v) => Array.isArray(v.attendees))).toBe(true);
   });
 
-  it('is closed by the project manager alone, who records who was present', async () => {
+  it('is closed by the project manager or a consultant, not the clerk of works, and records who was present', async () => {
     const path = `/projects/${projectId}/site-visits/${visitId}`;
-    for (const who of ['contractor', 'consultant', 'cow', 'mce', 'client']) {
+    for (const who of ['contractor', 'cow', 'mce', 'client']) {
       expect((await post(jar[who]!, `${path}/close`, { attendedUserIds: [ids['consultant']] })).status, who).toBe(403);
     }
     expect((await post(jar['pm']!, `${path}/close`, {})).status).toBe(400);

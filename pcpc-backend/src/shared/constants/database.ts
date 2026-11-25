@@ -73,7 +73,7 @@ export const SITE_VISIT_TYPES = [
 
 // An inspection's SIM page is OPEN (anyone but the client may write on it) or CLOSED (locked). The older request-and-approval
 // statuses are kept only so that rows written before this change stay valid; the seed converts them to open or closed.
-export const SITE_VISIT_STATUSES = ['open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
+export const SITE_VISIT_STATUSES = ['scheduled', 'open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'] as const;
 export const LEGACY_OPEN_VISIT_STATUSES = ['requested', 'approved'] as const;
 export const LEGACY_CLOSED_VISIT_STATUSES = ['completed', 'rejected', 'cancelled'] as const;
 

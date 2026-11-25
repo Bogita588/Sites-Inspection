@@ -1,0 +1,2 @@
+ALTER TABLE "site_visits" DROP CONSTRAINT "site_visits_status_check";--> statement-breakpoint
+ALTER TABLE "site_visits" ADD CONSTRAINT "site_visits_status_check" CHECK ("site_visits"."status" IN ('scheduled', 'open', 'closed', 'requested', 'approved', 'rejected', 'completed', 'cancelled'));

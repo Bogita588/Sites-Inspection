@@ -32,6 +32,10 @@ async function getOrThrow(projectId: string, id: string) {
 export async function openPage(actor: AuthContext, projectId: string, input: OpenPageInput, meta: RequestMeta) {
   if (!(await can(actor.userId, 'sim_page:open', { projectId }))) throw new ForbiddenError();
 
+  // Planned for later: it needs a date, and nobody can write on it until it is started on site.
+  const planned = !input.startNow;
+  if (planned && !input.scheduledAt) throw new ValidationError('Choose the date and time of the inspection');
+
   return withTransaction(async (tx) => {
     const reference = await nextReference(tx, projectId, 'site_visit');
     const visit = await repo.insertSiteVisit(
@@ -39,7 +43,7 @@ export async function openPage(actor: AuthContext, projectId: string, input: Ope
         projectId,
         reference,
         visitType: input.visitType,
-        status: 'open',
+        status: planned ? 'scheduled' : 'open',
         purpose: input.purpose,
         locationText: input.locationText ?? null,
         constructionStage: input.constructionStage ?? null,
@@ -53,7 +57,7 @@ export async function openPage(actor: AuthContext, projectId: string, input: Ope
     );
     await recordAudit(tx, {
       actorUserId: actor.userId,
-      action: 'site_visit.opened',
+      action: planned ? 'site_visit.scheduled' : 'site_visit.opened',
       entityType: 'site_visit',
       entityId: visit.id,
       projectId,
@@ -61,6 +65,44 @@ export async function openPage(actor: AuthContext, projectId: string, input: Ope
       requestId: meta.requestId,
     });
     return publicRecord(visit);
+  });
+}
+
+/** Starts a planned inspection on site: it becomes open, and its page can be written on. Anyone who may open an inspection may start one. */
+export async function startVisit(actor: AuthContext, projectId: string, id: string, meta: RequestMeta) {
+  const current = await getOrThrow(projectId, id);
+  const permission = requiredPermission(SITE_VISIT_WORKFLOW, current.status as SiteVisitStatus, 'open');
+  if (!permission) throw new ConflictError(current.status === 'open' ? 'This inspection has already started' : 'Only a scheduled inspection can be started');
+  if (!(await can(actor.userId, permission, { projectId }))) throw new ForbiddenError();
+  return withTransaction(async (tx) => {
+    // The date of an inspection is the day it actually took place.
+    const updated = await repo.transitionSiteVisit(projectId, id, 'scheduled', 'open', { scheduledAt: new Date() }, tx);
+    if (!updated) throw new ConflictError('The inspection was changed by someone else. Reload and try again.');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'site_visit.started',
+      entityType: 'site_visit',
+      entityId: id,
+      projectId,
+      previousValue: { status: 'scheduled', scheduledAt: current.scheduledAt },
+      newValue: { status: 'open' },
+      requestId: meta.requestId,
+    });
+    return publicRecord(updated);
+  });
+}
+
+/** Cancels a planned inspection that will not take place. It is kept in the list as Cancelled; nothing was written on it. */
+export async function cancelVisit(actor: AuthContext, projectId: string, id: string, meta: RequestMeta) {
+  const current = await getOrThrow(projectId, id);
+  const permission = requiredPermission(SITE_VISIT_WORKFLOW, current.status as SiteVisitStatus, 'cancelled');
+  if (!permission) throw new ConflictError('Only a scheduled inspection can be cancelled');
+  if (!(await can(actor.userId, permission, { projectId }))) throw new ForbiddenError();
+  return withTransaction(async (tx) => {
+    const updated = await repo.transitionSiteVisit(projectId, id, 'scheduled', 'cancelled', { decidedBy: actor.userId, decidedAt: new Date() }, tx);
+    if (!updated) throw new ConflictError('The inspection was changed by someone else. Reload and try again.');
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'site_visit.cancelled', entityType: 'site_visit', entityId: id, projectId, previousValue: { status: 'scheduled' }, newValue: { status: 'cancelled' }, requestId: meta.requestId });
+    return publicRecord(updated);
   });
 }
 
@@ -97,7 +139,7 @@ async function resolveAcknowledgement(recorder: AuthContext, projectId: string, 
 export async function closePage(actor: AuthContext, projectId: string, id: string, input: CloseInput, meta: RequestMeta) {
   const current = await getOrThrow(projectId, id);
   const permission = requiredPermission(SITE_VISIT_WORKFLOW, current.status as SiteVisitStatus, 'closed');
-  if (!permission) throw new ConflictError('This inspection is already closed');
+  if (!permission) throw new ConflictError(current.status === 'scheduled' ? 'Start the inspection on site before closing it' : 'This inspection is already closed');
   if (!(await can(actor.userId, permission, { projectId }))) throw new ForbiddenError();
   if (input.issueInstructionIds.length > 0 && !(await can(actor.userId, 'instruction:issue', { projectId }))) throw new ForbiddenError('You may not issue instructions');
 

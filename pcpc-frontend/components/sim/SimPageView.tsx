@@ -7,7 +7,7 @@ import type { PageChanges } from '@/components/sim/PageDetailsDialog';
 import { EntryList } from '@/components/sim/EntryList';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
-import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate } from '@/lib/format';
+import { ATTENDANCE_LABEL, ATTENDANCE_TONE, SIM_STATE_LABEL, SIM_STATE_TONE, VISIT_TYPE_LABEL, formatDate, formatDateTime } from '@/lib/format';
 import type { PendingPage } from '@/lib/paper';
 import { mergeEntries } from '@/lib/sim-lines';
 import type { ApiAttachment, ProjectOrganisation, SiteReportKind } from '@/types/api';
@@ -173,6 +173,7 @@ export function SimPageView({
           <Fact label="Date">{formatDate(visit.scheduledAt ?? visit.createdAt)}</Fact>
           <Fact label="Number">{visit.reference}</Fact>
           <Fact label="Reported by">{reportedBy}</Fact>
+          {visit.status === 'closed' && visit.decidedBy && <Fact label="Closed by">{`${visit.decidedBy.fullName}${visit.decidedAt ? `, ${formatDateTime(visit.decidedAt)}` : ''}`}</Fact>}
         </dl>
 
         <fieldset className="border-t border-border pt-3" disabled={!canWrite}>

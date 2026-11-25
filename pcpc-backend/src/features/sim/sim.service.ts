@@ -27,12 +27,13 @@ const PAGE = { limit: 200, offset: 0 } as const;
  */
 export async function listPages(actor: AuthContext, projectId: string) {
   const visits = await listVisits(projectId, { ...PAGE } as Parameters<typeof listVisits>[1]);
-  const [observations, instructions, suggestions, writer, closer, paper, waiting] = await Promise.all([
+  const [observations, instructions, suggestions, writer, closer, opener, paper, waiting] = await Promise.all([
     countObservationsByVisit(actor, projectId),
     countInstructionsByVisit(actor, projectId),
     countSuggestionsByVisit(actor, projectId),
     can(actor.userId, 'observation:create', { projectId }),
     can(actor.userId, 'sim_page:close', { projectId }),
+    can(actor.userId, 'sim_page:open', { projectId }),
     paperPageSummaries(projectId, visits.map((visit) => visit.id)),
     waitingInstructions(actor, projectId),
   ]);
@@ -47,6 +48,9 @@ export async function listPages(actor: AuthContext, projectId: string) {
     awaitingYou: waitingByVisit.get(visit.id) ?? 0,
     canWrite: visit.status === 'open' && writer,
     canClose: visit.status === 'open' && closer,
+    /** A planned inspection may be started on site, or cancelled, by anyone who may open inspections. */
+    canStart: visit.status === 'scheduled' && opener,
+    canCancel: visit.status === 'scheduled' && opener,
   }));
 }
 
@@ -137,7 +141,7 @@ const plainDay = (value: string): string => {
   return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 };
 const when = (value: Date): string => value.toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-const VISIT_STATUS: Record<string, string> = { open: 'Open', closed: 'Closed' };
+const VISIT_STATUS: Record<string, string> = { scheduled: 'Scheduled', open: 'Open', closed: 'Closed', cancelled: 'Cancelled' };
 
 type PageFile = { id: string; mimeType: string; caption?: string | null; kind?: string | null; simPageNumber?: number | null; signatoryName?: string | null; signatoryOrganisation?: string | null; signatoryRole?: string | null; signedOn?: string | null; createdAt: Date };
 const isPhoto = (file: PageFile): boolean => file.mimeType.startsWith('image/');
@@ -161,6 +165,7 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
   observations.forEach((entry) => { userIds.add(entry.recordedBy); if (entry.disciplineId) disciplineIds.add(entry.disciplineId); });
   instructions.forEach((entry) => { userIds.add(entry.createdBy); if (entry.issuedBy) userIds.add(entry.issuedBy); if (entry.disciplineId) disciplineIds.add(entry.disciplineId); });
   suggestions.forEach((entry) => userIds.add(entry.recordedBy));
+  if (page.visit.decidedBy) userIds.add(page.visit.decidedBy);
   const context = await repo.printContext(projectId, [...userIds], [...disciplineIds]);
   const person = (id: string | null): string => (id ? (context.users.get(id) ?? 'A team member') : '');
 
@@ -185,6 +190,7 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
         ...(visit.locationText ? [['Location', visit.locationText] as [string, string]] : []),
         ...(visit.constructionStage ? [['Construction stage', visit.constructionStage] as [string, string]] : []),
         ['Status', VISIT_STATUS[visit.status] ?? visit.status],
+        ...(visit.status === 'closed' && visit.decidedBy ? [['Closed by', `${person(visit.decidedBy)}${visit.decidedAt ? `, ${when(visit.decidedAt)}` : ''}`] as [string, string]] : []),
       ],
     },
     inspectionPhotos: inspection.photos,

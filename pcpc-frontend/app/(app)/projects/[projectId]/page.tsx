@@ -92,8 +92,8 @@ export default function ProjectOverviewPage() {
             await save(async () => {
               const visit = await openInspection.mutateAsync({ projectId, ...values });
               target = `/projects/${projectId}/sim/${visit.id}`;
-            }, 'Inspection opened.');
-            if (target) router.push(target);
+            }, values.startNow === false ? 'Inspection scheduled.' : 'Inspection opened.');
+            if (target && values.startNow !== false) router.push(target);
           }}
         />
       )}
