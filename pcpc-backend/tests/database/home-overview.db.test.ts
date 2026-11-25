@@ -120,6 +120,17 @@ describe('what is waiting on me', () => {
     await f.post('consultant', `${P()}/instructions/${id}/responses`, { kind: 'clarification_reply', body: 'Use the precast type.' });
     expect(mine(await overview('consultant')).awaitingYou).toBe(0);
   });
+
+  it('counts, for the project manager only, a suggestion waiting for a decision, until it is decided', async () => {
+    const before = mine(await overview('pm')).awaitingYou;
+    const written = await f.post('client', `${P()}/suggestions`, { description: 'Please add a ramp at the clinic entrance' });
+    expect(written.status).toBe(201);
+    const id = written.body.data.id as string;
+    expect(mine(await overview('pm')).awaitingYou).toBe(before + 1);
+    for (const who of ['consultant', 'client', 'contractor']) expect(mine(await overview(who)).awaitingYou, who).not.toBe(before + 1);
+    expect((await f.post('pm', `${P()}/suggestions/${id}/decision`, { decision: 'declined', reason: 'Not in the design' })).status).toBe(200);
+    expect(mine(await overview('pm')).awaitingYou).toBe(before);
+  });
 });
 
 describe('where what is waiting on me is marked', () => {

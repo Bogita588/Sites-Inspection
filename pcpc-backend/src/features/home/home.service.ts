@@ -48,6 +48,13 @@ export async function waitingInstructions(actor: AuthContext, projectId: string)
   return waitingOn(actor.userId, access.memberships.find((m) => m.projectId === projectId), projectId);
 }
 
+/** Suggestions waiting for a decision, counted for the person who may decide them. */
+async function suggestionsWaitingOn(actorId: string, membership: Membership | undefined, projectId: string): Promise<number> {
+  if (!membership || !membership.permissions.includes('suggestion:decide')) return 0;
+  const visibilities = await getVisibleVisibilities(actorId, 'suggestion:view', projectId);
+  return repo.countSubmittedSuggestions(projectId, visibilities);
+}
+
 /**
  * The first page: the inspections that are open across the person's projects (for the schedule), and, for each project, how many are
  * open and how many instructions are waiting on this person. Only what the person may see is counted.
@@ -65,7 +72,8 @@ export async function overview(actor: AuthContext) {
   const projects = await Promise.all(
     projectIds.map(async (projectId) => {
       const membership = memberships.find((m) => m.projectId === projectId);
-      const awaitingYou = (await waitingOn(actor.userId, membership, projectId)).length;
+      // One number: what the Follow-up page lists under "Waiting on you" (instructions and suggestions).
+      const awaitingYou = (await waitingOn(actor.userId, membership, projectId)).length + (await suggestionsWaitingOn(actor.userId, membership, projectId));
       return {
         projectId,
         role: membership?.role ?? null,
