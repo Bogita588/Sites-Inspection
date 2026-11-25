@@ -50,8 +50,12 @@ export function useAlertSettingsActions() {
   return { update, reset, testEmail };
 }
 
+export type SummaryFrequency = 'daily' | 'weekly';
+
 export interface AlertPreferences {
   delivery: AlertDelivery;
+  /** How often the summary email comes. Weekly unless the person chose every morning. */
+  summaryFrequency: SummaryFrequency;
   mutedRules: AlertRuleKey[];
   snoozedUntil: string | null;
   platformAlertsOn: boolean;
@@ -66,7 +70,7 @@ export function useAlertPreferences() {
 export function useSaveAlertPreferences() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { delivery?: AlertDelivery; mutedRules?: AlertRuleKey[]; snoozeDays?: 0 | 1 | 3 | 7 }) => api<AlertPreferences>('/me/alert-preferences', { method: 'PUT', body }),
+    mutationFn: (body: { delivery?: AlertDelivery; summaryFrequency?: SummaryFrequency; mutedRules?: AlertRuleKey[]; snoozeDays?: 0 | 1 | 3 | 7 }) => api<AlertPreferences>('/me/alert-preferences', { method: 'PUT', body }),
     onSuccess: (data) => client.setQueryData(PREFS_KEY, data),
   });
 }

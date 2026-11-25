@@ -14,11 +14,13 @@ export interface EmailParts {
   settingsLink?: string;
   /** The person reads by email alone: the link opens the record without signing in. */
   emailOnly?: boolean;
+  /** Replaces the usual subject, so every email of a conversation carries the same one. */
+  subject?: string;
 }
 
 export function buildEmail(parts: EmailParts): { subject: string; text: string; html: string } {
   const label = parts.projectReference ? `${parts.projectReference} ${parts.projectName}` : parts.projectName;
-  const subject = `[${label}] ${parts.title}`;
+  const subject = parts.subject ?? `[${label}] ${parts.title}`;
   const first = parts.recipientName.trim().split(/\s+/)[0] ?? '';
   const text = [
     first ? `Hello ${first},` : 'Hello,',

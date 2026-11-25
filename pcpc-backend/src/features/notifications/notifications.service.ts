@@ -342,6 +342,15 @@ export async function markAllRead(userId: string) {
   return { updated: await repo.markAllRead(userId) };
 }
 
+export async function emailPreferences(userId: string) {
+  return { threadMode: await repo.threadModeOf(userId) };
+}
+
+export async function setEmailPreferences(userId: string, threadMode: 'inspection' | 'project' | 'separate') {
+  await repo.saveThreadMode(userId, threadMode);
+  return emailPreferences(userId);
+}
+
 export async function preferences(userId: string) {
   const saved = new Map((await repo.listPreferences(userId)).map((row) => [row.category, row.emailEnabled]));
   return {

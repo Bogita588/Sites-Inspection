@@ -137,6 +137,7 @@ export async function stillActiveOnProject(projectId: string, userIds: string[],
 export interface Preference {
   userId: string;
   delivery: AlertDeliveryMode;
+  summaryFrequency: 'daily' | 'weekly';
   mutedRules: string[];
   snoozedUntil: Date | null;
   lastSummaryAt: Date | null;
@@ -145,10 +146,10 @@ export interface Preference {
 export async function preferencesFor(userIds: string[], executor: DbExecutor = db): Promise<Map<string, Preference>> {
   if (userIds.length === 0) return new Map();
   const rows = await executor.select().from(alertPreferences).where(inArray(alertPreferences.userId, userIds));
-  return new Map(rows.map((row) => [row.userId, { userId: row.userId, delivery: row.delivery as AlertDeliveryMode, mutedRules: row.mutedRules, snoozedUntil: row.snoozedUntil, lastSummaryAt: row.lastSummaryAt }]));
+  return new Map(rows.map((row) => [row.userId, { userId: row.userId, delivery: row.delivery as AlertDeliveryMode, summaryFrequency: row.summaryFrequency === 'daily' ? 'daily' : 'weekly', mutedRules: row.mutedRules, snoozedUntil: row.snoozedUntil, lastSummaryAt: row.lastSummaryAt }]));
 }
 
-export async function savePreference(userId: string, values: { delivery?: string; mutedRules?: string[]; snoozedUntil?: Date | null; lastSummaryAt?: Date }, executor: DbExecutor = db): Promise<void> {
+export async function savePreference(userId: string, values: { delivery?: string; summaryFrequency?: string; mutedRules?: string[]; snoozedUntil?: Date | null; lastSummaryAt?: Date }, executor: DbExecutor = db): Promise<void> {
   const now = new Date();
   await executor
     .insert(alertPreferences)
@@ -186,12 +187,12 @@ export async function alertsSince(userIds: string[], since: Date, executor: DbEx
     .orderBy(notifications.createdAt);
 }
 
-/** Everyone who is on the morning summary: those who chose it, and those who never chose anything (the default). */
-export async function summaryRecipients(executor: DbExecutor = db): Promise<{ userId: string; lastSummaryAt: Date | null }[]> {
+/** Everyone who is on the morning summary: those who chose it, and those who never chose anything (the default, once a week). */
+export async function summaryRecipients(executor: DbExecutor = db): Promise<{ userId: string; lastSummaryAt: Date | null; frequency: 'daily' | 'weekly' }[]> {
   const rows = await executor
-    .select({ userId: users.id, delivery: alertPreferences.delivery, lastSummaryAt: alertPreferences.lastSummaryAt, snoozedUntil: alertPreferences.snoozedUntil })
+    .select({ userId: users.id, delivery: alertPreferences.delivery, frequency: alertPreferences.summaryFrequency, lastSummaryAt: alertPreferences.lastSummaryAt, snoozedUntil: alertPreferences.snoozedUntil })
     .from(users)
     .leftJoin(alertPreferences, eq(alertPreferences.userId, users.id))
     .where(and(eq(users.status, 'active'), isNull(users.deletedAt)));
-  return rows.filter((row) => (row.delivery ?? 'summary') === 'summary').map((row) => ({ userId: row.userId, lastSummaryAt: row.lastSummaryAt }));
+  return rows.filter((row) => (row.delivery ?? 'summary') === 'summary').map((row) => ({ userId: row.userId, lastSummaryAt: row.lastSummaryAt, frequency: row.frequency === 'daily' ? ('daily' as const) : ('weekly' as const) }));
 }

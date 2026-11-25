@@ -2,8 +2,8 @@ import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor, Tx } from '../../database/transaction.js';
 import { roles, userSystemRoles } from '../../database/schema/access-control.js';
-import { notificationDeliveries, notificationPreferences, notifications } from '../../database/schema/notifications.js';
-import { instructions } from '../../database/schema/site-operations.js';
+import { emailPreferences, notificationDeliveries, notificationPreferences, notifications } from '../../database/schema/notifications.js';
+import { instructions, siteVisits } from '../../database/schema/site-operations.js';
 import { projectMembers, projects } from '../../database/schema/projects.js';
 import { users } from '../../database/schema/users.js';
 
@@ -275,4 +275,33 @@ export async function projectManagerEmail(projectId: string, exceptUserId: strin
     .orderBy(projectMembers.createdAt)
     .limit(1);
   return row?.email ?? null;
+}
+
+/** How the person wants their project emails grouped (one conversation per inspection unless they chose otherwise). */
+export async function threadModeOf(userId: string, executor: DbExecutor = db): Promise<'inspection' | 'project' | 'separate'> {
+  const [row] = await executor.select({ mode: emailPreferences.threadMode }).from(emailPreferences).where(eq(emailPreferences.userId, userId)).limit(1);
+  return row?.mode === 'project' || row?.mode === 'separate' ? row.mode : 'inspection';
+}
+
+export async function saveThreadMode(userId: string, threadMode: string, executor: DbExecutor = db): Promise<void> {
+  const now = new Date();
+  await executor.insert(emailPreferences).values({ userId, threadMode, updatedAt: now }).onConflictDoUpdate({ target: emailPreferences.userId, set: { threadMode, updatedAt: now } });
+}
+
+/** The inspection an email is about, when it is about one (directly, or through the instruction written on it). */
+export async function inspectionOf(entityType: string, entityId: string, executor: DbExecutor = db): Promise<{ id: string; reference: string } | null> {
+  if (entityType === 'site_visit') {
+    const [row] = await executor.select({ id: siteVisits.id, reference: siteVisits.reference }).from(siteVisits).where(eq(siteVisits.id, entityId)).limit(1);
+    return row ?? null;
+  }
+  if (entityType === 'instruction') {
+    const [row] = await executor
+      .select({ id: siteVisits.id, reference: siteVisits.reference })
+      .from(instructions)
+      .innerJoin(siteVisits, eq(siteVisits.id, instructions.siteVisitId))
+      .where(eq(instructions.id, entityId))
+      .limit(1);
+    return row ?? null;
+  }
+  return null;
 }

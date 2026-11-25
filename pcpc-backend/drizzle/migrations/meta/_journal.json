@@ -309,6 +309,13 @@
       "when": 1795602366354,
       "tag": "0043_mail2_inspection_email",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795603508529,
+      "tag": "0044_mail4_summary_threads",
+      "breakpoints": true
     }
   ]
 }

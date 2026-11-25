@@ -1154,6 +1154,20 @@ export function useSetEmailEnabled() {
   });
 }
 
+export type ThreadMode = 'inspection' | 'project' | 'separate';
+
+export function useEmailPreferences() {
+  return useQuery({ queryKey: ['email-preferences'], queryFn: () => api<{ threadMode: ThreadMode }>('/me/email-preferences'), staleTime: 60_000 });
+}
+
+export function useSetThreadMode() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (threadMode: ThreadMode) => api<{ threadMode: ThreadMode }>('/me/email-preferences', { method: 'PUT', body: { threadMode } }),
+    onSuccess: (data) => client.setQueryData(['email-preferences'], data),
+  });
+}
+
 export function useSetEmailSender() {
   const client = useQueryClient();
   return useMutation({

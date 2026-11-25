@@ -22,6 +22,7 @@ beforeEach(() => {
   mutateAsync.mockResolvedValue({});
   data = {
     delivery: 'summary',
+    summaryFrequency: 'weekly',
     mutedRules: [],
     snoozedUntil: null,
     platformAlertsOn: true,
@@ -32,10 +33,25 @@ beforeEach(() => {
   };
 });
 
+describe('how often the summary comes', () => {
+  it('is weekly unless chosen otherwise, and can be set to every morning', async () => {
+    render(<AlertPreferences />);
+    expect(screen.getByRole('radio', { name: 'Once a week' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /every morning there is something/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ summaryFrequency: 'daily' }));
+  });
+
+  it('is not asked about when the person gets the bell only', () => {
+    data.delivery = 'bell';
+    render(<AlertPreferences />);
+    expect(screen.queryByRole('radio', { name: 'Once a week' })).toBeNull();
+  });
+});
+
 describe('alerts on My account', () => {
   it('shows how I am told, and changes it', async () => {
     render(<AlertPreferences />);
-    expect(screen.getByRole('radio', { name: /one email each morning/i })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /one summary email/i })).toBeChecked();
     await userEvent.click(screen.getByRole('radio', { name: /an email for each alert/i }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ delivery: 'each' }));
   });

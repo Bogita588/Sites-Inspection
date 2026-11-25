@@ -3,6 +3,7 @@ import { logger } from '../../config/logger.js';
 import { withTransaction } from '../../database/transaction.js';
 import { availableProviders, getEmailSender, type EmailSender } from '../../infrastructure/email/index.js';
 import { buildEmail, linkFor } from './notifications.email.js';
+import { threadHeaders } from './notifications.thread.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
 
@@ -60,7 +61,17 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
         counts.skipped++;
         continue;
       }
+      // The person's own choice of how their project emails are grouped in their mail app.
+      const thread = threadHeaders({
+        mode: await repo.threadModeOf(row.userId),
+        deliveryId: row.id,
+        projectId: row.projectId,
+        projectLabel: `${row.projectReference} ${row.projectName}`,
+        inspection: await repo.inspectionOf(row.entityType, row.entityId),
+        baseUrl,
+      });
       const email = buildEmail({
+        ...(thread.subject ? { subject: thread.subject } : {}),
         recipientName: row.fullName,
         projectName: row.projectName,
         projectReference: row.projectReference,
@@ -71,7 +82,7 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
       });
       // A reply to a project's email goes to that project's project manager (not to the person themselves); when there is none, the administrator's fallback applies.
       const replyTo = await repo.projectManagerEmail(row.projectId, row.userId);
-      const result = await sender.send({ to: row.email, toName: row.fullName, ...email, ...(replyTo ? { replyTo } : {}) });
+      const result = await sender.send({ to: row.email, toName: row.fullName, ...email, messageId: thread.messageId, ...(thread.inReplyTo ? { inReplyTo: thread.inReplyTo, references: thread.references ?? [] } : {}), ...(replyTo ? { replyTo } : {}) });
       const attempts = row.attempts + 1;
       if (result.kind === 'sent') {
         await repo.markSent(row.id, attempts, result.messageId, now);
