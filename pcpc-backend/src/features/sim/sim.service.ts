@@ -237,6 +237,7 @@ export async function pagePdf(actor: AuthContext, projectId: string, siteVisitId
 }
 
 /** The most inspections one book holds. A longer period is printed in parts, by choosing the dates. */
+const BOOK_PREPARE_AHEAD = 3;
 const BOOK_LIMIT = 120;
 const dayOf = (value: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(value);
 
@@ -275,13 +276,17 @@ export async function bookPdf(actor: AuthContext, projectId: string, query: Book
   const labels: string[] = [];
   const firstFront = doc.bufferedPageRange().count - contentsPages - 1;
   for (let index = 0; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Book ${context.project.reference}`;
-  for (const visit of chosen) {
-    const printed: PrintPage = await buildPrintPage(actor, projectId, visit.id, { scans: query.scans !== 'false' });
-    doc.addPage();
-    const start = doc.bufferedPageRange().count - 1;
-    drawInspection(doc, printed);
-    for (let index = start; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Manual ${visit.reference}`;
-    entries.push({ reference: visit.reference, title: visit.purpose, date: nairobiDay(visit.scheduledAt ?? visit.createdAt), page: start + 1 });
+  // Several inspections are prepared at once (their photos wait on storage), then drawn in order; only a few are held in memory.
+  for (let from = 0; from < chosen.length; from += BOOK_PREPARE_AHEAD) {
+    const batch = chosen.slice(from, from + BOOK_PREPARE_AHEAD);
+    const pages = await Promise.all(batch.map((visit) => buildPrintPage(actor, projectId, visit.id, { scans: query.scans !== 'false' })));
+    batch.forEach((visit, offset) => {
+      doc.addPage();
+      const start = doc.bufferedPageRange().count - 1;
+      drawInspection(doc, pages[offset] as PrintPage);
+      for (let index = start; index < doc.bufferedPageRange().count; index += 1) labels[index] = `Site Instruction Manual ${visit.reference}`;
+      entries.push({ reference: visit.reference, title: visit.purpose, date: nairobiDay(visit.scheduledAt ?? visit.createdAt), page: start + 1 });
+    });
   }
   drawContents(doc, firstFront + 1, entries);
   addFooters(doc, (index) => labels[index] ?? `Site Instruction Book ${context.project.reference}`, printedOn);
