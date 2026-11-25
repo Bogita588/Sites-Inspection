@@ -9,7 +9,7 @@ import { countObservationsByVisit, createObservation, listObservations } from '.
 import { countSuggestionsByVisit, listSuggestions } from '../suggestions/index.js';
 import { INSTRUCTION_STATUS_LABEL, INSTRUCTION_TYPE_LABEL, countInstructionsByVisit, createInstruction, instructionTimelines, listInstructions } from '../site-instructions/index.js';
 import { waitingInstructions } from '../home/index.js';
-import { assertSimWriter, getSimAccess } from '../sim-access/index.js';
+import { assertSimWriter, getSimAccess, getVisit } from '../sim-access/index.js';
 import { listVisits } from '../site-visits/index.js';
 import { CONTENTS_PER_PAGE, addFooters, drawBookCover, drawContents, drawInspection, newDocument, renderInspectionPdf, type ContentsEntry, type PrintPage, type PrintPhoto } from './sim.pdf.js';
 import * as repo from './sim.repository.js';
@@ -52,6 +52,15 @@ export async function listPages(actor: AuthContext, projectId: string) {
     canStart: visit.status === 'scheduled' && opener,
     canCancel: visit.status === 'scheduled' && opener,
   }));
+}
+
+/**
+ * Whether an inspection's page has changed since the person's screen last loaded it. Cheap enough to ask every few seconds: the screens of
+ * everyone on site ask, and reload the page only when the answer differs. It gives away nothing but "something changed" and whether the page is open.
+ */
+export async function pageRevision(projectId: string, siteVisitId: string) {
+  const visit = await getVisit(projectId, siteVisitId);
+  return { revision: await repo.pageFingerprint(projectId, siteVisitId), status: visit.status };
 }
 
 /** One visit's page: the visit, whether this person may write on it, and every entry they are allowed to see. */

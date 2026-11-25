@@ -62,7 +62,7 @@ describe('who may write on an inspection\'s SIM page, and when', () => {
       expect((await fx.get(who, sim(visit))).body.data.canWrite, who).toBe(true);
       expect((await fx.post(who, `${sim(visit)}/entries`, { observations: [OBS({ description: `Seen by ${who}` })] })).status, who).toBe(201);
     }
-    for (const who of ['contractor', 'mce', 'client']) {
+    for (const who of ['contractor', 'client']) {
       const page = await fx.get(who, sim(visit));
       expect(page.status, who).toBe(200);
       expect(page.body.data.canWrite, who).toBe(false);
@@ -83,7 +83,7 @@ describe('who may write on an inspection\'s SIM page, and when', () => {
 
   it('lets the people who file the paper manual file it, the project manager included, who is not a writer', async () => {
     const visit = await open();
-    for (const [who, expected] of [['pm', true], ['consultant', true], ['cow', true], ['contractor', false], ['client', false], ['mce', false]] as const) {
+    for (const [who, expected] of [['pm', true], ['consultant', true], ['cow', true], ['contractor', false], ['client', false], ['mce', true]] as const) {
       expect((await fx.get(who, sim(visit))).body.data.canFilePages, who).toBe(expected);
     }
     expect((await close(visit)).status).toBe(200);
@@ -104,10 +104,11 @@ describe('who may write on an inspection\'s SIM page, and when', () => {
     }
   });
 
-  it('can be closed only by the project manager, and the page says so', async () => {
+  it('can be closed by the project manager, the consultants and the Project Lead, not the clerk of works, and the page says so', async () => {
     const visit = await open('Closing rights', 'consultant');
     expect((await fx.get('pm', sim(visit))).body.data.canClose).toBe(true);
-    for (const who of ['consultant', 'cow', 'contractor', 'mce', 'client']) expect((await fx.get(who, sim(visit))).body.data.canClose, who).toBe(false);
+    for (const who of ['consultant', 'mce']) expect((await fx.get(who, sim(visit))).body.data.canClose, who).toBe(true);
+    for (const who of ['cow', 'contractor', 'client']) expect((await fx.get(who, sim(visit))).body.data.canClose, who).toBe(false);
   });
 
   it('lets a project have several inspections open at once, each with its own page and entries', async () => {
@@ -169,7 +170,7 @@ describe('saving a whole entry at once', () => {
     expect((await fx.post('cow', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: true })] })).body.data.created.instructions[0].status).toBe('issued');
     expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS()] })).body.data.created.instructions[0].status).toBe('draft');
     expect((await fx.post('pm', `${sim(visit)}/entries`, { instructions: [INS()] })).status).toBe(201);
-    for (const who of ['contractor', 'mce', 'client']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
+    for (const who of ['contractor', 'client']) expect((await fx.post(who, `${sim(visit)}/entries`, { instructions: [INS()] })).status, who).toBe(403);
   });
 
   it('has no defects: they are an instruction now, so a save of defects alone is refused and defects in a mixed save are not kept', async () => {
@@ -347,5 +348,35 @@ describe('a closed inspection\'s records can still be corrected, but never witho
     const visit = await open();
     const made = (await fx.post('consultant', `${sim(visit)}/entries`, { observations: [OBS()] })).body.data.created.observations[0];
     expect((await fx.patch('consultant', `${P()}/observations/${made.id}`, { expectedVersion: made.version, description: 'Fixed while the page is still open' })).status).toBe(200);
+  });
+});
+
+describe('a live page: knowing when a teammate changed it', () => {
+  const revision = async (visit: string, who = 'cow') => (await fx.get(who, `${sim(visit)}/revision`)).body.data as { revision: string; status: string };
+
+  it('stays the same while nothing changes, and changes when anyone writes or closes the page', async () => {
+    const visit = await open('Live page check', 'pm');
+    const before = await revision(visit);
+    expect(before.status).toBe('open');
+    expect((await revision(visit)).revision).toBe(before.revision);
+
+    expect((await fx.post('consultant', `${sim(visit)}/entries`, { observations: [OBS()] })).status).toBe(201);
+    const afterObservation = await revision(visit);
+    expect(afterObservation.revision).not.toBe(before.revision);
+
+    expect((await fx.post('consultant', `${sim(visit)}/entries`, { instructions: [INS({ issueNow: true })] })).status).toBe(201);
+    const afterInstruction = await revision(visit);
+    expect(afterInstruction.revision).not.toBe(afterObservation.revision);
+
+    expect((await close(visit)).status).toBe(200);
+    const closed = await revision(visit);
+    expect(closed.status).toBe('closed');
+    expect(closed.revision).not.toBe(afterInstruction.revision);
+  });
+
+  it('is only answered for people who may read the page, and only for inspections of that project', async () => {
+    const visit = await open('Live page access', 'pm');
+    expect((await fx.get('ict', `${sim(visit)}/revision`)).status).toBe(403);
+    expect((await fx.get('pm', `${P()}/sim/00000000-0000-4000-8000-000000000000/revision`)).status).toBe(404);
   });
 });

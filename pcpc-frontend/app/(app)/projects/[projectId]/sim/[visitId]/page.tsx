@@ -24,6 +24,7 @@ import { waitingForYou } from '@/lib/instruction-waiting';
 import { uploadOptionsFor, type PendingPage } from '@/lib/paper';
 import { usePersona } from '@/lib/persona';
 import { canDo, defaultDisciplineId } from '@/lib/portal';
+import { useSimLive } from '@/lib/sim-live';
 import { useAddResponse, useSimPage, useTransitionInstruction, useUpdatePaperPage, useUploadEvidence, useVisitActions } from '@/lib/queries';
 import { useRecordActions } from '@/lib/record';
 import { allowedKinds, mergeEntries, type LineRules } from '@/lib/sim-lines';
@@ -44,6 +45,8 @@ export default function SimPageRoute() {
   const persona = usePersona(projectId);
   const data = useInspectionData(projectId);
   const page = useSimPage(projectId, visitId);
+  // Teammates on site write on the same page: what they add shows here within seconds.
+  const live = useSimLive(projectId, visitId);
   const record = useRecordActions(projectId, data.disciplines);
   const suggestionActions = useSuggestionActions(projectId);
   const upload = useUploadEvidence(projectId);
@@ -126,6 +129,7 @@ export default function SimPageRoute() {
 
   return (
     <>
+      {live.paused && page.data.canWrite && <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-xs font-bold">Live updating paused: no signal. Your teammates&apos; entries will appear when the signal returns.</p>}
       <SimPageView
         projectId={projectId}
         project={{ name: data.project.name, organisations: data.project.organisations }}

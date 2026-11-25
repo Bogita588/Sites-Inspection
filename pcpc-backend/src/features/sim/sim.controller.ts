@@ -16,6 +16,10 @@ export const get: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.getPage(getAuth(request), projectId(request), siteVisitId(request)));
 };
 
+export const revision: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.pageRevision(projectId(request), siteVisitId(request)));
+};
+
 export const save: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.saveEntries(getAuth(request), projectId(request), siteVisitId(request), request.body as SaveEntriesInput, meta(request)), 201);
 };
