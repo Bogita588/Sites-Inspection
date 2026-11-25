@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { InstructionReplies } from '@/components/inspection/InstructionReplies';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FOLLOW_UP_GROUPS, FOLLOW_UP_KIND_LABEL, filterFollowUp, followUpHref, type FollowUpKind, type FollowUpRow } from '@/lib/follow-up';
@@ -20,16 +21,20 @@ interface Props {
   visits: { id: string; reference: string; purpose: string }[];
   /** The inspection to start on (from the address), or "all" for the whole book. */
   initialScope?: string;
+  /** May this person write replies as the contractor? Everyone else only answers the ones directed to them. */
+  canReply?: boolean;
 }
 
 /**
  * Off site, the team follows up what the inspections produced. One list for the whole Site Instruction Book or for one inspection, in three
  * groups: what waits on you, what waits on others, and what is done. Each row says what to do next and opens the entry in full.
  */
-export function FollowUpView({ projectId, rows, visits, initialScope = 'all' }: Props) {
+export function FollowUpView({ projectId, rows, visits, initialScope = 'all', canReply = false }: Props) {
   const path = useProjectPath(projectId);
   const [scope, setScope] = useState(visits.some((visit) => visit.id === initialScope) ? initialScope : 'all');
   const [kind, setKind] = useState<KindFilter>('all');
+  // The row opened in place, to see the replies and answer them without leaving the list.
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   const inScope = filterFollowUp(rows, scope, 'all');
   const shown = filterFollowUp(rows, scope, kind);
@@ -87,9 +92,28 @@ export function FollowUpView({ projectId, rows, visits, initialScope = 'all' }: 
                           {[row.siteVisitReference ? `Inspection ${row.siteVisitReference}` : null, row.origin, row.waiting || null].filter(Boolean).join(' · ')}
                         </p>
                       </div>
-                      <Link href={path(followUpHref(row))} className={`pcpc-btn min-h-11 text-xs ${row.group === 'you' ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
-                        {row.action}
-                      </Link>
+                      <div className="flex flex-wrap gap-2">
+                        {row.kind === 'instruction' && row.instructionStatus && (
+                          <button
+                            type="button"
+                            aria-expanded={openKey === row.key}
+                            aria-label={`${openKey === row.key ? 'Hide' : 'Show'} replies of ${row.reference}`}
+                            onClick={() => setOpenKey(openKey === row.key ? null : row.key)}
+                            className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs"
+                          >
+                            {openKey === row.key ? 'Hide replies' : 'Replies'}
+                          </button>
+                        )}
+                        <Link href={path(followUpHref(row))} className={`pcpc-btn min-h-11 text-xs ${row.group === 'you' ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
+                          {row.action}
+                        </Link>
+                      </div>
+                      {openKey === row.key && row.instructionStatus && (
+                        <div className="basis-full border-t border-border pt-3">
+                          <InstructionReplies projectId={projectId} instructionId={row.id} status={row.instructionStatus} canReply={canReply} />
+                          <p className="mt-2 text-xs text-muted-foreground">Replies appear here once the contractor writes one. The full entry has the whole history.</p>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

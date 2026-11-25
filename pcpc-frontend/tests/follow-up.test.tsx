@@ -1,11 +1,18 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FollowUpView } from '@/components/sim/FollowUpView';
 import { buildFollowUp, filterFollowUp, followUpHref } from '@/lib/follow-up';
 import type { InstructionStatus } from '@/types/api';
 import type { Observation, SiteInstruction, Suggestion } from '@/types/view';
+
+const replies = vi.hoisted(() => ({ data: [] as unknown[] }));
+vi.mock('@/lib/queries', () => ({
+  useReplies: () => ({ data: replies.data, isPending: false }),
+  useReplyActions: () => ({ decide: { mutateAsync: vi.fn(), isPending: false }, add: { mutateAsync: vi.fn(), isPending: false } }),
+}));
+vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<void>) => work() }));
 
 const person = { userId: 'u', fullName: 'Jane Mwangi', role: 'consultant' };
 const instruction = (id: string, status: InstructionStatus, over: Partial<SiteInstruction> = {}): SiteInstruction =>
@@ -85,5 +92,38 @@ describe('the Follow-up page', () => {
   it('says so when nothing was written yet', () => {
     render(<FollowUpView projectId="p" rows={[]} visits={[]} />);
     expect(screen.getByText('Nothing to follow up yet')).toBeInTheDocument();
+  });
+});
+
+describe('a Follow-up row opened in place', () => {
+  const visits = [{ id: 'v1', reference: 'SV-0001', purpose: 'Slab check' }];
+
+  it('shows the contractor reply and who must answer it, without leaving the list', async () => {
+    replies.data = [
+      {
+        id: 'r1', type: 'cost_change', amount: '184000', newDueDate: null, body: 'Hail damage to the north slope', status: 'pending', authorName: 'Mwangi Builders', createdAt: '2026-11-24T16:20:00Z', canDecide: true,
+        reviewers: [
+          { userId: 'u1', fullName: 'Samuel Mwenda', required: true, decision: null, note: null },
+          { userId: 'u2', fullName: 'Eng. Otieno', required: false, decision: 'accepted', note: 'looks fair' },
+        ],
+      },
+    ];
+    const user = userEvent.setup({ delay: null });
+    render(<FollowUpView projectId="p" rows={build()} visits={visits} canReply={false} />);
+    expect(screen.queryByText('Hail damage to the north slope')).toBeNull();
+    const toggle = screen.getAllByRole('button', { name: /show replies of INS-/i })[0]!;
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Hail damage to the north slope')).toBeInTheDocument();
+    expect(screen.getByText(/Samuel Mwenda/)).toBeInTheDocument();
+    expect(screen.getByText(/\(must agree\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.queryByText('Hail damage to the north slope')).toBeNull();
+  });
+
+  it('offers no replies button on an observation or a suggestion', () => {
+    render(<FollowUpView projectId="p" rows={build().filter((row) => row.kind !== 'instruction')} visits={visits} />);
+    expect(screen.queryByRole('button', { name: /replies of/i })).toBeNull();
   });
 });

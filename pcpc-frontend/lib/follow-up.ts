@@ -26,6 +26,8 @@ export interface FollowUpRow {
   action: string;
   /** The oldest first: when the entry was written. */
   at: string;
+  /** For an instruction: its status, so the row can open into its replies. */
+  instructionStatus?: InstructionStatus;
 }
 
 const FINISHED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
@@ -94,6 +96,7 @@ export function buildFollowUp({ instructions, observations, suggestions, waiting
       waiting: finished ? '' : (mine ?? instructionWaitsOn(instruction.status)),
       action: mine ?? 'Open',
       at: instruction.issuedAt ?? '',
+      instructionStatus: instruction.status,
     });
   }
 

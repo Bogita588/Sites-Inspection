@@ -45,5 +45,5 @@ function FollowUpBody() {
   if (data.isPending) return <LoadingBlock label="Loading Follow-up" />;
   if (data.isError) return <LoadFailed what="Follow-up" onRetry={() => void data.refetch()} />;
 
-  return <FollowUpView projectId={projectId} rows={rows} visits={data.visits.map((visit) => ({ id: visit.id, reference: visit.reference, purpose: visit.purpose }))} initialScope={search.get('visit') ?? 'all'} />;
+  return <FollowUpView projectId={projectId} rows={rows} visits={data.visits.map((visit) => ({ id: visit.id, reference: visit.reference, purpose: visit.purpose }))} initialScope={search.get('visit') ?? 'all'} canReply={rights.respond} />;
 }
