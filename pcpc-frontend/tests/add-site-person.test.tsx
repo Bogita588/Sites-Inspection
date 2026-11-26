@@ -79,6 +79,7 @@ describe('the clerk of works and the organisation', () => {
     organisations: [
       { id: 'po-other', organisationId: 'o9', organisationName: 'Other Consult', organisationType: 'other', projectRole: 'consultant' },
       { id: 'po-pleng', organisationId: 'o0', organisationName: 'PLENG Ltd', organisationType: 'pleng', projectRole: 'consultant' },
+      { id: 'po-client', organisationId: 'o7', organisationName: 'County Government', organisationType: 'client', projectRole: 'client' },
       { id: 'po-c1', organisationId: 'o1', organisationName: 'Mwangi Builders', projectRole: 'contractor' },
       { id: 'po-c2', organisationId: 'o3', organisationName: 'Kamau Construction', projectRole: 'contractor' },
     ],
@@ -104,7 +105,9 @@ describe('the clerk of works and the organisation', () => {
     const u = user();
     await u.selectOptions(screen.getByLabelText(/^Role/), 'clerk_of_works');
     expect(screen.getByLabelText(/^Organisation/)).toHaveValue('po-pleng');
-    expect(screen.queryByRole('option', { name: /Mwangi Builders/ })).toBeNull();
+    // Who they work for: PLENG or the client, never a contractor or another consultant.
+    expect(screen.queryByRole('option', { name: /Mwangi Builders|Other Consult/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /County Government/ })).toBeInTheDocument();
     await u.type(screen.getByLabelText(/Full name/), 'Ann Wanjiru');
     await u.type(screen.getByLabelText(/Email/), 'ann@pleng.test');
     await u.click(screen.getByRole('button', { name: 'Add person' }));

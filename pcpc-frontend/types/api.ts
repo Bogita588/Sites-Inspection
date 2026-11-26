@@ -580,43 +580,6 @@ export interface ApiSimPage {
   files: ApiAttachment[];
 }
 
-export interface SimObservationPayload {
-  ref?: string;
-  description: string;
-  locationText?: string;
-  disciplineKey?: string;
-  visibility: Visibility;
-}
-
-export interface SimInstructionPayload {
-  ref?: string;
-  /** Optional: taken from the first line of the instruction when left out. */
-  title?: string;
-  body: string;
-  dueDate: string;
-  disciplineKey?: string;
-  assignedProjectOrganisationId?: string;
-  visibility: Visibility;
-  instructionType: InstructionType;
-  affectsBoq: boolean;
-  issueNow: boolean;
-  observationRef?: string;
-}
-
-export interface SimSavePayload {
-  observations: SimObservationPayload[];
-  instructions: SimInstructionPayload[];
-}
-
-/** What the server created, each item carrying the name (ref) the device gave it, so files can be attached to the right one. */
-export interface SimSaveResult {
-  siteVisitId: string;
-  created: {
-    observations: (ApiObservation & { ref: string | null })[];
-    instructions: (ApiInstruction & { ref: string | null })[];
-  };
-}
-
 /* ------------------------ field reports, progress and time ------------------------ */
 
 export type ReportStatus = 'draft' | 'submitted' | 'returned' | 'signed_off';

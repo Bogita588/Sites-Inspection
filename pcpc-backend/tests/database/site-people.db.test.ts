@@ -99,11 +99,19 @@ describe('registering a clerk of works on site', () => {
   it('lets the project manager add one under a consultant organisation, and renew their invitation', async () => {
     const added = await add('pm', { email: 'newcow@pleng.test', roleKey: 'clerk_of_works', projectOrganisationId: consultantOrg });
     expect(added.status).toBe(201);
-    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string; role: string; invitationPending: boolean }[];
+    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string; role: string; organisationRole: string; invitationPending: boolean }[];
     const member = team.find((m) => m.userId === added.body.data.userId)!;
-    expect(member).toMatchObject({ role: 'clerk_of_works', invitationPending: true });
+    // Works for PLENG, but sits under the CLIENT's organisation on the project, as every clerk of works does.
+    expect(member).toMatchObject({ role: 'clerk_of_works', organisationRole: 'client', invitationPending: true });
     expect((await fx.post('pm', `/projects/${fx.projectId}/members/${member.id}/invitation`, {})).status).toBe(201);
     expect((await fx.post('cow', `/projects/${fx.projectId}/members/${member.id}/invitation`, {})).status).toBe(403);
+  });
+
+  it('lets the clerk of works work for the client instead, and still sits under the client', async () => {
+    const added = await add('pm', { email: 'cow-client@client.test', roleKey: 'clerk_of_works', projectOrganisationId: clientOrg });
+    expect(added.status).toBe(201);
+    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { userId: string; organisationRole: string }[];
+    expect(team.find((m) => m.userId === added.body.data.userId)?.organisationRole).toBe('client');
   });
 
   it('refuses a contractor organisation for a clerk of works, and a clerk of works adding another', async () => {

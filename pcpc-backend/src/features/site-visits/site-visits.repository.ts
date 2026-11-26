@@ -98,13 +98,6 @@ export async function findActiveMemberIds(projectId: string, userIds: string[], 
   return new Set(rows.map((row) => row.userId));
 }
 
-export async function listAttendees(siteVisitId: string, executor: DbExecutor = db) {
-  return executor
-    .select({ userId: siteVisitAttendees.userId, attendance: siteVisitAttendees.attendance })
-    .from(siteVisitAttendees)
-    .where(eq(siteVisitAttendees.siteVisitId, siteVisitId));
-}
-
 /** Everyone invited and not listed becomes absent; everyone listed is recorded as attended. */
 export async function recordAttendance(siteVisitId: string, attendedUserIds: string[], executor: DbExecutor = db): Promise<void> {
   await executor

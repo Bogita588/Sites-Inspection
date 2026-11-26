@@ -11,7 +11,7 @@ import { useAddSitePerson } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
 import type { ProjectDetail } from '@/types/api';
 
-const ROLE_ORGANISATION: Record<string, string> = { clerk_of_works: 'consultant', consultant: 'consultant', contractor_representative: 'contractor', client_representative: 'client', beneficiary_representative: 'beneficiary' };
+const ROLE_ORGANISATION: Record<string, string> = { consultant: 'consultant', contractor_representative: 'contractor', client_representative: 'client', beneficiary_representative: 'beneficiary' };
 
 /** The invitation page for a token, on this site. */
 export const inviteLink = (token: string) => `${window.location.origin}/accept-invite?token=${encodeURIComponent(token)}`;
@@ -71,7 +71,8 @@ export function AddSitePersonDialog({ project, allKinds, organisationAdder, onCl
   const [addingOrganisation, setAddingOrganisation] = useState(false);
   const [done, setDone] = useState<{ fullName: string; token: string; emailed: boolean } | null>(null);
 
-  const organisations = project.organisations.filter((o) => o.projectRole === ROLE_ORGANISATION[roleKey]);
+  // A clerk of works is placed under the client on the project (the server does that); the choice here is who they work for.
+  const organisations = roleKey === 'clerk_of_works' ? project.organisations.filter((o) => o.organisationType === 'pleng' || o.organisationType === 'client') : project.organisations.filter((o) => o.projectRole === ROLE_ORGANISATION[roleKey]);
   // A clerk of works starts under PLENG's own organisation. A representative must be placed deliberately, unless there is only one choice.
   const staff = roleKey === 'clerk_of_works' || roleKey === 'consultant';
   const usual = staff ? organisations.find((o) => o.organisationType === 'pleng') ?? organisations.find((o) => /pleng/i.test(o.organisationName)) : undefined;
@@ -113,7 +114,7 @@ export function AddSitePersonDialog({ project, allKinds, organisationAdder, onCl
             {roles.map((key) => <option key={key} value={key}>{roleLabel(key)}</option>)}
           </select>
         </Field>
-        <Field label="Organisation" required hint={organisations.length === 0 ? `This project has no ${ORG_ROLE_LABEL[ROLE_ORGANISATION[roleKey] as keyof typeof ORG_ROLE_LABEL] ?? 'matching'} organisation yet. ${organisationAdder ? 'Add it below.' : 'The project manager adds it first.'}` : staff ? 'PLENG unless they work for another consultant.' : undefined}>
+        <Field label="Organisation" required hint={organisations.length === 0 ? `This project has no ${ORG_ROLE_LABEL[ROLE_ORGANISATION[roleKey] as keyof typeof ORG_ROLE_LABEL] ?? 'matching'} organisation yet. ${organisationAdder ? 'Add it below.' : 'The project manager adds it first.'}` : roleKey === 'clerk_of_works' ? 'Who they work for: PLENG unless the client employs them. On the project they sit under the client.' : staff ? 'PLENG unless they work for another consultant.' : undefined}>
           <select value={chosen?.id ?? ''} onChange={(event) => setOrganisationId(event.target.value)} className="pcpc-input" disabled={organisations.length === 0}>
             {organisations.length !== 1 && <option value="">Choose an organisation</option>}
             {organisations.map((o) => <option key={o.id} value={o.id}>{o.organisationName}</option>)}

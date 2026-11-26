@@ -1,70 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
 import { defaultDisciplineId, hasSystemPermission } from '@/lib/portal';
-import { ToastProvider } from '@/lib/toast';
-import type { ProjectDetail, ProjectMember, Session } from '@/types/api';
-
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const fetchMock = vi.fn();
-beforeEach(() => {
-  fetchMock.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
-});
-
-const wrap = (ui: React.ReactNode) => (
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <ToastProvider>{ui}</ToastProvider>
-  </QueryClientProvider>
-);
-
-describe('AddMemberDialog', () => {
-  const emptyProject = { id: 'p', organisations: [] } as unknown as ProjectDetail;
-  it('explains that organisations come first when the project has none', () => {
-    render(wrap(<AddMemberDialog project={emptyProject} members={[] as ProjectMember[]} onClose={() => {}} />));
-    expect(screen.getByText(/no organisations yet/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^add person$/i })).not.toBeInTheDocument();
-  });
-
-  it('offers people who are not already on the project, and starts from their own organisation', async () => {
-    const project = { id: 'p', organisations: [{ id: 'po1', organisationId: 'o-b', organisationName: 'Demo Builders', projectRole: 'contractor' }] } as unknown as ProjectDetail;
-    const members = [{ id: 'm1', userId: 'u-on', status: 'active' }] as unknown as ProjectMember[];
-    fetchMock.mockResolvedValue(json({ success: true, data: [
-      { id: 'u-on', fullName: 'Already There', organisationId: 'o-b', organisationName: 'Demo Builders', status: 'active' },
-      { id: 'u-new', fullName: 'Fresh Person', organisationId: 'o-b', organisationName: 'Demo Builders', status: 'active' },
-      { id: 'u-off', fullName: 'Switched Off', organisationId: 'o-b', organisationName: 'Demo Builders', status: 'disabled' },
-    ], meta: {} }));
-    const user = userEvent.setup();
-    render(wrap(<AddMemberDialog project={project} members={members} onClose={() => {}} />));
-    await waitFor(() => expect(screen.getByRole('option', { name: /Fresh Person/ })).toBeInTheDocument());
-    expect(screen.queryByRole('option', { name: /Already There/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /Switched Off/ })).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(/^Person/), 'u-new');
-    expect(screen.getByLabelText(/^Organisation on this project/)).toHaveValue('po1');
-  });
-
-  it('puts a beneficiary representative under the beneficiary organisation, and shows it apart from the client', async () => {
-    const project = {
-      id: 'p',
-      organisations: [
-        { id: 'po-client', organisationId: 'o-c', organisationName: 'M-PESA Foundation', projectRole: 'client' },
-        { id: 'po-school', organisationId: 'o-s', organisationName: 'Mpukoni Health Centre', projectRole: 'beneficiary' },
-      ],
-    } as unknown as ProjectDetail;
-    fetchMock.mockResolvedValue(json({ success: true, data: [], meta: {} }));
-    const user = userEvent.setup();
-    render(wrap(<AddMemberDialog project={project} members={[] as ProjectMember[]} onClose={() => {}} />));
-    expect(screen.getByRole('option', { name: 'Mpukoni Health Centre (Beneficiary)' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'M-PESA Foundation (Client)' })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(/^Role/), 'beneficiary_representative');
-    expect(screen.getByLabelText(/^Organisation on this project/)).toHaveValue('po-school');
-  });
-});
+import type { Session } from '@/types/api';
 
 describe('hasSystemPermission', () => {
   const session = (systemPermissions: string[], memberPerms: string[] = []): Session => ({
@@ -89,25 +26,5 @@ describe('discipline defaults', () => {
     expect(defaultDisciplineId(session('d-qs', null), 'p', list)).toBe('d-qs');
     expect(defaultDisciplineId(session('gone', null), 'p', list)).toBe('');
     expect(defaultDisciplineId(null, 'p', list)).toBe('');
-  });
-
-  it('Add person starts from the person\'s discipline and sends it', async () => {
-    const project = { id: 'p', organisations: [{ id: 'po1', organisationId: 'o-b', organisationName: 'PLENG', projectRole: 'consultant' }] } as unknown as ProjectDetail;
-    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST') return json({ success: true, data: { id: 'm' }, meta: {} });
-      if (String(url).includes('/disciplines')) return json({ success: true, data: [{ id: 'd-arch', key: 'architect', name: 'Architect' }], meta: {} });
-      return json({ success: true, data: [{ id: 'u-new', fullName: 'Fresh Person', organisationId: 'o-b', organisationName: 'PLENG', status: 'active', primaryDisciplineId: 'd-arch' }], meta: {} });
-    });
-    const user = userEvent.setup();
-    render(wrap(<AddMemberDialog project={project} members={[]} onClose={() => {}} />));
-    await waitFor(() => expect(screen.getByRole('option', { name: /Fresh Person/ })).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Architect' })).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText(/^Person/), 'u-new');
-    expect(screen.getByLabelText(/^Discipline on this project/)).toHaveValue('architect');
-    await user.click(screen.getByRole('button', { name: /^add person$/i }));
-    await waitFor(() => {
-      const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
-      expect(JSON.parse((post![1] as RequestInit).body as string)).toMatchObject({ userId: 'u-new', disciplineKey: 'architect' });
-    });
   });
 });

@@ -19,7 +19,7 @@ export const status: RequestHandler = async (request, response) => {
 
 export const opened: RequestHandler = async (request, response) => {
   const { projectId, instructionId, emailId } = ids(request);
-  sendSuccess(response, await service.markOpened(getAuth(request), projectId!, instructionId!, emailId!));
+  sendSuccess(response, await service.markOpened(projectId!, instructionId!, emailId!));
 };
 
 export const confirm: RequestHandler = async (request, response) => {

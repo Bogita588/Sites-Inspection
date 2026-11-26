@@ -92,7 +92,6 @@ export const ATTENDANCE_STATUSES = ['invited', 'attended', 'absent'] as const;
 
 /** What the follow-up form records for an instruction from an earlier visit: how the work stands when the visit looked at it. */
 export const FOLLOWUP_STATUSES = ['done', 'partly', 'not_started', 'blocked'] as const;
-export type FollowupStatus = (typeof FOLLOWUP_STATUSES)[number];
 
 
 // An instruction is written, issued, acknowledged and worked on by the contractor, who then submits it. The clerk of works verifies it
@@ -189,34 +188,21 @@ export const ACCESS_LINK_RECORD_TYPES = ['instruction'] as const;
 export const USER_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
 export type OrganisationType = (typeof ORGANISATION_TYPES)[number];
-export type UserStatus = (typeof USER_STATUSES)[number];
 export type RoleScope = (typeof ROLE_SCOPES)[number];
 export type ProjectLifecyclePhase = (typeof PROJECT_LIFECYCLE_PHASES)[number];
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type ProjectOrganisationRole = (typeof PROJECT_ORGANISATION_ROLES)[number];
-export type EmailDeliveryMode = (typeof EMAIL_DELIVERY_MODES)[number];
-export type ProjectMemberStatus = (typeof PROJECT_MEMBER_STATUSES)[number];
 export type RecordType = (typeof RECORD_TYPES)[number];
 export type Visibility = (typeof VISIBILITIES)[number];
-export type SiteVisitType = (typeof SITE_VISIT_TYPES)[number];
 export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
 
 /** What a page of the Site Instruction Manual is ticked as being: a site report, site instructions, a site incident. Optional, any combination. */
 export const SITE_REPORT_KINDS = ['site_report', 'site_instruction', 'site_incident'] as const;
-export type SiteReportKind = (typeof SITE_REPORT_KINDS)[number];
-export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export type InstructionStatus = (typeof INSTRUCTION_STATUSES)[number];
-export type InstructionType = (typeof INSTRUCTION_TYPES)[number];
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
-export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
-export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
-export type RecordMethod = (typeof RECORD_METHODS)[number];
 export type AlertRuleKey = (typeof ALERT_RULE_KEYS)[number];
 export type AlertDeliveryMode = (typeof ALERT_DELIVERY_MODES)[number];
-export type ResponseKind = (typeof RESPONSE_KINDS)[number];
-export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];
 
 // ---- Wave 3: field reports, progress and extensions of time ----------------
 // PROVISIONAL workflow. A report is written (draft), sent (submitted), then the project manager signs it off or returns it.
@@ -226,7 +212,6 @@ export type ProgressReportStatus = (typeof PROGRESS_REPORT_STATUSES)[number];
 
 // A report request: the project manager asks the contractor or the clerk of works for a report. Nothing is scheduled by the system.
 export const REPORT_KINDS = ['weekly', 'biweekly', 'monthly', 'special'] as const;
-export type ReportKind = (typeof REPORT_KINDS)[number];
 export const REPORT_REQUEST_STATUSES = ['open', 'submitted', 'skipped', 'cancelled'] as const;
 export type ReportRequestStatus = (typeof REPORT_REQUEST_STATUSES)[number];
 /** Who a report may be requested from: the role on the project. */
@@ -234,7 +219,6 @@ export const REPORT_REQUEST_ROLES = ['contractor_representative', 'clerk_of_work
 export type ReportRequestRole = (typeof REPORT_REQUEST_ROLES)[number];
 
 export const RECOMMENDATION_STANCES = ['agree', 'query'] as const;
-export type RecommendationStance = (typeof RECOMMENDATION_STANCES)[number];
 
 export const EXTENSION_STATUSES = ['requested', 'granted', 'declined', 'withdrawn'] as const;
 export type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];

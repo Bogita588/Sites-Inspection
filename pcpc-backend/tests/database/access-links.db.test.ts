@@ -41,7 +41,7 @@ const issueAndEmail = async (title: string) => {
   const draft = (prepared.body.data.drafts as { to: string; body: string }[]).find((d) => d.to === 'contractor@test.local')!;
   return { id, token: tokenIn(draft.body)!, mail: { text: draft.body } };
 };
-const links = (who: string, id: string, suffix = '') => `${path()}/${id}/links${suffix}`;
+const links = (_who: string, id: string, suffix = '') => `${path()}/${id}/links${suffix}`;
 
 beforeAll(async () => {
   f = await buildFixture();

@@ -11,7 +11,6 @@ const expectedVersion = z.number().int().min(1);
 const reasonText = z.string().trim().min(5).max(2000);
 
 const workItem = z.object({ name: z.string().trim().min(1).max(120), percent });
-export type WorkItem = z.infer<typeof workItem>;
 
 const page = {
   limit: z.coerce.number().int().min(1).max(200).default(50),

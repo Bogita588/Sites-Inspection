@@ -22,7 +22,7 @@ const issue = async (title: string) => {
 };
 const record = (who: string, id: string, body: object) => f.post(who, `${path()}/${id}/record-for-contractor`, body);
 const now = () => new Date().toISOString();
-const asContractor = (id: string, action: string, extra: object = {}) => ({ contactUserId: f.ids['contractor'], action, method: 'phone_call', happenedAt: now(), ...extra });
+const asContractor = (_id: string, action: string, extra: object = {}) => ({ contactUserId: f.ids['contractor'], action, method: 'phone_call', happenedAt: now(), ...extra });
 const statusOf = async (id: string) => (await db.select().from(instructions).where(eq(instructions.id, id)))[0]!.status;
 const history = async (who: string, id: string) => (await f.get(who, `${path()}/${id}/history`)).body.data as { action: string; via: string | null; recorded: { byName: string; method: string; happenedAt: string } | null }[];
 const tokenIn = (text: string) => /\/l\/([A-Za-z0-9_-]{43})/.exec(text)?.[1] ?? null;
