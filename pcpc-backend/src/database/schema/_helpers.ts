@@ -51,7 +51,3 @@ export function activeColumn() {
 export function sqlValueList(values: readonly string[]): SQL {
   return sql.raw(values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', '));
 }
-
-export function utcNowSql() {
-  return sql`now()`;
-}

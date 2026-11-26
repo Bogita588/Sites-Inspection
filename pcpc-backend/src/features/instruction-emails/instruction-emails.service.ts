@@ -18,7 +18,6 @@ export interface RequestMeta {
 
 /** An email goes out about an instruction that has been issued and is still open. */
 const SENDABLE = ['issued', 'acknowledged', 'in_progress', 'submitted_for_verification', 'site_verified', 'reopened', 'paused', 'on_hold'];
-export const REMINDER_AFTER_MS = 24 * 3_600_000;
 
 async function requireSendable(projectId: string, instructionId: string) {
   const facts = await repo.findInstruction(projectId, instructionId);
@@ -122,7 +121,7 @@ async function requireEmail(projectId: string, instructionId: string, emailId: s
 }
 
 /** The person opened the draft in their mail app or Gmail. It is recorded, so the panel can say "draft opened". */
-export async function markOpened(actor: AuthContext, projectId: string, instructionId: string, emailId: string) {
+export async function markOpened(projectId: string, instructionId: string, emailId: string) {
   await requireEmail(projectId, instructionId, emailId);
   await repo.markOpened(emailId, new Date());
   return { emailId };

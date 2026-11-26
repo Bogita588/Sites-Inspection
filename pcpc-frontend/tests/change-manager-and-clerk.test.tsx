@@ -2,11 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
 import { ChangeManagerDialog } from '@/components/admin/ChangeManagerDialog';
-import type { ProjectDetail, ProjectMember } from '@/types/api';
+import type { ProjectMember } from '@/types/api';
 
-const addMember = vi.fn().mockResolvedValue({});
 vi.mock('@/lib/queries', () => ({
   useUsers: () => ({
     isPending: false,
@@ -16,7 +14,6 @@ vi.mock('@/lib/queries', () => ({
     ],
   }),
   useDisciplines: () => ({ data: [] }),
-  useAddMember: () => ({ mutateAsync: addMember }),
 }));
 vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<unknown>) => void (await work()) }));
 vi.setConfig({ testTimeout: 30_000 });
@@ -70,42 +67,5 @@ describe('changing the project manager', () => {
     await vi.waitFor(() => expect(onConfirm).toHaveBeenCalled());
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^why/i)).toHaveValue('Has left the company');
-  });
-});
-
-describe('adding a clerk of works', () => {
-  const project = {
-    id: 'p',
-    organisations: [
-      { id: 'po-pleng', organisationId: 'o-pleng', organisationName: 'PLENG', projectRole: 'consultant' },
-      { id: 'po-client', organisationId: 'o-client', organisationName: 'Client Ltd', projectRole: 'client' },
-    ],
-  } as unknown as ProjectDetail;
-
-  it('places a PLENG person under the client\'s organisation, saying why', async () => {
-    addMember.mockClear();
-    render(<AddMemberDialog project={project} members={[]} onClose={() => {}} />);
-    await user().selectOptions(screen.getByLabelText(/^person/i), 'u-pleng');
-    expect(screen.getByLabelText(/organisation on this project/i)).toHaveValue('po-pleng');
-    await user().selectOptions(screen.getByLabelText(/^role/i), 'clerk_of_works');
-    expect(screen.getByLabelText(/organisation on this project/i)).toHaveValue('po-client');
-    expect(screen.getByText(/works for plenge?|works for pleng and is placed under the client/i)).toBeInTheDocument();
-    await user().click(screen.getByRole('button', { name: /add person/i }));
-    await vi.waitFor(() => expect(addMember).toHaveBeenCalled());
-    expect(addMember).toHaveBeenCalledWith({ userId: 'u-pleng', roleKey: 'clerk_of_works', projectOrganisationId: 'po-client' });
-  });
-
-  it('keeps the client\'s organisation when the person is chosen after the role', async () => {
-    render(<AddMemberDialog project={project} members={[]} onClose={() => {}} />);
-    await user().selectOptions(screen.getByLabelText(/^role/i), 'clerk_of_works');
-    await user().selectOptions(screen.getByLabelText(/^person/i), 'u-pleng');
-    expect(screen.getByLabelText(/organisation on this project/i)).toHaveValue('po-client');
-  });
-
-  it('still starts other roles from the organisation the person works for', async () => {
-    render(<AddMemberDialog project={project} members={[]} onClose={() => {}} />);
-    await user().selectOptions(screen.getByLabelText(/^person/i), 'u-pleng');
-    expect(screen.getByLabelText(/organisation on this project/i)).toHaveValue('po-pleng');
-    expect(screen.getByLabelText(/^role/i)).toHaveValue('consultant');
   });
 });

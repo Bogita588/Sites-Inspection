@@ -75,13 +75,6 @@ export const STATUS_LABEL: Record<ProjectStatus, string> = {
   archived: 'Archived',
 };
 
-export const STATUS_TONE: Record<ProjectStatus, Tone> = {
-  active: 'success',
-  on_hold: 'warning',
-  completed: 'info',
-  archived: 'neutral',
-};
-
 export const ROLE_LABEL: Record<string, string> = {
   project_manager: 'Project Manager',
   consultant: 'Consultant',

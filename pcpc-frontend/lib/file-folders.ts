@@ -1,7 +1,5 @@
 import type { ApiFolderFile, FileFolderKey } from '@/types/api';
 
-export const FOLDER_ORDER: FileFolderKey[] = ['observations', 'instructions', 'reports_contractor', 'reports_clerk_of_works', 'sim_pages', 'suggestions'];
-
 export const FOLDER_LABEL: Record<FileFolderKey, string> = {
   observations: 'Observation photos',
   instructions: 'Instruction files',

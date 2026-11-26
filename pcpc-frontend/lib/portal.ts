@@ -165,10 +165,6 @@ export const PROJECT_SECTIONS: SectionDef[] = [
   { key: 'team', label: 'Team', icon: 'users', path: '/team', permission: 'project:view', ready: true, summary: 'People and organisations on this project.' },
 ];
 
-export function sectionHref(projectId: string, section: SectionDef): string {
-  return `/projects/${projectId}${section.path}`;
-}
-
 /** The sections this user is allowed to see on a project, each with only the screens they may open. */
 export function sectionsFor(session: Session | null, projectId: string): SectionDef[] {
   const allowed = (permission?: string) => !permission || canDo(session, permission, projectId);

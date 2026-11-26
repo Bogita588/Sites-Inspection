@@ -4,7 +4,6 @@ import type { DbExecutor } from '../../database/transaction.js';
 import { refreshTokens, userTokens } from '../../database/schema/auth.js';
 import { users } from '../../database/schema/users.js';
 
-export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 
 const publicUserColumns = {
   id: users.id,

@@ -174,11 +174,6 @@ export async function setMethod(id: string, method: 'mail_app' | 'platform', exe
   await executor.update(instructionEmails).set({ method }).where(eq(instructionEmails.id, id));
 }
 
-export async function findLinkId(id: string, executor: DbExecutor = db): Promise<string | null> {
-  const [row] = await executor.select({ linkId: instructionEmails.linkId }).from(instructionEmails).where(eq(instructionEmails.id, id)).limit(1);
-  return row?.linkId ?? null;
-}
-
 export interface EmailStatusRow extends EmailRow {
   confirmedByName: string | null;
 }
