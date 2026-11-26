@@ -13,11 +13,13 @@ let session: Session;
 vi.mock('@/lib/session', () => ({ useSession: () => ({ session }), SESSION_KEY: ['session'] }));
 vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<unknown>) => void (await work()) }));
 const setDelivery = vi.hoisted(() => vi.fn());
+const renew = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/queries', () => ({
-  useMembers: () => ({ data: [{ id: 'm1', userId: 'u2', fullName: 'Wanjiru Kamau', email: 'w@x.test', role: 'consultant', organisationName: 'Plenge', organisationRole: 'consultant', status: 'active' }, { id: 'm2', userId: 'u3', fullName: 'Collins Ogola', email: 'c@x.test', role: 'contractor_representative', organisationName: 'BuildCo', organisationRole: 'contractor', status: 'active', emailDelivery: 'receives' }], isPending: false, isError: false }),
+  useMembers: () => ({ data: [{ id: 'm1', userId: 'u2', fullName: 'Wanjiru Kamau', email: 'w@x.test', role: 'consultant', organisationName: 'Plenge', organisationRole: 'consultant', status: 'active' }, { id: 'm2', userId: 'u3', fullName: 'Collins Ogola', email: 'c@x.test', role: 'contractor_representative', organisationName: 'BuildCo', organisationRole: 'contractor', status: 'active', emailDelivery: 'receives' }, { id: 'm3', userId: 'u4', fullName: 'Joseph Mwangi', email: 'j@x.test', role: 'contractor_representative', organisationName: 'BuildCo', organisationRole: 'contractor', status: 'active', emailDelivery: 'receives', invitationPending: true }, { id: 'm4', userId: 'u5', fullName: 'Cleo Client', email: 'cl@x.test', role: 'client_representative', organisationName: 'Client Ltd', organisationRole: 'client', status: 'active', invitationPending: true }], isPending: false, isError: false }),
   useProject: () => ({ data: { id: 'p1', reference: 'PRJ-1', name: 'Tower', organisations: [{ id: 'po1', organisationId: 'o1', organisationName: 'Plenge', projectRole: 'consultant' }] } }),
   useEndMember: () => ({ mutateAsync: vi.fn() }),
   useSetEmailDelivery: () => ({ mutateAsync: setDelivery }),
+  useRenewSiteInvite: () => ({ mutateAsync: renew, isPending: false }),
   useChangeProjectManager: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -101,5 +103,23 @@ describe('the Team page', () => {
     render(<TeamPage />);
     expect(screen.queryByLabelText('Instruction email for Collins Ogola')).toBeNull();
     expect(screen.getAllByText('Receives email').length).toBeGreaterThan(0);
+  });
+
+  it('lets the clerk of works get the invitation again for a contractor representative only, so the QR code is never lost', async () => {
+    session = as('clerk_of_works', ['project:view', 'project:add_site_person']);
+    renew.mockResolvedValue({ fullName: 'Joseph Mwangi', invite: { token: 'tok-1', emailed: false } });
+    render(<TeamPage />);
+    const buttons = screen.getAllByRole('button', { name: /show invitation/i });
+    expect(buttons.length).toBeGreaterThan(0);
+    await userEvent.click(buttons[0]!);
+    await waitFor(() => expect(renew).toHaveBeenCalledWith('m3'));
+    expect(await screen.findByRole('img', { name: /invitation for joseph mwangi/i })).toBeInTheDocument();
+    expect(renew).not.toHaveBeenCalledWith('m4');
+  });
+
+  it('lets the project manager get it for a client representative too', async () => {
+    session = as('project_manager', [...PM, 'project:add_site_person', 'project:edit']);
+    render(<TeamPage />);
+    expect(screen.getAllByRole('button', { name: /show invitation/i }).length).toBeGreaterThanOrEqual(2);
   });
 });

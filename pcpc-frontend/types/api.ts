@@ -117,6 +117,8 @@ export interface ProjectMember {
   status: 'active' | 'ended';
   /** Outside representatives only: their own email and link about instructions, or only copied on a colleague's. */
   emailDelivery?: 'receives' | 'copy_only';
+  /** The person has not yet set their password. */
+  invitationPending?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */

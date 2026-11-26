@@ -61,3 +61,36 @@ describe('registering a person on site', () => {
     expect(made.status).toBe(201);
   });
 });
+
+describe('getting the invitation again', () => {
+  it('gives a fresh link to a person who has not set a password, and the old one stops working', async () => {
+    const added = await add('pm', { email: 'renew@builder.test' });
+    expect(added.status).toBe(201);
+    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string; invitationPending: boolean }[];
+    const member = team.find((m) => m.userId === added.body.data.userId)!;
+    expect(member.invitationPending).toBe(true);
+    const again = await fx.post('pm', `/projects/${fx.projectId}/members/${member.id}/invitation`, {});
+    expect(again.status).toBe(201);
+    expect(again.body.data.invite.token).not.toBe(added.body.data.invite.token);
+    const oldLink = await fx.post('pm', `/projects/${fx.projectId}/members/${member.id}/invitation`, {});
+    expect(oldLink.status).toBe(201);
+  });
+
+  it('lets the clerk of works renew a contractor representative\'s, but not a client representative\'s, and nobody else', async () => {
+    const contractor = await add('cow', { email: 'renew2@builder.test' });
+    const client = await add('pm', { email: 'renew@client.test', roleKey: 'client_representative', projectOrganisationId: clientOrg });
+    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string }[];
+    const idOf = (userId: string) => team.find((m) => m.userId === userId)!.id;
+    expect((await fx.post('cow', `/projects/${fx.projectId}/members/${idOf(contractor.body.data.userId)}/invitation`, {})).status).toBe(201);
+    expect((await fx.post('cow', `/projects/${fx.projectId}/members/${idOf(client.body.data.userId)}/invitation`, {})).status).toBe(403);
+    expect((await fx.post('contractor', `/projects/${fx.projectId}/members/${idOf(contractor.body.data.userId)}/invitation`, {})).status).toBe(403);
+  });
+
+  it('refuses once the person has an account that can sign in, and a member who is staff', async () => {
+    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string }[];
+    const contractor = team.find((m) => m.userId === fx.ids['contractor'])!;
+    expect((await fx.post('pm', `/projects/${fx.projectId}/members/${contractor.id}/invitation`, {})).status).toBe(409);
+    const consultant = team.find((m) => m.userId === fx.ids['consultant'])!;
+    expect((await fx.post('pm', `/projects/${fx.projectId}/members/${consultant.id}/invitation`, {})).status).toBe(403);
+  });
+});

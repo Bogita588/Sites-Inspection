@@ -166,6 +166,8 @@ export async function listMembers(projectId: string, executor: DbExecutor = db) 
       organisationRole: projectOrganisations.projectRole,
       status: projectMembers.status,
       emailDelivery: projectMembers.emailDelivery,
+      /** The person has not yet accepted their invitation (set their password). */
+      invitationPending: sql<boolean>`${users.status} = 'invited'`,
     })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
@@ -179,6 +181,18 @@ export async function findMember(projectId: string, memberId: string, executor: 
   const [row] = await executor
     .select()
     .from(projectMembers)
+    .where(and(eq(projectMembers.id, memberId), eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** A membership with the person's account state, for renewing an invitation. */
+export async function findMemberAccount(projectId: string, memberId: string, executor: DbExecutor = db) {
+  const [row] = await executor
+    .select({ userId: users.id, email: users.email, fullName: users.fullName, userStatus: users.status, memberStatus: projectMembers.status, roleKey: roles.key })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
     .where(and(eq(projectMembers.id, memberId), eq(projectMembers.projectId, projectId), isNull(projectMembers.deletedAt)))
     .limit(1);
   return row ?? null;

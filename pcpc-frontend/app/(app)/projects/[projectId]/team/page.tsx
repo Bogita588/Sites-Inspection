@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { TeamPicker } from '@/components/admin/TeamPicker';
-import { AddSitePersonDialog } from '@/components/people/AddSitePersonDialog';
+import { AddSitePersonDialog, InvitationDialog } from '@/components/people/AddSitePersonDialog';
 import { AddMemberDialog } from '@/components/admin/AddMemberDialog';
 import { ChangeManagerDialog } from '@/components/admin/ChangeManagerDialog';
 import { EditProjectDialog } from '@/components/admin/EditProjectDialog';
@@ -15,7 +15,7 @@ import { ResponsiveList, type Column } from '@/components/ui/ResponsiveList';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { ORG_ROLE_LABEL, roleLabel } from '@/lib/format';
 import { canCreateOrganisation, canDo, canLookUpPeople, isAdmin } from '@/lib/portal';
-import { useChangeProjectManager, useEndMember, useMembers, useProject, useSetEmailDelivery } from '@/lib/queries';
+import { useChangeProjectManager, useEndMember, useMembers, useProject, useRenewSiteInvite, useSetEmailDelivery } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSave } from '@/lib/use-save';
 import type { ProjectMember } from '@/types/api';
@@ -34,6 +34,8 @@ export default function TeamPage() {
   const endMember = useEndMember(projectId);
   const setDelivery = useSetEmailDelivery(projectId);
   const changeManager = useChangeProjectManager(projectId);
+  const renew = useRenewSiteInvite(projectId);
+  const [invitation, setInvitation] = useState<{ fullName: string; token: string; emailed: boolean } | null>(null);
   // Only an administrator puts someone else in charge of a project (the manager is on leave, or has left).
   const mayChangeManager = canDo(session, 'project:change_manager', projectId);
   const [changingManager, setChangingManager] = useState(false);
@@ -57,8 +59,8 @@ export default function TeamPage() {
     { header: 'Organisation', cell: (m) => m.organisationName },
     { header: 'Email', cell: (m) => m.email },
     { header: 'Instruction email', cell: (m) => deliveryControl(m) },
-    { header: 'Status', cell: (m) => <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge> },
-    ...(mayManage ? [{ header: '', cell: (m: ProjectMember) => endButton(m) }] : []),
+    { header: 'Status', cell: (m) => statusBadge(m) },
+    ...(mayManage || mayAddOnSite ? [{ header: '', cell: (m: ProjectMember) => <>{invitationButton(m)}{mayManage && endButton(m)}</> }] : []),
   ];
 
   /** Outside representatives either receive their own email about an instruction, or are only copied on a colleague's. */
@@ -79,6 +81,27 @@ export default function TeamPage() {
         <option value="receives">Receives email</option>
         <option value="copy_only">Copy only</option>
       </select>
+    );
+  }
+
+  function statusBadge(member: ProjectMember) {
+    if (member.status === 'active' && member.invitationPending) return <Badge tone="warning">Invited</Badge>;
+    return <Badge tone={member.status === 'active' ? 'success' : 'neutral'}>{member.status === 'active' ? 'Active' : 'Ended'}</Badge>;
+  }
+
+  /** For a person added on site who has not set a password: a new QR code and link, since the first is shown only once. */
+  function invitationButton(member: ProjectMember) {
+    if (member.status !== 'active' || !member.invitationPending || !mayAddOnSite) return null;
+    if (!mayEdit && member.role !== 'contractor_representative') return null;
+    return (
+      <button
+        type="button"
+        disabled={renew.isPending}
+        onClick={() => void save(async () => { const result = await renew.mutateAsync(member.id); setInvitation({ fullName: result.fullName, token: result.invite.token, emailed: result.invite.emailed }); }, 'A new invitation is ready.').catch(() => undefined)}
+        className="pcpc-btn pcpc-btn-secondary mr-2 min-h-11 text-xs"
+      >
+        Show invitation
+      </button>
     );
   }
 
@@ -144,13 +167,13 @@ export default function TeamPage() {
                   <p className="font-bold">{m.fullName}</p>
                   {m.jobTitle && <p className="text-sm">{m.jobTitle}</p>}
                 </div>
-                <Badge tone={m.status === 'active' ? 'success' : 'neutral'}>{m.status === 'active' ? 'Active' : 'Ended'}</Badge>
+                {statusBadge(m)}
               </div>
               <p className="text-sm">{roleLabel(m.role)} &middot; {ORG_ROLE_LABEL[m.organisationRole]}</p>
               <p className="truncate text-sm text-muted-foreground">{m.organisationName}</p>
               {OUTSIDE_ROLES.includes(m.role) && m.status === 'active' && <div className="pt-1 text-sm">{deliveryControl(m)}</div>}
               <a href={`mailto:${m.email}`} className="inline-block text-sm text-info underline-offset-2 hover:underline">{m.email}</a>
-              {mayManage && <div className="pt-1">{endButton(m)}</div>}
+              {(mayManage || mayAddOnSite) && <div className="flex flex-wrap gap-2 pt-1">{invitationButton(m)}{mayManage && endButton(m)}</div>}
             </div>
           )}
         />
@@ -166,6 +189,7 @@ export default function TeamPage() {
           />
         </Modal>
       )}
+      {invitation && <InvitationDialog title="Invitation" fullName={invitation.fullName} token={invitation.token} emailed={invitation.emailed} onClose={() => setInvitation(null)} />}
       {addingOnSite && project.data && <AddSitePersonDialog project={project.data} allKinds={mayEdit} onClose={() => setAddingOnSite(false)} />}
       {addingPerson && project.data && <AddMemberDialog project={project.data} members={data ?? []} onClose={() => setAddingPerson(false)} />}
       {addingOrg && project.data && (

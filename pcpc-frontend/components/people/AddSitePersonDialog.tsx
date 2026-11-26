@@ -15,6 +15,40 @@ const ROLE_ORGANISATION: Record<string, string> = { contractor_representative: '
 /** The invitation page for a token, on this site. */
 export const inviteLink = (token: string) => `${window.location.origin}/accept-invite?token=${encodeURIComponent(token)}`;
 
+/** The invitation as a QR code and a Share button, for a person added on site. Also opened again later from the Team page. */
+export function InvitationDialog({ title, fullName, token, emailed, added = false, onClose }: { title: string; fullName: string; token: string; emailed: boolean; added?: boolean; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const link = inviteLink(token);
+
+  async function share() {
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: 'PCPC invitation', text: 'Your invitation to PCPC. Open this link to set your password.', url: link });
+        return;
+      }
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      // The person closed the share sheet: nothing to do.
+    }
+  }
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm"><span className="font-bold">{fullName}</span>{added ? ' is on the project. ' : ' has not set a password yet. '}Let them scan this code, or share the link, to set their own password on their phone.</p>
+        <div className="flex justify-center"><QrCode value={link} label={`Invitation for ${fullName}`} /></div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 flex-1" onClick={() => void share()}>Share link</button>
+          <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 flex-1" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); }}>{copied ? 'Copied' : 'Copy link'}</button>
+        </div>
+        <p className="text-xs text-muted-foreground">{emailed ? 'The same invitation was emailed to them.' : 'No email was sent. Use the code or the link.'} The link works once for the first password and then expires.{added ? ' If you close this, open Team and choose "Show invitation" beside their name to get a new one.' : ' Any earlier link no longer works.'}</p>
+        <div className="flex justify-end border-t border-border pt-3"><button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Done</button></div>
+      </div>
+    </Modal>
+  );
+}
+
 /**
  * Registers a person on site: a contractor, client or beneficiary representative. The clerk of works may register a contractor's
  * representative only; the project manager and the Project Lead may register all three. When it is done the invitation is shown as a
@@ -33,7 +67,6 @@ export function AddSitePersonDialog({ project, allKinds, onClose }: { project: P
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<{ fullName: string; token: string; emailed: boolean } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const organisations = project.organisations.filter((o) => o.projectRole === ROLE_ORGANISATION[roleKey]);
   const chosen = organisations.find((o) => o.id === organisationId) ?? (organisations.length === 1 ? organisations[0] : undefined);
@@ -59,36 +92,7 @@ export function AddSitePersonDialog({ project, allKinds, onClose }: { project: P
     }
   }
 
-  async function share(link: string) {
-    try {
-      if (typeof navigator.share === 'function') {
-        await navigator.share({ title: 'PCPC invitation', text: 'Your invitation to PCPC. Open this link to set your password.', url: link });
-        return;
-      }
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      // The person closed the share sheet: nothing to do.
-    }
-  }
-
-  if (done) {
-    const link = inviteLink(done.token);
-    return (
-      <Modal title="Person added" onClose={onClose}>
-        <div className="space-y-4">
-          <p className="text-sm"><span className="font-bold">{done.fullName}</span> is on the project. Let them scan this code, or share the link, to set their own password on their phone.</p>
-          <div className="flex justify-center"><QrCode value={link} label={`Invitation for ${done.fullName}`} /></div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 flex-1" onClick={() => void share(link)}>Share link</button>
-            <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 flex-1" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); }}>{copied ? 'Copied' : 'Copy link'}</button>
-          </div>
-          <p className="text-xs text-muted-foreground">{done.emailed ? 'The same invitation was emailed to them.' : 'No email was sent. Use the code or the link.'} The link works once for the first password and then expires.</p>
-          <div className="flex justify-end border-t border-border pt-3"><button type="button" onClick={onClose} className="pcpc-btn pcpc-btn-secondary min-h-11">Done</button></div>
-        </div>
-      </Modal>
-    );
-  }
+  if (done) return <InvitationDialog title="Person added" fullName={done.fullName} token={done.token} emailed={done.emailed} added onClose={onClose} />;
 
   return (
     <Modal title="Add person on site" onClose={onClose}>

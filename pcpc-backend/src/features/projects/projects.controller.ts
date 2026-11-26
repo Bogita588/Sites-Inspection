@@ -69,3 +69,7 @@ export const setEmailSwitches: RequestHandler = async (request, response) => {
 export const setAlertSwitch: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.setAlertSwitch(getAuth(request), projectId(request), request.body, meta(request)));
 };
+
+export const renewSitePersonInvite: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.renewSitePersonInvite(getAuth(request), projectId(request), String(request.params['memberId']), meta(request)), 201);
+};

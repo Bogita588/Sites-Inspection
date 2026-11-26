@@ -351,6 +351,27 @@ export function listMembers(projectId: string) {
   return repo.listMembers(projectId);
 }
 
+/**
+ * A fresh invitation for a person added on site who has not yet set their password, because the first link is shown once and cannot be read back.
+ * The old link stops working. The same people may do it as may add them: the project manager and the Project Lead for any outside representative,
+ * the clerk of works for a contractor's representative.
+ */
+export async function renewSitePersonInvite(actor: AuthContext, projectId: string, memberId: string, meta: RequestMeta) {
+  const member = await repo.findMemberAccount(projectId, memberId);
+  if (!member || member.memberStatus !== 'active') throw new NotFoundError('Member not found');
+  if (!OUTSIDE_ROLES.includes(member.roleKey)) throw new ForbiddenError('Only an outside representative has an invitation here');
+  const everyKind = await can(actor.userId, 'project:edit', { projectId });
+  if (!everyKind && member.roleKey !== 'contractor_representative') throw new ForbiddenError('You may only renew a contractor\'s representative\'s invitation');
+  if (member.userStatus !== 'invited') throw new ConflictError('This person has already set their password and can sign in');
+  const invite = await withTransaction(async (tx) => {
+    const token = await issueUserToken(member.userId, 'invite', actor.userId, tx);
+    await recordAudit(tx, { actorUserId: actor.userId, action: 'user.invite_resent', entityType: 'user', entityId: member.userId, projectId, requestId: meta.requestId });
+    return token;
+  });
+  const emailed = await sendAccountEmail({ kind: 'invite', email: member.email, fullName: member.fullName, token: invite.token, expiresAt: invite.expiresAt });
+  return { userId: member.userId, memberId, fullName: member.fullName, roleKey: member.roleKey, invite: { token: invite.token, expiresAt: invite.expiresAt, emailed } };
+}
+
 const OUTSIDE_ROLES = ['contractor_representative', 'client_representative', 'beneficiary_representative'];
 
 /**
