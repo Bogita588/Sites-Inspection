@@ -69,7 +69,7 @@ describe('notifications: instruction events', () => {
   });
 
   it('sends submitted work to the clerk of works (not the project manager) when the project has one', async () => {
-    await move('contractor', 'submitted_for_verification');
+    await move('contractor', 'submitted_for_verification', 'Work done as instructed');
     expect(await eventsFor('cow')).toEqual(['instruction.submitted']);
     expect((await eventsFor('pm')).includes('instruction.submitted')).toBe(false);
     expect((await eventsFor('consultant')).includes('instruction.submitted')).toBe(true);
@@ -83,7 +83,7 @@ describe('notifications: instruction events', () => {
   });
 
   it('tells the contractor and the issuer when it is completed', async () => {
-    await move('contractor', 'submitted_for_verification');
+    await move('contractor', 'submitted_for_verification', 'Work done as instructed');
     expect((await move('pm', 'completed', 'Closed after the site check.')).status).toBe(200);
     expect((await eventsFor('contractor')).includes('instruction.completed')).toBe(true);
     expect((await eventsFor('consultant')).includes('instruction.completed')).toBe(true);
@@ -122,7 +122,7 @@ describe('notifications: instruction events', () => {
     expect((await move('cow', 'issued')).status).toBe(200);
     await move('contractor', 'acknowledged');
     await move('contractor', 'in_progress');
-    await move('contractor', 'submitted_for_verification');
+    await move('contractor', 'submitted_for_verification', 'Work done as instructed');
     expect(await eventsFor('cow')).toEqual(['instruction.acknowledged', 'instruction.submitted']);
   });
 

@@ -32,6 +32,8 @@ const consultant: readonly PermissionKey[] = [
   'site_visit:view', 'sim_page:open', 'sim_page:close', 'sim_page:upload', 'sim_page:view',
   'observation:create',
   'instruction:view', 'instruction:create', 'instruction:issue',
+  // A consultant verifies and closes the instructions they wrote themselves (the project manager closes any).
+  'instruction:close_own',
   'observation:edit',
   'suggestion:view', 'suggestion:create',
   'instruction:amend',

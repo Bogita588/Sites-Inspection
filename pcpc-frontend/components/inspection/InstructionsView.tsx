@@ -16,6 +16,8 @@ import {
 } from '@/lib/format';
 import { EditInstructionDialog, type InstructionEdit } from '@/components/inspection/EditInstructionDialog';
 import { NewInstructionDialog, type InstructionFormData } from '@/components/inspection/NewInstructionDialog';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { ContractorAnswer } from '@/components/inspection/ContractorAnswer';
 import { RecordForContractorDialog } from '@/components/inspection/RecordForContractorDialog';
 import { recordedText } from '@/lib/instruction-records';
 import { EmailContractorDialog, InstructionEmailPanel } from '@/components/inspection/InstructionEmailPanel';
@@ -40,7 +42,7 @@ import type { InstructionStatus, ProjectDetail, ResponseKind } from '@/types/api
  *   inspection An inspection's page of the Site Instruction Book: writing AND acting together, each by the person's own permission, so
  *              the contractor, the clerk of works, the consultants and the project manager all work on an instruction where it was written.
  */
-const REPLY_KIND_LABEL: Record<ResponseKind, string> = { response: 'Progress update', clarification_request: 'Clarification request', clarification_reply: 'Clarification' };
+const REPLY_KIND_LABEL: Record<ResponseKind, string> = { response: 'Progress update', clarification_request: 'Clarification request', clarification_reply: 'Clarification', decline: 'Decline' };
 
 export type InstructionsMode = 'authoring' | 'progress' | 'inspection';
 
@@ -49,6 +51,8 @@ interface InstructionsViewProps {
   mode?: InstructionsMode;
   /** Shows only the open instruction (and its dialogs), without the list: the inspection page has its own list. */
   detailOnly?: boolean;
+  /** With detailOnly: the instruction is shown in place inside another page (a row of Follow-up), with no frame and no Close button of its own. */
+  inline?: boolean;
   /** Starts on the instructions waiting for this person (a link from the Site Instruction Book's reminder). */
   startOnWaiting?: boolean;
   project: ProjectDetail;
@@ -86,6 +90,7 @@ const CHECKABLE: readonly string[] = ['issued', 'acknowledged', 'reopened', 'in_
 export function InstructionsView({
   mode = 'authoring',
   detailOnly = false,
+  inline = false,
   startOnWaiting = false,
   project,
   instructions,
@@ -206,7 +211,22 @@ export function InstructionsView({
   // instruction is opened (the project manager works from Site inspection too), to whoever holds the permission at that step.
   const canVerifySite = canDo(activePersona.session, 'instruction:verify_site', project.id);
   const hasVerify = canDo(activePersona.session, 'instruction:verify', project.id);
-  const canVerify = hasVerify;
+  // The project manager verifies and closes; so does the consultant who wrote or issued the instruction (instruction:close_own).
+  const myId = activePersona.session.user.userId;
+  const writtenByMe = selectedIns ? selectedIns.createdBy.userId === myId || selectedIns.issuedBy?.userId === myId : false;
+  const canVerify = hasVerify || (writtenByMe && canDo(activePersona.session, 'instruction:close_own', project.id));
+  // The contractor's last question or decline nobody has answered: from the conversation when it is loaded, else from the list.
+  const openAsk = (() => {
+    if (!selectedIns) return null;
+    const talk = (selectedIns.responses ?? []).filter((r) => ['clarification_request', 'clarification_reply', 'decline'].includes(r.kind));
+    if (talk.length > 0) {
+      const last = talk[talk.length - 1]!;
+      return last.kind === 'clarification_reply' ? null : { kind: last.kind as 'clarification_request' | 'decline', body: last.body };
+    }
+    return selectedIns.openAsk ?? null;
+  })();
+  const live = selectedIns ? !['draft', 'withdrawn', 'completed'].includes(selectedIns.status) : false;
+  const hasMore = Boolean(selectedIns) && live && (canIssue || canDo(activePersona.session, 'instruction:withdraw', project.id)) || (selectedIns ? selectedIns.status !== 'draft' && canDo(activePersona.session, 'project:edit', project.id) : false);
   const canAmend = writes && canDo(activePersona.session, 'instruction:amend', project.id);
 
   // What waits on this person: the server's answer, the same one the sidebar's number is made from.
@@ -548,6 +568,7 @@ export function InstructionsView({
       {selectedIns && (
         <EntryShell
           asPage={!detailOnly}
+          inline={inline}
           title={`Instruction ${selectedIns.reference}`}
           onClose={() => setSelectedIns(null)}
           heading={
@@ -562,7 +583,7 @@ export function InstructionsView({
             <div className="space-y-5">
               {/* WHAT HAPPENS NEXT, for this person */}
               {(() => {
-                const step = nextStep(selectedIns.status, { issue: canIssue, respond: canRespond, verifySite: canVerifySite, verify: canVerify });
+                const step = nextStep(selectedIns.status, { issue: canIssue, respond: canRespond, verifySite: canVerifySite, verify: canVerify }, openAsk ? { kind: openAsk.kind, mine: canDo(activePersona.session, 'instruction:create', project.id) && selectedIns.createdBy.userId === myId } : null);
                 const style = step.tone === 'you' ? 'border-primary bg-primary-soft' : step.tone === 'done' ? 'border-success/40 bg-success-soft/40' : 'border-border bg-sunken/40';
                 return (
                   <section aria-label="What happens next" className={`rounded-md border p-3 ${style}`}>
@@ -571,6 +592,22 @@ export function InstructionsView({
                   </section>
                 );
               })()}
+
+              {canRespond && !canVerifySite && !hasVerify && (
+                <ContractorAnswer
+                  status={selectedIns.status}
+                  ask={openAsk}
+                  busy={isSaving}
+                  onAcknowledge={() => attempt(() => onTransitionInstruction(selectedIns.id, 'acknowledged', ''))}
+                  onSend={(mode, words) =>
+                    attempt(() =>
+                      mode === 'done'
+                        ? onTransitionInstruction(selectedIns.id, 'submitted_for_verification', words)
+                        : onAddResponse(selectedIns.id, mode === 'ask' ? 'clarification_request' : 'decline', words),
+                    )
+                  }
+                />
+              )}
 
               {/* Directive Statement */}
               <div>
@@ -686,33 +723,6 @@ export function InstructionsView({
                       className="pcpc-btn pcpc-btn-secondary text-xs text-danger"
                     >
                       Withdraw Draft
-                    </button>
-                  </div>
-                )}
-
-                {/* LEGACY: only for work that was already marked in progress under the old process. Nothing new enters this state. */}
-                {selectedIns.status === 'in_progress' && canRespond && (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      value={transitionComment}
-                      onChange={(e) => setTransitionComment(e.target.value)}
-                      placeholder="Summary of completed rectification proof (e.g. spacer ties verified)..."
-                      className="pcpc-input text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!transitionComment) {
-                          toast.error('Please enter a summary of the rectification completed.');
-                          return;
-                        }
-                        handleExecuteTransition('submitted_for_verification', transitionComment);
-                      }}
-                      className="pcpc-btn pcpc-btn-primary text-xs"
-                    >
-                      <Icon name="camera" className="size-4" />
-                      Submit Rectification for Verification
                     </button>
                   </div>
                 )}
@@ -879,62 +889,16 @@ export function InstructionsView({
 
 
               {selectedIns.status !== 'draft' && selectedIns.status !== 'issued' && (
-                <InstructionReplies projectId={project.id} instructionId={selectedIns.id} status={selectedIns.status} canReply={canRespond} />
-              )}
-
-              {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
-                <section aria-label="Record for the contractor" className="space-y-2">
-                  <div className="pcpc-eyebrow">Record for the contractor</div>
-                  <p className="text-xs text-muted-foreground">The contractor told you by phone, WhatsApp or on site? Write it down here, and the instruction moves on as if they had done it.</p>
-                  <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => setRecording(true)}>
-                    Record for the contractor
-                  </button>
-                </section>
-              )}
-
-              {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
-                <InstructionEmailPanel projectId={project.id} instructionId={selectedIns.id} remindFirst={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('remind') === '1'} />
-              )}
-
-              {selectedIns.status !== 'draft' && !['withdrawn', 'completed'].includes(selectedIns.status) &&
-                (canDo(activePersona.session, 'instruction:withdraw', project.id) || (canIssue && !['submitted_for_verification', 'site_verified'].includes(selectedIns.status))) && (
-                <section aria-label="Withdraw this instruction" className="space-y-2">
-                  <WithdrawInstruction reference={selectedIns.reference} onWithdraw={(reason) => attempt(() => onTransitionInstruction(selectedIns.id, 'withdrawn', reason))} />
-                </section>
-              )}
-
-              {selectedIns.status !== 'draft' && canDo(activePersona.session, 'project:edit', project.id) && (
-                <InstructionEmailLinks projectId={project.id} instructionId={selectedIns.id} />
-              )}
-
-              {selectedIns.history && selectedIns.history.length > 0 && (
-                <div>
-                  <div className="pcpc-eyebrow mb-2">What happened</div>
-                  <ol className="space-y-2">
-                    {selectedIns.history.map((entry) => (
-                      <li key={entry.id} className="space-y-1 rounded-md border border-border bg-sunken/40 p-3 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-foreground">
-                            {historyTitle(entry)}
-                          </span>
-                          <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
-                        </div>
-                        <div className="text-xs text-muted-foreground">{`By ${entry.actorName || 'Unknown user'}${entry.via === 'email_link' ? ' (via email link)' : ''}`}</div>
-                        {entry.recorded && <div className="text-xs font-semibold text-foreground">{recordedText(entry.recorded)}</div>}
-                        {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <Disclosure title="Cost, time and other replies">
+                  <InstructionReplies projectId={project.id} instructionId={selectedIns.id} status={selectedIns.status} canReply={canRespond} />
+                </Disclosure>
               )}
 
               {/* -------------------------------------------------------- */}
               {/* THREADED RESPONSES & CLARIFICATIONS                       */}
               {/* -------------------------------------------------------- */}
-              <div>
-                <div className="pcpc-eyebrow mb-2">
-                  Conversation & Clarifications ({selectedIns.responses?.length || 0})
-                </div>
+              <Disclosure title="Conversation and questions" count={selectedIns.responses?.length || 0} defaultOpen={Boolean(openAsk)}>
+                <div>
 
                 <div className="space-y-2 mb-3">
                   {selectedIns.responses && selectedIns.responses.length > 0 ? (
@@ -942,7 +906,7 @@ export function InstructionsView({
                       <div
                         key={resp.id}
                         className={`p-3 rounded-md border text-xs space-y-1 ${
-                          resp.kind === 'clarification_request'
+                          resp.kind === 'clarification_request' || resp.kind === 'decline'
                             ? 'bg-warning-soft/30 border-warning/40'
                             : resp.kind === 'clarification_reply'
                             ? 'bg-info-soft/30 border-info/40'
@@ -1009,18 +973,73 @@ export function InstructionsView({
                   </form>
                 )}
               </div>
+              </Disclosure>
+
+              {hasMore && (
+                <Disclosure title="Other things you can do" defaultOpen={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('remind') === '1'}>
+              {!['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
+                <section aria-label="Record for the contractor" className="space-y-2">
+                  <div className="pcpc-eyebrow">Record for the contractor</div>
+                  <p className="text-xs text-muted-foreground">The contractor told you by phone, WhatsApp or on site? Write it down here, and the instruction moves on as if they had done it.</p>
+                  <button type="button" className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs" onClick={() => setRecording(true)}>
+                    Record for the contractor
+                  </button>
+                </section>
+              )}
+
+              {!['withdrawn', 'completed'].includes(selectedIns.status) && canIssue && (
+                <InstructionEmailPanel projectId={project.id} instructionId={selectedIns.id} remindFirst={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('remind') === '1'} />
+              )}
+
+              {!['withdrawn', 'completed'].includes(selectedIns.status) &&
+                (canDo(activePersona.session, 'instruction:withdraw', project.id) || (canIssue && !['submitted_for_verification', 'site_verified'].includes(selectedIns.status))) && (
+                <section aria-label="Withdraw this instruction" className="space-y-2">
+                  <WithdrawInstruction reference={selectedIns.reference} onWithdraw={(reason) => attempt(() => onTransitionInstruction(selectedIns.id, 'withdrawn', reason))} />
+                </section>
+              )}
+
+              {canDo(activePersona.session, 'project:edit', project.id) && (
+                <InstructionEmailLinks projectId={project.id} instructionId={selectedIns.id} />
+              )}
+
+                </Disclosure>
+              )}
+
+              {selectedIns.history && selectedIns.history.length > 0 && (
+                <Disclosure title="What happened" count={selectedIns.history.length}>
+                  <div>
+                  <ol className="space-y-2">
+                    {selectedIns.history.map((entry) => (
+                      <li key={entry.id} className="space-y-1 rounded-md border border-border bg-sunken/40 p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-foreground">
+                            {historyTitle(entry)}
+                          </span>
+                          <span className="num text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">{`By ${entry.actorName || 'Unknown user'}${entry.via === 'email_link' ? ' (via email link)' : ''}`}</div>
+                        {entry.recorded && <div className="text-xs font-semibold text-foreground">{recordedText(entry.recorded)}</div>}
+                        {entry.comment && <p className="pt-1 text-xs italic text-foreground">&ldquo;{entry.comment}&rdquo;</p>}
+                      </li>
+                    ))}
+                  </ol>
+                  </div>
+                </Disclosure>
+              )}
             </div>
 
             {/* Modal Footer */}
-            <div className="mt-4 flex items-center justify-end border-t border-border pt-3">
-              <button
-                type="button"
-                onClick={() => setSelectedIns(null)}
-                className="pcpc-btn pcpc-btn-secondary text-xs"
-              >
-                {detailOnly ? 'Close' : 'Back'}
-              </button>
-            </div>
+            {!inline && (
+              <div className="mt-4 flex items-center justify-end border-t border-border pt-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIns(null)}
+                  className="pcpc-btn pcpc-btn-secondary text-xs"
+                >
+                  {detailOnly ? 'Close' : 'Back'}
+                </button>
+              </div>
+            )}
         </EntryShell>
       )}
 

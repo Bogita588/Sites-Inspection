@@ -20,19 +20,20 @@ const AFTER: Record<RecordMethod, string> = {
   other: 'a conversation',
 };
 
-export const RECORD_ACTIONS = ['acknowledge', 'start_work', 'ask_question', 'progress', 'submit_work'] as const;
+export const RECORD_ACTIONS = ['acknowledge', 'start_work', 'ask_question', 'decline', 'progress', 'submit_work'] as const;
 export type RecordAction = (typeof RECORD_ACTIONS)[number];
 
 export const RECORD_ACTION_LABEL: Record<RecordAction, string> = {
   acknowledge: 'Acknowledged the instruction',
   start_work: 'Started the work',
   ask_question: 'Asked a question',
+  decline: 'Declined the instruction',
   progress: 'Gave a progress note',
   submit_work: 'Finished the work',
 };
 
 /** These need the words that were said; the other two may be recorded with none. */
-export const NEEDS_WORDS: readonly RecordAction[] = ['ask_question', 'progress', 'submit_work'];
+export const NEEDS_WORDS: readonly RecordAction[] = ['ask_question', 'decline', 'progress', 'submit_work'];
 
 export interface Recorded {
   byName: string;

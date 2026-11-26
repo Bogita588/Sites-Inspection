@@ -9,7 +9,8 @@ import { Modal } from '@/components/ui/Modal';
  * Where one entry is shown. On its own screen (the Instructions page, reached from Follow-up or a link) it is a page with a Back
  * button; on an inspection's page, where the person is in the middle of writing, it stays a dialog over that page.
  */
-export function EntryShell({ asPage, title, heading, onClose, children }: { asPage: boolean; title: string; heading: ReactNode; onClose: () => void; children: ReactNode }) {
+export function EntryShell({ asPage, inline = false, title, heading, onClose, children }: { asPage: boolean; /** Shown where it stands, inside another page (a row of Follow-up), with no frame of its own. */ inline?: boolean; title: string; heading: ReactNode; onClose: () => void; children: ReactNode }) {
+  if (inline) return <section aria-label={title}>{children}</section>;
   if (!asPage) {
     return (
       <Modal wide title={title} heading={heading} onClose={onClose}>

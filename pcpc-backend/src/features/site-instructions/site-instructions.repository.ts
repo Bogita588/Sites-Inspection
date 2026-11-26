@@ -170,6 +170,30 @@ export async function insertResponse(
   return row;
 }
 
+/** What the contractor last asked of the writer and nobody has answered: 'clarification_request', 'decline', or null when the ball is not with the writer. */
+export async function openAsk(instructionId: string, executor: DbExecutor = db): Promise<'clarification_request' | 'decline' | null> {
+  const [row] = await executor
+    .select({ kind: instructionResponses.kind })
+    .from(instructionResponses)
+    .where(and(eq(instructionResponses.instructionId, instructionId), inArray(instructionResponses.kind, ['clarification_request', 'clarification_reply', 'decline'])))
+    .orderBy(desc(instructionResponses.createdAt), desc(instructionResponses.id))
+    .limit(1);
+  return row && (row.kind === 'clarification_request' || row.kind === 'decline') ? row.kind : null;
+}
+
+/** For these instructions: the contractor's last question or decline that nobody has answered (its kind and words), keyed by instruction. */
+export async function openAsks(instructionIds: string[], executor: DbExecutor = db): Promise<Map<string, { kind: 'clarification_request' | 'decline'; body: string }>> {
+  const found = new Map<string, { kind: 'clarification_request' | 'decline'; body: string }>();
+  if (instructionIds.length === 0) return found;
+  const latest = await executor
+    .selectDistinctOn([instructionResponses.instructionId], { instructionId: instructionResponses.instructionId, kind: instructionResponses.kind, body: instructionResponses.body })
+    .from(instructionResponses)
+    .where(and(inArray(instructionResponses.instructionId, instructionIds), inArray(instructionResponses.kind, ['clarification_request', 'clarification_reply', 'decline'])))
+    .orderBy(instructionResponses.instructionId, desc(instructionResponses.createdAt), desc(instructionResponses.id));
+  for (const row of latest) if (row.kind === 'clarification_request' || row.kind === 'decline') found.set(row.instructionId, { kind: row.kind, body: row.body });
+  return found;
+}
+
 export async function listResponses(instructionId: string, executor: DbExecutor = db) {
   const recorder = alias(users, 'recorder');
   return executor

@@ -268,8 +268,16 @@ export function useCreateSuggestion(projectId: string) {
 export function useDecideSuggestion(projectId: string) {
   const refresh = useRefresh(projectId);
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; decision: Exclude<SuggestionStatus, 'submitted'>; reason?: string }) =>
+    mutationFn: ({ id, ...body }: { id: string; decision: Exclude<SuggestionStatus, 'submitted'>; reason?: string; writerId?: string }) =>
       api<ApiSuggestion>(`/projects/${projectId}/suggestions/${id}/decision`, { method: 'POST', body }),
+    onSuccess: () => Promise.all([refresh('suggestions'), refresh('sim')]),
+  });
+}
+
+export function useAssignSuggestionWriter(projectId: string) {
+  const refresh = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ id, writerId }: { id: string; writerId: string | null }) => api<ApiSuggestion>(`/projects/${projectId}/suggestions/${id}/writer`, { method: 'POST', body: { writerId } }),
     onSuccess: () => Promise.all([refresh('suggestions'), refresh('sim')]),
   });
 }

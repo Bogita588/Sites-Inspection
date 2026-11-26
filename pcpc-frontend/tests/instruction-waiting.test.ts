@@ -5,13 +5,17 @@ import { waitingForYou, type InstructionRights } from '@/lib/instruction-waiting
 const none: InstructionRights = { issue: false, respond: false, verifySite: false, verify: false };
 
 describe('what is waiting on a person for an instruction', () => {
-  it('is nothing for the contractor: an issued instruction is in force and the work is checked on site', () => {
+  it('is for the contractor to answer an issued instruction, then to do the work and report it', () => {
     const contractor = { ...none, respond: true };
-    expect(waitingForYou('issued', contractor)).toBeNull();
-    expect(waitingForYou('acknowledged', contractor)).toBeNull();
-    expect(waitingForYou('reopened', contractor)).toBeNull();
-    // Old rows that were already marked in progress can still be submitted.
-    expect(waitingForYou('in_progress', contractor)).toBe('Do the work and submit it');
+    expect(waitingForYou('issued', contractor)).toBe('Answer the instruction');
+    expect(waitingForYou('acknowledged', contractor)).toBe('Do the work and report it');
+    expect(waitingForYou('reopened', contractor)).toBe('Do the work and report it');
+    expect(waitingForYou('in_progress', contractor)).toBe('Do the work and report it');
+    expect(waitingForYou('submitted_for_verification', contractor)).toBeNull();
+  });
+
+  it('is for the consultant who wrote it to verify and close finished work', () => {
+    expect(waitingForYou('site_verified', { ...none, verify: true })).toBe('Verify and close it');
   });
 
   it('is for the clerk of works to verify finished work on site, and for the project manager to verify and close it', () => {

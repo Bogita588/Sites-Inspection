@@ -17,6 +17,8 @@ export const INSTRUCTION_EVENTS = [
   'instruction.acknowledged',
   'instruction.clarification_requested',
   'instruction.clarification_replied',
+  /** The contractor declined the instruction, with a reason. Told to the person who wrote it and the project manager. */
+  'instruction.declined',
   'instruction.submitted',
   'instruction.site_verified',
   'instruction.sent_back',
@@ -48,6 +50,7 @@ export const INSTRUCTION_RULES: Record<InstructionEvent, Rule> = {
   'instruction.amended': { audience: ['contractor', 'project_manager'], title: (r) => `${r} was edited` },
   'instruction.acknowledged': { audience: ['issuer', 'project_manager'], title: (r) => `${r} acknowledged by the contractor` },
   'instruction.clarification_requested': { audience: ['issuer', 'project_manager'], title: (r) => `${r}: the contractor asks a question` },
+  'instruction.declined': { audience: ['issuer', 'project_manager'], title: (r) => `${r}: the contractor declines` },
   'instruction.clarification_replied': { audience: ['contractor'], title: (r) => `${r}: answer to the contractor's question` },
   'instruction.submitted': { audience: ['verifier', 'issuer'], title: (r) => `${r} submitted for verification` },
   'instruction.site_verified': { audience: ['project_manager', 'issuer'], title: (r) => `${r} verified on site` },
@@ -83,15 +86,16 @@ export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion:
 export const PROJECT_EVENTS = ['project.phase_changed'] as const;
 export type ProjectEvent = (typeof PROJECT_EVENTS)[number];
 
-export const SUGGESTION_EVENTS = ['suggestion.raised', 'suggestion.accepted', 'suggestion.noted', 'suggestion.declined'] as const;
+export const SUGGESTION_EVENTS = ['suggestion.raised', 'suggestion.accepted', 'suggestion.noted', 'suggestion.declined', 'suggestion.assigned'] as const;
 export type SuggestionEvent = (typeof SUGGESTION_EVENTS)[number];
 
 /** A raised suggestion goes to the project manager, who decides; a decision goes back to the person who wrote it. */
-export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_manager' | 'recorder'; title: (reference: string) => string }> = {
+export const SUGGESTION_RULES: Record<SuggestionEvent, { audience: 'project_manager' | 'recorder' | 'writer'; title: (reference: string) => string }> = {
   'suggestion.raised': { audience: 'project_manager', title: (r) => `${r}: a new client suggestion` },
   'suggestion.accepted': { audience: 'recorder', title: (r) => `${r} accepted` },
   'suggestion.noted': { audience: 'recorder', title: (r) => `${r} noted` },
   'suggestion.declined': { audience: 'recorder', title: (r) => `${r} declined` },
+  'suggestion.assigned': { audience: 'writer', title: (r) => `${r}: write the instruction` },
 };
 
 /**

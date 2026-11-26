@@ -153,12 +153,14 @@ export interface SuggestionNotice {
   suggestion: { id: string; reference: string; description: string; recordedBy: string };
   /** The decision's reason, shown instead of the description when there is one. */
   note?: string | null | undefined;
+  /** For `suggestion.assigned`: the consultant directed to write the instruction. */
+  writerId?: string | undefined;
 }
 
 /** Tells the project manager a suggestion was raised, or the person who wrote it that it was decided. Call inside the change's transaction. */
 export async function notifySuggestion(tx: Tx, notice: SuggestionNotice): Promise<number> {
   const rule = SUGGESTION_RULES[notice.event];
-  const wanted = rule.audience === 'recorder' ? [notice.suggestion.recordedBy] : await repo.activeMembersWithRole(notice.projectId, 'project_manager', null, tx);
+  const wanted = rule.audience === 'recorder' ? [notice.suggestion.recordedBy] : rule.audience === 'writer' ? (notice.writerId ? [notice.writerId] : []) : await repo.activeMembersWithRole(notice.projectId, 'project_manager', null, tx);
   const recipients = await repo.stillOnProject(notice.projectId, wanted.filter((userId) => userId !== notice.actorUserId), tx);
   const text = (notice.note?.trim() || notice.suggestion.description).trim();
   const body = text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text;

@@ -654,11 +654,11 @@ export function SketchPad({ position, initialPhoto, onDone, onCancel }: Props) {
     }, 'image/png');
   }
 
-  const button = 'pcpc-btn pcpc-btn-secondary min-h-10 shrink-0 whitespace-nowrap px-3 text-xs disabled:opacity-50';
+  const button = 'pcpc-btn pcpc-btn-secondary min-h-9 shrink-0 whitespace-nowrap px-2.5 text-xs disabled:opacity-50';
   return createPortal(
     <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sketch" className="fixed inset-0 z-[70] flex flex-col bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none">
-      <div className="flex flex-nowrap items-center justify-between gap-1 border-b border-border p-1">
-        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border p-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <h2 className="hidden px-2 text-sm font-bold md:block">Sketch board</h2>
           <button type="button" aria-expanded={adding} className={chip(adding)} onClick={() => setAdding((open) => !open)}>Add</button>
           <button type="button" className={button} aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)}>−</button>
@@ -668,12 +668,12 @@ export function SketchPad({ position, initialPhoto, onDone, onCancel }: Props) {
         </div>
         <div className="flex shrink-0 gap-1">
           <button type="button" className={button} onClick={cancel}>Cancel</button>
-          <button type="button" className="pcpc-btn pcpc-btn-primary min-h-10 shrink-0 whitespace-nowrap px-3 text-xs disabled:opacity-50" disabled={counts.strokes === 0} onClick={done}>Use this sketch</button>
+          <button type="button" className="pcpc-btn pcpc-btn-primary min-h-9 shrink-0 whitespace-nowrap px-2.5 text-xs disabled:opacity-50" disabled={counts.strokes === 0} onClick={done}>Use this sketch</button>
         </div>
       </div>
 
       {adding && (
-        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-border bg-sunken p-1" role="group" aria-label="Add to the board">
+        <div className="flex flex-wrap items-center gap-1 border-b border-border bg-sunken p-1" role="group" aria-label="Add to the board">
           <button type="button" className={button} onClick={() => place('sheet', blankSheet(window.innerWidth, window.innerHeight))}>Blank sheet</button>
           <button type="button" className={button} disabled={busy} onClick={() => photoInput.current?.click()}>Photo</button>
           <button type="button" className={button} disabled={busy} onClick={() => pdfInput.current?.click()}>PDF</button>
@@ -717,8 +717,8 @@ export function SketchPad({ position, initialPhoto, onDone, onCancel }: Props) {
 
       {toolsOpen && (
       <div className="border-t border-border bg-card">
-        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto p-1">
-          <div className="flex shrink-0 gap-1" role="group" aria-label="Tool">
+        <div className="flex flex-wrap items-center gap-1 p-1">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Tool">
             <button type="button" aria-pressed={choice.tool === 'brush'} className={chip(choice.tool === 'brush')} onClick={() => chooseTool('brush')}>Draw</button>
             <button type="button" aria-pressed={choice.tool === 'eraser'} className={chip(choice.tool === 'eraser')} onClick={() => chooseTool('eraser')}>Eraser</button>
             <button type="button" aria-pressed={choice.tool === 'select'} className={chip(choice.tool === 'select')} onClick={() => chooseTool('select')}>Move sheets</button>
@@ -729,7 +729,7 @@ export function SketchPad({ position, initialPhoto, onDone, onCancel }: Props) {
           <button type="button" className={button} disabled={counts.redo === 0} onClick={redoStroke}>Redo</button>
           <button type="button" className={button} disabled={counts.strokes === 0} onClick={clearAll}>Clear</button>
         </div>
-        <div className="overflow-x-auto border-t border-border/60 p-1">
+        <div className="border-t border-border/60 p-1">
           <SketchTools choice={choice} recent={recent} selected={selected} cropping={cropping} onCrop={startCrop} onApplyCrop={applyCrop} onCancelCrop={stopCropping} onChange={(patch) => setChoice({ ...choice, ...patch, ...(patch.brush || patch.colour || patch.size ? { tool: 'brush' } : {}) })} onRemove={removeSelected} />
         </div>
       </div>

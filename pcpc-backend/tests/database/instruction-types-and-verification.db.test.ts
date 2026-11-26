@@ -30,7 +30,7 @@ async function submitted(over: object = {}, project = f.projectId, as = 'consult
   expect(created.status, 'create').toBe(201);
   const id = created.body.data.id as string;
   for (const [who, to] of [[as, 'issued'], ['contractor', 'acknowledged'], ['contractor', 'in_progress'], ['contractor', 'submitted_for_verification']] as const) {
-    expect((await move(who, id, to, undefined, project)).status, `${who} -> ${to}`).toBe(200);
+    expect((await move(who, id, to, to === 'submitted_for_verification' ? 'Work done as instructed' : undefined, project)).status, `${who} -> ${to}`).toBe(200);
   }
   return id;
 }
@@ -148,7 +148,7 @@ describe('verifying finished work: the clerk of works on site, then the project 
     await attach('cow', id);
     await move('cow', id, 'site_verified', 'Checked on site and found sound');
     expect((await move('cow', id, 'completed', 'I close it too')).status).toBe(403);
-    expect((await move('consultant', id, 'completed', 'I close it')).status).toBe(403);
+    expect((await move('mce', id, 'completed', 'I close it')).status).toBe(403);
     const closed = await move('pm', id, 'completed');
     expect(closed.status).toBe(200);
     expect(closed.body.data.status).toBe('completed');
@@ -159,6 +159,7 @@ describe('verifying finished work: the clerk of works on site, then the project 
     await attach('contractor', id);
     for (const who of ['contractor', 'client', 'consultant', 'mce', 'ict']) {
       for (const to of ['site_verified', 'completed']) {
+        if (who === 'consultant' && to === 'completed') continue; // the author may close their own instruction
         const response = await move(who, id, to, 'Checked everything on site');
         expect(response.status, `${who} -> ${to}`).toBeGreaterThanOrEqual(403);
         expect(response.status, `${who} -> ${to}`).toBeLessThan(500);

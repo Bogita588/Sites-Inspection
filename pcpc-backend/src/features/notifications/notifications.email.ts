@@ -51,14 +51,11 @@ ${parts.body ? `<p style="margin:0 0 12px;color:#374151;white-space:pre-line">${
   return { subject, text, html };
 }
 
-// The people who work through instructions do so under Progress; the consultants under Site inspection (as in the app's menu).
-const WORKS_UNDER_PROGRESS = new Set(['contractor_representative', 'clerk_of_works', 'project_manager']);
-
 /** The link opens the project by its name (kilimani-primary-school); the id still works for links written before names were used. */
 export function linkFor(baseUrl: string, row: { entityType: string; entityId: string; projectId: string; projectSlug?: string; roleKey: string | null }): string {
   const project = `${baseUrl}/projects/${row.projectSlug ?? row.projectId}`;
-  if (row.entityType === 'suggestion') return `${project}/suggestions?open=${row.entityId}`;
   if (row.entityType === 'site_visit') return `${project}/sim/${row.entityId}`;
-  if (row.entityType !== 'instruction') return project;
-  return `${project}${row.roleKey && WORKS_UNDER_PROGRESS.has(row.roleKey) ? '/progress/instructions' : '/instructions'}?open=${row.entityId}`;
+  if (row.entityType !== 'instruction' && row.entityType !== 'suggestion') return project;
+  // An instruction or a suggestion is followed up in one shared place for everyone: Follow-up, with the entry open.
+  return `${project}/sim/follow-up?open=${row.entityId}`;
 }

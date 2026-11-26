@@ -18,8 +18,14 @@ export const decisionBody = z
   .object({
     decision: z.enum(SUGGESTION_ANSWERS),
     reason: z.string().trim().min(3).max(2000).optional(),
+    /** An approved suggestion may be directed to a consultant to write the instruction. Left out, the project manager writes it. */
+    writerId: z.uuid().optional(),
   })
-  .refine((body) => body.decision !== 'declined' || Boolean(body.reason), { path: ['reason'], message: 'Say why no instruction will be written' });
+  .refine((body) => body.decision !== 'declined' || Boolean(body.reason), { path: ['reason'], message: 'Say why no instruction will be written' })
+  .refine((body) => body.decision === 'accepted' || !body.writerId, { path: ['writerId'], message: 'Only an approved suggestion is directed to someone' });
+
+export const assignBody = z.object({ writerId: z.uuid().nullable() });
+export type AssignInput = z.infer<typeof assignBody>;
 
 export const listQuery = paginationQuery.extend({
   siteVisitId: z.uuid().optional(),

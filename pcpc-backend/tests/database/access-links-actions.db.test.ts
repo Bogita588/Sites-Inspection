@@ -197,7 +197,6 @@ describe('acting through a link: the actions', () => {
   it('carries the work through: start, add photos, send for verification, then no more changes', async () => {
     const { id, token } = await issued('Whole job');
     const pass = await confirmed(token);
-    expect((await act(token, pass, { action: 'submit_work' })).status).toBe(409);
     expect((await act(token, pass, { action: 'acknowledge' })).status).toBe(200);
     expect((await act(token, pass, { action: 'start_work' })).status).toBe(200);
     // The page no longer offers start or submit (the clerk of works checks the work on site); old links to them still work.

@@ -12,9 +12,9 @@ import * as repo from './home.repository.js';
 export async function awaitingStatuses(role: string, projectId: string): Promise<string[]> {
   switch (role) {
     case 'contractor_representative':
-      // Nothing waits on the contractor to press: the work is checked on site. Their questions and replies are answered by others.
-      // ('in_progress' is the old step, kept only for rows that were already there.)
-      return ['in_progress'];
+      // The contractor answers an issued instruction (acknowledge, ask or decline), does the work and reports it done; work sent back returns
+      // to them. An instruction they asked about or declined waits on its writer instead (see waitingOn).
+      return ['issued', 'acknowledged', 'in_progress', 'reopened'];
     case 'clerk_of_works':
       return ['issued', 'acknowledged', 'reopened', 'submitted_for_verification'];
     case 'project_manager':
@@ -22,6 +22,11 @@ export async function awaitingStatuses(role: string, projectId: string): Promise
     default:
       return [];
   }
+}
+
+/** The statuses in which the writer of an instruction (a consultant with the right to close their own) is the one to verify it: always once the clerk of works has checked it, and straight from submitted when the project has no clerk of works. */
+export async function closeStatusesFor(projectId: string): Promise<string[]> {
+  return (await projectHasClerkOfWorks(projectId)) ? ['site_verified'] : ['site_verified', 'submitted_for_verification'];
 }
 
 /** One instruction waiting on a person, and the inspection it was written on (null when it was not written on one). */
@@ -36,9 +41,22 @@ async function waitingOn(actorId: string, membership: Membership | undefined, pr
   if (!membership || !membership.permissions.includes('instruction:view')) return [];
   const visibilities = await getVisibleVisibilities(actorId, 'instruction:view', projectId);
   const statuses = await awaitingStatuses(membership.role, projectId);
-  const rows = await repo.listInstructionRows(projectId, statuses, visibilities);
+  let rows = await repo.listInstructionRows(projectId, statuses, visibilities);
+  // What the contractor asked or declined waits on the writer, not on the contractor.
+  if (membership.role === 'contractor_representative') {
+    const blocked = new Set(await repo.listBlockedOnPleng(projectId, statuses, visibilities));
+    rows = rows.filter((row) => !blocked.has(row.id));
+  }
+  // Finished work on an instruction you wrote waits for you to verify and close it.
+  if (membership.permissions.includes('instruction:close_own')) {
+    const have = new Set(rows.map((row) => row.id));
+    rows.push(...(await repo.listWrittenByRows(projectId, actorId, await closeStatusesFor(projectId), visibilities)).filter((row) => !have.has(row.id)));
+  }
   // A question from the contractor on an instruction you wrote waits for your answer.
-  if (membership.permissions.includes('instruction:create')) rows.push(...(await repo.listOpenClarificationRows(projectId, actorId, visibilities, statuses)));
+  if (membership.permissions.includes('instruction:create')) {
+    const have = new Set(rows.map((row) => row.id));
+    rows.push(...(await repo.listOpenClarificationRows(projectId, actorId, visibilities, statuses)).filter((row) => !have.has(row.id)));
+  }
   return rows;
 }
 
@@ -48,11 +66,13 @@ export async function waitingInstructions(actor: AuthContext, projectId: string)
   return waitingOn(actor.userId, access.memberships.find((m) => m.projectId === projectId), projectId);
 }
 
-/** Suggestions waiting for a decision, counted for the person who may decide them. */
+/** Suggestions waiting on a person: a decision for the one who decides, an instruction to write for the one it was directed to. */
 async function suggestionsWaitingOn(actorId: string, membership: Membership | undefined, projectId: string): Promise<number> {
-  if (!membership || !membership.permissions.includes('suggestion:decide')) return 0;
+  if (!membership) return 0;
+  const decider = membership.permissions.includes('suggestion:decide');
+  if (!decider && !membership.permissions.includes('instruction:create')) return 0;
   const visibilities = await getVisibleVisibilities(actorId, 'suggestion:view', projectId);
-  return repo.countSubmittedSuggestions(projectId, visibilities);
+  return repo.countSuggestionsWaiting(projectId, actorId, decider, visibilities);
 }
 
 /**

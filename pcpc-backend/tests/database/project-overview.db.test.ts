@@ -72,9 +72,9 @@ describe('instructions, what waits on me, and what is late', () => {
     expect([issued, late]).toHaveLength(2);
   });
 
-  it('shows the contractor nothing to press, and counts the late instruction as overdue', async () => {
+  it('shows the contractor the two issued instructions to answer, and counts the late one as overdue', async () => {
     const data = await overview('contractor');
-    expect(data.waiting?.total ?? 0).toBe(0);
+    expect(data.waiting?.total ?? 0).toBe(2);
     expect(data.overdue).toEqual({ instructions: 1, requests: 0 });
   });
 

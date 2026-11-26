@@ -219,6 +219,7 @@ export const RESPONSE_KIND_LABEL: Record<ResponseKind, string> = {
   response: 'Progress Update',
   clarification_request: 'Clarification Request',
   clarification_reply: 'Consultant Reply',
+  decline: 'Declined',
 };
 
 /** PLENG Engineering Rule: Overdue is NOT a status; it is computed from the due date. */

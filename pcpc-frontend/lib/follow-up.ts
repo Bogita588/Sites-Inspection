@@ -1,3 +1,4 @@
+import { instructionTypeLabel } from '@/lib/instruction-types';
 import type { InstructionStatus } from '@/types/api';
 import type { Observation, SiteInstruction, Suggestion } from '@/types/view';
 
@@ -24,22 +25,44 @@ export interface FollowUpRow {
   waiting: string;
   /** The person-readable "what next" button text. */
   action: string;
+  /** What kind of entry it is, in words, for the line under the reference ("Design change", "1st floor"). */
+  typeLine: string;
   /** The oldest first: when the entry was written. */
   at: string;
   /** For an instruction: its status, so the row can open into its replies. */
   instructionStatus?: InstructionStatus;
+  /** The entry itself, so the row can open into it in place. */
+  observation?: Observation;
+  suggestion?: Suggestion;
+  /** For an observation that became an instruction: that instruction. */
+  instructionReference?: string;
 }
 
 const FINISHED: readonly InstructionStatus[] = ['completed', 'withdrawn'];
+
+/** The button on a row that waits on the person, in their own words. */
+export function instructionAction(waiting: string): string {
+  switch (waiting) {
+    case 'Issue it': return 'Issue instruction';
+    case 'Check the work on site': return 'Check the work';
+    case 'Verify and close it': return 'Close instruction';
+    case 'Do the work and submit it': return 'Send the work';
+    case 'Answer the instruction': return 'Answer it';
+    case 'Do the work and report it': return 'Report the work';
+    case 'Answer the question': return 'Answer the question';
+    case 'Answer the decline': return 'Answer the decline';
+    default: return 'Answer the reply';
+  }
+}
 
 /** Who an instruction waits on, in words, when it does not wait on the viewer. */
 export function instructionWaitsOn(status: InstructionStatus): string {
   switch (status) {
     case 'draft': return 'Waiting to be issued';
-    case 'issued':
+    case 'issued': return 'Waiting for the contractor to answer';
     case 'acknowledged':
     case 'in_progress':
-    case 'reopened': return 'Waiting for the clerk of works to check the work';
+    case 'reopened': return 'Waiting for the contractor to do the work';
     case 'submitted_for_verification': return 'Waiting for the clerk of works to check the work';
     case 'site_verified': return 'Waiting for the project manager to verify and close';
     case 'paused':
@@ -70,17 +93,23 @@ export interface FollowUpInput {
   waitingFor: (instruction: SiteInstruction) => string | null;
   /** May this person decide on suggestions? */
   canDecide: boolean;
+  /** This person's user id, to tell which approved suggestions were directed to them. */
+  me?: string;
 }
 
 /** Turns what the inspections produced into one list of rows, each already placed in its group. Pure, so it can be tested on its own. */
-export function buildFollowUp({ instructions, observations, suggestions, waitingFor, canDecide }: FollowUpInput): FollowUpRow[] {
+export function buildFollowUp({ instructions, observations, suggestions, waitingFor, canDecide, me }: FollowUpInput): FollowUpRow[] {
   const instructed = new Map<string, SiteInstruction>();
   for (const instruction of instructions) if (instruction.observationId && !instructed.has(instruction.observationId)) instructed.set(instruction.observationId, instruction);
+
+  const written = new Map<string, string>();
+  for (const instruction of instructions) if (instruction.suggestionReference && instruction.status !== 'withdrawn') written.set(instruction.suggestionReference, instruction.reference);
 
   const rows: FollowUpRow[] = [];
 
   for (const instruction of instructions) {
-    const mine = instruction.awaitingYou ? waitingFor(instruction) : null;
+    const ask = instruction.openAsk;
+    const mine = instruction.awaitingYou ? (waitingFor(instruction) ?? (ask ? (ask.kind === 'decline' ? 'Answer the decline' : 'Answer the question') : null)) : null;
     const finished = FINISHED.includes(instruction.status);
     rows.push({
       key: `instruction:${instruction.id}`,
@@ -93,8 +122,9 @@ export function buildFollowUp({ instructions, observations, suggestions, waiting
       origin: instruction.observationReference ? `Observation ${instruction.observationReference}` : instruction.suggestionReference ? `Suggestion ${instruction.suggestionReference}` : undefined,
       statusLabel: STATUS_WORDS[instruction.status],
       group: finished ? 'done' : mine ? 'you' : 'others',
-      waiting: finished ? '' : (mine ?? instructionWaitsOn(instruction.status)),
-      action: mine ?? 'Open',
+      waiting: finished ? '' : ask ? `${ask.kind === 'decline' ? 'Declined' : 'Asked'}: ${ask.body}` : (mine ?? instructionWaitsOn(instruction.status)),
+      action: mine ? instructionAction(mine) : 'Open',
+      typeLine: instruction.instructionType ? instructionTypeLabel(instruction.instructionType) : '',
       at: instruction.issuedAt ?? '',
       instructionStatus: instruction.status,
     });
@@ -115,12 +145,20 @@ export function buildFollowUp({ instructions, observations, suggestions, waiting
       group: instruction ? 'done' : 'others',
       waiting: instruction ? '' : 'No instruction written yet',
       action: 'Open',
+      typeLine: observation.disciplineName ?? '',
       at: observation.recordedAt,
+      observation,
+      ...(instruction ? { instructionReference: instruction.reference } : {}),
     });
   }
 
   for (const suggestion of suggestions) {
     const open = suggestion.status === 'submitted';
+    const instructionReference = written.get(suggestion.reference);
+    // Approved and not yet written: it waits on the consultant it was directed to, or on the project manager when nobody was named.
+    const toWrite = suggestion.status === 'accepted' && !instructionReference;
+    const mineToWrite = toWrite && (suggestion.writer ? suggestion.writer.userId === me : canDecide);
+    const group: FollowUpGroup = open ? (canDecide ? 'you' : 'others') : toWrite ? (mineToWrite ? 'you' : 'others') : 'done';
     rows.push({
       key: `suggestion:${suggestion.id}`,
       kind: 'suggestion',
@@ -131,10 +169,17 @@ export function buildFollowUp({ instructions, observations, suggestions, waiting
       siteVisitReference: suggestion.siteVisitReference,
       origin: suggestion.onBehalfOfName ? `From ${suggestion.onBehalfOfName}` : `From ${suggestion.recordedBy.fullName}`,
       statusLabel: open ? 'Waiting for a decision' : suggestion.status === 'accepted' ? 'Approved' : suggestion.status === 'noted' ? 'Noted' : 'Closed, no instruction',
-      group: open ? (canDecide ? 'you' : 'others') : 'done',
-      waiting: open ? (canDecide ? 'Decide on it' : 'Waiting for the project manager to decide') : '',
-      action: open && canDecide ? 'Decide' : 'Open',
+      group,
+      waiting: open
+        ? canDecide ? 'Decide on it' : 'Waiting for the project manager to decide'
+        : toWrite
+          ? mineToWrite ? 'Write the instruction' : suggestion.writer ? `Waiting for ${suggestion.writer.fullName} to write the instruction` : 'Waiting for the project manager to write the instruction'
+          : '',
+      action: open && canDecide ? 'Decide' : toWrite && mineToWrite ? 'Write instruction' : 'Open',
+      typeLine: suggestion.locationText ?? '',
       at: suggestion.recordedAt,
+      suggestion,
+      ...(instructionReference ? { instructionReference } : {}),
     });
   }
 
@@ -153,11 +198,4 @@ export const FOLLOW_UP_KIND_LABEL: Record<FollowUpKind, string> = { instruction:
 /** Applies the scope (the whole book, or one inspection) and the type filter. */
 export function filterFollowUp(rows: FollowUpRow[], scope: string, kind: FollowUpKind | 'all'): FollowUpRow[] {
   return rows.filter((row) => (scope === 'all' || row.siteVisitId === scope) && (kind === 'all' || row.kind === kind));
-}
-
-/** Where an entry opens: the screen that already shows it in full. */
-export function followUpHref(row: FollowUpRow): string {
-  if (row.kind === 'instruction') return `/sim/instructions?open=${row.id}`;
-  if (row.kind === 'suggestion') return `/sim/suggestions?open=${row.id}`;
-  return row.siteVisitId ? `/sim/${row.siteVisitId}` : '/sim/observations';
 }

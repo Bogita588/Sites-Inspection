@@ -1,0 +1,2 @@
+ALTER TABLE "suggestions" ADD COLUMN "writer_id" uuid;--> statement-breakpoint
+ALTER TABLE "suggestions" ADD CONSTRAINT "suggestions_writer_fk" FOREIGN KEY ("writer_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;

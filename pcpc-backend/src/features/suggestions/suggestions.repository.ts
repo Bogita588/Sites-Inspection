@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
-import { siteVisits, suggestions } from '../../database/schema/site-operations.js';
+import { instructions, siteVisits, suggestions } from '../../database/schema/site-operations.js';
 import type { Visibility } from '../../shared/constants/database.js';
 
 export type SuggestionRow = typeof suggestions.$inferSelect;
@@ -51,7 +51,7 @@ export async function listSuggestions(
 export async function decide(
   projectId: string,
   id: string,
-  changes: { status: string; decisionReason: string | null; decidedBy: string },
+  changes: { status: string; decisionReason: string | null; decidedBy: string; writerId?: string | null },
   executor: DbExecutor = db,
 ): Promise<SuggestionRow | null> {
   const [row] = await executor
@@ -79,4 +79,24 @@ export async function countBySiteVisit(projectId: string, visibilities: Visibili
     .where(and(eq(suggestions.projectId, projectId), isNull(suggestions.deletedAt), isNotNull(suggestions.siteVisitId), inArray(suggestions.visibility, visibilities)))
     .groupBy(suggestions.siteVisitId);
   return Object.fromEntries(rows.map((row) => [row.siteVisitId as string, row.total]));
+}
+
+/** Has an instruction been written from this suggestion (a draft counts: someone is on it)? A withdrawn one does not. */
+export async function hasInstruction(projectId: string, suggestionId: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: instructions.id })
+    .from(instructions)
+    .where(and(eq(instructions.projectId, projectId), eq(instructions.suggestionId, suggestionId), isNull(instructions.deletedAt), sql`${instructions.status} <> 'withdrawn'`))
+    .limit(1);
+  return Boolean(row);
+}
+
+/** Compare-and-set: directs an approved suggestion to a writer (or back to the project manager with null). */
+export async function setWriter(projectId: string, id: string, writerId: string | null, executor: DbExecutor = db): Promise<SuggestionRow | null> {
+  const [row] = await executor
+    .update(suggestions)
+    .set({ writerId, updatedAt: new Date(), version: sql`${suggestions.version} + 1` })
+    .where(and(eq(suggestions.id, id), eq(suggestions.projectId, projectId), eq(suggestions.status, 'accepted'), isNull(suggestions.deletedAt)))
+    .returning();
+  return row ?? null;
 }

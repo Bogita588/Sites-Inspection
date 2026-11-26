@@ -11,7 +11,7 @@ describe('the words that say who wrote something down', () => {
   });
 
   it('asks for words for a question, a note and finished work, and not for an acknowledgement or starting work', () => {
-    expect([...NEEDS_WORDS].sort()).toEqual(['ask_question', 'progress', 'submit_work']);
+    expect([...NEEDS_WORDS].sort()).toEqual(['ask_question', 'decline', 'progress', 'submit_work']);
   });
 });
 

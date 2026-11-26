@@ -1,7 +1,7 @@
 'use client';
 
 import { errorMessage } from '@/lib/errors';
-import { useCreateSuggestion, useDecideSuggestion, useUploadEvidence } from '@/lib/queries';
+import { useAssignSuggestionWriter, useCreateSuggestion, useDecideSuggestion, useUploadEvidence } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
 import { runPool } from '@/lib/upload-queue';
 import type { SuggestionStatus } from '@/types/api';
@@ -21,6 +21,7 @@ export function useSuggestionActions(projectId: string) {
   const create = useCreateSuggestion(projectId);
   const decide = useDecideSuggestion(projectId);
   const upload = useUploadEvidence(projectId);
+  const assign = useAssignSuggestionWriter(projectId);
 
   return {
     write: ({ photos, ...body }: SuggestionFormData) =>
@@ -35,7 +36,10 @@ export function useSuggestionActions(projectId: string) {
         }
       }, 'Suggestion sent.'),
 
-    decide: (id: string, decision: Exclude<SuggestionStatus, 'submitted'>, reason?: string) =>
-      save(async () => void (await decide.mutateAsync({ id, decision, ...(reason ? { reason } : {}) })), `Suggestion ${decision}.`),
+    decide: (id: string, decision: Exclude<SuggestionStatus, 'submitted'>, reason?: string, writerId?: string) =>
+      save(async () => void (await decide.mutateAsync({ id, decision, ...(reason ? { reason } : {}), ...(writerId ? { writerId } : {}) })), `Suggestion ${decision}.`),
+
+    /** Directs an approved suggestion to a consultant to write the instruction, or takes it back (null). */
+    direct: (id: string, writerId: string | null) => save(async () => void (await assign.mutateAsync({ id, writerId })), writerId ? 'Directed.' : 'Taken back.'),
   };
 }

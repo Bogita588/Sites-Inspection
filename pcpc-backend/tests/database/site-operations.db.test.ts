@@ -296,9 +296,9 @@ describe('instruction lifecycle', () => {
     expect((await move('consultant', 'in_progress', 'Cover still 30mm at gridline C')).status).toBe(403);
     expect((await move('pm', 'in_progress')).status).toBe(400);
     expect((await move('pm', 'in_progress', 'Cover still 30mm at gridline C')).status).toBe(200);
-    expect((await move('contractor', 'submitted_for_verification')).status).toBe(200);
+    expect((await move('contractor', 'submitted_for_verification', 'Work done as instructed')).status).toBe(200);
     // Consultants do not verify. The project manager does; with a clerk of works on the project, directly only with a reason.
-    expect((await move('consultant', 'completed', 'Verified on site')).status).toBe(403);
+    expect((await move('mce', 'completed', 'Verified on site')).status).toBe(403);
     expect((await move('pm', 'completed')).status).toBe(400);
     const done = await move('pm', 'completed', 'Verified in person at the pour; the clerk of works was away');
     expect(done.status).toBe(200);
