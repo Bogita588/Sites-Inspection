@@ -8,6 +8,7 @@ import type { ProjectDetail } from '@/types/api';
 
 const mutate = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/queries', () => ({ useAddSitePerson: () => ({ mutateAsync: mutate }) }));
+vi.mock('@/components/admin/AddProjectOrganisationDialog', () => ({ AddProjectOrganisationDialog: ({ onClose }: { onClose: () => void }) => <button type="button" onClick={onClose}>New organisation form</button> }));
 vi.mock('@/lib/use-save', () => ({ useSave: () => async (work: () => Promise<void>) => work() }));
 
 const project = {
@@ -69,5 +70,67 @@ describe('Add person on site', () => {
   it('says so when the project has no organisation for that role', () => {
     render(<AddSitePersonDialog project={{ id: 'p', organisations: [] } as unknown as Pick<ProjectDetail, 'id' | 'organisations'>} allKinds={false} onClose={vi.fn()} />);
     expect(screen.getByText(/has no .* organisation yet/i)).toBeInTheDocument();
+  });
+});
+
+describe('the clerk of works and the organisation', () => {
+  const two = {
+    id: 'p',
+    organisations: [
+      { id: 'po-other', organisationId: 'o9', organisationName: 'Other Consult', organisationType: 'other', projectRole: 'consultant' },
+      { id: 'po-pleng', organisationId: 'o0', organisationName: 'PLENG Ltd', organisationType: 'pleng', projectRole: 'consultant' },
+      { id: 'po-c1', organisationId: 'o1', organisationName: 'Mwangi Builders', projectRole: 'contractor' },
+      { id: 'po-c2', organisationId: 'o3', organisationName: 'Kamau Construction', projectRole: 'contractor' },
+    ],
+  } as unknown as Pick<ProjectDetail, 'id' | 'organisations'>;
+
+  it('offers the clerk of works to the project manager only', () => {
+    const { unmount } = render(<AddSitePersonDialog project={two} allKinds={false} onClose={vi.fn()} />);
+    expect(screen.queryByRole('option', { name: /Clerk of Works/i })).toBeNull();
+    unmount();
+    render(<AddSitePersonDialog project={two} allKinds onClose={vi.fn()} />);
+    expect(screen.getByRole('option', { name: /Clerk of Works/i })).toBeInTheDocument();
+  });
+
+  it('offers a consultant too, under PLENG by default', async () => {
+    render(<AddSitePersonDialog project={two} allKinds onClose={vi.fn()} />);
+    await user().selectOptions(screen.getByLabelText(/^Role/), 'consultant');
+    expect(screen.getByLabelText(/^Organisation/)).toHaveValue('po-pleng');
+  });
+
+  it('starts a clerk of works under PLENG, and lets the organisation be changed', async () => {
+    mutate.mockResolvedValue({ userId: 'u', memberId: 'm', fullName: 'Ann Wanjiru', roleKey: 'clerk_of_works', invite: { token: 't', expiresAt: 'x', emailed: true } });
+    render(<AddSitePersonDialog project={two} allKinds onClose={vi.fn()} />);
+    const u = user();
+    await u.selectOptions(screen.getByLabelText(/^Role/), 'clerk_of_works');
+    expect(screen.getByLabelText(/^Organisation/)).toHaveValue('po-pleng');
+    expect(screen.queryByRole('option', { name: /Mwangi Builders/ })).toBeNull();
+    await u.type(screen.getByLabelText(/Full name/), 'Ann Wanjiru');
+    await u.type(screen.getByLabelText(/Email/), 'ann@pleng.test');
+    await u.click(screen.getByRole('button', { name: 'Add person' }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ roleKey: 'clerk_of_works', projectOrganisationId: 'po-pleng' }));
+  });
+
+  it('makes a contractor representative choose which contractor', async () => {
+    render(<AddSitePersonDialog project={two} allKinds onClose={vi.fn()} />);
+    const u = user();
+    expect(screen.getByLabelText(/^Organisation/)).toHaveValue('');
+    await u.type(screen.getByLabelText(/Full name/), 'Joseph Mwangi');
+    await u.type(screen.getByLabelText(/Email/), 'j@b.test');
+    await u.click(screen.getByRole('button', { name: 'Add person' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/choose their organisation/i);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('offers a new organisation only to someone who may add one, and comes back to the form', async () => {
+    const { unmount } = render(<AddSitePersonDialog project={two} allKinds onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /add a new organisation/i })).toBeNull();
+    unmount();
+    render(<AddSitePersonDialog project={two} allKinds organisationAdder={{ mayCreate: true, isAdministrator: false }} onClose={vi.fn()} />);
+    const u = user();
+    await u.type(screen.getByLabelText(/Full name/), 'Joseph Mwangi');
+    await u.click(screen.getByRole('button', { name: /add a new organisation/i }));
+    await u.click(screen.getByRole('button', { name: 'New organisation form' }));
+    expect(screen.getByLabelText(/Full name/)).toHaveValue('Joseph Mwangi');
   });
 });

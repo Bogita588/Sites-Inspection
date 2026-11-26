@@ -55,6 +55,13 @@ export function createProjectsRouter(): Router {
     requirePermission('project:manage_members', projectIdFromParams),
     controller.endMember,
   );
+  router.post(
+    '/projects/:projectId/members/:memberId/invitation',
+    authenticate,
+    validateRequest({ params: memberParams }),
+    requirePermission('project:add_site_person', projectIdFromParams),
+    controller.renewSitePersonInvite,
+  );
   router.patch(
     '/projects/:projectId/members/:memberId/email-delivery',
     authenticate,

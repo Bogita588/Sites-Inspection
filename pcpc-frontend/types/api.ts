@@ -97,6 +97,8 @@ export interface ProjectOrganisation {
   id: string;
   organisationId: string;
   organisationName: string;
+  /** PLENG's own organisation is the default for a clerk of works. */
+  organisationType?: OrganisationType;
   projectRole: OrganisationRole;
 }
 
@@ -117,6 +119,8 @@ export interface ProjectMember {
   status: 'active' | 'ended';
   /** Outside representatives only: their own email and link about instructions, or only copied on a colleague's. */
   emailDelivery?: 'receives' | 'copy_only';
+  /** The person has not yet set their password. */
+  invitationPending?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */

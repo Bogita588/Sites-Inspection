@@ -153,3 +153,19 @@ describe('searching people', () => {
     expect(matchesSearch(ann, 'ann build')).toBe(false);
   });
 });
+
+describe('the way to someone not on the list', () => {
+  it('has no Add person on site button unless it is offered', async () => {
+    show();
+    await screen.findByText('Ann Architect');
+    expect(screen.queryByRole('button', { name: /add person on site/i })).toBeNull();
+  });
+
+  it('calls the on-site route when the button is pressed', async () => {
+    const onAddOnSite = vi.fn();
+    show({ onAddOnSite });
+    await userEvent.click(await screen.findByRole('button', { name: /add person on site/i }));
+    expect(onAddOnSite).toHaveBeenCalled();
+  });
+});
+

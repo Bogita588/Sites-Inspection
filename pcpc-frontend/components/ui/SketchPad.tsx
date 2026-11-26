@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { PdfPagePicker } from '@/components/ui/PdfPagePicker';
-import { SketchTools, chip, toggle, type ToolChoice } from '@/components/ui/SketchTools';
+import { SketchTools, chip, type ToolChoice } from '@/components/ui/SketchTools';
 import { photoProblem, prepareImage } from '@/lib/image';
 import { isPdf, openPdf, PdfProblem, type PdfDocument } from '@/lib/pdf-pages';
 import {

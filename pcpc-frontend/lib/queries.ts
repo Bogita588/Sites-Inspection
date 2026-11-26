@@ -1254,6 +1254,16 @@ export function useRetryEmail() {
   });
 }
 
+/** A new invitation for a person added on site who has not set a password yet. The old link stops working. */
+export function useRenewSiteInvite(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (memberId: string) =>
+      api<{ userId: string; memberId: string; fullName: string; roleKey: string; invite: { token: string; expiresAt: string; emailed: boolean } }>(`/projects/${projectId}/members/${memberId}/invitation`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: base(projectId) }),
+  });
+}
+
 /** Registers a contractor, client or beneficiary representative on site. Returns the invitation to hand over (once). */
 export function useAddSitePerson(projectId: string) {
   const client = useQueryClient();
