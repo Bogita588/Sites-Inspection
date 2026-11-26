@@ -553,8 +553,7 @@ export async function setAlertSwitch(actor: AuthContext, projectId: string, inpu
 }
 
 /** The kind of organisation each on-site role belongs to on the project. */
-const ORGANISATION_FOR_SITE_ROLE: Record<AddSitePersonInput['roleKey'], string> = {
-  clerk_of_works: 'consultant',
+const ORGANISATION_FOR_SITE_ROLE: Record<Exclude<AddSitePersonInput['roleKey'], 'clerk_of_works'>, string> = {
   consultant: 'consultant',
   contractor_representative: 'contractor',
   client_representative: 'client',
@@ -564,13 +563,25 @@ const ORGANISATION_FOR_SITE_ROLE: Record<AddSitePersonInput['roleKey'], string> 
 /**
  * Registers a person on site, in one step: the account (invited, no password), their place on the project, and the invitation to hand over
  * on the spot. The project manager and the Project Lead may register any of the three kinds of representative; the clerk of works may
- * register a contractor's representative only. No staff, no system roles, and only into this project. It is all audited under the actor's name.
+ * register a contractor's representative only. No system roles, and only into this project. It is all audited under the actor's name.
+ *
+ * A clerk of works is the exception to "under their own organisation": they work for PLENG (or the client), and, as everywhere else on the project,
+ * are placed under the CLIENT's organisation. The organisation chosen is their employer; the placement is worked out here.
  */
 export async function addSitePerson(actor: AuthContext, projectId: string, input: AddSitePersonInput, meta: RequestMeta) {
   if (!(await repo.findProjectById(projectId))) throw new NotFoundError('Project not found');
   const placed = await repo.findProjectOrganisation(input.projectOrganisationId);
   if (placed?.projectId !== projectId) throw new ValidationError('projectOrganisationId does not belong to this project');
-  if (placed.projectRole !== ORGANISATION_FOR_SITE_ROLE[input.roleKey]) throw new ValidationError('That role does not belong to that organisation on this project');
+  let placementId = input.projectOrganisationId;
+  if (input.roleKey === 'clerk_of_works') {
+    const employer = await repo.findOrganisation(placed.organisationId);
+    if (employer?.type !== 'pleng' && employer?.type !== 'client') throw new ValidationError('The clerk of works works for PLENG or for the client');
+    const client = (await repo.listProjectOrganisations(projectId)).find((o) => o.projectRole === 'client');
+    if (!client) throw new ValidationError('Add the client organisation to the project first, then the clerk of works');
+    placementId = client.id;
+  } else if (placed.projectRole !== ORGANISATION_FOR_SITE_ROLE[input.roleKey]) {
+    throw new ValidationError('That role does not belong to that organisation on this project');
+  }
   const everyKind = await can(actor.userId, 'project:edit', { projectId });
   if (!everyKind && input.roleKey !== 'contractor_representative') throw new ForbiddenError('You may only register a contractor\'s representative');
   const role = await repo.findProjectRoleByKey(input.roleKey);
@@ -580,7 +591,7 @@ export async function addSitePerson(actor: AuthContext, projectId: string, input
     const result = await withTransaction(async (tx) => {
       const userId = await insertInvitedUser({ organisationId: placed.organisationId, email: input.email.trim().toLowerCase(), fullName: input.fullName, phone: input.phone ?? null, jobTitle: input.jobTitle || null, primaryDisciplineId: null, usualRoleKey: input.roleKey }, tx);
       const invite = await issueUserToken(userId, 'invite', actor.userId, tx);
-      const member = await repo.insertMember({ projectId, userId, roleId: role.id, projectOrganisationId: input.projectOrganisationId, disciplineId: null }, tx);
+      const member = await repo.insertMember({ projectId, userId, roleId: role.id, projectOrganisationId: placementId, disciplineId: null }, tx);
       if (!member) throw new ConflictError('The user already has that role on this project');
       await recordAudit(tx, { actorUserId: actor.userId, action: 'user.created_on_site', entityType: 'user', entityId: userId, projectId, newValue: { organisationId: placed.organisationId, role: input.roleKey, status: 'invited' }, requestId: meta.requestId });
       await recordAudit(tx, { actorUserId: actor.userId, action: 'project.member_added', entityType: 'project', entityId: projectId, projectId, newValue: { userId, role: input.roleKey }, requestId: meta.requestId });
