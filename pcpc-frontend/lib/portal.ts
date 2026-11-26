@@ -13,7 +13,7 @@ export type Portal = 'internal' | 'contractor' | 'client';
 export type IconName =
   | 'home' | 'folder' | 'pin' | 'clipboard' | 'alert' | 'chart' | 'file' | 'list' | 'calendar'
   | 'settings' | 'check' | 'logout' | 'users' | 'eye' | 'more' | 'back' | 'close'
-  | 'briefcase' | 'camera' | 'clock' | 'filter' | 'plus' | 'map-pin' | 'user-check' | 'user-x' | 'moon' | 'chevron' | 'bell';
+  | 'briefcase' | 'camera' | 'clock' | 'filter' | 'plus' | 'map-pin' | 'user-check' | 'user-x' | 'moon' | 'chevron' | 'bell' | 'menu';
 
 export function membershipsFor(session: Session | null, projectId: string | undefined): Membership[] {
   if (!session || !projectId) return [];

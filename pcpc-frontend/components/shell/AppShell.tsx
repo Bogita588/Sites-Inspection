@@ -5,7 +5,7 @@
  *
  * One shell, three layouts, chosen by screen size (not by user type):
  *
- *   phone   (< 768px)     top bar + thumb-reach bottom tab bar (Projects first, then the project's main sections, + "More")
+ *   phone   (< 768px)     top bar with a menu icon on the left that opens the same menu as a side drawer (no bottom bar)
  *   tablet  (768-1023px)  top bar + slim icon rail on the left (portrait iPad / Android tablet)
  *   wide    (>= 1024px)   top bar + full labelled sidebar (tablet landscape and desktop)
  *
@@ -139,8 +139,8 @@ function UserMenu({ roleText, onSignOut }: { roleText: string; onSignOut: () => 
   );
 }
 
-/** Slides up from the bottom on phones. Holds the sections that do not fit in the tab bar. */
-function MoreSheet({ items, onClose, onSignOut }: { items: NavItem[]; onClose: () => void; onSignOut: () => void }) {
+/** The phone's menu: slides in from the left when the menu icon is pressed. The same places as the tablet rail and the wide sidebar. */
+function MobileDrawer({ workspace, project, projectName, onClose, onSignOut, roleText, userName }: { workspace: NavItem[]; project: NavItem[]; projectName: string | undefined; onClose: () => void; onSignOut: () => void; roleText: string; userName: string | undefined }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -149,46 +149,63 @@ function MoreSheet({ items, onClose, onSignOut }: { items: NavItem[]; onClose: (
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const row = 'flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent aria-[current=page]:bg-accent';
+  const flag = (count: number | undefined) => (count ? <span aria-label={`${count} waiting for you`} className="ml-auto rounded-full bg-attention px-1.5 text-xs font-bold text-attention-foreground">{count}</span> : null);
+  const entry = (item: NavItem) => (
+    <li key={item.key}>
+      <Link href={item.href} onClick={onClose} aria-current={item.active ? 'page' : undefined} className={row}>
+        <Icon name={item.icon} />
+        {item.label}
+        {flag(item.badge)}
+      </Link>
+      {item.children && item.children.length > 0 && (
+        <ul aria-label={`${item.label} screens`} className="mt-0.5 mb-1 ml-6 space-y-0.5 border-l border-border pl-2">
+          {item.children.map((child) => (
+            <li key={child.key}>
+              <Link href={child.href} onClick={onClose} aria-current={child.active ? 'page' : undefined} className="flex min-h-11 items-center rounded-md px-3 text-sm font-semibold hover:bg-accent aria-[current=page]:bg-accent">
+                {child.label}
+                {flag(child.badge)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="More sections">
+    <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" aria-label="Close menu" onClick={onClose} className="absolute inset-0 bg-black/40" />
-      <div className="pb-safe absolute inset-x-0 bottom-0 rounded-t-xl border-t border-border bg-card p-3 shadow-lg">
-        <div className="flex items-center justify-between px-2 pb-2">
-          <p className="pcpc-eyebrow">More</p>
+      <div className="pt-safe pb-safe absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-card shadow-lg">
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <Link href="/projects" onClick={onClose} aria-label="Pleng Project Control home" className="flex items-center gap-2">
+            <BrandMark className="size-8" />
+            <span className="text-sm font-extrabold tracking-tight">Pleng Project Control</span>
+          </Link>
           <button type="button" aria-label="Close" onClick={onClose} className="flex size-11 items-center justify-center rounded-md hover:bg-accent">
             <Icon name="close" />
           </button>
         </div>
-        <ul className="space-y-1">
-          {items.map((item) => (
-            <li key={item.key}>
-              {item.ready ? (
-                <Link href={item.href} onClick={onClose} aria-current={item.active ? 'page' : undefined} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent aria-[current=page]:bg-accent">
-                  <Icon name={item.icon} />
-                  {item.label}
-                </Link>
-              ) : (
-                <span aria-disabled="true" className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold opacity-50">
-                  <Icon name={item.icon} />
-                  {item.label}
-                </span>
-              )}
-            </li>
-          ))}
-          <li className="mt-1 border-t border-border pt-1" aria-hidden="true" />
-          <li>
-            <Link href="/account" onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
-              <Icon name="users" />
-              My account
-            </Link>
-          </li>
-          <li>
-            <button type="button" onClick={onSignOut} className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 font-semibold hover:bg-accent">
-              <Icon name="logout" />
-              Sign out
-            </button>
-          </li>
-        </ul>
+        <nav aria-label="Primary" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+          <ul aria-label="Workspace" className="space-y-0.5">{workspace.map(entry)}</ul>
+          {project.length > 0 && (
+            <div role="group" aria-label="This project" className="mt-3 border-t border-border pt-3">
+              {projectName && <p className="pcpc-eyebrow truncate px-3 pb-1">{projectName}</p>}
+              <ul className="space-y-0.5">{project.map(entry)}</ul>
+            </div>
+          )}
+        </nav>
+        <div className="space-y-0.5 border-t border-border p-2">
+          <Link href="/account" onClick={onClose} className={row}>
+            <Icon name="settings" />
+            My account
+          </Link>
+          <button type="button" onClick={onSignOut} className={`${row} w-full`}>
+            <Icon name="logout" />
+            Sign out
+          </button>
+          {userName && <p className="truncate px-3 pt-1 text-2xs font-bold tracking-wide uppercase opacity-60">{`${userName} \u00b7 ${roleText || 'PLENG'}`}</p>}
+        </div>
       </div>
     </div>
   );
@@ -204,7 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: resolved } = useProjectLookup(segment);
   const projectId = resolved?.id;
   const { data: project } = useProject(projectId);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const portal = portalForProject(session, projectId);
 
@@ -263,10 +280,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         }))
     : [];
 
-  // The phone's bottom bar always starts with Projects. Inside a project the next tabs are its main sections; outside, the rest of the workspace.
-  const tabItems = projectId ? [workspaceItems[0]!, ...projectItems.filter((item) => item.tab).slice(0, 3)] : workspaceItems.slice(0, 4);
-  const moreItems = [...projectItems, ...workspaceItems].filter((item) => !tabItems.includes(item));
-  const showTabBar = true;
 
   const roleText =
     membershipsFor(session, projectId)[0]?.role !== undefined
@@ -274,7 +287,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       : systemRoleLabel(session);
 
   const signOut = async () => {
-    setMoreOpen(false);
+    setMenuOpen(false);
     await logout();
     router.replace('/login');
   };
@@ -348,11 +361,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="pt-safe sticky top-0 z-20 border-b border-border bg-card">
           <div className="pcpc-safe-x flex min-h-14 items-center gap-3">
-            {projectId ? (
-              <Link href="/projects" aria-label="Back to projects" className="-ml-2 flex size-11 items-center justify-center rounded-md hover:bg-accent md:hidden">
-                <Icon name="back" />
-              </Link>
-            ) : (
+            <button type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent md:hidden">
+              <Icon name="menu" className="size-6" />
+            </button>
+            {!projectId && (
               <Link href="/projects" aria-label="Pleng Project Control home" className="flex items-center gap-2 md:hidden">
                 <BrandMark className="size-8" />
                 <span className="text-sm font-extrabold tracking-tight">Pleng Project Control</span>
@@ -379,51 +391,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className={`outline-none pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 md:pt-6 md:pb-8 ${showTabBar ? 'pb-28' : 'pb-8'}`}>
+        <main id="main" tabIndex={-1} className={`outline-none pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 pb-8 md:pt-6`}>
           {projectId && <SectionTabs projectId={projectId} waiting={awaiting} />}
           {children}
         </main>
       </div>
 
-      {/* Phone bottom tab bar */}
-      {showTabBar && (
-        <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card md:hidden">
-          <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabItems.length + 1}, minmax(0, 1fr))` }}>
-            {tabItems.map((item) => {
-              const active = item.active;
-              const cell = 'flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 text-xs font-bold';
-              return (
-                <li key={item.key}>
-                  {item.ready ? (
-                    <Link href={item.href} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'border-portal text-foreground' : 'border-transparent text-muted-foreground'}`}>
-                      <span className="relative">
-                        <Icon name={item.icon} className="size-6" />
-                        {item.badge ? <span aria-label={`${item.badge} need attention`} className="absolute -top-1 -right-2 min-w-4 rounded-full bg-attention px-1 text-center text-xs font-bold leading-4 text-attention-foreground">{item.badge}</span> : null}
-                      </span>
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span aria-disabled="true" className={`${cell} border-transparent text-muted-foreground opacity-50`}>
-                      <Icon name={item.icon} className="size-6" />
-                      {item.label}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-            {(
-              <li>
-                <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 w-full flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs font-bold text-muted-foreground">
-                  <Icon name="more" className="size-6" />
-                  More
-                </button>
-              </li>
-            )}
-          </ul>
-        </nav>
-      )}
-
-      {moreOpen && <MoreSheet items={moreItems} onClose={() => setMoreOpen(false)} onSignOut={signOut} />}
+      {menuOpen && <MobileDrawer workspace={workspaceItems} project={projectItems} projectName={project?.name} roleText={roleText} userName={session?.user.fullName} onClose={() => setMenuOpen(false)} onSignOut={signOut} />}
     </div>
   );
 }

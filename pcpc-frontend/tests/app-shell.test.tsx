@@ -247,22 +247,33 @@ describe('a project\'s sidebar', () => {
     expect(names()).toEqual(['Projects', 'Calendar', 'Overview', 'Site Instruction Book', 'Team']);
   });
 
-  it('puts Projects first on the phone\'s bottom bar, then the project\'s main sections, and the rest under More', () => {
+  it('has no bottom bar on a phone: a menu icon on the left opens the side drawer with the project\'s sections', async () => {
+    const user = userEvent.setup({ delay: null });
     open();
-    const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
-    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim())).toEqual(['Projects', 'Overview', 'Site Instruction Book', 'Progress']);
-    expect(within(bar).getByRole('button', { name: /more/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: 'Primary' })).toHaveLength(1);
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    const drawer = screen.getByRole('dialog', { name: 'Menu' });
+    const names = within(within(drawer).getByRole('navigation', { name: 'Primary' })).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, '').trim());
+    expect(names.slice(0, 3)).toEqual(['Projects', 'Calendar', 'Overview']);
+    expect(names).toContain('Site Instruction Book');
+    expect(within(drawer).getByRole('link', { name: /my account/i })).toBeInTheDocument();
+    expect(within(drawer).getByRole('button', { name: /sign out/i })).toBeInTheDocument();
   });
 
-  it('has the same bottom bar outside a project, beginning with Projects, and keeps More for the account', async () => {
+  it('opens the same drawer outside a project, and closes it with the close button, Escape or a tap on a link', async () => {
     const user = userEvent.setup({ delay: null });
     render(<AppShell>page</AppShell>);
-    const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
-    expect(within(bar).getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Projects', 'Calendar']);
-    await user.click(within(bar).getByRole('button', { name: /more/i }));
-    const sheet = screen.getByRole('dialog', { name: /more sections/i });
-    expect(within(sheet).getByRole('link', { name: /my account/i })).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: /sign out/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Calendar' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Calendar' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
   });
 
   it('flags the Site Instruction Book with the instructions waiting on a contractor, clerk of works or project manager, and not Progress', () => {
@@ -283,10 +294,11 @@ describe('a project\'s sidebar', () => {
     expect(within(sidebar()).getByRole('link', { name: /^progress(?! and)/i })).not.toHaveTextContent(/\d/);
   });
 
-  it('shows the flag on the phone\'s Site Instruction Book tab too', () => {
+  it('shows the flag on the drawer\'s Site Instruction Book entry too', async () => {
+    const user = userEvent.setup({ delay: null });
     overview = { projects: [{ projectId: 'p1', role: 'consultant', organisationRole: 'consultant', openInspections: 0, awaitingYou: 2 }], inspections: [] };
     open();
-    const bar = screen.getAllByRole('navigation', { name: 'Primary' })[1]!;
-    expect(within(bar).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('2');
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: /site instruction book/i })).toHaveTextContent('2');
   });
 });
