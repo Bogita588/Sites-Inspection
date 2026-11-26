@@ -51,7 +51,7 @@ describe('withdrawing an issued instruction', () => {
   it('also covers work already submitted, for the Project Lead and the project manager', async () => {
     const id = await issued();
     for (const to of ['acknowledged', 'in_progress']) expect((await fx.post('contractor', `${P()}/${id}/transitions`, { to })).status).toBe(200);
-    expect((await fx.post('contractor', `${P()}/${id}/transitions`, { to: 'submitted_for_verification', comment: 'Done' })).status).toBe(200);
+    expect((await fx.post('contractor', `${P()}/${id}/transitions`, { to: 'submitted_for_verification', comment: 'Work done' })).status).toBe(200);
     expect((await withdraw('consultant', id, 'Not allowed here')).status).toBe(403);
     expect((await withdraw('mce', id, 'Work no longer needed')).status).toBe(200);
   });

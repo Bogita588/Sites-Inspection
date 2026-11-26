@@ -1,0 +1,2 @@
+ALTER TABLE "instruction_responses" DROP CONSTRAINT "instruction_responses_kind_check";--> statement-breakpoint
+ALTER TABLE "instruction_responses" ADD CONSTRAINT "instruction_responses_kind_check" CHECK ("instruction_responses"."kind" IN ('response', 'clarification_request', 'clarification_reply', 'decline'));

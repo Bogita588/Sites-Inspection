@@ -95,6 +95,8 @@ describe('role permission config', () => {
   it('lets the clerk of works verify on site as well as write instructions', () => {
     expect(ROLE_PERMISSIONS.clerk_of_works).toEqual(expect.arrayContaining(['instruction:create', 'instruction:issue', 'instruction:verify_site']));
     expect(ROLE_PERMISSIONS.clerk_of_works).not.toContain('instruction:verify');
+    expect(ROLE_PERMISSIONS.consultant).toContain('instruction:close_own');
+    for (const role of ['main_consultant', 'clerk_of_works', 'contractor_representative'] as const) expect(ROLE_PERMISSIONS[role], role).not.toContain('instruction:close_own');
   });
 
   it('lets the project manager, the consultants and the Project Lead close an inspection, but not the clerk of works, while everyone on the project can read it', () => {

@@ -127,7 +127,8 @@ describe('recording for the contractor: what is refused', () => {
     const draft = (await f.post('consultant', path(), { instructionType: 'work_sequence', dueDate: '2027-01-15', title: 'Draft only', body: 'Not issued yet.' })).body.data.id as string;
     expect((await record('cow', draft, asContractor(draft, 'acknowledge'))).status).toBe(404);
     const id = await issue('Skip ahead');
-    expect((await record('cow', id, asContractor(id, 'submit_work', { note: 'Done already' }))).status).toBe(409);
+    expect((await record('cow', id, asContractor(id, 'acknowledge'))).status).toBe(201);
+    expect((await record('cow', id, asContractor(id, 'acknowledge'))).status).toBe(409);
     const closed = await issue('Withdrawn');
     expect((await f.post('consultant', `${path()}/${closed}/transitions`, { to: 'withdrawn', comment: 'No longer needed' })).status).toBe(200);
     expect((await record('cow', closed, asContractor(closed, 'progress', { note: 'Too late' }))).status).toBe(409);

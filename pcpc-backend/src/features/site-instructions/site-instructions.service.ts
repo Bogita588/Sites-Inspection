@@ -263,6 +263,10 @@ export async function amendInstruction(actor: AuthContext, projectId: string, id
       requestId: meta.requestId,
     });
     await notifyInstruction(tx, noticeFor('instruction.amended', actor, row, input.reason));
+    // Amending is the writer's answer to a question or a decline: the ball goes back to the contractor.
+    if (await repo.openAsk(id, tx)) {
+      await repo.insertResponse({ instructionId: id, projectId, kind: 'clarification_reply', body: `Amended: ${input.reason}`, authorUserId: actor.userId }, tx);
+    }
     return present(row);
   });
 }
@@ -272,6 +276,8 @@ export async function listInstructions(actor: AuthContext, projectId: string, qu
   const rows = await repo.listInstructions(projectId, scope, { status: query.status, instructionType: query.instructionType, siteVisitId: query.siteVisitId }, { limit: query.limit, offset: query.offset });
   // Which of these wait on the viewer: the same answer the sidebar's number is made from.
   const waiting = new Set((await waitingInstructions(actor, projectId)).map((entry) => entry.id));
+  // Where the contractor's last word is a question or a decline nobody has answered, the ball is with the writer: say what was asked.
+  const asks = await repo.openAsks(rows.filter((row) => !['draft', 'withdrawn', 'completed'].includes(row.status)).map((row) => row.id));
   // Receipt: an instruction reaching a contractor representative's screen for the first time is recorded (once).
   const seen = new Map<string, Date>();
   if (await can(actor.userId, 'instruction:acknowledge', { projectId })) {
@@ -282,6 +288,7 @@ export async function listInstructions(actor: AuthContext, projectId: string, qu
     ...present(row),
     ...(seen.has(row.id) ? { contractorFirstSeenAt: seen.get(row.id)!, contractorFirstSeenBy: actor.userId } : {}),
     awaitingYou: waiting.has(row.id),
+    openAsk: asks.get(row.id) ?? null,
   }));
 }
 
@@ -326,7 +333,7 @@ const EVENT_LABEL: Record<string, string> = {
   'instruction.reply_added': 'Contractor reply',
   'instruction.reply_decided': 'Reply answered',
 };
-const RESPONSE_LABEL: Record<string, string> = { response: 'Contractor response', clarification_request: 'Clarification asked', clarification_reply: 'Clarification answered' };
+const RESPONSE_LABEL: Record<string, string> = { response: 'Contractor response', clarification_request: 'Clarification asked', clarification_reply: 'Clarification answered', decline: 'Contractor declined' };
 const FIELD_LABEL: Record<string, string> = { title: 'Title', body: 'Description', dueDate: 'Required completion date', assignedProjectOrganisationId: 'Assigned to', instructionType: 'Type' };
 
 const humanise = (action: string): string => {
@@ -453,6 +460,7 @@ async function applyVerificationRules(actor: AuthContext, projectId: string, id:
       throw new ForbiddenError('You recorded this finished work for the contractor, so someone else must check it.');
     }
   }
+  if (to === 'submitted_for_verification' && comment.length < 5) throw new ValidationError('Say what was done');
   if (isSendBack(from, to) && comment.length < 5) throw new ValidationError('Say what must be corrected before the work goes back to the contractor');
   if (to === 'site_verified') {
     if (comment.length < 5) throw new ValidationError('Say what you checked on site');
@@ -475,6 +483,10 @@ export async function transition(actor: AuthContext, projectId: string, id: stri
   // Either verifier (the clerk of works, or the project manager) may send work back to the contractor.
   if (!allowed && isSendBack(from, input.to)) {
     allowed = (await can(actor.userId, 'instruction:verify_site', { projectId, visibility })) || (await can(actor.userId, 'instruction:verify', { projectId, visibility }));
+  }
+  // A consultant may verify and close an instruction they wrote themselves; the project manager closes any.
+  if (!allowed && input.to === 'completed' && (current.createdBy === actor.userId || current.issuedBy === actor.userId)) {
+    allowed = await can(actor.userId, 'instruction:close_own', { projectId, visibility });
   }
   // The Project Lead and the project manager may withdraw an issued instruction, whoever issued it.
   const withdrawing = input.to === 'withdrawn' && from !== 'draft';
@@ -620,6 +632,7 @@ const RESPONSE_PERMISSION = {
   response: 'instruction:respond',
   clarification_request: 'instruction:respond',
   clarification_reply: 'instruction:create',
+  decline: 'instruction:respond',
 } as const;
 const NO_RESPONSES: readonly InstructionStatus[] = ['draft', 'withdrawn', 'completed'];
 
@@ -654,6 +667,7 @@ export async function addResponse(actor: AuthContext, projectId: string, id: str
       metadata: channelMetadata(meta),
     });
     // A plain progress response tells no one; a question and its answer do.
+    if (input.kind === 'decline') await notifyInstruction(tx, noticeFor('instruction.declined', actor, current, input.body));
     if (input.kind === 'clarification_request') await notifyInstruction(tx, noticeFor('instruction.clarification_requested', actor, current, input.body));
     if (input.kind === 'clarification_reply') await notifyInstruction(tx, noticeFor('instruction.clarification_replied', actor, current, input.body));
     return row;

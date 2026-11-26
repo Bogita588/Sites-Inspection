@@ -32,8 +32,9 @@ export async function recordForContractor(recorder: AuthContext, projectId: stri
   const recorded = { by: recorder.userId, byName: await repo.recorderName(recorder.userId), method: input.method, happenedAt: input.happenedAt };
   const via = { requestId: meta.requestId, channel: 'recorded' as const, recorded };
 
-  if (input.action === 'ask_question' || input.action === 'progress') {
-    await addInstructionResponse(actor, projectId, instructionId, { kind: input.action === 'ask_question' ? 'clarification_request' : 'response', body: input.note }, via);
+  if (input.action === 'ask_question' || input.action === 'progress' || input.action === 'decline') {
+    const kind = input.action === 'ask_question' ? 'clarification_request' : input.action === 'decline' ? 'decline' : 'response';
+    await addInstructionResponse(actor, projectId, instructionId, { kind, body: input.note }, via);
   } else {
     const note = input.note?.trim();
     await transitionInstruction(actor, projectId, instructionId, { to: TO[input.action], ...(note ? { comment: note } : {}) }, via);

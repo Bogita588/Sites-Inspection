@@ -80,7 +80,7 @@ describe('the notification bell', () => {
     await user.click(screen.getByRole('button', { name: 'Notifications, unread' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Notifications' })).getByRole('button', { name: /INS-0001 submitted/ }));
     expect(markRead).toHaveBeenCalledWith('1');
-    expect(push).toHaveBeenCalledWith('/projects/p1/sim/instructions?open=i-1');
+    expect(push).toHaveBeenCalledWith('/projects/p1/sim/follow-up?open=i-1');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -136,7 +136,7 @@ describe('one line per entry', () => {
     expect(within(dialog).getByText(/3 updates/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /INS-0007 update 3/ }));
     expect(markRead.mock.calls.map((c) => c[0]).sort()).toEqual(['1', '2', '3']);
-    expect(push).toHaveBeenCalledWith('/projects/p1/sim/instructions?open=i-7');
+    expect(push).toHaveBeenCalledWith('/projects/p1/sim/follow-up?open=i-7');
   });
 });
 
@@ -164,14 +164,14 @@ describe('this project or all projects', () => {
 
 describe('where a message opens', () => {
   it('opens the instruction in the Site Instruction Book, whatever the message is about', () => {
-    expect(notificationHref(note('1', { event: 'instruction.issued' }))).toBe('/projects/p1/sim/instructions?open=i-1');
-    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }))).toBe('/projects/p1/sim/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.issued' }))).toBe('/projects/p1/sim/follow-up?open=i-1');
+    expect(notificationHref(note('1', { event: 'instruction.acknowledged' }))).toBe('/projects/p1/sim/follow-up?open=i-1');
   });
 
   it('opens an alert about a quiet contractor with the reminder ready, but not other alerts', () => {
     expect(notificationHref(note('1', { event: 'alert.overdue' }))).toBe('/projects/p1/sim/instructions?open=i-1&remind=1');
     expect(notificationHref(note('1', { event: 'alert.unacknowledged' }))).toBe('/projects/p1/sim/instructions?open=i-1&remind=1');
-    expect(notificationHref(note('1', { event: 'alert.verification_waiting' }))).toBe('/projects/p1/sim/instructions?open=i-1');
+    expect(notificationHref(note('1', { event: 'alert.verification_waiting' }))).toBe('/projects/p1/sim/follow-up?open=i-1');
     expect(notificationHref(note('1', { event: 'alert.summary', entityType: 'project' }))).toBe('/projects/p1');
   });
 
@@ -200,7 +200,7 @@ describe('which project a notice is about', () => {
     render(<NotificationBell />);
     await user.click(screen.getByRole('button', { name: /notifications/i }));
     expect(screen.getByText(/INS-0001 submitted/)).toBeInTheDocument();
-    expect(notificationHref(note('1'))).toBe('/projects/p1/sim/instructions?open=i-1');
-    expect(notificationHref(note('2', { projectSlug: 'kilimani-primary-school' }))).toBe('/projects/kilimani-primary-school/sim/instructions?open=i-2');
+    expect(notificationHref(note('1'))).toBe('/projects/p1/sim/follow-up?open=i-1');
+    expect(notificationHref(note('2', { projectSlug: 'kilimani-primary-school' }))).toBe('/projects/kilimani-primary-school/sim/follow-up?open=i-2');
   });
 });

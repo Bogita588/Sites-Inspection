@@ -10,7 +10,7 @@ import { notifySuggestion } from '../notifications/index.js';
 import { assertSimOpen } from '../sim-access/index.js';
 import { nextReference } from '../reference-counters/index.js';
 import * as repo from './suggestions.repository.js';
-import type { CreateSuggestionInput, DecisionInput, ListQuery } from './suggestions.validation.js';
+import type { AssignInput, CreateSuggestionInput, DecisionInput, ListQuery } from './suggestions.validation.js';
 
 export interface RequestMeta {
   requestId: string;
@@ -83,8 +83,10 @@ export async function decideSuggestion(actor: AuthContext, projectId: string, id
   if (!row || !(await can(actor.userId, 'suggestion:view', { projectId, visibility: row.visibility as 'internal' }))) throw new NotFoundError('Suggestion not found');
   if (row.status !== 'submitted') throw new ConflictError('This suggestion has already been decided');
 
+  if (input.writerId) await assertCanWrite(projectId, input.writerId);
+
   return withTransaction(async (tx) => {
-    const updated = await repo.decide(projectId, id, { status: input.decision, decisionReason: input.reason ?? null, decidedBy: actor.userId }, tx);
+    const updated = await repo.decide(projectId, id, { status: input.decision, decisionReason: input.reason ?? null, decidedBy: actor.userId, writerId: input.writerId ?? null }, tx);
     if (!updated) throw new ConflictError('This suggestion has already been decided');
     await recordAudit(tx, {
       actorUserId: actor.userId,
@@ -104,6 +106,45 @@ export async function decideSuggestion(actor: AuthContext, projectId: string, id
       suggestion: { id, reference: row.reference, description: row.description, recordedBy: row.recordedBy },
       note: input.reason,
     });
+    if (input.writerId) {
+      await notifySuggestion(tx, { event: 'suggestion.assigned', actorUserId: actor.userId, projectId, suggestion: { id, reference: row.reference, description: row.description, recordedBy: row.recordedBy }, writerId: input.writerId });
+    }
+    return publicRecord(updated);
+  });
+}
+
+/** The person directed to write an instruction must be allowed to write instructions on this project. */
+async function assertCanWrite(projectId: string, writerId: string): Promise<void> {
+  if (!(await can(writerId, 'instruction:create', { projectId }))) throw new ValidationError('That person cannot write instructions on this project');
+}
+
+/**
+ * The project manager directs an approved suggestion to a consultant to write the instruction (or takes it back, with null).
+ * Only while no instruction has been written from it. The consultant is told.
+ */
+export async function assignWriter(actor: AuthContext, projectId: string, id: string, input: AssignInput, meta: RequestMeta) {
+  const row = await repo.findSuggestion(projectId, id);
+  if (!row || !(await can(actor.userId, 'suggestion:view', { projectId, visibility: row.visibility as 'internal' }))) throw new NotFoundError('Suggestion not found');
+  if (row.status !== 'accepted') throw new ConflictError('Only an approved suggestion can be directed to someone');
+  if (await repo.hasInstruction(projectId, id)) throw new ConflictError('An instruction has already been written from this suggestion');
+  if (input.writerId) await assertCanWrite(projectId, input.writerId);
+
+  return withTransaction(async (tx) => {
+    const updated = await repo.setWriter(projectId, id, input.writerId, tx);
+    if (!updated) throw new ConflictError('This suggestion can no longer be directed');
+    await recordAudit(tx, {
+      actorUserId: actor.userId,
+      action: 'suggestion.writer_set',
+      entityType: 'suggestion',
+      entityId: id,
+      projectId,
+      previousValue: { writerId: row.writerId },
+      newValue: { writerId: updated.writerId },
+      requestId: meta.requestId,
+    });
+    if (input.writerId) {
+      await notifySuggestion(tx, { event: 'suggestion.assigned', actorUserId: actor.userId, projectId, suggestion: { id, reference: row.reference, description: row.description, recordedBy: row.recordedBy }, writerId: input.writerId });
+    }
     return publicRecord(updated);
   });
 }

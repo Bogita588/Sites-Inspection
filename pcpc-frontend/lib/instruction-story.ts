@@ -14,7 +14,13 @@ const CHECKABLE = ['issued', 'acknowledged', 'reopened', 'in_progress', 'submitt
  * What happens next with an instruction, in words, for THIS person: whose turn it is and what the turn is. It follows the same steps as
  * the panel and the "waiting on you" mark: it is in force when issued, the clerk of works checks the work at the next visit, the project manager closes it.
  */
-export function nextStep(status: string, rights: InstructionRights): NextStep {
+export function nextStep(status: string, rights: InstructionRights, ask?: { kind: 'clarification_request' | 'decline'; mine: boolean } | null): NextStep {
+  if (ask && !['draft', 'completed', 'withdrawn'].includes(status)) {
+    const declined = ask.kind === 'decline';
+    if (ask.mine) return { tone: 'you', headline: declined ? 'Your turn: the contractor declined' : 'Your turn: answer the contractor’s question', detail: declined ? 'Amend the instruction to answer the reason, or withdraw it. The instruction stays in force until you do.' : 'Reply below, or amend the instruction. The contractor is told.' };
+    if (rights.respond) return { tone: 'waiting', headline: declined ? 'You declined. Waiting for PLENG' : 'You asked. Waiting for PLENG to answer', detail: 'The instruction stays in force while you wait.' };
+    return { tone: 'waiting', headline: declined ? 'The contractor declined. Waiting for the writer to answer' : 'The contractor asked a question. Waiting for the writer to answer' };
+  }
   if (status === 'draft') {
     return rights.issue
       ? { tone: 'you', headline: 'Your turn: issue it', detail: 'The contractor cannot see it until it is issued. Issue it now, or when the inspection is closed.' }
@@ -22,6 +28,10 @@ export function nextStep(status: string, rights: InstructionRights): NextStep {
   }
   if (status === 'in_progress' && rights.respond) {
     return { tone: 'you', headline: 'Your turn: send the finished work', detail: 'This was marked in progress under the old process. Describe what was done.' };
+  }
+  if (rights.respond && !rights.verifySite && !rights.verify) {
+    if (status === 'issued') return { tone: 'you', headline: 'Your turn: answer the instruction', detail: 'Acknowledge it, ask for more information, or decline it with a reason. It stays in force while you decide.' };
+    if (status === 'acknowledged' || status === 'reopened') return { tone: 'you', headline: 'Your turn: do the work and report it', detail: 'Say what was done, add your photos, then press Work complete.' };
   }
   if (CHECKABLE.includes(status)) {
     if (rights.verifySite) return { tone: 'you', headline: 'Your turn: check the work on site', detail: 'Attach your own photograph, say what you checked, then verify it. Say "Not started" or "Partly done" in the visit follow-up if it is not finished.' };

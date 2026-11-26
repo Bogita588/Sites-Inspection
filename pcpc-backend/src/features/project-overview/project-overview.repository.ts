@@ -55,7 +55,19 @@ export async function instructionsIn(projectId: string, statuses: string[], visi
   );
 }
 
-/** Instructions this person wrote where the contractor's latest message is a question nobody has answered yet. */
+/** Instructions this person wrote or issued, in these statuses: finished work they may verify and close. */
+export async function writtenByIn(projectId: string, authorId: string, statuses: string[], visibilities: string[], executor: DbExecutor = db): Promise<InstructionItem[]> {
+  if (statuses.length === 0 || visibilities.length === 0) return [];
+  return rows<InstructionItem>(
+    sql`SELECT i.id, i.reference, i.title, i.status, i.due_date::text AS "dueDate" FROM instructions i
+        WHERE i.project_id = ${projectId}::uuid AND (i.created_by = ${authorId}::uuid OR i.issued_by = ${authorId}::uuid) AND i.deleted_at IS NULL
+          AND i.status IN (${list(statuses)}) AND i.visibility IN (${list(visibilities)})
+        ORDER BY i.due_date ASC NULLS LAST LIMIT 50`,
+    executor,
+  );
+}
+
+/** Instructions this person wrote where the contractor's latest message is a question or a decline nobody has answered yet. */
 export async function openClarifications(projectId: string, authorId: string, visibilities: string[], excludeStatuses: string[], executor: DbExecutor = db): Promise<InstructionItem[]> {
   if (visibilities.length === 0) return [];
   return rows<InstructionItem>(
@@ -63,10 +75,22 @@ export async function openClarifications(projectId: string, authorId: string, vi
         WHERE i.project_id = ${projectId}::uuid AND i.created_by = ${authorId}::uuid AND i.deleted_at IS NULL AND i.visibility IN (${list(visibilities)})
           AND i.status NOT IN ('draft', 'withdrawn', 'completed')
           ${excludeStatuses.length > 0 ? sql`AND i.status NOT IN (${list(excludeStatuses)})` : sql``}
-          AND (SELECT r.kind FROM instruction_responses r WHERE r.instruction_id = i.id AND r.kind IN ('clarification_request', 'clarification_reply') ORDER BY r.created_at DESC, r.id DESC LIMIT 1) = 'clarification_request'
+          AND (SELECT r.kind FROM instruction_responses r WHERE r.instruction_id = i.id AND r.kind IN ('clarification_request', 'clarification_reply', 'decline') ORDER BY r.created_at DESC, r.id DESC LIMIT 1) IN ('clarification_request', 'decline')
         ORDER BY i.due_date ASC NULLS LAST LIMIT 50`,
     executor,
   );
+}
+
+/** The ids of instructions (of these statuses) where the contractor's last word is a question or a decline nobody has answered: the ball is with PLENG. */
+export async function blockedOnPleng(projectId: string, statuses: string[], visibilities: string[], executor: DbExecutor = db): Promise<string[]> {
+  if (statuses.length === 0 || visibilities.length === 0) return [];
+  const found = await rows<{ id: string }>(
+    sql`SELECT i.id FROM instructions i
+        WHERE i.project_id = ${projectId}::uuid AND i.deleted_at IS NULL AND i.status IN (${list(statuses)}) AND i.visibility IN (${list(visibilities)})
+          AND (SELECT r.kind FROM instruction_responses r WHERE r.instruction_id = i.id AND r.kind IN ('clarification_request', 'clarification_reply', 'decline') ORDER BY r.created_at DESC, r.id DESC LIMIT 1) IN ('clarification_request', 'decline')`,
+    executor,
+  );
+  return found.map((row) => row.id);
 }
 
 /** The instructions that changed most recently, drafts left out: what the Project Lead and the client are shown as "Latest". */
@@ -122,9 +146,13 @@ export interface SuggestionItem {
 }
 
 /** Client suggestions still waiting for a decision. */
-export async function suggestionsToDecide(projectId: string, visibilities: string[], limit: number, executor: DbExecutor = db): Promise<{ total: number; items: SuggestionItem[] }> {
+export async function suggestionsToDecide(projectId: string, userId: string, decider: boolean, visibilities: string[], limit: number, executor: DbExecutor = db): Promise<{ total: number; items: SuggestionItem[] }> {
   if (visibilities.length === 0) return { total: 0, items: [] };
-  const where = sql`project_id = ${projectId}::uuid AND deleted_at IS NULL AND status = 'submitted' AND visibility IN (${list(visibilities)})`;
+  const unwritten = sql`NOT EXISTS (SELECT 1 FROM instructions i WHERE i.suggestion_id = suggestions.id AND i.deleted_at IS NULL AND i.status <> 'withdrawn')`;
+  const toWrite = decider
+    ? sql`(status = 'accepted' AND ${unwritten} AND (writer_id IS NULL OR writer_id = ${userId}::uuid))`
+    : sql`(status = 'accepted' AND ${unwritten} AND writer_id = ${userId}::uuid)`;
+  const where = sql`project_id = ${projectId}::uuid AND deleted_at IS NULL AND ${decider ? sql`(status = 'submitted' OR ${toWrite})` : toWrite} AND visibility IN (${list(visibilities)})`;
   const [count] = await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM suggestions WHERE ${where}`, executor);
   const items = await rows<SuggestionItem>(sql`SELECT id, reference, left(description, 80) AS title FROM suggestions WHERE ${where} ORDER BY created_at ASC LIMIT ${limit}`, executor);
   return { total: Number(count?.n ?? 0), items };

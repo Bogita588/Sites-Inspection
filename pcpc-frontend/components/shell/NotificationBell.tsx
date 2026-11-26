@@ -22,9 +22,11 @@ export function notificationHref(item: ApiNotification): string {
   if (item.entityType === 'site_visit') return `/projects/${item.projectSlug ?? item.projectId}/sim/${item.entityId}`;
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
+  const project = `/projects/${item.projectSlug ?? item.projectId}`;
   // An alert that the contractor has gone quiet opens the instruction with the reminder ready to prepare.
-  const remind = ['alert.unacknowledged', 'alert.due_soon', 'alert.overdue'].includes(item.event) ? '&remind=1' : '';
-  return `/projects/${item.projectSlug ?? item.projectId}/sim/instructions?open=${item.entityId}${remind}`;
+  if (['alert.unacknowledged', 'alert.due_soon', 'alert.overdue'].includes(item.event)) return `${project}/sim/instructions?open=${item.entityId}&remind=1`;
+  // Everything else is followed up in one shared place: Follow-up, with the entry open.
+  return `${project}/sim/follow-up?open=${item.entityId}`;
 }
 
 /** One line in the bell: everything that happened to one entry, newest first. */

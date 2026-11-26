@@ -142,6 +142,7 @@ export function toSuggestion(api: ApiSuggestion, lookups: Pick<Lookups, 'directo
     decisionReason: opt(api.decisionReason),
     decidedBy: api.decidedBy ? nameAndRole(lookups.directory.person(api.decidedBy)) : undefined,
     decidedAt: opt(api.decidedAt),
+    ...(api.writerId ? { writer: nameAndRole(lookups.directory.person(api.writerId)) } : {}),
     onBehalfOfName: opt(api.onBehalfOfName),
     recordedBy: nameAndRole(lookups.directory.person(api.recordedBy)),
     recordedAt: api.createdAt,

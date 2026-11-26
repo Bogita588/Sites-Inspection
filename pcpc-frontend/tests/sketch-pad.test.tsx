@@ -57,8 +57,10 @@ describe('the sketch board', () => {
   it('offers the tools in words, and cannot be used until something is drawn', () => {
     render(<SketchPad position={1} onDone={vi.fn()} onCancel={vi.fn()} />);
     for (const name of ['Draw', 'Eraser', 'Move sheets', 'Move view', 'Add', 'Undo', 'Redo', 'Clear', 'Cancel', 'Fit', 'Zoom in', 'Zoom out']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
-    for (const name of ['Pen', 'Pencil', 'Marker', 'Highlighter', 'Charcoal', 'Black', 'Red', 'Blue', 'Yellow']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
-    expect(screen.getByLabelText('Choose any colour')).toBeInTheDocument();
+    for (const name of ['Pen', 'Pencil', 'Marker', 'Highlighter', 'Charcoal', 'Colour: Black']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    // Only the colour in hand shows; the palette opens on request.
+    expect(screen.queryByRole('button', { name: 'Red' })).toBeNull();
+    expect(screen.queryByLabelText('Choose any colour')).toBeNull();
     expect(screen.getByLabelText('Brush size')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Use this sketch' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -80,16 +82,31 @@ describe('the sketch board', () => {
     expect(calls.ops).toContain('stroke');
   });
 
+  it('lays every tool out in wrapping rows, with nothing to drag sideways, and shows only the colour in hand', () => {
+    render(<SketchPad position={1} onDone={vi.fn()} onCancel={vi.fn()} />);
+    const panel = screen.getByRole('group', { name: 'Tool' }).parentElement!.parentElement!;
+    expect(panel.querySelector('.overflow-x-auto')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Brush' }).className).toMatch(/flex-wrap/);
+    expect(screen.queryByRole('group', { name: 'Colour' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Colour: Black' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('draws with the chosen colour, including one picked from the full colour box', async () => {
     const user = userEvent.setup({ delay: null });
     render(<SketchPad position={1} onDone={vi.fn()} onCancel={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Colour: Black' }));
+    for (const name of ['Black', 'Red', 'Blue', 'Yellow']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Red' }));
+    expect(screen.queryByRole('button', { name: 'Red' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Colour: Red' }));
     expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute('aria-pressed', 'true');
     draw(board());
     expect(calls.drawn.some((entry) => entry.op === 'stroke')).toBe(true);
     fireEvent.change(screen.getByLabelText('Choose any colour'), { target: { value: '#12ab34' } });
     expect(screen.getByLabelText('Choose any colour')).toHaveValue('#12ab34');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     draw(board());
+    await user.click(screen.getByRole('button', { name: /^Colour/ }));
     expect(await screen.findByRole('button', { name: 'Recent colour #12ab34' })).toBeInTheDocument();
   });
 
@@ -460,8 +477,9 @@ describe('the sketch board on a phone held sideways', () => {
     expect(root.className).toMatch(/pt-\[env\(safe-area-inset-top\)\]/);
     expect(root.className).toMatch(/pb-\[env\(safe-area-inset-bottom\)\]/);
     expect(root.className).toMatch(/pl-\[env\(safe-area-inset-left\)\]/);
-    // The bar is always one scrolling row, and the title shows only on wide screens, so the drawing keeps the height.
+    // The bar wraps rather than scrolls, so every button is on screen, and the title shows only on wide screens so the drawing keeps the height.
     expect(screen.getByRole('heading', { name: 'Sketch board', hidden: true }).className).toMatch(/hidden/);
-    expect(screen.getByRole('button', { name: 'Cancel' }).parentElement?.parentElement?.className).toMatch(/flex-nowrap/);
+    expect(screen.getByRole('button', { name: 'Cancel' }).parentElement?.parentElement?.className).toMatch(/flex-wrap/);
+    expect(screen.getByRole('button', { name: 'Cancel' }).parentElement?.parentElement?.className).not.toMatch(/overflow-x-auto/);
   });
 });

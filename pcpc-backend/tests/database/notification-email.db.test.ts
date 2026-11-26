@@ -92,7 +92,7 @@ describe('email: delivery', () => {
     const toContractor = (sender.calls as { to: string; subject: string; text: string }[]).find((c) => c.to === 'pm@test.local')!;
     expect(toContractor.subject).toContain('Test Project');
     // The link opens the project by its name, and the reference sits beside the name.
-    expect(toContractor.text).toContain(`${BASE}/projects/test-project/progress/instructions?open=`);
+    expect(toContractor.text).toContain(`${BASE}/projects/test-project/sim/follow-up?open=`);
     expect(toContractor.subject).toContain('PRJ-');
     const rows = await deliveriesFor('pm');
     expect(rows.at(-1)).toMatchObject({ status: 'sent', attempts: 1, providerMessageId: '<id>' });

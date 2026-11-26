@@ -37,13 +37,15 @@ function FollowUpBody() {
     [session, projectId],
   );
   const canDecide = canDo(session, 'suggestion:decide', projectId);
+  const closeOwn = canDo(session, 'instruction:close_own', projectId);
+  const myId = session?.user.userId ?? '';
   const rows = useMemo(
-    () => buildFollowUp({ instructions: data.instructions, observations: data.observations, suggestions: data.suggestions, waitingFor: (instruction) => waitingForYou(instruction.status, rights) ?? 'Answer the contractor’s question', canDecide }),
-    [data.instructions, data.observations, data.suggestions, rights, canDecide],
+    () => buildFollowUp({ instructions: data.instructions, observations: data.observations, suggestions: data.suggestions, waitingFor: (instruction) => waitingForYou(instruction.status, { ...rights, verify: rights.verify || (closeOwn && (instruction.createdBy.userId === myId || instruction.issuedBy?.userId === myId)) }), canDecide, me: myId }),
+    [data.instructions, data.observations, data.suggestions, rights, canDecide, closeOwn, myId],
   );
 
   if (data.isPending) return <LoadingBlock label="Loading Follow-up" />;
   if (data.isError) return <LoadFailed what="Follow-up" onRetry={() => void data.refetch()} />;
 
-  return <FollowUpView projectId={projectId} rows={rows} visits={data.visits.map((visit) => ({ id: visit.id, reference: visit.reference, purpose: visit.purpose }))} initialScope={search.get('visit') ?? 'all'} canReply={rights.respond} />;
+  return <FollowUpView projectId={projectId} rows={rows} visits={data.visits.map((visit) => ({ id: visit.id, reference: visit.reference, purpose: visit.purpose }))} initialScope={search.get('visit') ?? 'all'} initialOpen={search.get('open')} />;
 }

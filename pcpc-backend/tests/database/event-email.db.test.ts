@@ -23,7 +23,7 @@ const move = (who: string, id: string, to: string, comment?: string) => f.post(w
 const reported = async (id: string) => {
   await move('consultant', id, 'issued');
   await move('contractor', id, 'in_progress');
-  expect((await move('contractor', id, 'submitted_for_verification')).status).toBe(200);
+  expect((await move('contractor', id, 'submitted_for_verification', 'Work done as instructed')).status).toBe(200);
 };
 
 /** What a person got about an instruction: the bell notices, and how many of them were also queued as email. */

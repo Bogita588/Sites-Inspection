@@ -104,6 +104,17 @@ describe('step 1: the clerk of works verifies on site', () => {
 });
 
 describe('step 2: the project manager verifies and closes', () => {
+  it('lets the consultant who wrote it close it', async () => {
+    const own = progress([...CONSULTANT, 'instruction:close_own'], instruction('site_verified', { createdBy: { userId: 'u', fullName: 'A Person', role: 'consultant' } }));
+    await own.user.click(screen.getByRole('button', { name: /verify and close/i }));
+    expect(own.onTransition).toHaveBeenCalledWith('i1', 'completed', '');
+  });
+
+  it('does not offer closing to a consultant who did not write it', () => {
+    progress([...CONSULTANT, 'instruction:close_own'], instruction('site_verified'));
+    expect(screen.queryByRole('button', { name: /verify and close/i })).toBeNull();
+  });
+
   it('closes work the clerk of works verified, with notes if they like', async () => {
     const { onTransition, user } = progress(PM, instruction('site_verified'));
     expect(screen.getByText('Verified on site: verify and close')).toBeInTheDocument();
@@ -487,7 +498,7 @@ describe('what happens next, on the instruction itself', () => {
 
   it('tells the contractor whose turn it is after acknowledging', () => {
     progress(CONTRACTOR, instruction('acknowledged'));
-    expect(within(screen.getByRole('region', { name: 'What happens next' })).getByText('The work is being done and will be checked on site')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'What happens next' })).getByText('Your turn: do the work and report it')).toBeInTheDocument();
   });
 
   it('puts the photographs above the buttons that need them', () => {
@@ -526,5 +537,25 @@ describe('the opened instruction as a page', () => {
     );
     await userEvent.setup({ delay: null }).click(screen.getAllByRole('button', { name: /^back$/i })[0]!);
     expect(onClear).toHaveBeenCalled();
+  });
+});
+
+describe('the opened instruction keeps the extra information folded, with the history last', () => {
+  it('folds the conversation and the history, in that order, after the things to do', () => {
+    progress(PM, instruction('submitted_for_verification', { history: [{ id: 'h1', action: 'instruction.issued', createdAt: '2026-11-02T08:00:00Z', actorName: 'Consultant Otieno' }] as SiteInstruction['history'] }));
+    const folds = Array.from(document.querySelectorAll('details'));
+    const titles = folds.map((fold) => fold.querySelector('summary')?.textContent ?? '');
+    expect(titles.some((title) => /Conversation and questions/.test(title))).toBe(true);
+    expect(titles.findIndex((title) => /Conversation/.test(title))).toBeLessThan(titles.findIndex((title) => /What happened/.test(title)));
+    expect(titles[titles.length - 1]).toMatch(/What happened/);
+    for (const fold of folds) expect(fold.open, fold.querySelector('summary')?.textContent ?? '').toBe(false);
+    const next = screen.getByRole('region', { name: 'What happens next' });
+    expect(next.compareDocumentPosition(folds[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens the conversation at once when the contractor has asked or declined something', () => {
+    progress(PM, instruction('issued', { openAsk: { kind: 'decline', body: 'Cannot supply it' } }));
+    const conversation = Array.from(document.querySelectorAll('details')).find((fold) => /Conversation/.test(fold.textContent ?? ''));
+    expect(conversation?.open).toBe(true);
   });
 });

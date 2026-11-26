@@ -94,8 +94,8 @@ describe('what is waiting on me', () => {
     await setStatus(verified, 'site_verified');
   });
 
-  it('counts nothing for the contractor: an issued instruction is in force, there is nothing for them to acknowledge', async () => {
-    expect(mine(await overview('contractor')).awaitingYou).toBe(0);
+  it('counts the issued instructions for the contractor: each is in force and waits for an answer or the work', async () => {
+    expect(mine(await overview('contractor')).awaitingYou).toBe(2);
   });
 
   it('counts, for the clerk of works, every issued instruction and the finished work waiting for them to check on site', async () => {
@@ -106,19 +106,20 @@ describe('what is waiting on me', () => {
     expect(mine(await overview('pm')).awaitingYou).toBe(1);
   });
 
-  it('counts nothing for consultants, the client or the main consultant: nothing waits on them here', async () => {
-    for (const who of ['consultant', 'client', 'mce']) expect(mine(await overview(who)).awaitingYou, who).toBe(0);
+  it('counts nothing for the client or the main consultant, and for a consultant only the work they may close themselves', async () => {
+    for (const who of ['client', 'mce']) expect(mine(await overview(who)).awaitingYou, who).toBe(0);
+    expect(mine(await overview('consultant')).awaitingYou).toBe(1); // the one the clerk of works has verified, which they wrote
   });
 
   it('counts, for whoever wrote an instruction, the contractor\'s question about it until it is answered', async () => {
     const id = (await make({ title: 'Question target' })).body.data.id as string;
     await f.post('consultant', `${P()}/instructions/${id}/transitions`, { to: 'issued' });
     await f.post('contractor', `${P()}/instructions/${id}/responses`, { kind: 'clarification_request', body: 'Which lintel type should be used?' });
-    expect(mine(await overview('consultant')).awaitingYou).toBe(1);
+    expect(mine(await overview('consultant')).awaitingYou).toBe(2);
     // Only the author is waited on: a colleague who did not write it has nothing waiting.
     expect(mine(await overview('mce')).awaitingYou).toBe(0);
     await f.post('consultant', `${P()}/instructions/${id}/responses`, { kind: 'clarification_reply', body: 'Use the precast type.' });
-    expect(mine(await overview('consultant')).awaitingYou).toBe(0);
+    expect(mine(await overview('consultant')).awaitingYou).toBe(1);
   });
 
   it('counts, for the project manager only, a suggestion waiting for a decision, until it is decided', async () => {
@@ -127,7 +128,9 @@ describe('what is waiting on me', () => {
     expect(written.status).toBe(201);
     const id = written.body.data.id as string;
     expect(mine(await overview('pm')).awaitingYou).toBe(before + 1);
-    for (const who of ['consultant', 'client', 'contractor']) expect(mine(await overview(who)).awaitingYou, who).not.toBe(before + 1);
+    expect(mine(await overview('client')).awaitingYou).toBe(0);
+    expect(mine(await overview('consultant')).awaitingYou).toBe(1);
+    expect(mine(await overview('contractor')).awaitingYou).toBe(3);
     expect((await f.post('pm', `${P()}/suggestions/${id}/decision`, { decision: 'declined', reason: 'Not in the design' })).status).toBe(200);
     expect(mine(await overview('pm')).awaitingYou).toBe(before);
   });
@@ -151,10 +154,8 @@ describe('where what is waiting on me is marked', () => {
     // Everything the clerk of works is waited on for adds up to the number the sidebar shows.
     expect(marked.filter((entry) => entry.awaitingYou).length).toBe(mine(await overview('cow')).awaitingYou);
 
-    // To the consultant who wrote them, nothing waits yet.
+    // To the consultant who wrote them, only the one the clerk of works has verified waits: they may close it.
     const theirs = (await f.get('consultant', `${P()}/instructions`)).body.data as { awaitingYou: boolean }[];
-    expect(theirs.every((entry) => entry.awaitingYou === false)).toBe(true);
-    const theirPages = (await f.get('consultant', `${P()}/sim`)).body.data as { id: string; awaitingYou: number }[];
-    expect(theirPages.every((page) => page.awaitingYou === 0)).toBe(true);
+    expect(theirs.filter((entry) => entry.awaitingYou)).toHaveLength(1);
   });
 });

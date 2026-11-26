@@ -165,7 +165,7 @@ export const REPLY_DECISIONS = ['accepted', 'declined', 'needs_info'] as const;
 export type ReplyType = (typeof REPLY_TYPES)[number];
 export type ReplyStatus = (typeof REPLY_STATUSES)[number];
 export type ReplyDecision = (typeof REPLY_DECISIONS)[number];
-export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply'] as const;
+export const RESPONSE_KINDS = ['response', 'clarification_request', 'clarification_reply', 'decline'] as const;
 
 /** The things the platform tells PLENG's people about when something is stuck or late. */
 export const ALERT_RULE_KEYS = ['unacknowledged', 'due_soon', 'overdue', 'verification_waiting', 'question_unanswered'] as const;

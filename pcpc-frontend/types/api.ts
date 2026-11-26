@@ -154,7 +154,7 @@ export type KnownInstructionType =
   | 'defect_rectification' | 'design_clarification' | 'design_change' | 'hse_compliance' | 'quality_testing'
   | 'work_sequence' | 'suspension_hold' | 'site_logistics' | 'statutory_compliance';
 export type InstructionType = KnownInstructionType | (string & {});
-export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply';
+export type ResponseKind = 'response' | 'clarification_request' | 'clarification_reply' | 'decline';
 
 export type AttachmentEntityType = 'observation' | 'instruction' | 'document_revision' | 'site_visit' | 'progress_report' | 'extension_request' | 'suggestion';
 
@@ -252,6 +252,8 @@ export interface ApiSuggestion {
   decisionReason: string | null;
   decidedBy: string | null;
   decidedAt: string | null;
+  /** The consultant the project manager directed to write the instruction (null: the project manager writes it). */
+  writerId?: string | null;
   /** When PLENG wrote it for the client: who in the client's team it came from. */
   onBehalfOfName: string | null;
   visibility: Visibility;

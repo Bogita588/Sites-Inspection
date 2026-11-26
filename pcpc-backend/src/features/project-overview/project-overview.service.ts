@@ -1,6 +1,6 @@
 import type { AuthContext } from '../../shared/types/express-auth.js';
 import { can, getAccessSummary, getVisibleVisibilities } from '../authorization/index.js';
-import { awaitingStatuses } from '../home/index.js';
+import { awaitingStatuses, closeStatusesFor } from '../home/index.js';
 import { listExtensions, listReports, listRequests, progressSummary } from '../progress/index.js';
 import * as repo from './project-overview.repository.js';
 
@@ -133,10 +133,22 @@ export async function overview(actor: AuthContext, projectId: string) {
     if (showInstructionFigures) {
       const statuses = await awaitingStatuses(membership!.role, projectId);
       total += sum(counts, statuses);
-      const found = await repo.instructionsIn(projectId, statuses, instructionVisibilities, 5);
+      let found = await repo.instructionsIn(projectId, statuses, instructionVisibilities, 50);
+      // What the contractor asked or declined waits on the instruction's writer, not on the contractor.
+      if (view === 'contractor') {
+        const blocked = new Set(await repo.blockedOnPleng(projectId, statuses, instructionVisibilities));
+        total -= blocked.size;
+        found = found.filter((row) => !blocked.has(row.id));
+      }
+      found = found.slice(0, 5);
+      const toClose = membership!.permissions.includes('instruction:close_own') ? await repo.writtenByIn(projectId, actor.userId, await closeStatusesFor(projectId), instructionVisibilities) : [];
+      total += toClose.length;
+      found = [...found, ...toClose].slice(0, 5);
       const asked = membership!.permissions.includes('instruction:create') ? await repo.openClarifications(projectId, actor.userId, instructionVisibilities, statuses) : [];
-      total += asked.length;
-      for (const row of [...found, ...asked.slice(0, 5)]) {
+      const seen = new Set([...found, ...toClose].map((row) => row.id));
+      const askedNew = asked.filter((row) => !seen.has(row.id));
+      total += askedNew.length;
+      for (const row of [...found, ...askedNew.slice(0, 5)]) {
         items.push({ kind: 'instruction', id: row.id, reference: row.reference, title: row.title, status: row.status, dueDate: row.dueDate, overdue: Boolean(row.dueDate && row.dueDate < day) });
       }
     }
@@ -158,8 +170,8 @@ export async function overview(actor: AuthContext, projectId: string) {
         items.push({ kind: 'extension', id: extension.id, reference: extension.reference, title: `Asked for ${extension.requestedDays} days more`, status: extension.status, dueDate: null, overdue: false });
       }
     }
-    if (canDecideSuggestions) {
-      const suggestions = await repo.suggestionsToDecide(projectId, await getVisibleVisibilities(actor.userId, 'suggestion:view', projectId), 5);
+    if (canDecideSuggestions || membership!.permissions.includes('instruction:create')) {
+      const suggestions = await repo.suggestionsToDecide(projectId, actor.userId, canDecideSuggestions, await getVisibleVisibilities(actor.userId, 'suggestion:view', projectId), 5);
       total += suggestions.total;
       for (const suggestion of suggestions.items) items.push({ kind: 'suggestion', id: suggestion.id, reference: suggestion.reference, title: suggestion.title, status: 'submitted', dueDate: null, overdue: false });
     }

@@ -169,6 +169,8 @@ export const suggestions = pgTable(
     decisionReason: text('decision_reason'),
     decidedBy: uuid('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** The consultant the project manager directed to write the instruction (null: the project manager writes it). */
+    writerId: uuid('writer_id'),
     /** When PLENG writes it for the client: who the client's person was. */
     onBehalfOfName: text('on_behalf_of_name'),
     visibility: text('visibility').notNull().default('all_parties'),
@@ -182,6 +184,7 @@ export const suggestions = pgTable(
     foreignKey({ name: 'suggestions_project_fk', columns: [table.projectId], foreignColumns: [projects.id] }).onDelete('restrict'),
     foreignKey({ name: 'suggestions_site_visit_fk', columns: [table.siteVisitId], foreignColumns: [siteVisits.id] }).onDelete('restrict'),
     foreignKey({ name: 'suggestions_decided_by_fk', columns: [table.decidedBy], foreignColumns: [users.id] }).onDelete('restrict'),
+    foreignKey({ name: 'suggestions_writer_fk', columns: [table.writerId], foreignColumns: [users.id] }).onDelete('restrict'),
     foreignKey({ name: 'suggestions_recorded_by_fk', columns: [table.recordedBy], foreignColumns: [users.id] }).onDelete('restrict'),
     check('suggestions_status_check', sql`${table.status} IN (${sqlValueList(SUGGESTION_STATUSES)})`),
     check('suggestions_visibility_check', sql`${table.visibility} IN (${sqlValueList(VISIBILITIES)})`),

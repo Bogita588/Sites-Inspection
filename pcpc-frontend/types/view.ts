@@ -105,6 +105,8 @@ export interface Suggestion {
   decisionReason?: string;
   decidedBy?: { userId: string; fullName: string; role: string };
   decidedAt?: string;
+  /** The consultant directed to write the instruction, when the project manager named one. */
+  writer?: { userId: string; fullName: string; role: string };
   /** When PLENG wrote it for the client: whose it is. */
   onBehalfOfName?: string;
   recordedBy: { userId: string; fullName: string; role: string };
@@ -164,6 +166,8 @@ export interface InstructionResponse {
 export interface SiteInstruction {
   /** Waits on the viewer. */
   awaitingYou?: boolean;
+  /** The contractor's last question or decline that nobody has answered: the ball is with the writer. */
+  openAsk?: { kind: 'clarification_request' | 'decline'; body: string } | null;
   id: string;
   projectId: string;
   reference: string; // e.g. INS-0004

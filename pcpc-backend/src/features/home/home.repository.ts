@@ -58,9 +58,18 @@ export async function listInstructionRows(projectId: string, statuses: string[],
     .where(and(sql`${instructions.projectId} = ${projectId}`, inArray(instructions.status, statuses), inArray(instructions.visibility, visibilities), isNull(instructions.deletedAt)));
 }
 
+/** Instructions this person wrote or issued that are in these statuses: finished work they may verify and close themselves. */
+export async function listWrittenByRows(projectId: string, authorId: string, statuses: string[], visibilities: string[], executor: DbExecutor = db): Promise<{ id: string; siteVisitId: string | null }[]> {
+  if (statuses.length === 0 || visibilities.length === 0) return [];
+  return executor
+    .select({ id: instructions.id, siteVisitId: instructions.siteVisitId })
+    .from(instructions)
+    .where(and(sql`${instructions.projectId} = ${projectId}`, sql`(${instructions.createdBy} = ${authorId} or ${instructions.issuedBy} = ${authorId})`, inArray(instructions.status, statuses), inArray(instructions.visibility, visibilities), isNull(instructions.deletedAt)));
+}
+
 /**
- * Instructions this person wrote that the contractor has asked a question about and nobody has answered yet: the latest of the
- * question and reply entries is a question. Instructions in `excludeStatuses` are left out so nothing is counted twice.
+ * Instructions this person wrote that the contractor has asked a question about, or declined, and nobody has answered yet: the latest of the
+ * question, decline and reply entries is a question or a decline. Instructions in `excludeStatuses` are left out so nothing is counted twice.
  */
 export async function listOpenClarificationRows(projectId: string, authorId: string, visibilities: string[], excludeStatuses: string[], executor: DbExecutor = db): Promise<{ id: string; siteVisitId: string | null }[]> {
   if (visibilities.length === 0) return [];
@@ -75,17 +84,42 @@ export async function listOpenClarificationRows(projectId: string, authorId: str
         isNull(instructions.deletedAt),
         sql`${instructions.status} not in ('draft', 'withdrawn', 'completed')`,
         excludeStatuses.length > 0 ? sql`${instructions.status} not in (${sql.join(excludeStatuses.map((status) => sql`${status}`), sql`, `)})` : undefined,
-        sql`(select r.kind from ${instructionResponses} r where r.instruction_id = ${instructions.id} and r.kind in ('clarification_request', 'clarification_reply') order by r.created_at desc, r.id desc limit 1) = 'clarification_request'`,
+        sql`(select r.kind from ${instructionResponses} r where r.instruction_id = ${instructions.id} and r.kind in ('clarification_request', 'clarification_reply', 'decline') order by r.created_at desc, r.id desc limit 1) in ('clarification_request', 'decline')`,
       ),
     );
 }
 
-/** Suggestions still waiting for a decision on a project: they wait on whoever may decide (the project manager). */
-export async function countSubmittedSuggestions(projectId: string, visibilities: string[], executor: DbExecutor = db): Promise<number> {
+/**
+ * Suggestions waiting on this person: those awaiting a decision when they may decide, and approved ones nobody has written an instruction from yet
+ * that were directed to them, or (for the one who decides) directed to nobody.
+ */
+export async function countSuggestionsWaiting(projectId: string, userId: string, decider: boolean, visibilities: string[], executor: DbExecutor = db): Promise<number> {
   if (visibilities.length === 0) return 0;
+  const unwritten = sql`not exists (select 1 from instructions i where i.suggestion_id = ${suggestions.id} and i.deleted_at is null and i.status <> 'withdrawn')`;
+  const toWrite = decider
+    ? sql`(${suggestions.status} = 'accepted' and ${unwritten} and (${suggestions.writerId} is null or ${suggestions.writerId} = ${userId}))`
+    : sql`(${suggestions.status} = 'accepted' and ${unwritten} and ${suggestions.writerId} = ${userId})`;
   const [row] = await executor
     .select({ n: sql<number>`count(*)::int` })
     .from(suggestions)
-    .where(and(sql`${suggestions.projectId} = ${projectId}`, sql`${suggestions.status} = 'submitted'`, inArray(suggestions.visibility, visibilities), isNull(suggestions.deletedAt)));
+    .where(and(sql`${suggestions.projectId} = ${projectId}`, decider ? sql`(${suggestions.status} = 'submitted' or ${toWrite})` : toWrite, inArray(suggestions.visibility, visibilities), isNull(suggestions.deletedAt)));
   return row?.n ?? 0;
+}
+
+/** The instructions (of these statuses) where the contractor's last word is a question or a decline nobody has answered: the ball is with PLENG, not the contractor. */
+export async function listBlockedOnPleng(projectId: string, statuses: string[], visibilities: string[], executor: DbExecutor = db): Promise<string[]> {
+  if (statuses.length === 0 || visibilities.length === 0) return [];
+  const rows = await executor
+    .select({ id: instructions.id })
+    .from(instructions)
+    .where(
+      and(
+        sql`${instructions.projectId} = ${projectId}`,
+        inArray(instructions.status, statuses),
+        inArray(instructions.visibility, visibilities),
+        isNull(instructions.deletedAt),
+        sql`(select r.kind from ${instructionResponses} r where r.instruction_id = ${instructions.id} and r.kind in ('clarification_request', 'clarification_reply', 'decline') order by r.created_at desc, r.id desc limit 1) in ('clarification_request', 'decline')`,
+      ),
+    );
+  return rows.map((row) => row.id);
 }

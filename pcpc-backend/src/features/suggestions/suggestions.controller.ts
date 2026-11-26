@@ -2,7 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import { getAuth } from '../../shared/utils/request-auth.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './suggestions.service.js';
-import type { CreateSuggestionInput, DecisionInput, ListQuery } from './suggestions.validation.js';
+import type { AssignInput, CreateSuggestionInput, DecisionInput, ListQuery } from './suggestions.validation.js';
 
 const meta = (request: Request): service.RequestMeta => ({ requestId: String(request.id ?? 'unknown') });
 const projectId = (request: Request): string => String(request.params['projectId']);
@@ -22,4 +22,8 @@ export const get: RequestHandler = async (request, response) => {
 
 export const decide: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.decideSuggestion(getAuth(request), projectId(request), suggestionId(request), request.body as DecisionInput, meta(request)));
+};
+
+export const assignWriter: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.assignWriter(getAuth(request), projectId(request), suggestionId(request), request.body as AssignInput, meta(request)));
 };

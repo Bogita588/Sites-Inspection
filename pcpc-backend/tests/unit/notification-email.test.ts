@@ -37,12 +37,12 @@ describe('the email for a notification', () => {
 
 describe('where the link opens', () => {
   const row = { entityType: 'instruction', entityId: 'i1', projectId: 'p1' };
-  it('sends the people who work instructions to Progress, and the consultants to Site inspection', () => {
-    for (const roleKey of ['contractor_representative', 'clerk_of_works', 'project_manager']) expect(linkFor('https://x.net', { ...row, roleKey })).toBe('https://x.net/projects/p1/progress/instructions?open=i1');
-    for (const roleKey of ['consultant', 'client_representative', null]) expect(linkFor('https://x.net', { ...row, roleKey })).toBe('https://x.net/projects/p1/instructions?open=i1');
+  it('sends everyone to Follow-up with the entry open, whatever their role', () => {
+    for (const roleKey of ['contractor_representative', 'clerk_of_works', 'project_manager', 'consultant', 'client_representative', null]) expect(linkFor('https://x.net', { ...row, roleKey })).toBe('https://x.net/projects/p1/sim/follow-up?open=i1');
+    expect(linkFor('https://x.net', { entityType: 'suggestion', entityId: 's1', projectId: 'p1', roleKey: 'project_manager' })).toBe('https://x.net/projects/p1/sim/follow-up?open=s1');
   });
   it("opens the project by its name when it has one, so the link reads like the address bar", () => {
-    expect(linkFor('https://x.net', { ...row, projectSlug: 'karen-villas', roleKey: 'consultant' })).toBe('https://x.net/projects/karen-villas/instructions?open=i1');
+    expect(linkFor('https://x.net', { ...row, projectSlug: 'karen-villas', roleKey: 'consultant' })).toBe('https://x.net/projects/karen-villas/sim/follow-up?open=i1');
     expect(linkFor('https://x.net', { entityType: 'report', entityId: 'r1', projectId: 'p1', projectSlug: 'karen-villas', roleKey: null })).toBe('https://x.net/projects/karen-villas');
   });
   it('opens the project for anything that is not an instruction', () => {
