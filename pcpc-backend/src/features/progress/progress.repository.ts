@@ -1,8 +1,11 @@
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../../database/index.js';
 import type { DbExecutor } from '../../database/transaction.js';
 import { extensionRequests, progressRecommendations, progressReports, reportRequests } from '../../database/schema/progress.js';
-import { projects } from '../../database/schema/projects.js';
+import { roles } from '../../database/schema/access-control.js';
+import { organisationLogos, organisations } from '../../database/schema/organisations.js';
+import { projectMembers, projectOrganisations, projects } from '../../database/schema/projects.js';
+import { instructions, siteVisits } from '../../database/schema/site-operations.js';
 import { users } from '../../database/schema/users.js';
 import type { ExtensionStatus, ProgressReportStatus, ReportRequestRole, ReportRequestStatus } from '../../shared/constants/database.js';
 
@@ -235,4 +238,126 @@ export async function userNames(ids: string[], executor: DbExecutor = db): Promi
   if (ids.length === 0) return new Map();
   const rows = await executor.select({ id: users.id, name: users.fullName }).from(users).where(inArray(users.id, ids));
   return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+// ---- structured weekly reports ---------------------------------------------
+
+/** The author's earlier sent weekly reports on the project that ended before the given date, newest first. */
+export async function earlierTemplateReports(projectId: string, authorId: string, before: string, executor: DbExecutor = db): Promise<ReportRow[]> {
+  return executor
+    .select()
+    .from(progressReports)
+    .where(
+      and(
+        eq(progressReports.projectId, projectId),
+        eq(progressReports.createdBy, authorId),
+        isNotNull(progressReports.templateVersion),
+        inArray(progressReports.status, ['submitted', 'signed_off']),
+        lt(progressReports.periodEnd, before),
+        isNull(progressReports.deletedAt),
+      ),
+    )
+    .orderBy(desc(progressReports.periodEnd));
+}
+
+/** Whether the author already has a weekly report starting on this date. */
+export async function authorHasTemplateReport(projectId: string, authorId: string, periodStart: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: progressReports.id })
+    .from(progressReports)
+    .where(and(eq(progressReports.projectId, projectId), eq(progressReports.createdBy, authorId), eq(progressReports.periodStart, periodStart), isNotNull(progressReports.templateVersion), isNull(progressReports.deletedAt)))
+    .limit(1);
+  return row !== undefined;
+}
+
+// ---- the Monday request -----------------------------------------------------
+
+/** Active projects that have an active clerk of works, with a project manager to stand as the person who asked. */
+export async function projectsNeedingWeeklyRequest(executor: DbExecutor = db): Promise<{ projectId: string; managerId: string }[]> {
+  const rows = await executor
+    .selectDistinct({ projectId: projectMembers.projectId, managerId: projectMembers.userId })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+    .where(and(eq(roles.key, 'project_manager'), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt), eq(projects.status, 'active'), isNull(projects.deletedAt),
+      sql`exists (select 1 from ${projectMembers} cm inner join ${roles} cr on cr.id = cm.role_id where cm.project_id = ${projectMembers.projectId} and cm.status = 'active' and cm.deleted_at is null and cr.key = 'clerk_of_works')`));
+  // One manager per project is enough.
+  const seen = new Set<string>();
+  return rows.filter((r) => (seen.has(r.projectId) ? false : (seen.add(r.projectId), true)));
+}
+
+export async function weeklyRequestExists(projectId: string, periodStart: string, executor: DbExecutor = db): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: reportRequests.id })
+    .from(reportRequests)
+    .where(and(eq(reportRequests.projectId, projectId), eq(reportRequests.requestedFromRole, 'clerk_of_works'), eq(reportRequests.kind, 'weekly'), eq(reportRequests.periodStart, periodStart)))
+    .limit(1);
+  return row !== undefined;
+}
+
+// ---- the printed report -----------------------------------------------------
+
+/** What the printed weekly report needs about the project: its name and scope, the parties and their logos, the contractor and the manager. */
+export async function printContext(projectId: string, executor: DbExecutor = db) {
+  const [project] = await executor.select({ name: projects.name, reference: projects.reference, scope: projects.description }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  const parties = await executor
+    .select({ role: projectOrganisations.projectRole, name: organisations.name, type: organisations.type, logoType: organisationLogos.contentType, logoData: organisationLogos.data })
+    .from(projectOrganisations)
+    .innerJoin(organisations, eq(organisations.id, projectOrganisations.organisationId))
+    .leftJoin(organisationLogos, eq(organisationLogos.organisationId, organisations.id))
+    .where(and(eq(projectOrganisations.projectId, projectId), isNull(projectOrganisations.deletedAt)))
+    .orderBy(projectOrganisations.createdAt);
+  const party = (row: (typeof parties)[number] | undefined) => (row ? { name: row.name, logo: row.logoType && row.logoData ? { contentType: row.logoType, data: row.logoData } : null } : null);
+  const [manager] = await executor
+    .select({ name: users.fullName })
+    .from(projectMembers)
+    .innerJoin(roles, eq(roles.id, projectMembers.roleId))
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(roles.key, 'project_manager'), eq(projectMembers.status, 'active'), isNull(projectMembers.deletedAt)))
+    .limit(1);
+  return {
+    project: project ?? { name: '', reference: '', scope: null },
+    client: party(parties.find((p) => p.role === 'client')),
+    consultant: party(parties.find((p) => p.role === 'consultant' && p.type === 'pleng') ?? parties.find((p) => p.role === 'consultant')),
+    contractorName: parties.find((p) => p.role === 'contractor')?.name ?? '',
+    managerName: manager?.name ?? '',
+  };
+}
+
+/** The period as moments in Nairobi: from the start of its first day to the start of the day after its last. */
+const nairobiRange = (periodStart: string, periodEnd: string): { from: Date; to: Date } => ({
+  from: new Date(`${periodStart}T00:00:00+03:00`),
+  to: new Date(new Date(`${periodEnd}T00:00:00+03:00`).getTime() + 86_400_000),
+});
+
+/** The site instructions issued on the project during the period (never drafts), oldest first. */
+export async function instructionsIssuedIn(projectId: string, periodStart: string, periodEnd: string, executor: DbExecutor = db): Promise<{ id: string; reference: string; title: string; issuedAt: Date }[]> {
+  const { from, to } = nairobiRange(periodStart, periodEnd);
+  const rows = await executor
+    .select({ id: instructions.id, reference: instructions.reference, title: instructions.title, issuedAt: instructions.issuedAt })
+    .from(instructions)
+    .where(and(eq(instructions.projectId, projectId), isNull(instructions.deletedAt), isNotNull(instructions.issuedAt), gte(instructions.issuedAt, from), lt(instructions.issuedAt, to)))
+    .orderBy(instructions.issuedAt);
+  return rows.flatMap((row) => (row.issuedAt ? [{ ...row, issuedAt: row.issuedAt }] : []));
+}
+
+/** The inspections closed on the project during the period, oldest first. */
+export async function inspectionsClosedIn(projectId: string, periodStart: string, periodEnd: string, executor: DbExecutor = db): Promise<{ id: string; reference: string; purpose: string; closedAt: Date }[]> {
+  const { from, to } = nairobiRange(periodStart, periodEnd);
+  const rows = await executor
+    .select({ id: siteVisits.id, reference: siteVisits.reference, purpose: siteVisits.purpose, closedAt: siteVisits.completedAt })
+    .from(siteVisits)
+    .where(and(eq(siteVisits.projectId, projectId), isNull(siteVisits.deletedAt), eq(siteVisits.status, 'closed'), isNotNull(siteVisits.completedAt), gte(siteVisits.completedAt, from), lt(siteVisits.completedAt, to)))
+    .orderBy(siteVisits.completedAt);
+  return rows.flatMap((row) => (row.closedAt ? [{ ...row, closedAt: row.closedAt }] : []));
+}
+
+/** The optional sections of the weekly report that the project manager has switched on for the project. */
+export async function reportSectionsOf(projectId: string, executor: DbExecutor = db): Promise<string[]> {
+  const [row] = await executor.select({ sections: projects.reportSections }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  return row?.sections ?? [];
+}
+
+export async function setReportSections(projectId: string, sections: string[], executor: DbExecutor = db): Promise<void> {
+  await executor.update(projects).set({ reportSections: sections, updatedAt: new Date(), version: sql`${projects.version} + 1` }).where(and(eq(projects.id, projectId), isNull(projects.deletedAt)));
 }

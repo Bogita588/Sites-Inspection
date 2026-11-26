@@ -23,6 +23,9 @@ export function notificationHref(item: ApiNotification): string {
   // A project update (a new phase) opens the project itself.
   if (item.entityType === 'project') return `/projects/${item.projectSlug ?? item.projectId}`;
   const project = `/projects/${item.projectSlug ?? item.projectId}`;
+  // A report (sent, returned, signed off) opens in Reports; a request for one opens the list, where it waits to be started.
+  if (item.entityType === 'progress_report') return `${project}/reports/${item.entityId}`;
+  if (item.entityType === 'report_request') return `${project}/reports`;
   // An alert that the contractor has gone quiet opens the instruction with the reminder ready to prepare.
   if (['alert.unacknowledged', 'alert.due_soon', 'alert.overdue'].includes(item.event)) return `${project}/sim/instructions?open=${item.entityId}&remind=1`;
   // Everything else is followed up in one shared place: Follow-up, with the entry open.

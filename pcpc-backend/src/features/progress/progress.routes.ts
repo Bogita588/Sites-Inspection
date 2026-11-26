@@ -14,6 +14,9 @@ import {
   recommendationBody,
   reportListQuery,
   reportParams,
+  sectionBody,
+  reportSectionsBody,
+  sectionParams,
   requestListQuery,
   requestParams,
   returnBody,
@@ -41,6 +44,10 @@ export function createProgressRouter(): Router {
   router.post('/projects/:projectId/progress/reports', authenticate, project, requirePermission('progress:submit', where), validateRequest({ body: createReportBody }), controller.createReport);
   router.get('/projects/:projectId/progress/reports/:reportId', authenticate, report, requirePermission('progress:view', where), controller.getReport);
   router.patch('/projects/:projectId/progress/reports/:reportId', authenticate, report, requirePermission('progress:submit', where), validateRequest({ body: updateReportBody }), controller.updateReport);
+  router.get('/projects/:projectId/progress/reports/:reportId/pdf', authenticate, report, requirePermission('progress:view', where), controller.reportPdf);
+  router.get('/projects/:projectId/report-template', authenticate, project, requirePermission('progress:view', where), controller.reportTemplate);
+  router.put('/projects/:projectId/report-sections', authenticate, project, requirePermission('progress:request', where), validateRequest({ body: reportSectionsBody }), controller.setReportSections);
+  router.patch('/projects/:projectId/progress/reports/:reportId/sections/:sectionKey', authenticate, validateRequest({ params: sectionParams }), requirePermission('progress:submit', where), validateRequest({ body: sectionBody }), controller.saveSection);
   router.post('/projects/:projectId/progress/reports/:reportId/submit', authenticate, report, requirePermission('progress:submit', where), validateRequest({ body: versionBody }), controller.submitReport);
   router.post('/projects/:projectId/progress/reports/:reportId/recommendations', authenticate, report, requirePermission('progress:review', where), validateRequest({ body: recommendationBody }), controller.recommend);
   router.post('/projects/:projectId/progress/reports/:reportId/sign-off', authenticate, report, requirePermission('progress:verify', where), validateRequest({ body: signOffBody }), controller.signOff);

@@ -409,7 +409,7 @@ export async function filesForLink(projectId: string, instructionId: string) {
   );
 }
 
-export const countUploadedBy = (projectId: string, entityType: 'instruction', entityId: string, userId: string): Promise<number> => repo.countUploadedBy(projectId, entityType, entityId, userId);
+export const countUploadedBy = (projectId: string, entityType: 'instruction' | 'progress_report', entityId: string, userId: string): Promise<number> => repo.countUploadedBy(projectId, entityType, entityId, userId);
 
 /**
  * Corrects a page of the paper manual after it was filed: its page number, and who signed it (as written on the page). Only the people

@@ -74,7 +74,7 @@ export const nairobiDate = (value: Date): string => value.toLocaleDateString('en
 const nairobiDateTime = (value: Date): string =>
   value.toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-type Doc = InstanceType<typeof PDFDocument>;
+export type Doc = InstanceType<typeof PDFDocument>;
 
 export function newDocument(info: { title: string; subject: string }): { doc: Doc; done: Promise<Buffer> } {
   const doc = new PDFDocument({
@@ -92,11 +92,11 @@ export function newDocument(info: { title: string; subject: string }): { doc: Do
   return { doc, done };
 }
 
-const room = (doc: Doc, needed: number): void => {
+export const room = (doc: Doc, needed: number): void => {
   if (doc.y + needed > FOOTER_TOP - 6) doc.addPage();
 };
 
-function letterhead(doc: Doc, page: PrintPage, title: string): void {
+export function letterhead(doc: Doc, page: Pick<PrintPage, 'client' | 'consultant'>, title: string): void {
   const box = { width: 170, height: 54 };
   const party = (who: PrintParty | null, x: number, align: 'left' | 'right') => {
     if (!who) return;
@@ -117,7 +117,7 @@ function letterhead(doc: Doc, page: PrintPage, title: string): void {
   doc.y = MARGIN + 104;
 }
 
-function row(doc: Doc, label: string, value: string, labelWidth = 150): void {
+export function row(doc: Doc, label: string, value: string, labelWidth = 150): void {
   const height = doc.font('Helvetica').fontSize(10.5).heightOfString(text(value) || '-', { width: CONTENT - labelWidth });
   room(doc, height + 8);
   const y = doc.y;
@@ -127,7 +127,7 @@ function row(doc: Doc, label: string, value: string, labelWidth = 150): void {
   doc.moveTo(MARGIN, doc.y - 2).lineTo(PAGE.width - MARGIN, doc.y - 2).lineWidth(0.4).strokeColor('#d1d5db').stroke();
 }
 
-function sectionTitle(doc: Doc, label: string): void {
+export function sectionTitle(doc: Doc, label: string): void {
   room(doc, 60);
   doc.moveDown(0.8);
   const y = doc.y;
@@ -137,7 +137,7 @@ function sectionTitle(doc: Doc, label: string): void {
 }
 
 /** Photos two to a row, each whole inside its cell whatever its shape, with its caption underneath. */
-function photoGrid(doc: Doc, photos: PrintPhoto[], missing: number): void {
+export function photoGrid(doc: Doc, photos: PrintPhoto[], missing: number): void {
   const gap = 12;
   const cell = (CONTENT - gap) / 2;
   const maxHeight = 210;
@@ -167,7 +167,7 @@ function photoGrid(doc: Doc, photos: PrintPhoto[], missing: number): void {
   }
 }
 
-function paragraph(doc: Doc, body: string, options: { size?: number; color?: string; indent?: number } = {}): void {
+export function paragraph(doc: Doc, body: string, options: { size?: number; color?: string; indent?: number } = {}): void {
   const indent = options.indent ?? 0;
   doc.font('Helvetica').fontSize(options.size ?? 10.5).fillColor(options.color ?? INK);
   const height = doc.heightOfString(text(body), { width: CONTENT - indent, lineGap: 2 });

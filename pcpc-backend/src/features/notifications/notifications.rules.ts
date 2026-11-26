@@ -81,7 +81,7 @@ export const INSTRUCTION_EMAIL: Partial<Record<InstructionEvent, 'none' | readon
 };
 
 /** How each category is named where a person switches it on or off. */
-export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates', inspection: 'Inspections' } as const;
+export const CATEGORY_LABELS = { instruction: 'Instruction updates', suggestion: 'Client suggestions', project: 'Project updates', inspection: 'Inspections', report: 'Weekly reports' } as const;
 
 export const PROJECT_EVENTS = ['project.phase_changed'] as const;
 export type ProjectEvent = (typeof PROJECT_EVENTS)[number];
@@ -114,3 +114,17 @@ export type InspectionEvent = (typeof INSPECTION_EVENTS)[number];
 export const INSPECTION_TEAM_ROLES = ['project_manager', 'consultant', 'clerk_of_works', 'contractor_representative'] as const;
 /** The client side, who get the closing email only when the project manager has switched that on. */
 export const CLIENT_SIDE_ROLES = ['client_representative', 'beneficiary_representative'] as const;
+
+/**
+ * Weekly and special reports: a request is made (told to the clerk of works or contractor it is asked from), a report is sent (told to the
+ * project managers), returned or signed off (told to the person who wrote it). A sign-off is bell only; the rest are also emailed.
+ */
+export const REPORT_EVENTS = ['report.requested', 'report.submitted', 'report.returned', 'report.signed_off'] as const;
+export type ReportEvent = (typeof REPORT_EVENTS)[number];
+
+export const REPORT_RULES: Record<ReportEvent, { title: (what: string) => string; email: boolean }> = {
+  'report.requested': { title: (what) => `Report due: ${what}`, email: true },
+  'report.submitted': { title: (what) => `${what} sent for review`, email: true },
+  'report.returned': { title: (what) => `${what} returned to you`, email: true },
+  'report.signed_off': { title: (what) => `${what} signed off`, email: false },
+};

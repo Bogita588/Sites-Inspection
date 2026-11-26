@@ -176,7 +176,7 @@ export const SUMMARY_FREQUENCIES = ['daily', 'weekly'] as const;
 
 /** How a person's project emails are grouped in their mail app: one conversation per inspection, per project, or each on its own. */
 export const THREAD_MODES = ['inspection', 'project', 'separate'] as const;
-export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project', 'inspection'] as const;
+export const NOTIFICATION_CATEGORIES = ['instruction', 'suggestion', 'project', 'inspection', 'report'] as const;
 
 /** An email waiting to go out, sent, given up on after its retries, or never needed (the person left or turned it off). */
 export const DELIVERY_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;

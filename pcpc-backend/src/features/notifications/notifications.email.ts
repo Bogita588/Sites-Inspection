@@ -55,6 +55,9 @@ ${parts.body ? `<p style="margin:0 0 12px;color:#374151;white-space:pre-line">${
 export function linkFor(baseUrl: string, row: { entityType: string; entityId: string; projectId: string; projectSlug?: string; roleKey: string | null }): string {
   const project = `${baseUrl}/projects/${row.projectSlug ?? row.projectId}`;
   if (row.entityType === 'site_visit') return `${project}/sim/${row.entityId}`;
+  // A report opens in Reports; a request for one opens the list, where it waits to be started.
+  if (row.entityType === 'progress_report') return `${project}/reports/${row.entityId}`;
+  if (row.entityType === 'report_request') return `${project}/reports`;
   if (row.entityType !== 'instruction' && row.entityType !== 'suggestion') return project;
   // An instruction or a suggestion is followed up in one shared place for everyone: Follow-up, with the entry open.
   return `${project}/sim/follow-up?open=${row.entityId}`;

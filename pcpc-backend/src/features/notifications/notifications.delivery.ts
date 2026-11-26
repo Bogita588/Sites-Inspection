@@ -63,7 +63,8 @@ export async function deliverDue(sender: EmailSender, options: { now?: Date; bas
       }
       // The person's own choice of how their project emails are grouped in their mail app.
       const thread = threadHeaders({
-        mode: await repo.threadModeOf(row.userId),
+        // A report email stands alone: it is not a part of the Site Instruction Book's conversation.
+        mode: row.entityType === 'progress_report' || row.entityType === 'report_request' ? 'separate' : await repo.threadModeOf(row.userId),
         deliveryId: row.id,
         projectId: row.projectId,
         projectLabel: `${row.projectReference} ${row.projectName}`,
