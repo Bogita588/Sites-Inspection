@@ -122,7 +122,7 @@ describe('the ICT administrator, the Project Lead and the project manager edit t
     const consultantOrganisation = (await fx.get('pm', `/projects/${fx.projectId}`)).body.data.organisations.find((o: { projectRole: string }) => o.projectRole === 'consultant').id as string;
     const team = await members('pm', fx.projectId);
     const victim = team.find((member) => member.userId === fx.ids['cow'])!;
-    for (const who of ['consultant', 'mce', 'cow', 'contractor', 'client']) {
+    for (const who of ['consultant', 'cow', 'contractor', 'client']) {
       expect((await fx.post(who, `/projects/${fx.projectId}/members`, { userId: fx.ids['cow'], roleKey: 'consultant', projectOrganisationId: consultantOrganisation })).status, `${who} add`).toBe(403);
       expect((await fx.post(who, `/projects/${fx.projectId}/organisations`, { organisationId: await orgOf('client'), projectRole: 'client' })).status, `${who} attach`).toBe(403);
       expect((await fx.post(who, `/projects/${fx.projectId}/members/${victim.id}/end`, {})).status, `${who} end`).toBe(403);

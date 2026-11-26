@@ -359,7 +359,7 @@ export function listMembers(projectId: string) {
 export async function renewSitePersonInvite(actor: AuthContext, projectId: string, memberId: string, meta: RequestMeta) {
   const member = await repo.findMemberAccount(projectId, memberId);
   if (!member || member.memberStatus !== 'active') throw new NotFoundError('Member not found');
-  if (!OUTSIDE_ROLES.includes(member.roleKey)) throw new ForbiddenError('Only an outside representative has an invitation here');
+  if (!OUTSIDE_ROLES.includes(member.roleKey) && member.roleKey !== 'clerk_of_works' && member.roleKey !== 'consultant') throw new ForbiddenError('Only a person added on site has an invitation here');
   const everyKind = await can(actor.userId, 'project:edit', { projectId });
   if (!everyKind && member.roleKey !== 'contractor_representative') throw new ForbiddenError('You may only renew a contractor\'s representative\'s invitation');
   if (member.userStatus !== 'invited') throw new ConflictError('This person has already set their password and can sign in');
@@ -554,6 +554,8 @@ export async function setAlertSwitch(actor: AuthContext, projectId: string, inpu
 
 /** The kind of organisation each on-site role belongs to on the project. */
 const ORGANISATION_FOR_SITE_ROLE: Record<AddSitePersonInput['roleKey'], string> = {
+  clerk_of_works: 'consultant',
+  consultant: 'consultant',
   contractor_representative: 'contractor',
   client_representative: 'client',
   beneficiary_representative: 'beneficiary',

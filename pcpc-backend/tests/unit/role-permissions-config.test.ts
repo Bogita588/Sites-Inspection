@@ -56,8 +56,10 @@ describe('role permission config', () => {
     const role = ROLE_DEFINITIONS.find((definition) => definition.key === 'main_consultant');
     expect(role?.scope).toBe('system');
     for (const key of ROLE_PERMISSIONS.main_consultant) {
-      expect(/:(verify|verify_site|assign|manage_members|submit|acknowledge|respond|decide|request)/.test(key), key).toBe(false);
+      expect(/:(verify|verify_site|assign|submit|acknowledge|respond|decide|request)/.test(key), key).toBe(false);
     }
+    // The Project Lead acts for the project manager on the team, so it may manage members.
+    expect(ROLE_PERMISSIONS.main_consultant).toContain('project:manage_members');
     expect(ROLE_PERMISSIONS.main_consultant).toEqual(expect.arrayContaining(['project:close', 'sim_page:open', 'sim_page:view']));
   });
 
@@ -123,11 +125,11 @@ describe('role permission config', () => {
     }
   });
 
-  it('lets the ICT administrator, the Project Lead and the project manager edit project details, and the project manager (and the administrator) edit its parties', () => {
+  it('lets the ICT administrator, the Project Lead and the project manager edit project details, and the project manager, the Project Lead and the administrator edit its parties', () => {
     const editors = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:edit')).map(([role]) => role).sort();
     expect(editors).toEqual(['ict_admin', 'main_consultant', 'project_manager']);
     const managers = Object.entries(ROLE_PERMISSIONS).filter(([, keys]) => keys.includes('project:manage_members')).map(([role]) => role).sort();
-    expect(managers).toEqual(['ict_admin', 'project_manager']);
+    expect(managers).toEqual(['ict_admin', 'main_consultant', 'project_manager']);
   });
 
   it('lets only the project manager, the Project Lead and the administrator create organisations', () => {

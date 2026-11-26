@@ -55,9 +55,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
   ict_admin: ['user:view', 'user:manage', 'audit:view', 'project:view', 'project:create', 'project:edit', 'project:manage_members', 'project:change_manager', 'project:update_phase', 'organisation:create', 'organisation:edit', 'settings:view', 'settings:manage'],
   // System-wide: every project, every record (visibility does not limit a system permission). Deliberately no issue/verify.
   // The Project Lead (one of several) creates projects from the company's project list and edits their details. Choosing the project manager
-  // needs a look-up of people (user:view), and a new client may need adding (organisation:create). The project manager then builds the team.
+  // needs a look-up of people (user:view), and a new client may need adding (organisation:create). The project manager, or the Project Lead acting for them, then builds the team.
   main_consultant: [
-    'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'project:add_site_person', 'organisation:create', 'organisation:edit', 'user:view',
+    'project:view', 'project:close', 'project:create', 'project:edit', 'project:update_phase', 'project:manage_members', 'project:add_site_person', 'organisation:create', 'organisation:edit', 'user:view',
     // Withdraws an issued instruction, with a reason. It is never deleted, and the contractor still sees it.
     'instruction:withdraw',
     // Writes in the Site Instruction Book of EVERY project, without being added to each one (a platform role applies everywhere): the same

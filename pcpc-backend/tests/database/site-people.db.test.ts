@@ -86,11 +86,46 @@ describe('getting the invitation again', () => {
     expect((await fx.post('contractor', `/projects/${fx.projectId}/members/${idOf(contractor.body.data.userId)}/invitation`, {})).status).toBe(403);
   });
 
-  it('refuses once the person has an account that can sign in, and a member who is staff', async () => {
+  it('refuses once the person has an account that can sign in, and a consultant who has', async () => {
     const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string }[];
     const contractor = team.find((m) => m.userId === fx.ids['contractor'])!;
     expect((await fx.post('pm', `/projects/${fx.projectId}/members/${contractor.id}/invitation`, {})).status).toBe(409);
     const consultant = team.find((m) => m.userId === fx.ids['consultant'])!;
-    expect((await fx.post('pm', `/projects/${fx.projectId}/members/${consultant.id}/invitation`, {})).status).toBe(403);
+    expect((await fx.post('pm', `/projects/${fx.projectId}/members/${consultant.id}/invitation`, {})).status).toBe(409);
   });
 });
+
+describe('registering a clerk of works on site', () => {
+  it('lets the project manager add one under a consultant organisation, and renew their invitation', async () => {
+    const added = await add('pm', { email: 'newcow@pleng.test', roleKey: 'clerk_of_works', projectOrganisationId: consultantOrg });
+    expect(added.status).toBe(201);
+    const team = (await fx.get('pm', `/projects/${fx.projectId}/members`)).body.data as { id: string; userId: string; role: string; invitationPending: boolean }[];
+    const member = team.find((m) => m.userId === added.body.data.userId)!;
+    expect(member).toMatchObject({ role: 'clerk_of_works', invitationPending: true });
+    expect((await fx.post('pm', `/projects/${fx.projectId}/members/${member.id}/invitation`, {})).status).toBe(201);
+    expect((await fx.post('cow', `/projects/${fx.projectId}/members/${member.id}/invitation`, {})).status).toBe(403);
+  });
+
+  it('refuses a contractor organisation for a clerk of works, and a clerk of works adding another', async () => {
+    expect((await add('pm', { email: 'cow2@pleng.test', roleKey: 'clerk_of_works' })).status).toBe(400);
+    expect((await add('cow', { email: 'cow3@pleng.test', roleKey: 'clerk_of_works', projectOrganisationId: consultantOrg })).status).toBe(403);
+  });
+
+  it('tells the page each organisation\'s type, so PLENG can be the default', async () => {
+    const orgs = (await fx.get('pm', `/projects/${fx.projectId}`)).body.data.organisations as { organisationType?: string }[];
+    expect(orgs.every((o) => typeof o.organisationType === 'string')).toBe(true);
+  });
+});
+
+describe('the Project Lead acts for the project manager on the team', () => {
+  it('lets the Project Lead add a consultant and a clerk of works on site, and add people and organisations', async () => {
+    expect((await add('mce', { email: 'lead-cons@pleng.test', roleKey: 'consultant', projectOrganisationId: consultantOrg })).status).toBe(201);
+    expect((await add('mce', { email: 'lead-cow@pleng.test', roleKey: 'clerk_of_works', projectOrganisationId: consultantOrg })).status).toBe(201);
+    expect((await fx.get('mce', `/projects/${fx.projectId}/members`)).status).toBe(200);
+  });
+
+  it('does not let a clerk of works add a consultant', async () => {
+    expect((await add('cow', { email: 'cow-cons@pleng.test', roleKey: 'consultant', projectOrganisationId: consultantOrg })).status).toBe(403);
+  });
+});
+

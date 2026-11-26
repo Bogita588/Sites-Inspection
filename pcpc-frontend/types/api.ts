@@ -97,6 +97,8 @@ export interface ProjectOrganisation {
   id: string;
   organisationId: string;
   organisationName: string;
+  /** PLENG's own organisation is the default for a clerk of works. */
+  organisationType?: OrganisationType;
   projectRole: OrganisationRole;
 }
 

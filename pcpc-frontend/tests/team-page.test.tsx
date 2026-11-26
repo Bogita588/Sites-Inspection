@@ -37,16 +37,18 @@ describe('the Team page', () => {
     render(<TeamPage />);
     expect(screen.queryByRole('button', { name: /edit project details/i })).toBeNull();
     expect(screen.getByRole('button', { name: /add organisation/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /add person/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^add people$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^add person$/i })).toBeNull();
     expect(screen.queryByText(/the project manager changes who is on the project/i)).toBeNull();
   });
 
-  it('gives the Project Lead the project details, but not the team', () => {
-    session = as('x', [], ['main_consultant'], ['project:view', 'project:edit', 'user:view']);
+  it('gives the Project Lead the project details and the team, as the project manager has it', () => {
+    session = as('x', [], ['main_consultant'], ['project:view', 'project:edit', 'project:manage_members', 'project:add_site_person', 'organisation:create', 'user:view']);
     session.access.memberships = [];
     render(<TeamPage />);
     expect(screen.getByRole('button', { name: /edit project details/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /add person/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^add people$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /add organisation/i })).toBeInTheDocument();
   });
 
   it('shows a consultant the team, but no way to change it, and says who can', () => {
@@ -74,7 +76,7 @@ describe('the Team page', () => {
     session.access.memberships = [];
     render(<TeamPage />);
     expect(screen.getByRole('button', { name: /edit project details/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /add person/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^add people$/i })).toBeInTheDocument();
   });
 
   it('offers the administrator, and nobody else, a way to change the project manager', () => {

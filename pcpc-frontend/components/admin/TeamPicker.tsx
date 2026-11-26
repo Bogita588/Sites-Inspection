@@ -21,6 +21,7 @@ export function TeamPicker({
   secondaryLabel = 'Cancel',
   onSecondary,
   onDone,
+  onAddOnSite,
 }: {
   projectId: string;
   /** Ids of people already on the project: shown, but not tickable. */
@@ -29,6 +30,8 @@ export function TeamPicker({
   secondaryLabel?: string;
   onSecondary: () => void;
   onDone: (result: TeamResult) => void;
+  /** When given, a button at the top for someone who is not registered yet: add them on site, with an invitation. */
+  onAddOnSite?: () => void;
 }) {
   const save = useSave();
   const users = useUsers();
@@ -101,6 +104,12 @@ export function TeamPicker({
 
   return (
     <div className="space-y-3">
+      {onAddOnSite && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 p-3">
+          <p className="text-sm">Not on the list yet? Register them now and hand over their invitation.</p>
+          <button type="button" onClick={onAddOnSite} className="pcpc-btn pcpc-btn-secondary min-h-11">Add person on site</button>
+        </div>
+      )}
       <label className="block">
         <span className="pcpc-eyebrow mb-1 block">Search people</span>
         <input type="search" enterKeyHint="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or organisation" className="pcpc-input" autoComplete="off" />

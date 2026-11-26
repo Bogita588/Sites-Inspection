@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { AddProjectOrganisationDialog } from '@/components/admin/AddProjectOrganisationDialog';
 import { QrCode } from '@/components/people/QrCode';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -10,7 +11,7 @@ import { useAddSitePerson } from '@/lib/queries';
 import { useSave } from '@/lib/use-save';
 import type { ProjectDetail } from '@/types/api';
 
-const ROLE_ORGANISATION: Record<string, string> = { contractor_representative: 'contractor', client_representative: 'client', beneficiary_representative: 'beneficiary' };
+const ROLE_ORGANISATION: Record<string, string> = { clerk_of_works: 'consultant', consultant: 'consultant', contractor_representative: 'contractor', client_representative: 'client', beneficiary_representative: 'beneficiary' };
 
 /** The invitation page for a token, on this site. */
 export const inviteLink = (token: string) => `${window.location.origin}/accept-invite?token=${encodeURIComponent(token)}`;
@@ -50,14 +51,15 @@ export function InvitationDialog({ title, fullName, token, emailed, added = fals
 }
 
 /**
- * Registers a person on site: a contractor, client or beneficiary representative. The clerk of works may register a contractor's
- * representative only; the project manager and the Project Lead may register all three. When it is done the invitation is shown as a
+ * Registers a person on site: the clerk of works, or a contractor, client or beneficiary representative. The clerk of works may register a
+ * contractor's representative only; the project manager and the Project Lead may register all four. A clerk of works starts under PLENG's own
+ * organisation (it can be changed); a representative must be placed under their organisation, which can be added from here when the person may. When it is done the invitation is shown as a
  * QR code and a Share button, so the person sets their own password on their own phone while standing there.
  */
-export function AddSitePersonDialog({ project, allKinds, onClose }: { project: Pick<ProjectDetail, 'id' | 'organisations'>; allKinds: boolean; onClose: () => void }) {
+export function AddSitePersonDialog({ project, allKinds, organisationAdder, onClose }: { project: Pick<ProjectDetail, 'id' | 'organisations'>; allKinds: boolean; /** Present when this person may add a new organisation to the project from here. */ organisationAdder?: { mayCreate: boolean; isAdministrator: boolean }; onClose: () => void }) {
   const save = useSave();
   const add = useAddSitePerson(project.id);
-  const roles = allKinds ? ['contractor_representative', 'client_representative', 'beneficiary_representative'] : ['contractor_representative'];
+  const roles = allKinds ? ['contractor_representative', 'clerk_of_works', 'consultant', 'client_representative', 'beneficiary_representative'] : ['contractor_representative'];
   const [roleKey, setRoleKey] = useState(roles[0]!);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -66,10 +68,14 @@ export function AddSitePersonDialog({ project, allKinds, onClose }: { project: P
   const [organisationId, setOrganisationId] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [addingOrganisation, setAddingOrganisation] = useState(false);
   const [done, setDone] = useState<{ fullName: string; token: string; emailed: boolean } | null>(null);
 
   const organisations = project.organisations.filter((o) => o.projectRole === ROLE_ORGANISATION[roleKey]);
-  const chosen = organisations.find((o) => o.id === organisationId) ?? (organisations.length === 1 ? organisations[0] : undefined);
+  // A clerk of works starts under PLENG's own organisation. A representative must be placed deliberately, unless there is only one choice.
+  const staff = roleKey === 'clerk_of_works' || roleKey === 'consultant';
+  const usual = staff ? organisations.find((o) => o.organisationType === 'pleng') ?? organisations.find((o) => /pleng/i.test(o.organisationName)) : undefined;
+  const chosen = organisations.find((o) => o.id === organisationId) ?? usual ?? (organisations.length === 1 ? organisations[0] : undefined);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -92,23 +98,28 @@ export function AddSitePersonDialog({ project, allKinds, onClose }: { project: P
     }
   }
 
+  if (addingOrganisation && organisationAdder) {
+    return <AddProjectOrganisationDialog projectId={project.id} attachedOrganisationIds={project.organisations.map((o) => o.organisationId)} mayCreate={organisationAdder.mayCreate} isAdministrator={organisationAdder.isAdministrator} onClose={() => setAddingOrganisation(false)} />;
+  }
+
   if (done) return <InvitationDialog title="Person added" fullName={done.fullName} token={done.token} emailed={done.emailed} added onClose={onClose} />;
 
   return (
     <Modal title="Add person on site" onClose={onClose}>
       <form noValidate onSubmit={submit} className="space-y-4">
-        <p className="text-xs text-muted-foreground">For a contractor, client or beneficiary representative who needs to write on this project. They get an account for this project only.</p>
+        <p className="text-xs text-muted-foreground">For a clerk of works, a consultant, or a contractor, client or beneficiary representative, who needs to write on this project. They are added to this project and invited to set their own password.</p>
         <Field label="Role" required>
           <select value={roleKey} onChange={(event) => { setRoleKey(event.target.value); setOrganisationId(''); }} className="pcpc-input">
             {roles.map((key) => <option key={key} value={key}>{roleLabel(key)}</option>)}
           </select>
         </Field>
-        <Field label="Organisation" required hint={organisations.length === 0 ? `This project has no ${ORG_ROLE_LABEL[ROLE_ORGANISATION[roleKey] as keyof typeof ORG_ROLE_LABEL] ?? 'matching'} organisation yet. The administrator adds it first.` : undefined}>
+        <Field label="Organisation" required hint={organisations.length === 0 ? `This project has no ${ORG_ROLE_LABEL[ROLE_ORGANISATION[roleKey] as keyof typeof ORG_ROLE_LABEL] ?? 'matching'} organisation yet. ${organisationAdder ? 'Add it below.' : 'The project manager adds it first.'}` : staff ? 'PLENG unless they work for another consultant.' : undefined}>
           <select value={chosen?.id ?? ''} onChange={(event) => setOrganisationId(event.target.value)} className="pcpc-input" disabled={organisations.length === 0}>
             {organisations.length !== 1 && <option value="">Choose an organisation</option>}
             {organisations.map((o) => <option key={o.id} value={o.id}>{o.organisationName}</option>)}
           </select>
         </Field>
+        {organisationAdder && !staff && <button type="button" onClick={() => setAddingOrganisation(true)} className="pcpc-btn pcpc-btn-secondary -mt-2 min-h-11 text-sm">Organisation not listed? Add a new organisation</button>}
         <Field label="Full name" required><input value={fullName} onChange={(event) => setFullName(event.target.value)} className="pcpc-input" autoComplete="off" /></Field>
         <Field label="Email" required hint="They sign in with it.">
           <input type="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pcpc-input" autoComplete="off" />

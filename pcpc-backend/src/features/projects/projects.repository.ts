@@ -97,6 +97,7 @@ export async function listProjectOrganisations(projectId: string, executor: DbEx
       id: projectOrganisations.id,
       organisationId: projectOrganisations.organisationId,
       organisationName: organisations.name,
+      organisationType: organisations.type,
       projectRole: projectOrganisations.projectRole,
     })
     .from(projectOrganisations)
