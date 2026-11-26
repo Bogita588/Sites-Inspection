@@ -63,6 +63,8 @@ import type {
   ApiProgressReport,
   ApiReportRequest,
   ApiProgressReportDetail,
+  ApiReportTemplate,
+  SectionData,
   ApiProgressSummary,
   ApiRecommendation,
   ApiSimIndexEntry,
@@ -1009,6 +1011,34 @@ export function useExtensions(projectId: string | undefined, { enabled = true }:
     queryKey: [...base(projectId), 'extensions'],
     queryFn: () => api<ApiExtension[]>(`/projects/${projectId}/extensions`, { query: { limit: 200 } }),
     enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useReportTemplate(projectId: string | undefined) {
+  return useQuery({
+    queryKey: [...base(projectId), 'report-template'],
+    enabled: !!projectId,
+    staleTime: 60 * 60 * 1000,
+    queryFn: () => api<ApiReportTemplate>(`/projects/${projectId}/report-template`),
+  });
+}
+
+/** Saves one section of a structured report. The server checks it alone, so one bad section never costs the others. */
+export function useSaveSection(projectId: string) {
+  const done = useRefresh(projectId);
+  return useMutation({
+    mutationFn: ({ reportId, key, expectedVersion, data }: { reportId: string; key: string; expectedVersion: number; data: SectionData }) =>
+      api<ApiProgressReportDetail>(`/projects/${projectId}/progress/reports/${reportId}/sections/${key}`, { method: 'PATCH', body: { expectedVersion, data } }),
+    onSuccess: () => done('progress'),
+  });
+}
+
+/** The project manager switches optional sections of the weekly report on or off for the project. */
+export function useSetReportSections(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (sections: string[]) => api<ApiReportTemplate>(`/projects/${projectId}/report-sections`, { method: 'PUT', body: { sections } }),
+    onSuccess: (template) => client.setQueryData([...base(projectId), 'report-template'], template),
   });
 }
 

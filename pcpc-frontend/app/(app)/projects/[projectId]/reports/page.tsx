@@ -10,12 +10,14 @@ import { ReportsView } from '@/components/reports/ReportsView';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingBlock } from '@/components/ui/Spinner';
 import { useInspectionData } from '@/lib/inspection-data';
-import { canDo } from '@/lib/portal';
+import { canDo, membershipsFor } from '@/lib/portal';
 import { useProjectId, useProjectPath } from '@/lib/project-route';
 import { nextRequestSuggestion } from '@/lib/report-requests';
 import { REPORT_KIND_LABEL, formatDate } from '@/lib/format';
-import { useMembers, useProgressReports, useReportRequests, useRequestActions } from '@/lib/queries';
+import { useMembers, useProgressReports, useReportActions, useReportRequests, useRequestActions } from '@/lib/queries';
+import { thisWeek } from '@/lib/weekly-report';
 import { useSession } from '@/lib/session';
+import { ReportSectionsPanel } from '@/components/weekly/ReportSectionsPanel';
 import { useReportSaver } from '@/lib/use-report-saver';
 import { useSave } from '@/lib/use-save';
 import type { ApiReportRequest } from '@/types/api';
@@ -35,6 +37,9 @@ export default function ReportsPage() {
   const members = useMembers(projectId);
   const actions = useRequestActions(projectId);
   const saveReport = useReportSaver(projectId);
+  const reportActions = useReportActions(projectId);
+  // The clerk of works writes the weekly report in sections; the contractor still uses the form below.
+  const isClerk = membershipsFor(session, projectId).some((m) => m.role === 'clerk_of_works');
   const save = useSave();
   const [dialog, setDialog] = useState<Dialog>(null);
   const hasClerkOfWorks = useMemo(() => (members.data ?? []).some((member) => member.role === 'clerk_of_works' && member.status === 'active'), [members.data]);
@@ -46,6 +51,7 @@ export default function ReportsPage() {
 
   return (
     <>
+      {mayRequest && <ReportSectionsPanel projectId={projectId} />}
       <ReportsView
         projectId={projectId}
         reports={reports.data}
@@ -53,7 +59,12 @@ export default function ReportsPage() {
         nameOf={(userId) => directory.person(userId).fullName}
         mayWrite={mayWrite}
         mayRequest={mayRequest}
-        onNewReport={(requestId) => setDialog({ kind: 'write', ...(requestId ? { request: requests.data?.find((request) => request.id === requestId) } : {}) } as Dialog)}
+        onNewReport={(requestId) => {
+          if (!isClerk) return setDialog({ kind: 'write', ...(requestId ? { request: requests.data?.find((request) => request.id === requestId) } : {}) } as Dialog);
+          const request = requestId ? requests.data?.find((r) => r.id === requestId) : undefined;
+          const period = request ? { periodStart: request.periodStart, periodEnd: request.periodEnd } : thisWeek();
+          void save(async () => void (await reportActions.create.mutateAsync({ structured: true, ...period, ...(request ? { requestId: request.id } : {}), narrative: '', workItems: [] }).then((created) => router.push(path(`/reports/${created.id}`)))), 'Weekly report started.').catch(() => undefined);
+        }}
         onAsk={(from) => setDialog({ kind: 'ask', ...(from ? { from } : {}) })}
         onSkip={(request) => setDialog({ kind: 'skip', request })}
         onCancel={(request) => setDialog({ kind: 'cancel', request })}

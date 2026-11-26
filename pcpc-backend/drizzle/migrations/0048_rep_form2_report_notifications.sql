@@ -1,0 +1,4 @@
+ALTER TABLE "notification_preferences" DROP CONSTRAINT "notification_preferences_category_check";--> statement-breakpoint
+ALTER TABLE "notifications" DROP CONSTRAINT "notifications_category_check";--> statement-breakpoint
+ALTER TABLE "notification_preferences" ADD CONSTRAINT "notification_preferences_category_check" CHECK ("notification_preferences"."category" IN ('instruction', 'suggestion', 'project', 'inspection', 'report'));--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_category_check" CHECK ("notifications"."category" IN ('instruction', 'suggestion', 'project', 'inspection', 'report'));

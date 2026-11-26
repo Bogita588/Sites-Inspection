@@ -68,6 +68,12 @@ export const progressReports = pgTable(
     /** Optional breakdown: [{ name, percent }]. */
     workItems: jsonb('work_items').notNull().default(sql`'[]'::jsonb`),
     delaysConstraints: text('delays_constraints'),
+    /** The structured weekly report (clerk of works). Null for the older free-text reports, which keep their old view. */
+    templateVersion: integer('template_version'),
+    /** { sections: { <key>: data }, saved: [<key>] } for the template version above. */
+    content: jsonb('content').notNull().default(sql`'{}'::jsonb`),
+    weekNumber: integer('week_number'),
+    documentNumber: text('document_number'),
     status: text('status').notNull().default('draft'),
     /** An audience, like every other record. Before sign-off the client is never in it. */
     visibility: text('visibility').notNull(),

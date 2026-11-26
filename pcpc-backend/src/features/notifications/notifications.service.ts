@@ -3,7 +3,7 @@ import { NotFoundError } from '../../shared/errors/not-found-error.js';
 import { projectHasClerkOfWorks } from '../projects/index.js';
 import { isEmailEnabled } from '../settings/index.js';
 import * as repo from './notifications.repository.js';
-import { CATEGORY_LABELS, CLIENT_SIDE_ROLES, EXTERNAL_CONTACT_ROLES, INSPECTION_TEAM_ROLES, INSTRUCTION_EMAIL, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, SUGGESTION_RULES, type Audience, type InspectionEvent, type InstructionEvent, type ProjectEvent, type SuggestionEvent } from './notifications.rules.js';
+import { CATEGORY_LABELS, CLIENT_SIDE_ROLES, EXTERNAL_CONTACT_ROLES, INSPECTION_TEAM_ROLES, INSTRUCTION_EMAIL, INSTRUCTION_RULES, PREPARED_EMAIL_EVENTS, REPORT_RULES, SUGGESTION_RULES, type Audience, type InspectionEvent, type InstructionEvent, type ProjectEvent, type ReportEvent, type SuggestionEvent } from './notifications.rules.js';
 import { NOTIFICATION_CATEGORIES } from '../../shared/constants/database.js';
 
 export interface InstructionNotice {
@@ -245,6 +245,46 @@ export async function notifyReply(
     tx,
   );
   if (await isEmailEnabled()) await repo.queueEmails(created, tx);
+  return created.length;
+}
+
+export interface ReportNotice {
+  event: ReportEvent;
+  actorUserId: string;
+  projectId: string;
+  /** What it is about: the request, or the report that was sent, returned or signed off. */
+  entity: { type: 'report_request' | 'progress_report'; id: string };
+  /** Named in the headline, for example "Weekly report, 16/11/2026 to 21/11/2026" or "Report PRG-0003". */
+  what: string;
+  body: string;
+  /** Who is told: everyone on the project with a role, or one named person (the author of a report). */
+  audience: { role: 'clerk_of_works' | 'contractor_representative' | 'project_manager' } | { userId: string };
+}
+
+/**
+ * Tells people about a report: asked for, sent, returned or signed off (see REPORT_RULES). The person who did it is not told. Call inside
+ * the change's transaction. Returns how many people were told.
+ */
+export async function notifyReport(tx: Tx, notice: ReportNotice): Promise<number> {
+  const rule = REPORT_RULES[notice.event];
+  const wanted = 'role' in notice.audience ? await repo.activeMembersWithRole(notice.projectId, notice.audience.role, null, tx) : [notice.audience.userId];
+  const recipients = await repo.stillOnProject(notice.projectId, wanted.filter((userId) => userId !== notice.actorUserId), tx);
+  const text = notice.body.trim();
+  const created = await repo.insertMany(
+    recipients.map((userId) => ({
+      userId,
+      projectId: notice.projectId,
+      category: 'report',
+      event: notice.event,
+      entityType: notice.entity.type,
+      entityId: notice.entity.id,
+      title: rule.title(notice.what),
+      body: text.length > NOTE_LIMIT ? `${text.slice(0, NOTE_LIMIT - 1).trimEnd()}…` : text,
+      actorUserId: notice.actorUserId,
+    })),
+    tx,
+  );
+  if (rule.email && (await isEmailEnabled())) await repo.queueEmails(created, tx);
   return created.length;
 }
 

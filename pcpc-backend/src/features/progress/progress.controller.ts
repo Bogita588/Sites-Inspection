@@ -11,6 +11,7 @@ import type {
   RecommendationInput,
   ReportListQuery,
   RequestListQuery,
+  ReportSectionsInput, SectionInput,
   SignOffInput,
   SkipRequestInput,
   UpdateReportInput,
@@ -41,6 +42,18 @@ export const getReport: RequestHandler = async (request, response) => {
 
 export const updateReport: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.updateReport(getAuth(request), projectId(request), reportId(request), request.body as UpdateReportInput, meta(request)));
+};
+
+export const reportTemplate: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.reportTemplate(projectId(request)));
+};
+
+export const setReportSections: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.setReportSections(getAuth(request), projectId(request), (request.body as ReportSectionsInput).sections, meta(request)));
+};
+
+export const saveSection: RequestHandler = async (request, response) => {
+  sendSuccess(response, await service.saveSection(getAuth(request), projectId(request), reportId(request), String(request.params['sectionKey']), request.body as SectionInput, meta(request)));
 };
 
 export const submitReport: RequestHandler = async (request, response) => {
@@ -87,4 +100,12 @@ export const skipRequest: RequestHandler = async (request, response) => {
 };
 export const cancelRequest: RequestHandler = async (request, response) => {
   sendSuccess(response, await service.cancelRequest(getAuth(request), projectId(request), requestIdOf(request), version(request), meta(request)));
+};
+
+export const reportPdf: RequestHandler = async (request, response) => {
+  const { buffer, filename } = await service.reportPdf(getAuth(request), projectId(request), reportId(request));
+  response.setHeader('Content-Type', 'application/pdf');
+  response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.send(buffer);
 };

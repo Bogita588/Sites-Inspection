@@ -36,3 +36,9 @@ export async function downloadAttachment(projectId: string, attachmentId: string
   const { blob, filename } = await apiBlob(`/projects/${projectId}/attachments/${attachmentId}/file`);
   saveBlob(blob, filename ?? fallbackName);
 }
+
+/** A weekly report as a PDF: the preview the clerk of works sees while writing, and the copy the project manager and the client read. */
+export async function downloadReportPdf(projectId: string, reportId: string, fallbackName: string): Promise<void> {
+  const { blob, filename } = await apiBlob(`/projects/${projectId}/progress/reports/${reportId}/pdf`);
+  saveBlob(blob, filename ?? `${fallbackName}.pdf`);
+}

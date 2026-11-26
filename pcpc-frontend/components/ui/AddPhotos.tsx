@@ -8,7 +8,7 @@ import { errorMessage } from '@/lib/errors';
 import { useUploadEvidence } from '@/lib/queries';
 import { runPool } from '@/lib/upload-queue';
 
-type Target = 'observation' | 'suggestion';
+type Target = 'observation' | 'suggestion' | 'progress_report';
 
 /**
  * "Add photos" on a record that is already saved: the same photo picker (with an optional tagline for each photo) as when the record was

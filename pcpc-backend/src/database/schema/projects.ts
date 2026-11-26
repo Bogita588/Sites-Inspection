@@ -24,6 +24,8 @@ export const projects = pgTable('projects', {
     // and the email to the team when an inspection is scheduled, moved or cancelled (on).
     emailClosingContractor: boolean('email_closing_contractor').notNull().default(true), emailClosingClient: boolean('email_closing_client').notNull().default(false),
     emailScheduled: boolean('email_scheduled').notNull().default(true),
+    // The optional sections of the clerk of works' weekly report that the project manager has switched on (see progress/report-template.ts).
+    reportSections: text('report_sections').array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(), updatedAt: updatedAt(), deletedAt: deletedAt(), version: versionColumn(),
   },
   (table) => [

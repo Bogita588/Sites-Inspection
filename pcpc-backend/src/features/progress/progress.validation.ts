@@ -23,6 +23,8 @@ export const createReportBody = z
     periodEnd: z.iso.date(),
     /** The request this report answers, when it was asked for. */
     requestId: z.uuid().optional(),
+    /** Start the structured weekly report (clerk of works only). Until the new form replaces the old one, the old report is the default. */
+    structured: z.boolean().default(false),
     narrative: z.string().trim().max(10000).default(''),
     reportedPercent: percent.optional(),
     workItems: z.array(workItem).max(50).default([]),
@@ -44,6 +46,11 @@ export const updateReportBody = z
   })
   .strict()
   .refine((body) => EDITABLE_FIELDS.some((field) => body[field] !== undefined), { message: 'Send at least one field to change' });
+
+export const sectionParams = z.object({ projectId: z.uuid(), reportId: z.uuid(), sectionKey: z.string().min(1).max(40) });
+export const sectionBody = z.object({ expectedVersion, data: z.unknown() }).strict();
+
+export const reportSectionsBody = z.object({ sections: z.array(z.string().min(1).max(40)).max(20) }).strict();
 
 export const versionBody = z.object({ expectedVersion }).strict();
 export const returnBody = z.object({ expectedVersion, reason: reasonText }).strict();
@@ -95,6 +102,8 @@ export const decideExtensionBody = z
 export const extensionListQuery = z.object({ status: z.enum(EXTENSION_STATUSES).optional(), ...page });
 
 export type CreateReportInput = z.infer<typeof createReportBody>;
+export type SectionInput = z.infer<typeof sectionBody>;
+export type ReportSectionsInput = z.infer<typeof reportSectionsBody>;
 export type UpdateReportInput = z.infer<typeof updateReportBody>;
 export type SignOffInput = z.infer<typeof signOffBody>;
 export type RecommendationInput = z.infer<typeof recommendationBody>;

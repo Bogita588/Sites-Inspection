@@ -646,6 +646,41 @@ export interface ApiProgressReport {
   createdAt: string;
   updatedAt: string;
   version: number;
+  /** Set on the structured weekly report (clerk of works); null or missing on the older free-text reports. */
+  templateVersion?: number | null;
+  weekNumber?: number | null;
+  documentNumber?: string | null;
+  content?: ReportContent;
+}
+
+export type SectionKey =
+  | 'intro' | 'activities' | 'summary' | 'materials' | 'qualityChecks' | 'qualityAssurance' | 'instructions' | 'visitors' | 'matters'
+  | 'labour' | 'weather' | 'ehsTraining' | 'hazards' | 'ppe' | 'emergencyPlan' | 'incidents' | 'photos'
+  | 'meetings' | 'rfis' | 'variations' | 'equipment' | 'targets';
+export type SectionStatus = 'not_started' | 'in_progress' | 'complete';
+export type SectionData = Record<string, unknown>;
+export interface ReportContent {
+  sections: Partial<Record<SectionKey, SectionData>>;
+  saved: SectionKey[];
+}
+export interface TargetLine { id: string; name: string; percent: number | null; previousTarget: number | null; deviation: number | null; nextTarget: number | null }
+export interface ReportDerived {
+  photoCount: number;
+  labour: { perDay: { date: string; total: number; men: number; women: number; pwd: number; plant: number }[]; week: { total: number; men: number; women: number; pwd: number }; visitorCount: number };
+  incidents: { thisWeek: Record<string, number>; toDate: Record<string, number> };
+  /** Per activity: last week's target, this week's progress, the gap, and the target typed for next week. */
+  targets?: TargetLine[];
+  /** What PCPC already knows about the week: instructions issued and inspections closed during the period. */
+  instructionsIssued: { id: string; reference: string; title: string; issuedAt: string }[];
+  inspectionsClosed: { id: string; reference: string; purpose: string; closedAt: string }[];
+}
+export interface ApiReportTemplate {
+  version: number;
+  sections: { key: SectionKey; number: string; title: string; kind: string; source: 'typed' | 'carried'; required: boolean; optional?: boolean }[];
+  /** The optional sections the project manager may switch on, and the keys that are on now. */
+  optional?: { key: SectionKey; number: string; title: string }[];
+  enabled?: SectionKey[];
+  choices: { incidentCategories: string[]; weather: string[]; ppeStates: string[] };
 }
 
 export interface ApiRecommendation {
@@ -661,10 +696,15 @@ export interface ApiProgressReportDetail extends ApiProgressReport {
   /** For PLENG only: the contractor and the client always get an empty list. */
   recommendations: ApiRecommendation[];
   actions: ReportAction[];
+  /** Structured reports only: where each section stands, and the numbers the server works out. */
+  completeness?: Record<SectionKey, SectionStatus>;
+  derived?: ReportDerived;
 }
 
 export interface ReportPayload {
   requestId?: string;
+  /** Start the structured weekly report (clerk of works). */
+  structured?: boolean;
   periodStart: string;
   periodEnd: string;
   narrative: string;
