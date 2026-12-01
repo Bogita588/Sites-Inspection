@@ -3,7 +3,7 @@
 // place on the team are all done by the same rules as the "New project" form.
 //   node scripts/import-projects.mjs --api https://pcpc-api.pleng.net/api/v1 --file scripts/data/projects.csv --client "M-PESA FOUNDATION"
 // Without --apply it only CHECKS and reports: nothing is created. Add --apply to create the projects.
-// CSV columns: reference, name, county, project_manager (sign-in email), contractor (name), lifecycle_phase (all but the first three optional).
+// CSV columns: reference, name, county, project_manager (sign-in email), contractor (name), lifecycle_phase (all but the first three optional), budget (KES, optional).
 // The client, the contractors and the managers must already exist. If any row cannot be matched, NOTHING is created, even with --apply.
 // Safe to repeat: a Project ID that already exists is skipped, never duplicated.
 import { readFileSync } from 'node:fs';
@@ -46,12 +46,13 @@ function readRows(path) {
     const line = index + 2;
     const cell = (name) => clean(at(name) === -1 ? '' : (cells[at(name)] ?? ''));
     const reference = cell('reference').toUpperCase();
-    const row = { line, reference, name: cell('name'), county: cell('county'), manager: cell('project_manager').toLowerCase(), contractor: cell('contractor'), phase: cell('lifecycle_phase') };
+    const row = { line, reference, name: cell('name'), county: cell('county'), manager: cell('project_manager').toLowerCase(), contractor: cell('contractor'), phase: cell('lifecycle_phase'), budget: cell('budget').replace(/,/g, '') };
     const bad = [];
     if (reference.length < 2 || reference.length > 40 || !REFERENCE.test(reference)) bad.push('the Project ID is not valid (letters, numbers, dashes, dots, slashes, spaces; 2 to 40 characters)');
     if (row.name.length < 2 || row.name.length > 200) bad.push('the name must be 2 to 200 characters');
     if (row.county && !COUNTIES.includes(row.county)) bad.push(`"${row.county}" is not one of the 47 counties (leave it empty if unsure)`);
     if (row.phase && !PHASES.includes(row.phase)) bad.push(`"${row.phase}" is not a project phase`);
+    if (row.budget && !/^\d+(\.\d{1,2})?$/.test(row.budget)) bad.push(`the budget "${row.budget}" is not an amount in KES (digits, up to 2 decimals)`);
     if (!row.manager) bad.push('the project manager is missing');
     if (seen.has(reference)) bad.push(`the Project ID is also on line ${seen.get(reference)}`);
     else seen.set(reference, line);
@@ -137,6 +138,7 @@ async function main() {
     if (contractor) body.contractorOrganisationId = contractor.id;
     if (row.county) body.county = row.county;
     if (row.phase) body.lifecyclePhase = row.phase;
+    if (row.budget) body.budget = Number(row.budget);
     try {
       await client.call('POST', '/projects', body);
       created += 1;
