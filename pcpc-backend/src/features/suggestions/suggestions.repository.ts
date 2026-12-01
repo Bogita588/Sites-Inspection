@@ -51,7 +51,7 @@ export async function listSuggestions(
 export async function decide(
   projectId: string,
   id: string,
-  changes: { status: string; decisionReason: string | null; decidedBy: string; writerId?: string | null },
+  changes: { status: string; decisionReason: string | null; decidedBy: string; writerId?: string | null; visibility?: string },
   executor: DbExecutor = db,
 ): Promise<SuggestionRow | null> {
   const [row] = await executor

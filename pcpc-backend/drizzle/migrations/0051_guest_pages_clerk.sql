@@ -1,0 +1,2 @@
+ALTER TABLE "guest_pages" DROP CONSTRAINT "guest_pages_audience_check";--> statement-breakpoint
+ALTER TABLE "guest_pages" ADD CONSTRAINT "guest_pages_audience_check" CHECK ("guest_pages"."audience" IN ('contractor', 'client', 'beneficiary', 'clerk'));

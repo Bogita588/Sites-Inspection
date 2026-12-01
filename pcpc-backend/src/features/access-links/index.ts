@@ -3,3 +3,5 @@ export { createAccessLinksRouter } from './access-links.routes.js';
 export { provideEmailLink } from './access-links.service.js';
 // For the emails a person prepares in their own mail app: a link for one contact, and withdrawing the ones a newer email replaced.
 export { createContactLink, withdrawLinks } from './access-links.service.js';
+// For guest pages: the same token, code and pass handling, so the two kinds of link are secured identically.
+export { hashCode, hashToken, looksLikeToken, newCode, newToken, readPass, sameText, signPass } from './access-links.token.js';

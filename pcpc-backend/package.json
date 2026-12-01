@@ -24,6 +24,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/database/migrate.ts",
     "db:seed": "tsx src/database/seeds/run.ts",
+    "db:seed:demo": "tsx src/database/scripts/seed-demo.ts",
     "user:create": "tsx src/database/scripts/create-user.ts",
     "images:backfill": "tsx src/database/scripts/backfill-images.ts"
   },

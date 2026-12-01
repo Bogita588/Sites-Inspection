@@ -51,7 +51,7 @@ async function withLinks(row: repo.AttachmentRow) {
 export interface RequestMeta {
   requestId: string;
   /** Set when the person acted through a link in an email instead of signing in; it is written on the audit entry. */
-  channel?: 'email_link';
+  channel?: 'email_link' | 'guest_page';
 }
 
 /** A parent the viewer may not see looks the same as one that does not exist. */

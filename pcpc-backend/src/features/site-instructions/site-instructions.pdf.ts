@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { drawPlengEmblem } from '../../shared/pdf/pleng-emblem.js';
 import type { SheetParty } from './site-instructions.repository.js';
 
 /**
@@ -91,6 +92,8 @@ export function renderInstructionSheet(data: SheetData, options: { compress?: bo
     };
     drawParty(data.consultant, MARGIN, 'left');
     drawParty(data.client, PAGE.width - MARGIN - logoBox.width, 'right');
+    // PLENG's own emblem, top and centre, between the two organisations: the form comes from PLENG's system.
+    drawPlengEmblem(doc, PAGE.width, MARGIN);
     doc.moveTo(MARGIN, MARGIN + 64).lineTo(PAGE.width - MARGIN, MARGIN + 64).lineWidth(1.2).strokeColor(INK).stroke();
     doc.font('Helvetica-Bold').fontSize(18).fillColor(INK).text('SITE INSTRUCTION', MARGIN, MARGIN + 76, { width: CONTENT, align: 'center' });
     doc.y = MARGIN + 108;

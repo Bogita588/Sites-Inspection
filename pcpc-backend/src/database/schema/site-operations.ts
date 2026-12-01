@@ -174,6 +174,8 @@ export const suggestions = pgTable(
     /** When PLENG writes it for the client: who the client's person was. */
     onBehalfOfName: text('on_behalf_of_name'),
     visibility: text('visibility').notNull().default('all_parties'),
+    /** Set when a guest wrote it through a guest page (no foreign key: the page may be revoked, the suggestion stays). */
+    submittedViaPageId: uuid('submitted_via_page_id'),
     recordedBy: uuid('recorded_by').notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

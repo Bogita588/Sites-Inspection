@@ -23,7 +23,7 @@ import { INSTRUCTION_WORKFLOW } from './site-instructions.workflow.js';
 export interface RequestMeta {
   requestId: string;
   /** Set when the person acted through a link in an email, or PLENG recorded it for them; it is written on the audit entry. */
-  channel?: 'email_link' | 'recorded';
+  channel?: 'email_link' | 'recorded' | 'guest_page';
   /** With channel 'recorded': who wrote it down, how the contractor said it, and when. */
   recorded?: { by: string; byName: string; method: string; happenedAt: Date };
 }

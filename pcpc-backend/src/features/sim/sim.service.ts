@@ -212,7 +212,7 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
     inspectionMissingPhotos: inspection.missing,
     observations: observations.map((entry) => {
       const shown = photosOf(byRecord[entry.id]);
-      return { reference: entry.reference, description: entry.description, meta: join([entry.locationText, entry.disciplineId ? context.disciplines.get(entry.disciplineId) : null, `${person(entry.recordedBy)}, ${when(entry.createdAt)}`]), photos: shown.photos, missingPhotos: shown.missing };
+      return { reference: entry.reference, description: entry.description, meta: join([entry.locationText, entry.disciplineId ? context.disciplines.get(entry.disciplineId) : null]), people: [{ label: 'Recorded by', name: person(entry.recordedBy), detail: when(entry.createdAt) }], photos: shown.photos, missingPhotos: shown.missing };
     }),
     instructions: instructions.map((entry) => {
       const shown = photosOf(byRecord[entry.id]);
@@ -225,10 +225,12 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
           entry.instructionType ? (INSTRUCTION_TYPE_LABEL[entry.instructionType] ?? entry.instructionType) : null,
           entry.assignedProjectOrganisationId ? `For ${context.organisations.get(entry.assignedProjectOrganisationId) ?? 'the contractor'}` : null,
           entry.dueDate ? `Due ${plainDay(entry.dueDate)}` : null,
-          `Written by ${person(entry.createdBy)}`,
-          entry.issuedAt ? `Issued ${when(entry.issuedAt)}` : null,
           entry.amendmentCount ? `Amended ${entry.amendmentCount} ${entry.amendmentCount === 1 ? 'time' : 'times'}` : null,
         ]),
+        people: [
+          { label: 'Written by', name: person(entry.createdBy), detail: when(entry.createdAt) },
+          ...(entry.issuedAt ? [{ label: 'Issued by', name: person(entry.issuedBy ?? entry.createdBy), detail: when(entry.issuedAt) }] : []),
+        ],
         photos: shown.photos,
         missingPhotos: shown.missing,
         history: timelines[entry.id] ?? [],
@@ -236,7 +238,7 @@ export async function buildPrintPage(actor: AuthContext, projectId: string, site
     }),
     suggestions: suggestions.map((entry) => {
       const shown = photosOf(byRecord[entry.id]);
-      return { reference: entry.reference, description: entry.description, meta: join([entry.locationText, entry.onBehalfOfName ? `On behalf of ${entry.onBehalfOfName}` : null, `${person(entry.recordedBy)}, ${when(entry.createdAt)}`]), photos: shown.photos, missingPhotos: shown.missing };
+      return { reference: entry.reference, description: entry.description, meta: join([entry.locationText, entry.onBehalfOfName ? `On behalf of ${entry.onBehalfOfName}` : null]), people: [{ label: 'Suggested by', name: person(entry.recordedBy), detail: when(entry.createdAt) }], photos: shown.photos, missingPhotos: shown.missing };
     }),
     scans: scanFiles.map((file, position) => ({
       label: file.simPageNumber ? `page ${file.simPageNumber}` : `page ${position + 1}`,

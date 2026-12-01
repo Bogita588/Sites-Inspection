@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: pcpc_dev_password
       POSTGRES_DB: pcpc
     ports:
-      - "5433:5432"
+      - "${PCPC_DB_PORT:-5433}:5432"
     volumes:
       - pcpc_postgres_data:/var/lib/postgresql
     healthcheck:

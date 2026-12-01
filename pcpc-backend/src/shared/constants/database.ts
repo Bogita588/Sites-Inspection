@@ -222,3 +222,9 @@ export const RECOMMENDATION_STANCES = ['agree', 'query'] as const;
 
 export const EXTENSION_STATUSES = ['requested', 'granted', 'declined', 'withdrawn'] as const;
 export type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];
+
+/** The outside parties who work through a guest page instead of signing in. PLENG staff never use one. */
+export const GUEST_AUDIENCES = ['contractor', 'client', 'beneficiary', 'clerk'] as const;
+export type GuestAudience = (typeof GUEST_AUDIENCES)[number];
+/** How long a guest page works from the day it was made. The project manager can extend it. */
+export const GUEST_PAGE_DAYS = 60;

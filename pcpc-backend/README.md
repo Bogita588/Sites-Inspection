@@ -16,7 +16,7 @@ tests).
 ```bash
 pnpm install
 cp .env.example .env
-docker compose up -d        # Postgres 18 on localhost:5433 (user, password, database: pcpc / pcpc_dev_password / pcpc)
+docker compose up -d        # Postgres 18 on localhost:5433 (user, password, database: pcpc / pcpc_dev_password / pcpc). Port taken? Set PCPC_DB_PORT=5435 (and use it in DATABASE_URL)
 pnpm db:migrate             # creates all tables
 pnpm db:seed                # roles, permissions, disciplines (safe to repeat)
 pnpm user:create --email you@example.com --name "Your Name" --org PLENG --org-type pleng \

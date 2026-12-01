@@ -18,7 +18,7 @@ Stage briefs live in `docs/prompts/` (e.g. `stage-2a-database-foundation.md`); A
 Node 26.13.0 (`.nvmrc`), pnpm 12.18.0, Express 5, TypeScript strict (ESM, `"type": "module"`), PostgreSQL 18, Drizzle ORM + pg, Zod 4, pino, Vitest + Supertest (real Postgres via Testcontainers for DB tests). API under `/api/v1`.
 
 ## Commands
-- `docker compose up -d` — local Postgres (host port **5433**, user/db `pcpc`). Copy `.env.example` to `.env` first.
+- `docker compose up -d` — local Postgres (host port **5433**, or `PCPC_DB_PORT` if that port is taken; user/db `pcpc`). Copy `.env.example` to `.env` first.
 - `pnpm dev` (tsx watch) / `pnpm build` (uses `tsconfig.build.json`) / `pnpm start`
 - `pnpm typecheck` / `pnpm lint` / `pnpm test` / `pnpm check:boundaries` / `pnpm format`
 - Single test file: `pnpm vitest run tests/unit/env.test.ts`; single test by name: `pnpm vitest run -t "echoes a valid request ID"`

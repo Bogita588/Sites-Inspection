@@ -38,3 +38,12 @@ export function createRateLimiter(options: Partial<Options> = {}) {
 }
 
 export const generalRateLimiter = createRateLimiter();
+
+/**
+ * A limiter that counts by something other than the visitor's address. Behind the hosting set-up every visitor reaches the API through
+ * the same few addresses, so a limit counted by address is one allowance shared by everybody. A guest page is counted by its own link
+ * instead: each page has its own allowance, and one busy page cannot use up the others'.
+ */
+export function createKeyedRateLimiter(keyOf: (request: Parameters<NonNullable<Options['keyGenerator']>>[0]) => string, options: Partial<Options> = {}) {
+  return createRateLimiter({ keyGenerator: (request) => keyOf(request).slice(0, 80), ...options });
+}

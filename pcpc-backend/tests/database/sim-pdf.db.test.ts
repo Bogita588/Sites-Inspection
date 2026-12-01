@@ -95,6 +95,15 @@ describe('the page of the Site Instruction Manual as a PDF', () => {
     expect(instruction!.meta).toMatch(/Amended 1 time/);
   });
 
+  it('names, on separate lines and by real name, who wrote and who issued each instruction', async () => {
+    const page = await buildPrintPage(actor('pm'), fx.projectId, visit);
+    const [instruction] = page.instructions;
+    expect(instruction!.people.map((person) => person.label)).toEqual(['Written by', 'Issued by']);
+    expect(instruction!.people.every((person) => person.name === 'consultant' && person.detail.length > 0)).toBe(true);
+    // The names are kept out of the facts line, so each one prints on a line of its own.
+    expect(instruction!.meta).not.toMatch(/Written by|Issued by/);
+  });
+
   it('shows the photos with their captions, upright and as a JPEG that fits the page', async () => {
     const page = await buildPrintPage(actor('pm'), fx.projectId, visit);
     const [photo] = page.instructions[0]!.photos;

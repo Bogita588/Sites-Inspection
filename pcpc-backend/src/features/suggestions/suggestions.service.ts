@@ -20,13 +20,14 @@ export interface RequestMeta {
  * Writes a suggestion. The client writes their own; PLENG staff (who can record observations) write one on the client's behalf and must
  * say whose it is. It may be written at any time, whether or not an inspection is open, and it is read by every party on the project.
  */
-export async function createSuggestion(actor: AuthContext, projectId: string, input: CreateSuggestionInput, meta: RequestMeta) {
-  const onBehalf = await can(actor.userId, 'observation:create', { projectId });
+export async function createSuggestion(actor: AuthContext, projectId: string, input: CreateSuggestionInput, meta: RequestMeta, guest?: { pageId: string }) {
+  // A guest writes as themselves, on an inspection that may already be closed (they write after they receive its report).
+  const onBehalf = guest ? false : await can(actor.userId, 'observation:create', { projectId });
   if (onBehalf && !input.onBehalfOfName) throw new ValidationError('Say whose suggestion this is (the person in the client team who made it)');
   if (!onBehalf && input.onBehalfOfName) throw new ValidationError('Only PLENG staff write a suggestion on someone else’s behalf');
   if (input.siteVisitId && !(await repo.siteVisitExists(projectId, input.siteVisitId))) throw new ValidationError('siteVisitId does not belong to this project');
   // Written on an inspection, it goes on that inspection's page, so the page must still be open (a closed page takes nothing more).
-  if (input.siteVisitId) await assertSimOpen(projectId, input.siteVisitId);
+  if (input.siteVisitId && !guest) await assertSimOpen(projectId, input.siteVisitId);
 
   return withTransaction(async (tx) => {
     const reference = await nextReference(tx, projectId, 'suggestion');
@@ -38,7 +39,9 @@ export async function createSuggestion(actor: AuthContext, projectId: string, in
         description: input.description,
         locationText: input.locationText ?? null,
         onBehalfOfName: input.onBehalfOfName ?? null,
-        visibility: 'all_parties',
+        // A guest's suggestion is for PLENG only until the project manager decides it; then it is shown to every party like any other.
+        visibility: guest ? 'internal' : 'all_parties',
+        ...(guest ? { submittedViaPageId: guest.pageId } : {}),
         recordedBy: actor.userId,
       },
       tx,
@@ -49,7 +52,7 @@ export async function createSuggestion(actor: AuthContext, projectId: string, in
       entityType: 'suggestion',
       entityId: row.id,
       projectId,
-      newValue: { reference, siteVisitId: row.siteVisitId, onBehalfOfName: row.onBehalfOfName },
+      newValue: { reference, siteVisitId: row.siteVisitId, onBehalfOfName: row.onBehalfOfName, ...(guest ? { viaGuestPage: guest.pageId } : {}) },
       requestId: meta.requestId,
     });
     await notifySuggestion(tx, {
@@ -86,7 +89,7 @@ export async function decideSuggestion(actor: AuthContext, projectId: string, id
   if (input.writerId) await assertCanWrite(projectId, input.writerId);
 
   return withTransaction(async (tx) => {
-    const updated = await repo.decide(projectId, id, { status: input.decision, decisionReason: input.reason ?? null, decidedBy: actor.userId, writerId: input.writerId ?? null }, tx);
+    const updated = await repo.decide(projectId, id, { status: input.decision, decisionReason: input.reason ?? null, decidedBy: actor.userId, writerId: input.writerId ?? null, visibility: 'all_parties' }, tx);
     if (!updated) throw new ConflictError('This suggestion has already been decided');
     await recordAudit(tx, {
       actorUserId: actor.userId,
