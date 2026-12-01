@@ -256,3 +256,13 @@ and the health route is `/api/v1/health`.
 (the compose file is checked for structure, not run), Contabo Object Storage's own behaviour (whether it accepts the CORS call
 and these signed links; the self-test in Part 6 answers this), and how many network hops sit between a visitor and the API
 (this affects per-visitor rate limiting; see "Known limitation").
+
+## Part 9 · Where the code and the web app live now (December 2026)
+
+The code and the web app moved from the previous developer's accounts to PLENG's own:
+
+* **GitHub:** `Bogita588/Sites-Inspection` (private). `main` is production. The old repository was left untouched.
+* **Server pulls from it** with a read-only deploy key, `~/.ssh/pcpc_deploy_bogita`, set in the checkout's `core.sshCommand`. A deploy key can belong to only one repository, so a new repository needs a new key: `ssh-keygen -t ed25519 -N "" -f ~/.ssh/<name>`, add the `.pub` under the repository's Settings, Deploy keys (write access off), then `git remote set-url origin git@github.com:<owner>/<repo>.git` and `git config core.sshCommand "ssh -i ~/.ssh/<name> -o IdentitiesOnly=yes"`.
+* **Vercel:** project `sites-inspection`, connected to that repository, production branch `main`, Root Directory `pcpc-frontend`, Environment Variable `BACKEND_URL=https://pcpc-api.pleng.net` (Production and Preview). The web app address people use stays `https://sites-inspection.pleng.net`, which is also what guest links are built from (`APP_BASE_URL`).
+* **Vercel's free plan** only builds commits whose author is a member of the project. If a push does not deploy, check that first.
+* A new `*.vercel.app` address works for looking at a build, but signing in on it needs that address in `APP_ORIGINS` and `CORS_ORIGINS` in `deploy/.env` (then `docker compose up -d --force-recreate api`).
