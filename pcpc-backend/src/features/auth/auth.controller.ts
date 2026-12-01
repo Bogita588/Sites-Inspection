@@ -4,7 +4,7 @@ import { sendSuccess } from '../../shared/utils/api-response.js';
 import * as service from './auth.service.js';
 import { REFRESH_COOKIE, clearSessionCookies, readCookie, setSessionCookies } from './cookies.js';
 import type { z } from 'zod';
-import type { acceptInviteBodySchema, changePasswordBodySchema, loginBodySchema, resetPasswordBodySchema } from './auth.validation.js';
+import type { acceptInviteBodySchema, changePasswordBodySchema, forgotPasswordBodySchema, loginBodySchema, resetPasswordBodySchema } from './auth.validation.js';
 
 function metaFrom(request: Request): service.RequestMeta {
   return { requestId: String(request.id ?? 'unknown'), userAgent: request.get('user-agent') ?? null };
@@ -51,6 +51,16 @@ export const resetPassword: RequestHandler = async (request, response) => {
   const body = request.body as z.infer<typeof resetPasswordBodySchema>;
   await service.resetPassword(body.token, body.password, metaFrom(request));
   sendSuccess(response, { reset: true });
+};
+
+/**
+ * Always answers the same way, whether or not the email belongs to an account: the response must never tell a caller which addresses
+ * are registered. If it does exist and is active, an email with a one-time link has just been sent.
+ */
+export const forgotPassword: RequestHandler = async (request, response) => {
+  const body = request.body as z.infer<typeof forgotPasswordBodySchema>;
+  await service.requestPasswordReset(body.email, metaFrom(request));
+  sendSuccess(response, { requested: true }, 202);
 };
 
 /** Signs the user out everywhere, including this device, so they sign in again with the new password. */

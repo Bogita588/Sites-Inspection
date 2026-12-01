@@ -34,4 +34,10 @@ describe('the sign-in page', () => {
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
   });
+
+  it('offers a self-service way to reset a forgotten password, with the administrator as a fallback', () => {
+    render(<LoginForm />);
+    expect(screen.getByRole('link', { name: 'Forgotten your password?' })).toHaveAttribute('href', '/forgot-password');
+    expect(screen.getByText(/ask your administrator for a reset link instead/i)).toBeInTheDocument();
+  });
 });

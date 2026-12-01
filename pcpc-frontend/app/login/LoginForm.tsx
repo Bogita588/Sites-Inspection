@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 
@@ -176,7 +177,9 @@ export default function LoginForm() {
 
           <DemoLogins disabled={submitting || !hydrated} onPick={signIn} />
 
-          <p className="mt-6 text-center text-xs text-muted-foreground">Forgotten your password? Ask your administrator for a reset link.</p>
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            <Link href="/forgot-password" className="font-semibold underline">Forgotten your password?</Link> If no email arrives, ask your administrator for a reset link instead.
+          </p>
           <p className="mt-8 text-center text-xs text-muted-foreground">&copy; Pleng Limited</p>
         </div>
       </main>

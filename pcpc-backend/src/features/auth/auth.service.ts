@@ -5,6 +5,7 @@ import { ValidationError } from '../../shared/errors/validation-error.js';
 import { newId } from '../../shared/utils/uuid.js';
 import { recordAudit } from '../audit-logs/index.js';
 import { getAccessSummary } from '../authorization/index.js';
+import { sendAccountEmail } from './account-email.js';
 import * as repo from './auth.repository.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import { hashToken, newOpaqueToken, newRefreshToken, signAccessToken, verifyAccessToken } from './tokens.js';
@@ -219,6 +220,22 @@ export async function cancelOpenTokens(userId: string, executor?: DbExecutor): P
   const now = new Date();
   await repo.expireOpenTokens(userId, 'invite', now, executor);
   await repo.expireOpenTokens(userId, 'password_reset', now, executor);
+}
+
+/**
+ * Self-service "forgot your password": if an active account exists with this email, it is emailed a one-time reset link. Resolves the
+ * same way whether the email matches an account, matches one that is invited or disabled, or matches nothing at all, so the response to
+ * the caller never reveals which addresses are registered. The account holder, not an administrator, is the actor on the audit entry.
+ */
+export async function requestPasswordReset(email: string, meta: RequestMeta): Promise<void> {
+  const user = await repo.findUserByEmailForLogin(email);
+  if (!user || user.status !== 'active') return;
+  const { token, expiresAt } = await withTransaction(async (tx) => {
+    const issued = await issueUserToken(user.id, 'password_reset', null, tx);
+    await audit(tx, { action: 'auth.password_reset_requested', userId: user.id, actorUserId: user.id, requestId: meta.requestId });
+    return issued;
+  });
+  await sendAccountEmail({ kind: 'password_reset', email: user.email, fullName: user.fullName, token, expiresAt });
 }
 
 async function consumeToken(rawToken: string, purpose: 'invite' | 'password_reset', now: Date) {
