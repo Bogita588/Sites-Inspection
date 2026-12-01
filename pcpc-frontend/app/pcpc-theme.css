@@ -32,22 +32,25 @@
   --color-navy-950: #080c24;
 
   /* Industrial precision: tight radii, crisp low-blur shadows */
-  --radius-xs: 0.125rem;
-  --radius-sm: 0.1875rem;
-  --radius-md: 0.25rem;
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
 
-  --shadow-xs: 0 1px 0 0 rgb(15 23 42 / 0.04);
-  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.03);
-  --shadow-md: 0 2px 6px -1px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.05);
-  --shadow-lg: 0 8px 20px -4px rgb(15 23 42 / 0.12), 0 2px 4px rgb(15 23 42 / 0.06);
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 12px 28px -6px rgb(15 23 42 / 0.16);
 
   --ease-precision: cubic-bezier(0.2, 0, 0, 1);
 
   /* Supporting text is 14px (text-xs). 12px (text-2xs) is only for small uppercase labels and badges. */
   --text-xs: 0.875rem;
   --text-xs--line-height: 1.25rem;
+  /* Body text is 15px (was 14px): easier to read for anyone new, on a phone or a desktop. */
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5rem;
 
   /* Small technical label size and a 44px touch target for site use */
   --text-2xs: 0.75rem;
@@ -61,35 +64,35 @@
 @layer base {
   :root {
     /* Surfaces */
-    --background: #f6f7f9;
+    --background: #ffffff;
     --foreground: #0f172a;               /* slate-900 */
     --card: #ffffff;
     --card-foreground: #0f172a;
     --popover: #ffffff;
     --popover-foreground: #0f172a;
-    --sunken: #eceef2;                   /* inset wells, table stripes */
+    --sunken: #f1f5f9;                   /* inset wells, table stripes */
 
     /* Brand */
-    --primary: #0e1438;
-    --primary-hover: #26357f;
+    --primary: #1d2f78;                  /* the logo blue */
+    --primary-hover: #2c3f95;
     --primary-foreground: #ffffff;
-    --secondary: #eef0f8;                /* navy-50 */
-    --secondary-foreground: #0e1438;
+    --secondary: #e6f3fd;                /* navy-50 */
+    --secondary-foreground: #14265e;
 
     /* Neutrals */
-    --muted: #eceef2;
-    --muted-foreground: #475569;         /* slate-600, AA on background */
-    --accent: #cbd8f1;                   /* hover wash: clearly darker than a white card, text stays far above 4.5:1 */
-    --accent-foreground: #0e1438;
-    --border: #e2e8f0;
-    --input: #8592a6;                    /* >= 3:1 against white for form edges */
+    --muted: #f1f5f9;
+    --muted-foreground: #3f4b61;         /* slate-600, AA on background */
+    --accent: #dbeefb;                   /* hover wash: clearly darker than a white card, text stays far above 4.5:1 */
+    --accent-foreground: #14265e;
+    --border: #d5dbe8;
+    --input: #8592a6;                   /* >= 3:1 against white for form edges */
     --ring: #2563eb;
 
     /* Status (text colours are AA on their -soft backgrounds) */
     --success: #166534;  --success-soft: #dcfce7;
     --warning: #b45309;  --warning-soft: #fef3c7;
     --danger:  #b91c1c;  --danger-soft:  #fee2e2;
-    --info:    #1d4ed8;  --info-soft:    #dbeafe;
+    --info:    #0369a1;  --info-soft:    #e0f2fe;
     --destructive: #b91c1c;
     --destructive-foreground: #ffffff;
 
@@ -101,11 +104,11 @@
     --chart-5: #64748b;
     --progress: #162054;
 
-    /* Sidebar (navy in the Internal and Contractor portals) */
-    --sidebar: #0e1438;
-    --sidebar-foreground: #e2e8f0;
-    --sidebar-accent: #222f75;
-    --sidebar-border: rgb(255 255 255 / 0.08);
+    /* Menu: white and quiet in light mode so the page content is what you notice. Dark mode keeps the navy menu. */
+    --sidebar: #ffffff;
+    --sidebar-foreground: #334155;
+    --sidebar-accent: #eef1fa;
+    --sidebar-border: #e5e9f0;
 
     /* Engineering drafting ink */
     --blueprint-minor: rgb(30 64 175 / 0.06);
@@ -120,12 +123,12 @@
     --selection-fg: #0f172a;
 
     /* Density, overridden per portal in globals.css */
-    --control-h: 2.5rem;
-    --row-h: 2.5rem;
-    --portal-accent: #2c3a7a;
+    --control-h: 2.75rem;
+    --row-h: 3rem;
+    --portal-accent: #0ea5e9;               /* sky blue: the bar on cards */
 
-    /* What needs attention (count badges, unread dots). Navy in light mode; brass in dark mode. Per portal in globals.css. */
-    --attention: #2c3a7a;
+    /* What needs attention (count badges, unread dots): red in light mode; brass in dark mode. */
+    --attention: #dc2626;
     --attention-foreground: #ffffff;
   }
 

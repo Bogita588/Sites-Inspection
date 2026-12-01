@@ -138,7 +138,7 @@ describe('a suggestions section on an inspection page', () => {
     const region = screen.getByRole('region', { name: 'Entries' });
     expect(within(region).getByText('SUG-0001')).toBeInTheDocument();
     expect(within(region).getByText('1.')).toBeInTheDocument();
-    expect(within(region).getByTestId('author-tag')).toHaveTextContent(/Written by/);
+    expect(within(region).getByTestId('author-tag')).toHaveTextContent(/Suggested by/);
     expect(within(region).getByText('Write area')).toBeInTheDocument();
   });
 

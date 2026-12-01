@@ -299,7 +299,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       {/* Tablet rail and wide sidebar */}
-      <aside className="pcpc-sidebar sticky top-0 hidden h-dvh w-[5.5rem] shrink-0 flex-col md:flex lg:w-60">
+      <aside className="pcpc-sidebar sticky top-0 hidden h-dvh w-[5.5rem] shrink-0 flex-col md:flex lg:w-64">
         <Link href="/projects" className="flex items-center justify-center gap-3 px-3 py-4 lg:justify-start" aria-label="Pleng Project Control home">
           <BrandMark className="size-9" />
           <span className="hidden lg:block">
@@ -359,8 +359,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="pt-safe sticky top-0 z-20 border-b border-border bg-card">
-          <div className="pcpc-safe-x flex min-h-14 items-center gap-3">
+        <header className="pt-safe sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur">
+          <div className="pcpc-safe-x flex min-h-16 items-center gap-3">
             <button type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent md:hidden">
               <Icon name="menu" className="size-6" />
             </button>
@@ -374,7 +374,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {project ? (
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="pcpc-code hidden shrink-0 sm:inline-block md:hidden lg:inline-block">{project.reference}</span>
-                  <p className="truncate font-bold md:hidden lg:block">{project.name}</p>
+                  <p className="truncate text-base font-bold md:hidden lg:block">{project.name}</p>
                   {/* On a tablet the sidebar has no room for the switcher, so the project's name here opens it. */}
                   {projectId && (
                     <div className="hidden min-w-0 md:block lg:hidden">
@@ -391,7 +391,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className={`outline-none pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-4 pb-8 md:pt-6`}>
+        <main id="main" tabIndex={-1} className={`outline-none pcpc-safe-x mx-auto w-full max-w-6xl flex-1 pt-6 pb-12 md:pt-10`}>
           {projectId && <SectionTabs projectId={projectId} waiting={awaiting} />}
           {children}
         </main>

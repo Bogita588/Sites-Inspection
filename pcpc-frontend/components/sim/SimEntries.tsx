@@ -18,7 +18,7 @@ function Chips({ instructionType }: { instructionType?: SiteInstruction['instruc
   return <>{instructionType && <Badge>{instructionTypeLabel(instructionType)}</Badge>}</>;
 }
 
-const card = 'rounded-lg border border-border bg-card p-3';
+const card = 'rounded-lg border border-border bg-card p-4 shadow-xs';
 
 /** The files of one entry. A photo opens full size; other files open in a new tab. */
 export function EntryFiles({ projectId, files, onRemove }: { projectId: string; files?: ApiAttachment[]; onRemove?: (file: ApiAttachment) => void }) {
@@ -49,7 +49,7 @@ export function ObservationEntry({
   number?: number;
 }) {
   return (
-    <li className={card}>
+    <li className={`${card} border-l-4 border-l-sky-500`}>
       <div className="flex flex-wrap items-center gap-1.5">
         {number !== undefined && <span className="pcpc-eyebrow">{`${number}.`}</span>}
         <Badge tone="info">Observation</Badge>
@@ -59,14 +59,14 @@ export function ObservationEntry({
         <span className="ml-auto flex gap-2">
           {canAddPhotos && <AddPhotos projectId={projectId} entityType="observation" entityId={observation.id} reference={observation.reference} />}
           {onEdit && (
-            <button type="button" aria-label={`Edit observation ${observation.reference}`} onClick={onEdit} className="pcpc-btn pcpc-btn-secondary min-h-11 text-xs">
+            <button type="button" aria-label={`Edit observation ${observation.reference}`} onClick={onEdit} className="pcpc-btn pcpc-btn-secondary min-h-11 text-sm">
               Edit
             </button>
           )}
           <RemoveRecordButton projectId={projectId} kind="observation" id={observation.id} reference={observation.reference} />
         </span>
       </div>
-      <p className="mt-1 whitespace-pre-line text-sm">{observation.description}</p>
+      <p className="mt-2 whitespace-pre-line text-base">{observation.description}</p>
       {number !== undefined ? (
         <>
           {(observation.locationText || observation.disciplineName) && <p className="mt-1 text-xs text-muted-foreground">{[observation.locationText, observation.disciplineName].filter(Boolean).join(' \u00b7 ')}</p>}
@@ -107,7 +107,7 @@ export function InstructionEntry({
   onIssue?: () => void;
 }) {
   return (
-    <li className={card}>
+    <li className={`${card} border-l-4 border-l-primary`}>
       <div className="flex flex-wrap items-center gap-1.5">
         {number !== undefined && <span className="pcpc-eyebrow">{`${number}.`}</span>}
         <Badge tone="warning">Instruction</Badge>
@@ -116,13 +116,13 @@ export function InstructionEntry({
         <Chips instructionType={instruction.instructionType} />
         {instruction.amendmentCount ? <Badge tone="warning">{`Edited \u00d7${instruction.amendmentCount}`}</Badge> : null}
         {onEdit && (
-          <button type="button" aria-label={`Edit instruction ${instruction.reference}`} onClick={onEdit} className="pcpc-btn pcpc-btn-secondary ml-auto min-h-11 text-xs">
+          <button type="button" aria-label={`Edit instruction ${instruction.reference}`} onClick={onEdit} className="pcpc-btn pcpc-btn-secondary ml-auto min-h-11 text-sm">
             Edit
           </button>
         )}
       </div>
-      <h4 className="mt-1 text-sm font-bold">{instruction.title}</h4>
-      <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{instruction.body}</p>
+      <h4 className="mt-2 text-base font-bold">{instruction.title}</h4>
+      <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{instruction.body}</p>
       {number !== undefined ? (
         <>
           {(instruction.assignedOrganisation || instruction.dueDate) && (
@@ -139,11 +139,11 @@ export function InstructionEntry({
       {(onOpen || waiting || onIssue) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {onIssue && instruction.status === 'draft' && (
-            <button type="button" aria-label={`Issue instruction ${instruction.reference}`} onClick={onIssue} className="pcpc-btn pcpc-btn-primary min-h-11 text-xs">Issue</button>
+            <button type="button" aria-label={`Issue instruction ${instruction.reference}`} onClick={onIssue} className="pcpc-btn pcpc-btn-primary min-h-11 text-sm">Issue</button>
           )}
           {waiting && <Badge tone="warning">{`Waiting for you: ${waiting}`}</Badge>}
           {onOpen && (
-            <button type="button" aria-label={`Open instruction ${instruction.reference}`} onClick={onOpen} className={`pcpc-btn min-h-11 text-xs ${waiting ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
+            <button type="button" aria-label={`Open instruction ${instruction.reference}`} onClick={onOpen} className={`pcpc-btn min-h-11 text-sm ${waiting ? 'pcpc-btn-primary' : 'pcpc-btn-secondary'}`}>
               {waiting ? 'Open and act' : 'Open'}
             </button>
           )}

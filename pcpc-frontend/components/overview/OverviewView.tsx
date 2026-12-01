@@ -24,14 +24,16 @@ const KIND_LABEL = { instruction: 'Instruction', report: 'Report', request: 'Rep
  * A project's Overview, from one answer. The server leaves out whatever the person may not see, so each part below is simply shown
  * when it is there. It only reads: every line leads to the screen where the work is done.
  */
-export function OverviewView({ projectId, data }: { projectId: string; data: ApiProjectOverview }) {
+export function OverviewView({ projectId, data, glance = false }: { projectId: string; data: ApiProjectOverview; glance?: boolean }) {
   const base = `/projects/${projectId}`;
-  const kpis = kpisFor(data);
-  const firstColumn = data.waiting ? 'waiting' : data.latest ? 'latest' : null;
+  // "At a glance" is for a person whose own work is shown above it (the clerk of works): the open inspection, the tiles and what is
+  // waiting are left out here, so nothing is said twice.
+  const kpis = glance ? [] : kpisFor(data);
+  const firstColumn = !glance && data.waiting ? 'waiting' : data.latest ? 'latest' : null;
 
   return (
     <div className="space-y-4">
-      {data.banner && (
+      {!glance && data.banner && (
         <Link href={`${base}/sim/${data.banner.id}`} className="pcpc-card flex items-center gap-3 border-primary bg-secondary p-3 hover:bg-accent md:p-4">
           <Icon name="clipboard" className="size-5 shrink-0 text-primary" />
           <span className="min-w-0 flex-1">

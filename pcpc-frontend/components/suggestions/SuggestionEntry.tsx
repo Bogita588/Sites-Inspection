@@ -35,10 +35,11 @@ export function SuggestionEntry({
   /** Its place on the page. With it, the entry shows who wrote it. */
   number?: number;
 }) {
-  const button = 'pcpc-btn pcpc-btn-secondary min-h-11 text-xs';
+  const button = 'pcpc-btn pcpc-btn-secondary min-h-11 text-sm';
+  const approve = 'pcpc-btn pcpc-btn-success min-h-11 text-sm';
   const writer = suggestion.onBehalfOfName ? `${suggestion.onBehalfOfName}, written by ${suggestion.recordedBy.fullName}` : suggestion.recordedBy.fullName;
   return (
-    <li id={`suggestion-${suggestion.id}`} className={`rounded-lg border bg-card p-3 ${open ? 'border-primary' : 'border-border'}`}>
+    <li id={`suggestion-${suggestion.id}`} className={`rounded-lg border border-l-4 border-l-teal-600 bg-card p-4 shadow-xs ${open ? 'border-primary' : 'border-border'}`}>
       <div className="flex flex-wrap items-center gap-1.5">
         {number !== undefined && <span className="pcpc-eyebrow">{`${number}.`}</span>}
         {number !== undefined && <Badge tone="success">Suggestion</Badge>}
@@ -46,11 +47,11 @@ export function SuggestionEntry({
         <Badge tone={SUGGESTION_STATUS_TONE[suggestion.status]}>{SUGGESTION_STATUS_LABEL[suggestion.status]}</Badge>
         {suggestion.siteVisitReference && <Badge>{suggestion.siteVisitReference}</Badge>}
       </div>
-      <p className="mt-1 whitespace-pre-line text-sm">{suggestion.description}</p>
+      <p className="mt-2 whitespace-pre-line text-base">{suggestion.description}</p>
       {number !== undefined ? (
         <>
           {suggestion.locationText && <p className="mt-1 text-xs text-muted-foreground">{suggestion.locationText}</p>}
-          <AuthorTag person={suggestion.recordedBy} at={suggestion.recordedAt} forName={suggestion.onBehalfOfName} />
+          <AuthorTag label="Suggested by" person={suggestion.recordedBy} at={suggestion.recordedAt} forName={suggestion.onBehalfOfName} />
         </>
       ) : (
         <p className="mt-1 text-xs text-muted-foreground">{[suggestion.locationText, `${writer}, ${formatDateTime(suggestion.recordedAt)}`].filter(Boolean).join(' · ')}</p>
@@ -76,7 +77,7 @@ export function SuggestionEntry({
       <RemoveRecordButton projectId={projectId} kind="suggestion" id={suggestion.id} reference={suggestion.reference} wrapClass="mt-2" />
       {onDecide && suggestion.status === 'submitted' && (
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Decide ${suggestion.reference}`}>
-          <button type="button" className={button} onClick={() => onDecide('accepted')}>Approve</button>
+          <button type="button" className={approve} onClick={() => onDecide('accepted')}>Approve</button>
           <button type="button" className={button} onClick={() => onDecide('declined')}>Close, no instruction</button>
         </div>
       )}

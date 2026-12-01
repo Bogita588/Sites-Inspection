@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { ChangePhaseDialog, todayInNairobi } from '@/components/projects/ChangePhaseDialog';
+import { ClerkToday } from '@/components/overview/ClerkToday';
 import { ProjectHero } from '@/components/projects/ProjectHero';
 import { OpenInspectionDialog } from '@/components/sim/OpenInspectionDialog';
 import { phaseSince } from '@/lib/project-hero';
@@ -61,9 +62,18 @@ export default function ProjectOverviewPage() {
   const today = todayInNairobi();
   // Anyone whose role may open an inspection can start one from here; a closed project is read-only.
   const mayOpenInspection = canDo(session, 'sim_page:open', projectId) && project.lifecyclePhase !== 'closed';
+  // The clerk of works is on site with a phone: their screen opens on what they have to do, not on the project's background.
+  const isClerk = membership?.role === 'clerk_of_works';
 
   return (
     <>
+      {isClerk ? (
+        overview.data ? (
+          <ClerkToday projectId={projectId} data={overview.data} project={{ reference: project.reference, name: project.name, phase: project.lifecyclePhase }} {...(mayOpenInspection ? { onNewInspection: () => setOpening(true) } : {})} />
+        ) : (
+          <LoadingBlock label="Loading your work" />
+        )
+      ) : (
       <ProjectHero
         reference={project.reference}
         name={project.name}
@@ -82,6 +92,7 @@ export default function ProjectOverviewPage() {
         {...(mayOpenInspection ? { onNewInspection: () => setOpening(true) } : {})}
         {...(mayChangePhase ? { onChangePhase: () => { setSuggested(undefined); setChangingPhase(true); } } : {})}
       />
+      )}
 
 
       {opening && (
@@ -107,12 +118,13 @@ export default function ProjectOverviewPage() {
       )}
 
       <div className="mt-4">
+        {isClerk && <h2 className="mb-3">The project at a glance</h2>}
         {overview.isPending ? (
           <LoadingBlock label="Loading overview" />
         ) : overview.isError ? (
           <LoadFailed what="the overview" onRetry={() => void overview.refetch()} />
         ) : (
-          <OverviewView projectId={projectId} data={overview.data} />
+          <OverviewView projectId={projectId} data={overview.data} glance={isClerk} />
         )}
       </div>
 

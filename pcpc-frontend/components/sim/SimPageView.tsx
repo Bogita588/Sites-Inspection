@@ -69,6 +69,8 @@ interface Props {
   onCloseInspection: () => void;
   /** Registers a contractor, client or beneficiary representative on site (offered to those who may, while the page is open). */
   onAddPerson?: () => void;
+  /** Opens the guest pages of this inspection (given to the project manager and those who edit the project). */
+  onGuestPages?: () => void;
   onFilePages: (items: PendingPage[]) => Promise<number[]>;
   onUpdatePage: (id: string, changes: PageChanges) => Promise<void>;
 }
@@ -77,17 +79,17 @@ interface Props {
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="pcpc-eyebrow">{label}</dt>
-      <dd className="mt-0.5 text-base font-semibold text-foreground break-words">{children}</dd>
+      <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-lg leading-snug font-bold text-foreground break-words">{children}</dd>
     </div>
   );
 }
 
 function Tile({ label, value, children }: { label: string; value: number | string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-3 py-2.5">
-      <p className="text-xl font-bold leading-none">{value}</p>
-      <p className="mt-1 text-2xs font-bold tracking-wide text-muted-foreground uppercase">{label}</p>
+    <div className="rounded-lg border border-border border-l-4 border-l-primary bg-card px-4 py-3 shadow-sm">
+      <p className="text-3xl font-extrabold leading-none text-primary">{value}</p>
+      <p className="mt-1.5 text-sm font-semibold text-muted-foreground">{label}</p>
       {children}
     </div>
   );
@@ -128,6 +130,7 @@ export function SimPageView({
   onSetReportKinds,
   onCloseInspection,
   onAddPerson,
+  onGuestPages,
   onFilePages,
   onUpdatePage,
 }: Props) {
@@ -153,7 +156,7 @@ export function SimPageView({
       </Link>
 
       {/* 1. What this sheet is */}
-      <header aria-label="Site Instruction Manual sheet" className="pcpc-card space-y-4 p-4 md:p-5">
+      <header aria-label="Site Instruction Manual sheet" className="pcpc-card space-y-4 bg-gradient-to-b from-sky-50 to-card to-40% p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -166,12 +169,13 @@ export function SimPageView({
           </div>
           <div className="flex flex-wrap items-start gap-2">
             <SimPagePdfButton projectId={projectId} visitId={visit.id} reference={visit.reference} />
+            {onGuestPages && <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-sm" onClick={onGuestPages}>Guest pages</button>}
             {onAddPerson && <button type="button" className={secondary} onClick={onAddPerson}>Add person on site</button>}
             {canClose && <button type="button" className={secondary} onClick={onCloseInspection}>Close inspection</button>}
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 rounded-lg bg-sunken p-4 md:grid-cols-3">
           <Fact label="Company (contractor)">{contractors.length > 0 ? contractors.join(', ') : 'No contractor on this project'}</Fact>
           <Fact label="Project">{project.name}</Fact>
           <Fact label="Date">{formatDate(visit.scheduledAt ?? visit.createdAt)}</Fact>
@@ -181,10 +185,10 @@ export function SimPageView({
         </dl>
 
         <fieldset className="border-t border-border pt-3" disabled={!canWrite}>
-          <legend className="pcpc-eyebrow mb-1 pr-2">This sheet is a (optional)</legend>
+          <legend className="mb-1 pr-2 text-base font-bold text-foreground">This sheet is a <span className="font-medium text-muted-foreground">(optional)</span></legend>
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             {REPORT_KINDS.map((kind) => (
-              <label key={kind.key} className="flex min-h-11 items-center gap-2 text-sm">
+              <label key={kind.key} className="flex min-h-11 items-center gap-2 text-base font-medium">
                 <input type="checkbox" className="size-4" checked={visit.reportKinds.includes(kind.key)} onChange={() => toggle(kind.key)} />
                 {kind.label}
               </label>
@@ -247,9 +251,9 @@ export function SimPageView({
         return (
           <section role="region" aria-label="Entries" className="pcpc-card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">Entries <span className="text-sm font-normal text-muted-foreground">({items.length})</span></h2>
+              <h2 className="text-lg font-bold">Entries <span className="ml-1 rounded-full bg-secondary px-2.5 py-0.5 text-sm font-semibold text-secondary-foreground">{items.length}</span></h2>
               {drafts > 0 && (
-                <button type="button" className={secondary} onClick={onIssueAllDrafts}>{`Issue all drafts (${drafts})`}</button>
+                <button type="button" className="pcpc-btn pcpc-btn-primary min-h-11 text-sm" onClick={onIssueAllDrafts}>{`Issue all drafts (${drafts})`}</button>
               )}
             </div>
             {issuedBanner}

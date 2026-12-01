@@ -29,8 +29,8 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-size: 0.875rem;
-    line-height: 1.5;
+    font-size: 0.9375rem;
+    line-height: 1.6;
     min-height: 100dvh;
   }
 
@@ -86,12 +86,13 @@
    -------------------------------------------------------------------------- */
 @layer base {
   /* Internal: dense, desk-based, navy sidebar */
-  :root { --sidebar-indicator: #8f9acb; --panel-dark: #0e1438; }   /* indicator: readable on the navy sidebar. panel-dark: the navy of the project banners, whatever the sidebar is */
+  :root { --btn-outline: #0284c7; --btn-outline-text: #1d2f78; --btn-outline-hover: #0369a1; --sidebar-indicator: #2c3a7a; --panel-dark: #0e1438; --heading: #0284c7; }   /* sky blue titles and headings */
+  .dark { --heading: #7dd3fc; --btn-outline: #62bcc9; --btn-outline-text: #f0f2f8; --btn-outline-hover: #8fd0da; }   /* indicator: readable on the navy sidebar. panel-dark: the navy of the project banners, whatever the sidebar is */
 
   [data-portal="internal"] {
-    --control-h: 2.5rem;
-    --row-h: 2.5rem;
-    --portal-accent: #2c3a7a;
+    --control-h: 2.75rem;
+    --row-h: 3rem;
+    --portal-accent: #0ea5e9;
   }
   .dark [data-portal="internal"] { --portal-accent: #62bcc9; --attention: #e2b25f; --attention-foreground: #1c1500; --sidebar-indicator: #e2b25f; }
 
@@ -99,10 +100,10 @@
   [data-portal="contractor"] {
     --control-h: 2.75rem;
     --row-h: 3rem;
-    --portal-accent: #d97706;
-    --attention: #d97706;
-    --attention-foreground: #1c1500;   /* dark ink: white on this amber is only 3.2:1 */
-    --sidebar-indicator: #fbbf24;
+    --portal-accent: #0ea5e9;
+    --attention: #dc2626;
+    --attention-foreground: #ffffff;
+    --sidebar-indicator: #1d2f78;
   }
   .dark [data-portal="contractor"] { --portal-accent: #62bcc9; --attention: #e2b25f; --attention-foreground: #1c1500; --sidebar-indicator: #e2b25f; }
 
@@ -110,8 +111,8 @@
   [data-portal="client"] {
     --control-h: 2.5rem;
     --row-h: 2.75rem;
-    --portal-accent: #2563eb;
-    --attention: #2563eb;
+    --portal-accent: #0ea5e9;
+    --attention: #dc2626;
     --sidebar: #ffffff;
     --sidebar-foreground: #334155;
     --sidebar-accent: #f1f5f9;
@@ -146,15 +147,23 @@
   /* Label above a value or a field: "Company (contractor)", "What is it for?". Sentence case and 13px so it reads easily, lighter than the
      value below it so the two are never confused. Labels wrapped around a form control are darker and a little larger (below). */
   .pcpc-eyebrow {
-    font-size: 0.8125rem;
-    line-height: 1.125rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
     font-weight: 600;
     letter-spacing: 0.01em;
     color: var(--muted-foreground);
   }
   label > .pcpc-eyebrow,
   .pcpc-label {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
+    color: var(--foreground);
+  }
+  /* An eyebrow used as a section heading (<h2 class="pcpc-eyebrow">) is a real heading: bigger, darker, bolder. */
+  :is(h1, h2, h3, h4).pcpc-eyebrow {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--foreground);
   }
 
@@ -178,8 +187,11 @@
     color: var(--card-foreground);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-xs);
+    border-top: 3px solid var(--portal-accent);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.08), 0 6px 16px -8px rgb(15 23 42 / 0.12);
   }
+  /* A card inside a card keeps a plain edge, so the coloured bar marks only the main blocks. */
+  .pcpc-card .pcpc-card { border-top: 1px solid var(--border); box-shadow: none; }
 
   /* Drafting frame: corner registration ticks for inspection and photo views */
   .pcpc-drafting-frame { position: relative; }
@@ -203,10 +215,10 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: var(--control-h);
-    padding-inline: 1rem;
+    padding-inline: 1.25rem;
     border: 1px solid transparent;
     border-radius: var(--radius-md);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -217,14 +229,19 @@
   .pcpc-btn:disabled,
   .pcpc-btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 
-  .pcpc-btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .pcpc-btn-primary { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 1px 2px rgb(15 23 42 / 0.2), 0 4px 10px -4px rgb(29 47 120 / 0.5); }
   .pcpc-btn-primary:hover { background: var(--primary-hover); }
 
-  .pcpc-btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--input); }
-  .pcpc-btn-secondary:hover { background: var(--accent); border-color: var(--primary); }
+  /* Outlined: sky-blue edge and blue label, so an action looks like an action. */
+  .pcpc-btn-secondary { background: var(--card); color: var(--btn-outline-text, var(--primary)); border: 1.5px solid var(--btn-outline, var(--input)); }
+  .pcpc-btn-secondary:hover { background: var(--accent); border-color: var(--btn-outline-hover, var(--primary)); }
 
-  .pcpc-btn-ghost { background: transparent; color: var(--foreground); }
+  .pcpc-btn-ghost { background: transparent; color: var(--btn-outline-text, var(--foreground)); }
   .pcpc-btn-ghost:hover { background: var(--accent); }
+
+  /* Approve, mark done: green. */
+  .pcpc-btn-success { background: #15803d; color: #ffffff; }
+  .pcpc-btn-success:hover { background: #166534; }
 
   .pcpc-btn-danger { background: var(--destructive); color: var(--destructive-foreground); }
   .pcpc-btn-danger:hover { background: color-mix(in srgb, var(--destructive) 88%, black); }
@@ -238,7 +255,7 @@
     color: var(--foreground);
     border: 1px solid var(--input);
     border-radius: var(--radius-md);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
   }
   .pcpc-input::placeholder { color: var(--muted-foreground); opacity: 0.8; }
   .pcpc-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; border-color: var(--ring); }
@@ -250,17 +267,16 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: var(--radius-sm);
+    padding: 0.1875rem 0.625rem;
+    border-radius: 999px;
     background: var(--muted);
     color: var(--muted-foreground);
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    line-height: 1rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.125rem;
     white-space: nowrap;
   }
+  .pcpc-badge:not([data-tone]) { background: var(--secondary); color: var(--secondary-foreground); }
   .pcpc-badge[data-tone="brand"]   { background: var(--secondary); color: var(--secondary-foreground); }
   .pcpc-badge[data-tone="info"]    { background: var(--info-soft);    color: var(--info); }
   .pcpc-badge[data-tone="success"] { background: var(--success-soft); color: var(--success); }
@@ -270,20 +286,18 @@
   /* Data tables, including BOQ trees.
      Numeric cells: add data-numeric (right-aligned, Plex Mono, tabular).
      BOQ hierarchy: add data-level="1|2|3" and style="--level:N" on <tr>. */
-  .pcpc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
+  .pcpc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9375rem; }
   .pcpc-table th {
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: 0.5rem 0.75rem;
-    background: var(--secondary);
+    padding: 0.75rem;
+    background: var(--card);
     color: var(--muted-foreground);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    border-bottom: 2px solid var(--border);
+    font-size: 0.875rem;
+    font-weight: 600;
     text-align: left;
-    text-transform: uppercase;
     white-space: nowrap;
   }
   .pcpc-table td {
@@ -333,22 +347,15 @@
     min-height: var(--control-h);
     padding-inline: 0.75rem;
     border-radius: var(--radius-md);
-    color: color-mix(in srgb, var(--sidebar-foreground) 78%, transparent);
-    font-size: 0.875rem;
+    color: color-mix(in srgb, var(--sidebar-foreground) 85%, transparent);
+    font-size: 0.9375rem;
     font-weight: 600;
     transition: background-color 150ms var(--ease-precision), color 150ms var(--ease-precision);
   }
   .pcpc-nav-item:hover,
   .pcpc-nav-item[aria-current="page"] { background: var(--sidebar-accent); color: var(--sidebar-foreground); }
-  .pcpc-nav-item[aria-current="page"]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    width: 2px;
-    background: var(--sidebar-indicator);
-  }
+  /* The page you are on: a filled pill with a stronger label, no side bar. */
+  .pcpc-nav-item[aria-current="page"] { font-weight: 700; color: var(--primary); }
 }
 
 /* --------------------------------------------------------------------------
@@ -412,3 +419,22 @@
     font-size: 1rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   HEADINGS
+   Page titles and section headings are clearly bigger than the text around them, so a new person can tell where they are and what
+   each block is. Deliberately outside every @layer: unlayered rules beat the utilities layer, so the many one-off sizes on individual
+   headings (text-sm, text-base...) fall into this one scale. Scoped to the page and to dialogs; the sign-in page sets its own.
+   -------------------------------------------------------------------------- */
+main :is(h1, h2, h3, h4), [role='dialog'] :is(h1, h2, h3, h4) { font-weight: 700; color: var(--foreground); letter-spacing: -0.015em; }
+main h1 { font-size: 1.75rem; line-height: 2.25rem; font-weight: 800; color: var(--heading); }
+main h2, :is(h1, h2, h3, h4).pcpc-eyebrow { color: var(--heading); }
+main h2 { font-size: 1.375rem; line-height: 1.875rem; }
+main h3 { font-size: 1.125rem; line-height: 1.625rem; }
+main h4 { font-size: 1rem; line-height: 1.5rem; }
+[role='dialog'] h2 { font-size: 1.375rem; line-height: 1.875rem; }
+@media (min-width: 768px) {
+  main h1 { font-size: 2.125rem; line-height: 2.75rem; }
+}
+/* A heading that sits on a coloured banner keeps the banner's own text colour. */
+main :is(h1, h2, h3, h4)[class*='text-white'], main [class*='bg-navy'] :is(h1, h2, h3, h4) { color: inherit; }

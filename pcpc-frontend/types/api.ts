@@ -1109,3 +1109,54 @@ export interface ApiLinkContact {
   lastOpenedAt: string | null;
   openCount: number;
 }
+
+/* ----------------------- guest pages (contractor, client, beneficiary) ----------------------- */
+
+export type GuestAudience = 'contractor' | 'client' | 'beneficiary' | 'clerk';
+
+export interface ApiGuestSuggestion {
+  id: string;
+  reference: string;
+  description: string;
+  status: string;
+  decisionReason: string | null;
+  createdAt: string;
+}
+
+export type ApiGuestView =
+  | { state: 'invalid' }
+  | { state: 'revoked' | 'expired'; projectName: string }
+  | {
+      state: 'valid';
+      contactName: string;
+      audience: GuestAudience;
+      expiresAt: string;
+      project: { name: string; reference: string };
+      inspection: { id: string; reference: string; purpose: string; status: string };
+      instructions: { id: string; reference: string; title: string; body: string; status: string; statusLabel: string; dueDate: string | null; actions: string[]; photoCount: number; thread: { id: string; kind: string; body: string; fromYou: boolean; createdAt: string }[] }[];
+      suggestions: ApiGuestSuggestion[];
+      yourSuggestions: ApiGuestSuggestion[];
+    };
+
+/** One guest page as the project manager sees it. The link itself is shown only when the page is made; it is not stored. */
+export interface ApiGuestPage {
+  id: string;
+  recipientUserId: string;
+  recipientName: string;
+  recipientEmail: string;
+  audience: GuestAudience;
+  expiresAt: string;
+  createdAt: string;
+  revokedAt: string | null;
+  lastOpenedAt: string | null;
+  openCount: number;
+  state: 'valid' | 'revoked' | 'expired';
+}
+
+export interface ApiCreatedGuestPage {
+  id: string;
+  token: string;
+  audience: GuestAudience;
+  recipientName: string;
+  expiresAt: string;
+}

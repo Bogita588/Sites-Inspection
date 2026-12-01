@@ -87,7 +87,7 @@ export function SuggestionInline({ projectId, suggestion, instructionReference }
         <div className="pcpc-eyebrow">What was suggested</div>
         <p className="mt-1 whitespace-pre-line text-sm">{suggestion.description}</p>
         {suggestion.locationText && <p className="mt-1 text-xs text-muted-foreground">{suggestion.locationText}</p>}
-        <AuthorTag person={suggestion.recordedBy} at={suggestion.recordedAt} forName={suggestion.onBehalfOfName} />
+        <AuthorTag label="Suggested by" person={suggestion.recordedBy} at={suggestion.recordedAt} forName={suggestion.onBehalfOfName} />
       </div>
       <section aria-label="Sketches, photos and files" className="space-y-2">
         <div className="pcpc-eyebrow">Sketches, photos and files</div>
