@@ -228,6 +228,7 @@ self-test; Vercel `BACKEND_URL`; nightly backup in cron.
 | `migrate.sh` | runs migrations as the `pcpc_migrator` login |
 | `seed.sh` | seeds roles, permissions and disciplines as the migrator (the API login cannot delete) |
 | `create-admin.sh [ict_admin\|main_consultant]` | creates a real account, hiding the password. Never use `pnpm user:create --password` by hand: it prints the password |
+| `reset-password.sh <email>` | prints a one-time link for someone who has an account but cannot sign in. No email is sent; pass the link on yourself |
 | `backup.sh` | dumps the database, checks it, keeps 14 days locally and 30 days in the bucket. Run daily from cron |
 | `showcase.sh` | demo project and accounts |
 
