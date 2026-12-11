@@ -13,15 +13,19 @@ import { organisations } from '../schema/organisations.js';
 import { projectMembers, projectOrganisations, projects } from '../schema/projects.js';
 import { users } from '../schema/users.js';
 
-// LOCAL ONLY. Imports clerks of works for projects: one account per clerk with the provided password,
+// Imports clerks of works for projects: one account per clerk with the provided password,
 // each placed on their project as clerk of works under that project's client organisation.
-// Refuses to run unless NODE_ENV is development and the database is on this machine.
+//
+// Safety:
+// - By default, this only runs in development against a local database.
+// - To run against a non-development DB (e.g. the VPS), you must explicitly opt in.
 //
 // Usage (from pcpc-backend/):
 //   set COW_IMPORT_PASSWORD=...        # required
 //   set COW_IMPORT_FILE=...            # optional, defaults to src/database/scripts/clerks-of-works.json
-//   node node_modules/tsx/dist/cli.mjs src/database/scripts/import-clerks-of-works.ts
-
+//   set COW_IMPORT_ALLOW_NON_DEV=true  # required for production/VPS
+//   set COW_IMPORT_CONFIRM=I_UNDERSTAND
+//   pnpm cow:import
 const PLENG_ORGANISATION_NAME = 'PLENG';
 
 interface ClerkRow {
@@ -74,6 +78,18 @@ async function freeSlug(name: string, tx: Tx): Promise<string> {
   }
 }
 
+function assertImportAllowed(): void {
+  assertImportAllowed();
+
+  const allow = process.env.COW_IMPORT_ALLOW_NON_DEV === 'true';
+  const confirm = process.env.COW_IMPORT_CONFIRM === 'I_UNDERSTAND';
+  if (!allow || !confirm) {
+    throw new Error(
+      `Refusing to run clerk import against ${env.NODE_ENV} DB (${host}). ` +
+        `To proceed, set COW_IMPORT_ALLOW_NON_DEV=true and COW_IMPORT_CONFIRM=I_UNDERSTAND.`,
+    );
+  }
+}
 async function main(): Promise<void> {
   const host = new URL(env.DATABASE_URL).hostname;
   if (env.NODE_ENV !== 'development' || !['localhost', '127.0.0.1', '::1'].includes(host)) {

@@ -28,6 +28,7 @@
     "user:create": "tsx src/database/scripts/create-user.ts",
     "user:reset-password": "tsx src/database/scripts/issue-password-reset.ts",
     "site-person:add": "tsx src/database/scripts/add-site-person.ts",
+    "cow:import": "tsx src/database/scripts/import-clerks-of-works.ts",
     "guest-page:create": "tsx src/database/scripts/create-guest-page.ts",
     "images:backfill": "tsx src/database/scripts/backfill-images.ts"
   },
