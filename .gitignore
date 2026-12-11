@@ -5,3 +5,7 @@ jar.txt
 /s3-cors.xml
 repomix-output.xml
 **/repomix-output.xml
+
+# Local-only seed/import inputs
+pcpc-backend/src/database/scripts/clerks-of-works.json
+
