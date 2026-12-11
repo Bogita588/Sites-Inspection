@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 
+import { uuidv7 } from 'uuidv7';
+
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
@@ -62,16 +64,9 @@ async function readClerks(): Promise<ClerkRow[]> {
   return parseClerks(JSON.parse(raw) as unknown);
 }
 
-async function nextReference(tx: Tx): Promise<string> {
-  const prefix = 'PRJ';
-  const rows = await tx
-    .select({ next: sql<number>`coalesce(max(cast(substr(${projects.reference}, 4) as int)), 0) + 1` })
-    .from(projects);
-  const nextValue = rows[0]?.next ?? 1;
-  const number = String(nextValue).padStart(4, '0');
-  return `${prefix}${number}`;
+function nextReference(): string {
+  return uuidv7().toUpperCase();
 }
-
 async function freeSlug(name: string, tx: Tx): Promise<string> {
   const base = slugify(name);
   for (let n = 1; ; n += 1) {
@@ -151,7 +146,7 @@ async function main(): Promise<void> {
           await tx
             .insert(projects)
             .values({
-              reference: await nextReference(tx),
+              reference: nextReference(),
               name: row.project,
               slug: await freeSlug(row.project, tx),
               lifecyclePhase: 'in_progress',
