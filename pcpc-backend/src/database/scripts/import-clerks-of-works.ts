@@ -78,8 +78,9 @@ async function freeSlug(name: string, tx: Tx): Promise<string> {
   }
 }
 
-function assertImportAllowed(): void {
-  assertImportAllowed();
+function assertImportAllowed(host: string): void {
+  const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(host);
+  if (env.NODE_ENV === 'development' && isLocalHost) return;
 
   const allow = process.env.COW_IMPORT_ALLOW_NON_DEV === 'true';
   const confirm = process.env.COW_IMPORT_CONFIRM === 'I_UNDERSTAND';
@@ -90,11 +91,10 @@ function assertImportAllowed(): void {
     );
   }
 }
+
 async function main(): Promise<void> {
   const host = new URL(env.DATABASE_URL).hostname;
-  if (env.NODE_ENV !== 'development' || !['localhost', '127.0.0.1', '::1'].includes(host)) {
-    throw new Error('The clerk import only runs in development against a local database.');
-  }
+  assertImportAllowed(host);
 
   const importPassword = process.env.COW_IMPORT_PASSWORD?.trim();
   if (!importPassword) {
