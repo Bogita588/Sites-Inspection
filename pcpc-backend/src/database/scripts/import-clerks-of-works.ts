@@ -41,9 +41,9 @@ function parseClerks(value: unknown): ClerkRow[] {
   return value.map((row, index) => {
     if (!row || typeof row !== 'object') throw new Error(`Row ${index + 1} must be an object`);
     const record = row as Record<string, unknown>;
-    const name = record.name;
-    const email = record.email;
-    const project = record.project;
+    const name = record['name'];
+    const email = record['email'];
+    const project = record['project'];
     if (typeof name !== 'string' || !name.trim()) throw new Error(`Row ${index + 1} has an invalid name`);
     if (typeof email !== 'string' || !email.trim()) throw new Error(`Row ${index + 1} has an invalid email`);
     if (typeof project !== 'string' || !project.trim()) throw new Error(`Row ${index + 1} has an invalid project`);
@@ -53,7 +53,7 @@ function parseClerks(value: unknown): ClerkRow[] {
 
 async function readClerks(): Promise<ClerkRow[]> {
   const defaultFile = resolve(process.cwd(), 'src/database/scripts/clerks-of-works.json');
-  const fromEnv = process.env.COW_IMPORT_FILE?.trim();
+  const fromEnv = process.env['COW_IMPORT_FILE']?.trim();
   const filePath = fromEnv
     ? (isAbsolute(fromEnv) ? fromEnv : resolve(process.cwd(), fromEnv))
     : defaultFile;
@@ -64,8 +64,11 @@ async function readClerks(): Promise<ClerkRow[]> {
 
 async function nextReference(tx: Tx): Promise<string> {
   const prefix = 'PRJ';
-  const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(cast(substr(${projects.reference}, 4) as int)), 0) + 1` }).from(projects);
-  const number = String(next ?? 1).padStart(4, '0');
+  const rows = await tx
+    .select({ next: sql<number>`coalesce(max(cast(substr(${projects.reference}, 4) as int)), 0) + 1` })
+    .from(projects);
+  const nextValue = rows[0]?.next ?? 1;
+  const number = String(nextValue).padStart(4, '0');
   return `${prefix}${number}`;
 }
 
@@ -82,8 +85,8 @@ function assertImportAllowed(host: string): void {
   const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(host);
   if (env.NODE_ENV === 'development' && isLocalHost) return;
 
-  const allow = process.env.COW_IMPORT_ALLOW_NON_DEV === 'true';
-  const confirm = process.env.COW_IMPORT_CONFIRM === 'I_UNDERSTAND';
+  const allow = process.env['COW_IMPORT_ALLOW_NON_DEV'] === 'true';
+  const confirm = process.env['COW_IMPORT_CONFIRM'] === 'I_UNDERSTAND';
   if (!allow || !confirm) {
     throw new Error(
       `Refusing to run clerk import against ${env.NODE_ENV} DB (${host}). ` +
@@ -96,7 +99,7 @@ async function main(): Promise<void> {
   const host = new URL(env.DATABASE_URL).hostname;
   assertImportAllowed(host);
 
-  const importPassword = process.env.COW_IMPORT_PASSWORD?.trim();
+  const importPassword = process.env['COW_IMPORT_PASSWORD']?.trim();
   if (!importPassword) {
     throw new Error('Set COW_IMPORT_PASSWORD before running this script.');
   }
